@@ -1,8 +1,11 @@
 /**
- * Collaborators network (1.105.0): «Publicación semanal» settings.
+ * Collaborators network (1.105.0): «Difusión das vantaxes» settings
+ * (1.107.0: was «Publicación semanal»).
  *
- * Media-library picker for the seasonal image overrides and the
- * confirmation of «Publicar agora». Only attributes and values are set.
+ * Media-library picker for the seasonal image overrides, the «Restaurar os
+ * textos orixinais» buttons (they only empty the fields: an empty field
+ * already means the original text, so saving works without JavaScript) and
+ * the confirmation of «Publicar agora». Only attributes and values are set.
  *
  * @package ANPA_Socios
  */
@@ -58,6 +61,15 @@
 		}
 	}
 
+	function limpar( boton ) {
+		( boton.getAttribute( 'data-campos' ) || '' ).split( ' ' ).forEach( function ( id ) {
+			var campo = id ? document.getElementById( id ) : null;
+			if ( campo ) {
+				campo.value = '';
+			}
+		} );
+	}
+
 	document.addEventListener( 'click', function ( ev ) {
 		var t = ev.target;
 		if ( ! ( t instanceof Element ) ) {
@@ -73,6 +85,12 @@
 		if ( b ) {
 			ev.preventDefault();
 			restaurar( b );
+			return;
+		}
+		b = t.closest( '.anpa-colab-pub-limpar' );
+		if ( b ) {
+			ev.preventDefault();
+			limpar( b );
 		}
 	} );
 

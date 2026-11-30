@@ -240,9 +240,10 @@
 	}
 
 	/**
-	 * When an approved offer is announced in the weekly post. The server
-	 * words it «Sae o xoves 3 ás 16:00»; the offer is valid before that, so
-	 * it is shown as «Anunciarase o …».
+	 * When an approved offer is announced in the web post. The server words
+	 * it «Anunciarase na web o xoves 3 ás 16:00» (1.107.0; or a sentence
+	 * without a date when the junta publishes by hand); an older «Sae o …»
+	 * is still shown as «Anunciarase o …».
 	 */
 	function textoAnuncio(s) {
 		var t = linha(s);
@@ -1195,7 +1196,7 @@
 		/* translators: 1: offers not withdrawn, 2: maximum */
 		var conta = el('p', { class: 'anpa-colab-conta', text: sprintf( __( '%1$d de %2$d ofertas (sen contar as retiradas).', 'anpa-socios' ), vivas, max ) });
 		var envio = el('p', { class: 'anpa-colab-axuda' }, [
-			__( 'Unha oferta aprobada xa vale nas tendas desde ese momento. Na web e no correo ás familias anúncianse todas xuntas unha vez á semana.', 'anpa-socios' ),
+			__( 'Unha oferta aprobada xa vale nas tendas desde ese momento. Na web anúncianse todas xuntas cando a xunta publica as novidades.', 'anpa-socios' ),
 			panel.seguinte_envio ? ' ' : null,
 			panel.seguinte_envio ? el('strong', { text: textoAnuncio(panel.seguinte_envio) + '.' }) : null,
 		]);
@@ -1240,7 +1241,7 @@
 		cab.appendChild(textos);
 		li.appendChild(cab);
 		if (o.sae_o) {
-			// sae_o is when the weekly post announces it: the offer is already valid.
+			// sae_o is when the web post announces it: the offer is already valid.
 			li.appendChild(el('p', { class: 'anpa-colab-sae' }, [
 				el('strong', { text: __( 'Xa vale nas tendas.', 'anpa-socios' ) }),
 				' ',
@@ -1783,8 +1784,7 @@
 		if (envio) {
 			corpo.appendChild(el('p', {
 				class: 'anpa-colab-axuda',
-				/* translators: %s: «Anunciarase o xoves 3 ás 16:00» */
-				text: sprintf( __( 'Na web e no correo ás familias anúnciase co seguinte resumo semanal (%s).', 'anpa-socios' ), envio ),
+				text: envio + '.',
 			}));
 		}
 		if (editando && a.estado === 'aprobada') {

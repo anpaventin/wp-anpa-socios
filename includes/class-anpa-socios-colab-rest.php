@@ -828,7 +828,8 @@ final class ANPA_Socios_Colab_REST {
 		$lote    = ANPA_Socios_Colab_Service::texto_lote( ANPA_Socios_Colab_Service::seguinte_lote( time() ) );
 		foreach ( ANPA_Socios_Colab_Service::ofertas_de( (int) $c['id'] ) as $o ) {
 			// 1.106.0: an approved offer is in force at once; `publicada` = already
-			// announced, `sae_o` = when it will be announced.
+			// announced, `sae_o` = when it will be announced (1.107.0: a sentence
+			// without a date when nothing publishes by itself).
 			$publicada = ANPA_Socios_Colab::APROBADA === (string) $o['estado'] && (int) $o['publicada_ts'] > 0;
 			$ofertas[] = array(
 				'id'           => (int) $o['id'],

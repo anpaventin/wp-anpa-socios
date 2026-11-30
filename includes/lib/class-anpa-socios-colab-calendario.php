@@ -8,6 +8,12 @@
  * intro of the post for that key (2–3 variants picked from the week so
  * consecutive posts differ), and the weekly schedule of the batch.
  *
+ * 1.107.0: the publication is optional (modes 'desactivada', 'semanal',
+ * 'mensual'); the monthly schedule (first chosen weekday of each month), the
+ * campaign windows and «automática» flags the junta may edit, the theme per
+ * month, the text overrides, the neutral theme 'xeral', the one-email-per-
+ * month rule and the 72-hour limit for late runs.
+ *
  * @since   1.105.0
  * @package ANPA_Socios
  */
@@ -34,6 +40,49 @@ final class ANPA_Socios_Colab_Calendario {
 
 	/** Weekday names in Galician, ISO-8601 numbering (1 = Monday). */
 	const NOMES_DIA = array( 1 => 'luns', 'martes', 'mércores', 'xoves', 'venres', 'sábado', 'domingo' );
+
+	/** 1.107.0: publication modes ('desactivada' = only by hand). */
+	const MODOS = array( 'desactivada', 'semanal', 'mensual' );
+
+	/** 1.107.0: the neutral theme (used when the seasonal themes are off). */
+	const XERAL = 'xeral';
+
+	/** 1.107.0: default theme of each month in monthly mode, 1-based. */
+	const TEMAS_MES = array( 1 => 'xaneiro', 'entroido', 'dia-do-pai', 'dia-do-libro', 'letras-galegas', 'fin-de-curso', 'veran', 'agosto', 'volta-ao-cole', 'samain', 'outono-magosto', 'nadal' );
+
+	/**
+	 * 1.107.0: fixed-date campaigns with their default window ('MM-DD' from,
+	 * 'MM-DD' to; a window whose end comes before its start crosses the year
+	 * end). Order matters: on equal ends the first one wins.
+	 */
+	const FIXAS = array(
+		'dia-do-pai'     => array( '03-10', '03-19' ),
+		'dia-do-libro'   => array( '04-14', '04-23' ),
+		'letras-galegas' => array( '05-08', '05-17' ),
+		'fin-de-curso'   => array( '06-07', '06-16' ),
+		'san-xoan'       => array( '06-17', '06-24' ),
+		'veran'          => array( '06-25', '07-15' ),
+		'dia-de-galicia' => array( '07-16', '07-25' ),
+		'volta-ao-cole'  => array( '09-01', '09-15' ),
+		'samain'         => array( '10-22', '10-31' ),
+		'outono-magosto' => array( '11-01', '11-11' ),
+		'ponte-decembro' => array( '11-29', '12-08' ),
+		'nadal'          => array( '12-12', '12-26' ),
+		'aninovo-reis'   => array( '12-27', '01-06' ),
+	);
+
+	/** 1.107.0: movable feasts with their default days of anticipation. */
+	const MOBILES = array( 'entroido' => 9, 'pascua' => 10, 'dia-da-nai' => 9 );
+
+	/** 1.107.0: order of the campaign windows (as in 1.105.0). */
+	const CAMPANAS = array( 'entroido', 'dia-do-pai', 'pascua', 'dia-do-libro', 'dia-da-nai', 'letras-galegas', 'fin-de-curso', 'san-xoan', 'veran', 'dia-de-galicia', 'volta-ao-cole', 'samain', 'outono-magosto', 'ponte-decembro', 'nadal', 'aninovo-reis' );
+
+	/** 1.107.0: limits of the days of anticipation of a movable feast. */
+	const DIAS_MIN = 1;
+	const DIAS_MAX = 60;
+
+	/** 1.107.0: an automatic run later than this after its moment is skipped. */
+	const MARXE_ATRASO = 72 * 3600;
 
 	/**
 	 * Every key with its label (settings screen, image overrides).
@@ -62,42 +111,175 @@ final class ANPA_Socios_Colab_Calendario {
 			'outono-magosto' => 'Magosto',
 			'ponte-decembro' => 'Ponte de decembro',
 			'nadal'          => 'Nadal',
+			self::XERAL      => 'Xeral (comercio local e ANPA)',
 		);
 	}
 
 	/**
 	 * Title, intro and image of the post for a date.
 	 *
-	 * @param  string $ymd Date 'Y-m-d' (the batch day, site time).
+	 * 1.107.0: $clave forces the theme (the caller resolved it with tema());
+	 * $textos holds the junta's overrides per key (array{titulo,intro}, an
+	 * empty value keeps the built-in variants rotating); $conf is the
+	 * campaigns configuration used when $clave is ''.
+	 *
+	 * @param  string                              $ymd    Date 'Y-m-d' (the batch day, site time).
+	 * @param  string                              $clave  Theme key ('' = the one of the date).
+	 * @param  array<string,array<string,string>>  $textos Text overrides per key.
+	 * @param  array<string,array<string,mixed>>   $conf   Campaigns configuration (see campanas()).
 	 * @return array{clave:string,titulo:string,intro:string,imaxe:string}
 	 */
-	public static function para( string $ymd ): array {
+	public static function para( string $ymd, string $clave = '', array $textos = array(), array $conf = array() ): array {
 		$d = self::data( $ymd );
 		if ( null === $d ) {
 			$d = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 		}
-		$clave     = self::clave( $d->format( 'Y-m-d' ) );
-		$variantes = self::textos()[ $clave ];
+		$todos = self::textos();
+		if ( ! isset( $todos[ $clave ] ) ) {
+			$clave = self::clave( $d->format( 'Y-m-d' ), $conf );
+		}
+		$variantes = $todos[ $clave ];
 		// Whole weeks since the epoch: consecutive weeks always get a different variant.
 		$semana = intdiv( (int) floor( $d->setTime( 12, 0 )->getTimestamp() / 86400 ) + 3, 7 );
 		$v      = $variantes[ $semana % count( $variantes ) ];
+		$propio = isset( $textos[ $clave ] ) && is_array( $textos[ $clave ] ) ? $textos[ $clave ] : array();
+		$titulo = trim( (string) ( $propio['titulo'] ?? '' ) );
+		$intro  = trim( (string) ( $propio['intro'] ?? '' ) );
 
 		return array(
 			'clave'  => $clave,
-			'titulo' => $v[0],
-			'intro'  => $v[1],
+			'titulo' => '' !== $titulo ? $titulo : $v[0],
+			'intro'  => '' !== $intro ? $intro : $v[1],
 			'imaxe'  => self::DIR_IMAXES . $clave . '.png',
 		);
 	}
 
 	/**
-	 * Seasonal key of a date: the festivity window that contains it (the one
-	 * that ends first when two overlap), otherwise the month.
+	 * 1.107.0: theme of a publication.
 	 *
-	 * @param  string $ymd Date 'Y-m-d'.
+	 * - $auto false (seasonal images and texts off) → 'xeral'.
+	 * - monthly mode → the theme assigned to the month in $meses (default TEMAS_MES).
+	 * - otherwise (weekly, or by hand while weekly or off) → the automatic
+	 *   campaign whose window holds the day, otherwise the month's own key.
+	 *
+	 * @param  string                            $ymd   Date 'Y-m-d'.
+	 * @param  string                            $modo  Publication mode.
+	 * @param  bool                              $auto  Seasonal themes on.
+	 * @param  array<int,array<string,mixed>>    $meses Months table (see meses()).
+	 * @param  array<string,array<string,mixed>> $conf  Campaigns configuration.
 	 * @return string
 	 */
-	public static function clave( string $ymd ): string {
+	public static function tema( string $ymd, string $modo, bool $auto, array $meses, array $conf ): string {
+		if ( ! $auto ) {
+			return self::XERAL;
+		}
+		$d = self::data( $ymd );
+		if ( 'mensual' === $modo && null !== $d ) {
+			$n = (int) $d->format( 'n' );
+			$t = (string) ( $meses[ $n ]['tema'] ?? '' );
+			return isset( self::claves()[ $t ] ) ? $t : self::TEMAS_MES[ $n ];
+		}
+		return self::clave( $ymd, $conf );
+	}
+
+	/**
+	 * 1.107.0: the months table, cleaned: for each month 1–12 whether it
+	 * publishes, whether its publication carries the email and its theme in
+	 * monthly mode. A month missing from $raw publishes, takes TEMAS_MES and
+	 * carries the email only when $correo_defecto (the legacy setting).
+	 *
+	 * @param  mixed $raw            Stored value.
+	 * @param  bool  $correo_defecto Email default of a month never saved.
+	 * @return array<int,array{pub:bool,correo:bool,tema:string}>
+	 */
+	public static function meses( $raw, bool $correo_defecto ): array {
+		$raw    = is_array( $raw ) ? $raw : array();
+		$claves = self::claves();
+		$out    = array();
+		for ( $n = 1; $n <= 12; $n++ ) {
+			$f    = isset( $raw[ $n ] ) && is_array( $raw[ $n ] ) ? $raw[ $n ] : null;
+			$tema = null !== $f ? (string) ( $f['tema'] ?? '' ) : '';
+			$out[ $n ] = array(
+				'pub'    => null !== $f ? ! empty( $f['pub'] ) : true,
+				'correo' => null !== $f ? ! empty( $f['correo'] ) : $correo_defecto,
+				'tema'   => isset( $claves[ $tema ] ) ? $tema : self::TEMAS_MES[ $n ],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.107.0: numbers of the months that publish.
+	 *
+	 * @param  array<int,array<string,mixed>> $meses Months table.
+	 * @return array<int,int>
+	 */
+	public static function meses_activos( array $meses ): array {
+		$out = array();
+		for ( $n = 1; $n <= 12; $n++ ) {
+			if ( ! empty( $meses[ $n ]['pub'] ) ) {
+				$out[] = $n;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.107.0: the campaigns configuration, cleaned. Fixed-date campaigns:
+	 * array{auto:bool,dende:'MM-DD',ata:'MM-DD'}; movable ones:
+	 * array{auto:bool,dias:int}. Anything missing or invalid takes the
+	 * 1.105.0 default (every campaign automatic).
+	 *
+	 * @param  mixed $raw Stored value.
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function campanas( $raw = array() ): array {
+		$raw = is_array( $raw ) ? $raw : array();
+		$out = array();
+		foreach ( self::CAMPANAS as $k ) {
+			$f    = isset( $raw[ $k ] ) && is_array( $raw[ $k ] ) ? $raw[ $k ] : array();
+			$auto = array_key_exists( 'auto', $f ) ? ! empty( $f['auto'] ) : true;
+			if ( isset( self::MOBILES[ $k ] ) ) {
+				$dias = isset( $f['dias'] ) && is_numeric( $f['dias'] ) ? (int) $f['dias'] : self::MOBILES[ $k ];
+				$out[ $k ] = array(
+					'auto' => $auto,
+					'dias' => ( $dias >= self::DIAS_MIN && $dias <= self::DIAS_MAX ) ? $dias : self::MOBILES[ $k ],
+				);
+				continue;
+			}
+			$dende = self::mes_dia( (string) ( $f['dende'] ?? '' ) );
+			$ata   = self::mes_dia( (string) ( $f['ata'] ?? '' ) );
+			$out[ $k ] = array(
+				'auto'  => $auto,
+				'dende' => '' !== $dende ? $dende : self::FIXAS[ $k ][0],
+				'ata'   => '' !== $ata ? $ata : self::FIXAS[ $k ][1],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.107.0: 'MM-DD' when valid (29 February allowed), otherwise ''.
+	 *
+	 * @param  string $md Raw value.
+	 * @return string
+	 */
+	public static function mes_dia( string $md ): string {
+		if ( ! preg_match( '/^(\d{1,2})-(\d{1,2})$/', trim( $md ), $m ) || ! checkdate( (int) $m[1], (int) $m[2], 2024 ) ) {
+			return '';
+		}
+		return sprintf( '%02d-%02d', (int) $m[1], (int) $m[2] );
+	}
+
+	/**
+	 * Seasonal key of a date: the automatic festivity window that contains
+	 * it (the one that ends first when two overlap), otherwise the month.
+	 *
+	 * @param  string                            $ymd  Date 'Y-m-d'.
+	 * @param  array<string,array<string,mixed>> $conf 1.107.0: campaigns configuration (empty = defaults).
+	 * @return string
+	 */
+	public static function clave( string $ymd, array $conf = array() ): string {
 		$d = self::data( $ymd );
 		if ( null === $d ) {
 			return self::MESES[1];
@@ -106,8 +288,8 @@ final class ANPA_Socios_Colab_Calendario {
 		$ano   = (int) $d->format( 'Y' );
 		$mellor = null;
 		foreach ( array( $ano - 1, $ano, $ano + 1 ) as $a ) {
-			foreach ( self::xanelas( $a ) as $x ) {
-				if ( $ymd >= $x['dende'] && $ymd <= $x['ata'] && ( null === $mellor || $x['ata'] < $mellor['ata'] ) ) {
+			foreach ( self::xanelas( $a, $conf ) as $x ) {
+				if ( $x['auto'] && $ymd >= $x['dende'] && $ymd <= $x['ata'] && ( null === $mellor || $x['ata'] < $mellor['ata'] ) ) {
 					$mellor = $x;
 				}
 			}
@@ -118,43 +300,74 @@ final class ANPA_Socios_Colab_Calendario {
 
 	/**
 	 * Festivity windows of one year (the date range in which a batch uses
-	 * that key). 'ata' is the festivity itself (or the end of the period).
+	 * that key). 'ata' is the festivity itself (or the end of the period);
+	 * a fixed window that crosses the year end finishes in $ano + 1.
+	 * 1.107.0: windows and «automática» flags from $conf (see campanas()).
 	 *
-	 * @param  int $ano Year.
-	 * @return array<int,array{clave:string,dende:string,ata:string}>
+	 * @param  int                               $ano  Year.
+	 * @param  array<string,array<string,mixed>> $conf Campaigns configuration (empty = defaults).
+	 * @return array<int,array{clave:string,dende:string,ata:string,auto:bool}>
 	 */
-	public static function xanelas( int $ano ): array {
-		$pascua  = new DateTimeImmutable( self::pascua( $ano ), new DateTimeZone( 'UTC' ) );
-		$entroido = $pascua->modify( '-47 days' ); // Shrove Tuesday.
-		$nai      = new DateTimeImmutable( sprintf( '%04d-05-01', $ano ), new DateTimeZone( 'UTC' ) );
+	public static function xanelas( int $ano, array $conf = array() ): array {
+		$conf  = self::campanas( $conf );
+		$utc   = new DateTimeZone( 'UTC' );
+		$pasc  = new DateTimeImmutable( self::pascua( $ano ), $utc );
+		$nai   = new DateTimeImmutable( sprintf( '%04d-05-01', $ano ), $utc );
 		if ( '7' !== $nai->format( 'N' ) ) {
 			$nai = $nai->modify( 'next sunday' );
 		}
-		$f = static function ( int $m, int $d ) use ( $ano ): string {
-			return sprintf( '%04d-%02d-%02d', $ano, $m, $d );
-		};
-		$antes = static function ( DateTimeImmutable $x, int $dias ): string {
-			return $x->modify( '-' . $dias . ' days' )->format( 'Y-m-d' );
-		};
-
-		return array(
-			array( 'clave' => 'entroido', 'dende' => $antes( $entroido, 9 ), 'ata' => $entroido->format( 'Y-m-d' ) ),
-			array( 'clave' => 'dia-do-pai', 'dende' => $f( 3, 10 ), 'ata' => $f( 3, 19 ) ),
-			array( 'clave' => 'pascua', 'dende' => $antes( $pascua, 10 ), 'ata' => $pascua->format( 'Y-m-d' ) ),
-			array( 'clave' => 'dia-do-libro', 'dende' => $f( 4, 14 ), 'ata' => $f( 4, 23 ) ),
-			array( 'clave' => 'dia-da-nai', 'dende' => $antes( $nai, 9 ), 'ata' => $nai->format( 'Y-m-d' ) ),
-			array( 'clave' => 'letras-galegas', 'dende' => $f( 5, 8 ), 'ata' => $f( 5, 17 ) ),
-			array( 'clave' => 'fin-de-curso', 'dende' => $f( 6, 7 ), 'ata' => $f( 6, 16 ) ),
-			array( 'clave' => 'san-xoan', 'dende' => $f( 6, 17 ), 'ata' => $f( 6, 24 ) ),
-			array( 'clave' => 'veran', 'dende' => $f( 6, 25 ), 'ata' => $f( 7, 15 ) ),
-			array( 'clave' => 'dia-de-galicia', 'dende' => $f( 7, 16 ), 'ata' => $f( 7, 25 ) ),
-			array( 'clave' => 'volta-ao-cole', 'dende' => $f( 9, 1 ), 'ata' => $f( 9, 15 ) ),
-			array( 'clave' => 'samain', 'dende' => $f( 10, 22 ), 'ata' => $f( 10, 31 ) ),
-			array( 'clave' => 'outono-magosto', 'dende' => $f( 11, 1 ), 'ata' => $f( 11, 11 ) ),
-			array( 'clave' => 'ponte-decembro', 'dende' => $f( 11, 29 ), 'ata' => $f( 12, 8 ) ),
-			array( 'clave' => 'nadal', 'dende' => $f( 12, 12 ), 'ata' => $f( 12, 26 ) ),
-			array( 'clave' => 'aninovo-reis', 'dende' => $f( 12, 27 ), 'ata' => sprintf( '%04d-01-06', $ano + 1 ) ),
+		$festas = array(
+			'entroido'   => $pasc->modify( '-47 days' ), // Shrove Tuesday.
+			'pascua'     => $pasc,
+			'dia-da-nai' => $nai,
 		);
+
+		$out = array();
+		foreach ( self::CAMPANAS as $k ) {
+			$c = $conf[ $k ];
+			if ( isset( $festas[ $k ] ) ) {
+				$out[] = array(
+					'clave' => $k,
+					'dende' => $festas[ $k ]->modify( '-' . (int) $c['dias'] . ' days' )->format( 'Y-m-d' ),
+					'ata'   => $festas[ $k ]->format( 'Y-m-d' ),
+					'auto'  => (bool) $c['auto'],
+				);
+				continue;
+			}
+			$cruza = $c['ata'] < $c['dende'];
+			$out[] = array(
+				'clave' => $k,
+				'dende' => sprintf( '%04d-%s', $ano, $c['dende'] ),
+				'ata'   => sprintf( '%04d-%s', $cruza ? $ano + 1 : $ano, $c['ata'] ),
+				'auto'  => (bool) $c['auto'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.107.0: the window of a campaign's next occurrence (the one of this
+	 * year while it has not ended, otherwise next year's).
+	 *
+	 * @param  string                            $clave Campaign key.
+	 * @param  string                            $hoxe  Today 'Y-m-d'.
+	 * @param  array<string,array<string,mixed>> $conf  Campaigns configuration.
+	 * @return array{dende:string,ata:string}|null
+	 */
+	public static function seguinte_xanela( string $clave, string $hoxe, array $conf ): ?array {
+		$d = self::data( $hoxe );
+		if ( null === $d ) {
+			return null;
+		}
+		$ano = (int) $d->format( 'Y' );
+		foreach ( array( $ano - 1, $ano, $ano + 1 ) as $a ) {
+			foreach ( self::xanelas( $a, $conf ) as $x ) {
+				if ( $x['clave'] === $clave && $x['ata'] >= $hoxe ) {
+					return array( 'dende' => $x['dende'], 'ata' => $x['ata'] );
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -239,6 +452,202 @@ final class ANPA_Socios_Colab_Calendario {
 			return 0;
 		}
 		return $ultima;
+	}
+
+	/**
+	 * 1.107.0: the first $dia_semana of a month at hour:minute (site time).
+	 *
+	 * @param  int          $ano        Year.
+	 * @param  int          $mes        Month 1–12.
+	 * @param  int          $dia_semana ISO weekday.
+	 * @param  int          $hora       Hour.
+	 * @param  int          $minuto     Minute.
+	 * @param  DateTimeZone $tz         Site timezone.
+	 * @return int Unix time.
+	 */
+	public static function primeiro_do_mes( int $ano, int $mes, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz ): int {
+		$dia_semana = max( 1, min( 7, $dia_semana ) );
+		$mes        = max( 1, min( 12, $mes ) );
+		$d          = new DateTimeImmutable( sprintf( '%04d-%02d-01 12:00:00', $ano, $mes ), $tz );
+		$d          = $d->modify( ( ( $dia_semana - (int) $d->format( 'N' ) + 7 ) % 7 ) . ' days' );
+		return self::en_hora( $d, $hora, $minuto )->getTimestamp();
+	}
+
+	/**
+	 * 1.107.0: the first monthly moment strictly after $agora in a month that
+	 * publishes ($meses_activos; null = every month). 0 when no month does.
+	 *
+	 * @param  int                 $agora         Unix time.
+	 * @param  int                 $dia_semana    ISO weekday.
+	 * @param  int                 $hora          Hour.
+	 * @param  int                 $minuto        Minute.
+	 * @param  DateTimeZone        $tz            Site timezone.
+	 * @param  array<int,int>|null $meses_activos Months that publish.
+	 * @return int
+	 */
+	public static function seguinte_saida_mensual( int $agora, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz, ?array $meses_activos = null ): int {
+		$local = ( new DateTimeImmutable( '@' . $agora ) )->setTimezone( $tz );
+		$ano   = (int) $local->format( 'Y' );
+		$mes   = (int) $local->format( 'n' );
+		for ( $i = 0; $i <= 12; $i++ ) {
+			if ( null === $meses_activos || in_array( $mes, $meses_activos, true ) ) {
+				$m = self::primeiro_do_mes( $ano, $mes, $dia_semana, $hora, $minuto, $tz );
+				if ( $m > $agora ) {
+					return $m;
+				}
+			}
+			if ( ++$mes > 12 ) {
+				$mes = 1;
+				++$ano;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * 1.107.0: the latest monthly moment at or before $agora (whatever the
+	 * months that publish: the caller checks the month).
+	 *
+	 * @param  int          $agora      Unix time.
+	 * @param  int          $dia_semana ISO weekday.
+	 * @param  int          $hora       Hour.
+	 * @param  int          $minuto     Minute.
+	 * @param  DateTimeZone $tz         Site timezone.
+	 * @return int
+	 */
+	public static function ultima_saida_mensual( int $agora, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz ): int {
+		$local = ( new DateTimeImmutable( '@' . $agora ) )->setTimezone( $tz );
+		$ano   = (int) $local->format( 'Y' );
+		$mes   = (int) $local->format( 'n' );
+		$m     = self::primeiro_do_mes( $ano, $mes, $dia_semana, $hora, $minuto, $tz );
+		if ( $m > $agora ) {
+			if ( --$mes < 1 ) {
+				$mes = 12;
+				--$ano;
+			}
+			$m = self::primeiro_do_mes( $ano, $mes, $dia_semana, $hora, $minuto, $tz );
+		}
+		return $m;
+	}
+
+	/**
+	 * 1.107.0: the latest scheduled moment at or before $agora for a mode
+	 * (0 for 'desactivada'). The settings screen primes the «done» marker
+	 * with it so a change of schedule never publishes at once.
+	 *
+	 * @param  int          $agora      Unix time.
+	 * @param  string       $modo       Mode.
+	 * @param  int          $dia_semana ISO weekday.
+	 * @param  int          $hora       Hour.
+	 * @param  int          $minuto     Minute.
+	 * @param  DateTimeZone $tz         Site timezone.
+	 * @return int
+	 */
+	public static function ultima_programada( int $agora, string $modo, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz ): int {
+		if ( 'semanal' === $modo ) {
+			return self::ultima_saida( $agora, $dia_semana, $hora, $minuto, $tz );
+		}
+		if ( 'mensual' === $modo ) {
+			return self::ultima_saida_mensual( $agora, $dia_semana, $hora, $minuto, $tz );
+		}
+		return 0;
+	}
+
+	/**
+	 * 1.107.0: the scheduled moment that is due and not yet run for a mode,
+	 * or 0. Weekly: as lote_pendente(). Monthly: anything recorded within the
+	 * last 20 days counts as this month's run.
+	 *
+	 * @param  int          $agora      Unix time.
+	 * @param  int          $feito      Scheduled moment of the last run (0 = none).
+	 * @param  string       $modo       Mode.
+	 * @param  int          $dia_semana ISO weekday.
+	 * @param  int          $hora       Hour.
+	 * @param  int          $minuto     Minute.
+	 * @param  DateTimeZone $tz         Site timezone.
+	 * @return int
+	 */
+	public static function saida_pendente( int $agora, int $feito, string $modo, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz ): int {
+		if ( 'semanal' === $modo ) {
+			return self::lote_pendente( $agora, $feito, $dia_semana, $hora, $minuto, $tz );
+		}
+		if ( 'mensual' !== $modo ) {
+			return 0;
+		}
+		$ultima = self::ultima_saida_mensual( $agora, $dia_semana, $hora, $minuto, $tz );
+		if ( $feito > 0 && $feito > $ultima - 20 * 86400 ) {
+			return 0;
+		}
+		return $ultima;
+	}
+
+	/**
+	 * 1.107.0: whether an automatic run comes too late (more than 72 hours
+	 * after its moment): it is then recorded as done and skipped.
+	 *
+	 * @param  int $agora   Unix time.
+	 * @param  int $momento Scheduled moment.
+	 * @return bool
+	 */
+	public static function atrasada( int $agora, int $momento ): bool {
+		return $agora - $momento > self::MARXE_ATRASO;
+	}
+
+	/**
+	 * 1.107.0: the next $n scheduled moments of a mode strictly after
+	 * $agora, skipping the months that do not publish.
+	 *
+	 * @param  int            $agora         Unix time.
+	 * @param  string         $modo          Mode.
+	 * @param  int            $dia_semana    ISO weekday.
+	 * @param  int            $hora          Hour.
+	 * @param  int            $minuto        Minute.
+	 * @param  DateTimeZone   $tz            Site timezone.
+	 * @param  array<int,int> $meses_activos Months that publish.
+	 * @param  int            $n             How many.
+	 * @return array<int,int>
+	 */
+	public static function proximas( int $agora, string $modo, int $dia_semana, int $hora, int $minuto, DateTimeZone $tz, array $meses_activos, int $n ): array {
+		$out = array();
+		if ( $n <= 0 || array() === $meses_activos ) {
+			return $out;
+		}
+		$t = $agora;
+		if ( 'mensual' === $modo ) {
+			while ( count( $out ) < $n ) {
+				$t = self::seguinte_saida_mensual( $t, $dia_semana, $hora, $minuto, $tz, $meses_activos );
+				if ( $t <= 0 ) {
+					break;
+				}
+				$out[] = $t;
+			}
+			return $out;
+		}
+		if ( 'semanal' !== $modo ) {
+			return $out;
+		}
+		// At most two years of weeks: enough for any set of active months.
+		for ( $i = 0; $i < 106 && count( $out ) < $n; $i++ ) {
+			$t   = self::seguinte_saida( $t, $dia_semana, $hora, $minuto, $tz );
+			$mes = (int) ( new DateTimeImmutable( '@' . $t ) )->setTimezone( $tz )->format( 'n' );
+			if ( in_array( $mes, $meses_activos, true ) ) {
+				$out[] = $t;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.107.0: at most one email per calendar month — the first publication
+	 * of a month whose «correo» box is ticked carries it.
+	 *
+	 * @param  bool   $mes_con_correo     The month allows the email.
+	 * @param  string $ultimo_mes_enviado 'Y-m' of the last month an email went out ('' = never).
+	 * @param  string $mes_actual         'Y-m' of this publication.
+	 * @return bool
+	 */
+	public static function correo_toca( bool $mes_con_correo, string $ultimo_mes_enviado, string $mes_actual ): bool {
+		return $mes_con_correo && '' !== $mes_actual && $ultimo_mes_enviado !== $mes_actual;
 	}
 
 	/**
@@ -462,6 +871,10 @@ final class ANPA_Socios_Colab_Calendario {
 				array( 'Ofertas de Nadal para as familias socias', 'O Nadal xa está aquí, con luces, agasallos e tempo en familia. Aproveita as ofertas en vigor dos establecementos colaboradores, só para as familias socias da ANPA.' ),
 				array( 'Este Nadal, aproveita as vantaxes dos comercios colaboradores', 'Se andas a preparar os agasallos, os comercios colaboradores poden axudar. Repasa as ofertas en vigor para as familias socias da ANPA.' ),
 				array( 'Bo Nadal con ofertas para as familias socias', 'Remata o trimestre e chegan as vacacións de Nadal. Bótalle unha ollada ás vantaxes que os establecementos colaboradores reservan para vós.' ),
+			),
+			self::XERAL      => array(
+				array( 'Vantaxes do comercio local para as familias socias', 'Os comercios da zona que colaboran coa ANPA ofrecen vantaxes exclusivas ás familias socias. Estas son as que están en vigor: mercar preto da casa axuda o barrio e tamén a ANPA.' ),
+				array( 'O comercio local colabora coa ANPA', 'Grazas aos establecementos colaboradores, ser familia socia da ANPA ten vantaxes tamén fóra do cole. Repasa as que están en vigor e aproveita as que che interesen.' ),
 			),
 		);
 	}

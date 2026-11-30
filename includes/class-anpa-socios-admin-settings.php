@@ -3197,7 +3197,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<ul>';
 		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
 		$li( __( 'O caso habitual é un desconto permanente e sen límite de usos: o comercio escolle o tipo (porcentaxe, euros, prezo especial, agasallo ou outra vantaxe), pon o valor, un título e unha descrición breve. En «Máis opcións» pode poñer datas, un límite de usos por familia (un uso ao día, ou un número de usos en total), se é acumulable e unha imaxe.', 'anpa-socios' ) );
-		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente e sae na seguinte publicación.', 'anpa-socios' ) );
+		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente: depende da difusión (ver máis abaixo).', 'anpa-socios' ) );
 		$li( __( 'A xunta pode corrixir, retirar ou recuperar calquera vantaxe. «Renovar usos» devolve ás familias os usos dunha vantaxe con límite sen borrar o historial; editar unha vantaxe nunca reinicia os usos.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
@@ -3206,6 +3206,14 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Vantaxes sen límite: o comercio escanea o carné coa cámara do móbil, sen aplicación nin identificarse; a web amosa «Familia socia válida» ou «Carné non válido» e as vantaxes en vigor. Aplica o desconto e non hai nada que rexistrar.', 'anpa-socios' ) );
 		$li( __( 'Vantaxes con límite de usos (diario ou total): o comercio abre a caixa unha vez co seu QR privado (queda aberta nese dispositivo as horas configuradas), escanea o carné e preme «Aplicar» para restar un uso; pode desfacelo durante 10 minutos. Co límite diario, a familia pode usala de novo ao día seguinte. O QR do comercio é privado: non debe estar á vista do público.', 'anpa-socios' ) );
 		$li( __( 'O comercio nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas propias vantaxes. Un carné pode ensinarse dende outro móbil ou nunha foto: acredita que a familia é socia, non a identidade de quen o leva.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Difusión das vantaxes', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'En ANPA → Colaboradores → «Difusión das vantaxes» escóllese o modo: Desactivada (só se publica a man), Semanal (o día e a hora fixados, só cando hai vantaxes novas) ou Mensual (o primeiro dese día de cada mes, sempre que haxa vantaxes en vigor). Mentres estea en «Desactivada» non se publica nada só.', 'anpa-socios' ) );
+		$li( __( 'Na táboa dos meses márcase en cales se publica e en cales a publicación leva correo ás familias. O correo sae como máximo unha vez ao mes, coa primeira publicación dese mes; non o reciben as familias que o desactivaron no seu carné.', 'anpa-socios' ) );
+		$li( __( 'Cada publicación leva a imaxe e o texto do seu tema. En modo mensual o tema é o asignado a cada mes na táboa. En modo semanal é a campaña cuxas datas inclúen ese día, se está marcada como automática; se non, o tema do mes. As campañas sen marca quedan para escollelas a man en «Publicación especial».', 'anpa-socios' ) );
+		$li( __( 'Os títulos, os textos e as imaxes de cada tema pódense cambiar. Co interruptor «Usar a imaxe e o texto de cada época» apagado, todo sae co tema xeral.', 'anpa-socios' ) );
+		$li( __( '«Próximas publicacións» amosa as seguintes datas previstas. «Ver como quedaría» ensina a entrada antes de publicala e «Enviarme unha proba» manda o correo só a quen o pide. «Publicar agora» e «Publicación especial» seguen dispoñibles en calquera modo.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Usos e consultas (só a xunta)', 'anpa-socios' ) );
 		echo '<ul>';

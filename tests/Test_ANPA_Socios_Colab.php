@@ -313,9 +313,9 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertSame( 9, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
 		$this->assertStringContainsString( "ANPA_Socios_Colab_Service::editar_oferta_xunta( \$id, \$r['datos'], self::actor() )", $a, 'the junta edits through the same cleaning as a shop' );
 		$p = $this->src( 'includes/class-anpa-socios-colab-publicacion.php' );
-		$this->assertStringContainsString( "if ( 'especial' !== \$modo && \$novas <= 0 ) {", $p, 'a week without new offers publishes and emails nothing' );
+		$this->assertStringContainsString( "if ( in_array( \$modo, array( 'semanal', 'pendentes' ), true ) && \$novas <= 0 ) {", $p, 'a week without new offers publishes and emails nothing' );
 		$this->assertStringNotContainsString( 'name="sempre"', $p, 'no setting brings the empty weekly post back' );
-		$this->assertSame( 3, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication are gated' );
+		$this->assertSame( 5, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication, preview and test email are gated' );
 		$this->assertSame( 9, substr_count( $a, 'public static function handle_' ) );
 		$this->assertStringContainsString( "do_action( 'anpa_colab_admin_seccions', \$post );", $a );
 		$this->assertStringContainsString( "array_intersect_key( (array) \$in, array( 'nome' => 1, 'email' => 1 ) )", $a, 'the junta only sets name and login email' );

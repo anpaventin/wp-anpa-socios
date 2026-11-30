@@ -1069,8 +1069,10 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
-	 * Unix time of the next weekly batch. The publication class decides it
-	 * when present; otherwise Thursday 16:00 in the site timezone.
+	 * Unix time of the next scheduled publication. The publication class
+	 * decides it when present (1.107.0: 0 when nothing publishes by itself —
+	 * mode «desactivada» or no month marked); otherwise Thursday 16:00 in the
+	 * site timezone.
 	 *
 	 * @param  int $agora Reference time.
 	 * @return int
@@ -1084,16 +1086,20 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
-	 * When an approved offer is announced, in words («Anunciarase o xoves 3 ás
-	 * 16:00»). Since 1.106.0 the offer is valid from its approval: this is only
-	 * the web post and the email.
+	 * When an approved offer is announced, in words («Anunciarase na web o
+	 * xoves 3 ás 16:00»). Since 1.106.0 the offer is valid from its approval:
+	 * this is only the web post and the email. 1.107.0: with no scheduled
+	 * moment ($ts <= 0) the junta announces it when it publishes by hand.
 	 *
-	 * @param  int $ts Batch time.
-	 * @return string
+	 * @param  int $ts Batch time (0 = none).
+	 * @return string No final full stop.
 	 */
 	public static function texto_lote( int $ts ): string {
+		if ( $ts <= 0 ) {
+			return __( 'A xunta anunciaraa na web cando publique as novidades', 'anpa-socios' );
+		}
 		/* translators: 1: weekday, 2: day of the month, 3: time */
-		return sprintf( __( 'Anunciarase o %1$s %2$s ás %3$s', 'anpa-socios' ), wp_date( 'l', $ts ), wp_date( 'j', $ts ), wp_date( 'H:i', $ts ) );
+		return sprintf( __( 'Anunciarase na web o %1$s %2$s ás %3$s', 'anpa-socios' ), wp_date( 'l', $ts ), wp_date( 'j', $ts ), wp_date( 'H:i', $ts ) );
 	}
 
 	/**
@@ -1979,8 +1985,8 @@ final class ANPA_Socios_Colab_Service {
 		}
 		if ( ANPA_Socios_Colab::APROBADA === $estado ) {
 			$titulo = __( 'A túa oferta está aprobada', 'anpa-socios' );
-			/* translators: 1: offer title, 2: when it is announced («Anunciarase o xoves 3 ás 16:00») */
-			$texto = sprintf( __( 'A oferta «%1$s» está aprobada e xa está en vigor para as familias socias. %2$s na publicación de ofertas da web.', 'anpa-socios' ), (string) $r['titulo'], self::texto_lote( self::seguinte_lote( time() ) ) );
+			/* translators: 1: offer title, 2: when it is announced («Anunciarase na web o xoves 3 ás 16:00») */
+			$texto = sprintf( __( 'A oferta «%1$s» está aprobada e xa está en vigor para as familias socias. %2$s.', 'anpa-socios' ), (string) $r['titulo'], self::texto_lote( self::seguinte_lote( time() ) ) );
 		} elseif ( ANPA_Socios_Colab::REXEITADA === $estado ) {
 			$titulo = __( 'A túa oferta non se publicou', 'anpa-socios' );
 			/* translators: %s: offer title */

@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.107.0] - 2026-11-30
+
+### Changed
+
+- **A difusión das vantaxes é opcional.** En *ANPA → Colaboradores → Difusión das vantaxes* escóllese o modo:
+  **Desactivada** (só se publica a man), **Semanal** ou **Mensual**. Ao actualizar queda en «Desactivada»: non se
+  publica nada só ata que a xunta escolla un modo.
+- **Modo mensual.** Publícase o primeiro día da semana escollido de cada mes, á hora fixada (por exemplo, o primeiro
+  xoves ás 16:00), sempre que haxa vantaxes en vigor. En modo semanal segue publicándose só cando hai vantaxes novas.
+- **Meses e correo.** Para cada mes dise se se publica e se esa publicación leva correo ás familias. O correo sae
+  **como máximo unha vez ao mes**, coa primeira publicación dese mes, e respecta ás familias que o desactivaron.
+- **Temas claros.** En modo mensual, cada mes ten asignado o seu tema (imaxe e texto): febreiro Entroido, outubro
+  Samaín, decembro Nadal… e pódese cambiar. En modo semanal, cada campaña amosa as súas datas, que se poden editar,
+  e unha marca «automática»; as que non a levan quedan só para escollelas a man.
+
+### Added
+
+- **Interruptor das imaxes e textos de cada época.** Apagado, todas as publicacións levan o tema xeral novo
+  (comercio local e ANPA).
+- **Títulos e textos editables** de cada tema, con volta ao orixinal.
+- **Próximas publicacións**: lista coas seguintes datas previstas, o tema de cada unha e se leva correo.
+- **«Ver como quedaría» e «Enviarme unha proba»**: vista previa da seguinte publicación e correo de proba só para
+  quen o pide.
+- Nas publicacións feitas a man («Publicar agora» e «Publicación especial») escóllese se van tamén por correo,
+  dentro do límite dun correo ao mes.
+
+### Notes
+
+- Unha publicación automática só sae dentro das 72 horas seguintes ao seu momento; cambiar o modo, o día ou a hora
+  nunca publica nada no momento.
+- Sen cambios na base de datos: son axustes.
+
 ## [1.106.0] - 2026-11-30
 
 ### Added

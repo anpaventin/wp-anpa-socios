@@ -110,6 +110,11 @@ final class Test_ANPA_Socios_Colab_Publicacion extends TestCase {
 			$this->assertArrayHasKey( $mes, $vistos, $mes . ' is reached on some day of the year' );
 		}
 		foreach ( array_keys( $claves ) as $k ) {
+			if ( ANPA_Socios_Colab_Calendario::XERAL === $k ) {
+				// 1.107.0: the neutral theme is never picked by date.
+				$this->assertArrayNotHasKey( $k, $vistos );
+				continue;
+			}
 			$this->assertArrayHasKey( $k, $vistos, $k . ' is reached in 2027' );
 		}
 	}
@@ -118,7 +123,8 @@ final class Test_ANPA_Socios_Colab_Publicacion extends TestCase {
 		$claves = ANPA_Socios_Colab_Calendario::claves();
 		$textos = ANPA_Socios_Colab_Calendario::textos();
 		$this->assertSame( array_keys( $claves ), array_keys( $textos ) );
-		$this->assertGreaterThanOrEqual( 28, count( $claves ) );
+		$this->assertGreaterThanOrEqual( 29, count( $claves ) );
+		$this->assertArrayHasKey( 'xeral', $claves, '1.107.0 neutral theme' );
 		$dir = dirname( __DIR__ ) . '/' . ANPA_Socios_Colab_Calendario::DIR_IMAXES;
 		foreach ( $textos as $k => $vs ) {
 			$this->assertMatchesRegularExpression( '/^[a-z0-9-]+$/', $k );
@@ -292,8 +298,12 @@ final class Test_ANPA_Socios_Colab_Publicacion extends TestCase {
 		$this->assertMatchesRegularExpression( '/function gardia\( string \$accion \): void \{\s*if \( ! current_user_can\( self::CAP \) \) \{\s*wp_die\([^\n]+\s*\}\s*check_admin_referer\( \$accion \);/', $s );
 		$this->assertMatchesRegularExpression( '/function handle_axustes\(\): void \{\s*self::gardia\( self::ACCION_AXUSTES \);/', $s );
 		$this->assertMatchesRegularExpression( '/function handle_publicar_agora\(\): void \{\s*self::gardia\( self::ACCION_AGORA \);/', $s );
+		$this->assertMatchesRegularExpression( '/function handle_previa\(\): void \{\s*self::gardia\( self::ACCION_PREVIA \);/', $s );
+		$this->assertMatchesRegularExpression( '/function handle_proba\(\): void \{\s*self::gardia\( self::ACCION_PROBA \);/', $s );
 		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_AXUSTES );', $s );
 		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_AGORA );', $s );
+		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_PREVIA );', $s );
+		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_PROBA );', $s );
 		$this->assertStringContainsString( "admin_url( 'admin.php?page=anpa-socios-colab' )", $s );
 		$this->assertStringContainsString( "add_action( 'anpa_colab_admin_seccions'", $s );
 		$this->assertStringNotContainsString( 'innerHTML', $this->src( 'assets/js/colab-publicacion-admin.js' ) );
@@ -314,7 +324,7 @@ final class Test_ANPA_Socios_Colab_Publicacion extends TestCase {
 		$fin  = strpos( $s, 'function publicar_agora' );
 		$body = substr( $s, $ini, $fin - $ini );
 		$rec  = strpos( $body, 'update_option( self::OPT_FEITO, $toca, false );' );
-		$run  = strpos( $body, 'self::publicar( $agora, \'semanal\' );' );
+		$run  = strpos( $body, 'self::publicar( $agora, $modo, array( \'ref\' => $toca ) );' );
 		$this->assertNotFalse( $rec );
 		$this->assertNotFalse( $run );
 		$this->assertLessThan( $run, $rec, 'the batch is recorded before the work' );
