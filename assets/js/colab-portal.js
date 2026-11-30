@@ -2,7 +2,8 @@
  * Collaborators network (1.104.0, v2 in 1.105.0): the shop's own panel.
  *
  * Sign in with email + code, propose the shop's own data and logo, create or
- * edit offers with a guided form (with an optional image), and show / print /
+ * edit offers in a one-screen form (type, value, title; the rest folded in
+ * «Máis opcións», since 1.106.0), and show / print /
  * renew the shop's till QR. The shop session token travels only in the
  * X-Anpa-Colab-Token header and is kept in sessionStorage.
  *
@@ -23,17 +24,11 @@
 	var LIMITES = { titulo: 80, desconto: 60, descricion: 300, condicions: 400 };
 	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, enderezo: 200, descricion: 400 };
 	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion'];
-	var USOS_OPCIONS = [1, 2, 3, 5, 10, 0];
+	var USOS_OPCIONS = [0, 1, 2, 3, 5, 10]; // 0 = no limit (the default since 1.106.0).
+	var TIPOS = ['porcentaxe', 'euros', 'prezo', 'agasallo', 'outra'];
+	var TIPOS_VALOR = ['porcentaxe', 'euros', 'prezo']; // Types with a number; the server words their label.
 	var IMAXE_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
 	var IMAXE_MAX = 2 * 1024 * 1024;
-	var PASOS = {
-		1: ['titulo', 'desconto'],
-		2: ['descricion', 'condicions'],
-		3: ['valida_dende', 'valida_ata', 'acumulable', 'usos_familia'],
-		4: ['imaxe'],
-		5: [],
-	};
-	var TOTAL_PASOS = 5;
 
 	var root = document.getElementById('anpa-colab-portal');
 	if (!root) {
@@ -200,10 +195,66 @@
 		return sprintf( __( '%1$d de %2$s ás %3$s', 'anpa-socios' ), d.getDate(), nomesMeses()[d.getMonth()], hh + ':' + mm );
 	}
 
+	function tiposOferta() {
+		return [
+			{ valor: 'porcentaxe', texto: __( 'Porcentaxe de desconto', 'anpa-socios' ) },
+			{ valor: 'euros', texto: __( 'Desconto en euros', 'anpa-socios' ) },
+			{ valor: 'prezo', texto: __( 'Prezo especial', 'anpa-socios' ) },
+			{ valor: 'agasallo', texto: __( 'Agasallo', 'anpa-socios' ) },
+			{ valor: 'outra', texto: __( 'Outra vantaxe', 'anpa-socios' ) },
+		];
+	}
+
+	function textoTipo(t) {
+		var op = tiposOferta().filter(function (x) { return x.valor === t; })[0];
+		return op ? op.texto : '';
+	}
+
+	function tipoConValor(t) {
+		return TIPOS_VALOR.indexOf(t) >= 0;
+	}
+
+	/** «7,5» or «7.5» → 7.5; NaN when it is not a plain positive number. */
+	function lerNumero(s) {
+		var t = String(s === undefined || s === null ? '' : s).replace(/\s+/g, '').replace(',', '.');
+		return /^\d+(\.\d+)?$/.test(t) ? parseFloat(t) : NaN;
+	}
+
+	/** 7.5 → «7,5», 10 → «10» (Galician decimal comma, at most two decimals). */
+	function formatarNumero(n) {
+		return String(Math.round(n * 100) / 100).replace('.', ',');
+	}
+
+	/** How the advantage reads («10 %», «5 €», «Prezo especial: 12 €» or the shop's text). */
+	function textoVantaxe(tipo, valor, desconto) {
+		if (!tipoConValor(tipo)) { return linha(desconto); }
+		var n = lerNumero(valor);
+		if (isNaN(n) || n <= 0) { return ''; }
+		var x = formatarNumero(n);
+		/* translators: %s: percentage (number) */
+		if (tipo === 'porcentaxe') { return sprintf( __( '%s %%', 'anpa-socios' ), x ); }
+		/* translators: %s: amount in euros */
+		if (tipo === 'euros') { return sprintf( __( '%s €', 'anpa-socios' ), x ); }
+		/* translators: %s: price in euros */
+		return sprintf( __( 'Prezo especial: %s €', 'anpa-socios' ), x );
+	}
+
+	/**
+	 * When an approved offer is announced in the weekly post. The server
+	 * words it «Sae o xoves 3 ás 16:00»; the offer is valid before that, so
+	 * it is shown as «Anunciarase o …».
+	 */
+	function textoAnuncio(s) {
+		var t = linha(s);
+		var m = /^Sae o\s+(.+)$/i.exec(t);
+		/* translators: %s: day and time («xoves 3 ás 16:00») */
+		return m ? sprintf( __( 'Anunciarase o %s', 'anpa-socios' ), m[1] ) : t;
+	}
+
 	function textoUsosFamilia(n) {
 		n = parseInt(n, 10) || 0;
-		if (n <= 0) { return __( 'Sen límite de usos', 'anpa-socios' ); }
-		if (n === 1) { return __( 'Un uso por familia', 'anpa-socios' ); }
+		if (n <= 0) { return __( 'Sen límite', 'anpa-socios' ); }
+		if (n === 1) { return __( '1 uso por familia', 'anpa-socios' ); }
 		/* translators: %d: uses per family */
 		return sprintf( __( '%d usos por familia', 'anpa-socios' ), n );
 	}
@@ -532,6 +583,39 @@
 		return { wrap: wrap, input: marcado || inputs[0], erro: erro };
 	}
 
+	/**
+	 * A labelled <select>: `opts.opcions` = [{ valor, texto }]. Returns
+	 * { wrap, input, erro }, like campo().
+	 */
+	function campoSelect(opts) {
+		var id = novoId(opts.name);
+		var describedby = [];
+		var wrap = el('div', { class: 'anpa-colab-campo' });
+		wrap.dataset.campo = opts.name;
+		var etiqueta = el('label', { class: 'anpa-colab-etiqueta', attrs: { for: id }, text: opts.label });
+		if (opts.optional) {
+			etiqueta.appendChild(el('span', { class: 'anpa-colab-opcional', text: ' ' + __( '(opcional)', 'anpa-socios' ) }));
+		}
+		wrap.appendChild(etiqueta);
+		if (opts.hint) {
+			var axuda = el('p', { class: 'anpa-colab-axuda', id: id + '-axuda', text: opts.hint });
+			describedby.push(axuda.id);
+			wrap.appendChild(axuda);
+		}
+		var input = el('select', { id: id, name: opts.name, class: 'anpa-colab-select' });
+		opts.opcions.forEach(function (op) {
+			var o = el('option', { value: String(op.valor), text: op.texto });
+			o.selected = String(op.valor) === String(opts.value);
+			input.appendChild(o);
+		});
+		wrap.appendChild(input);
+		var erro = el('p', { class: 'anpa-colab-erro-campo', id: id + '-erro', hidden: true });
+		wrap.appendChild(erro);
+		describedby.push(erro.id);
+		input.setAttribute('aria-describedby', describedby.join(' '));
+		return { wrap: wrap, input: input, erro: erro };
+	}
+
 	function marcarErro(c, texto) {
 		if (texto) {
 			c.erro.textContent = texto;
@@ -753,13 +837,13 @@
 		}
 		if (d) {
 			/* translators: %s: date */
-			return sprintf( __( 'Desde o %s, sen data de fin', 'anpa-socios' ), formatarData(d) );
+			return sprintf( __( 'Permanente, desde o %s', 'anpa-socios' ), formatarData(d) );
 		}
 		if (a) {
 			/* translators: %s: date */
-			return sprintf( __( 'Válida ata o %s', 'anpa-socios' ), formatarData(a) );
+			return sprintf( __( 'Ata o %s', 'anpa-socios' ), formatarData(a) );
 		}
-		return __( 'Sen data de fin (ata que a retires)', 'anpa-socios' );
+		return __( 'Permanente', 'anpa-socios' );
 	}
 
 	function renderPanel(focus) {
@@ -797,6 +881,20 @@
 		};
 	}
 
+	/** The categories the server offers ({ slug: label }), or an empty object. */
+	function categorias() {
+		var c = panel && panel.categorias;
+		return c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+	}
+
+	/** Label of a category slug ('' when there is none). */
+	function textoCategoria(slug) {
+		var s = slug ? String(slug) : '';
+		if (!s) { return ''; }
+		var c = categorias();
+		return typeof c[s] === 'string' && c[s] ? c[s] : s;
+	}
+
 	/** A read-only list of shop data (approved or proposed). */
 	function fichaDatos(datos, conEmail) {
 		var et = etiquetasDatos();
@@ -814,6 +912,9 @@
 				return;
 			}
 			fila(et[k], v);
+			if (k === 'nome') {
+				fila(__( 'Categoría', 'anpa-socios' ), textoCategoria(datos.categoria));
+			}
 		});
 		if (conEmail) {
 			fila(__( 'Correo de acceso', 'anpa-socios' ), datos.email ? String(datos.email) : '');
@@ -922,10 +1023,12 @@
 		var c = panel.comercio || {};
 		var p = panel.proposta || null;
 		var base = {};
-		CAMPOS_DATOS.forEach(function (k) {
+		CAMPOS_DATOS.concat(['categoria']).forEach(function (k) {
 			base[k] = String((p && p.campos && p.campos[k] !== undefined ? p.campos[k] : c[k]) || '');
 		});
 		var et = etiquetasDatos();
+		var listaCategorias = categorias();
+		var conCategorias = Object.keys(listaCategorias).length > 0;
 		var logoNovo = null;
 
 		var h = cabeceira('h2', primeiraVez ? __( 'Benvida/o! Completa os datos do teu comercio', 'anpa-socios' ) : __( 'Os meus datos', 'anpa-socios' ));
@@ -953,6 +1056,27 @@
 			corpo.appendChild(cc.wrap);
 		}
 		engadir({ name: 'nome', hint: __( 'Como queres que apareza na web.', 'anpa-socios' ), min: 2, attrs: { autocomplete: 'organization', required: 'required' } });
+		if (conCategorias) {
+			var opcionsCat = [{ valor: '', texto: __( 'Sen categoría', 'anpa-socios' ) }];
+			Object.keys(listaCategorias).forEach(function (slug) {
+				opcionsCat.push({ valor: slug, texto: String(listaCategorias[slug] || slug) });
+			});
+			// A category that no longer exists stays visible until the shop changes it.
+			if (base.categoria && !Object.prototype.hasOwnProperty.call(listaCategorias, base.categoria)) {
+				opcionsCat.push({ valor: base.categoria, texto: base.categoria });
+			}
+			var cCat = campoSelect({
+				name: 'categoria',
+				label: __( 'Categoría', 'anpa-socios' ),
+				optional: true,
+				hint: __( 'Axuda ás familias a atopar o teu comercio na web.', 'anpa-socios' ),
+				value: base.categoria,
+				opcions: opcionsCat,
+			});
+			cCat.input.addEventListener('change', function () { marcarErro(cCat, ''); });
+			campos.categoria = cCat;
+			corpo.appendChild(cCat.wrap);
+		}
 		engadir({ name: 'responsable', optional: true, hint: __( 'A persoa coa que pode falar a ANPA.', 'anpa-socios' ), attrs: { autocomplete: 'name' } });
 		engadir({ name: 'telefono', type: 'tel', optional: true, counter: false, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
 		engadir({ name: 'url_web', type: 'url', optional: true, counter: false, hint: __( 'Ten que comezar por https:// ou http://.', 'anpa-socios' ), placeholder: 'https://', attrs: { autocomplete: 'url', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } });
@@ -987,12 +1111,14 @@
 			CAMPOS_DATOS.forEach(function (k) {
 				d[k] = k === 'descricion' ? parrafo(campos[k].input.value) : linha(campos[k].input.value);
 			});
+			if (campos.categoria) { d.categoria = campos.categoria.input.value; }
 			var erros = {};
 			if (lonxitude(d.nome) < 2) { erros.nome = __( 'Escribe o nome do comercio.', 'anpa-socios' ); }
 			if (d.url_web && !/^https?:\/\/\S+$/i.test(d.url_web)) { erros.url_web = __( 'A web debe comezar por http:// ou https://.', 'anpa-socios' ); }
 			if (marcarErros(campos, erros)) { return; }
 
-			var cambiou = CAMPOS_DATOS.some(function (k) { return d[k] !== (k === 'descricion' ? parrafo(base[k]) : linha(base[k])); });
+			var cambiou = CAMPOS_DATOS.some(function (k) { return d[k] !== (k === 'descricion' ? parrafo(base[k]) : linha(base[k])); })
+				|| (campos.categoria && d.categoria !== base.categoria);
 			if (!cambiou && !logoNovo) {
 				showMessage(__( 'Non cambiaches ningún dato.', 'anpa-socios' ), 'info');
 				return;
@@ -1064,9 +1190,9 @@
 		/* translators: 1: offers not withdrawn, 2: maximum */
 		var conta = el('p', { class: 'anpa-colab-conta', text: sprintf( __( '%1$d de %2$d ofertas (sen contar as retiradas).', 'anpa-socios' ), vivas, max ) });
 		var envio = el('p', { class: 'anpa-colab-axuda' }, [
-			__( 'As ofertas aprobadas publícanse todas xuntas unha vez á semana.', 'anpa-socios' ),
+			__( 'Unha oferta aprobada xa vale nas tendas desde ese momento. Na web e no correo ás familias anúncianse todas xuntas unha vez á semana.', 'anpa-socios' ),
 			panel.seguinte_envio ? ' ' : null,
-			panel.seguinte_envio ? el('strong', { text: String(panel.seguinte_envio) + '.' }) : null,
+			panel.seguinte_envio ? el('strong', { text: textoAnuncio(panel.seguinte_envio) + '.' }) : null,
 		]);
 		var explicacion = null;
 		if (cheo) {
@@ -1100,12 +1226,21 @@
 		var textos = el('div', { class: 'anpa-colab-tarxeta-textos' }, [
 			el('span', { class: 'anpa-colab-chip anpa-colab-chip--' + estado, text: o.estado_texto || o.estado || '' }),
 			el('h4', { class: 'anpa-colab-tarxeta-titulo', text: o.titulo || '' }),
-			o.desconto ? el('p', {}, [el('span', { class: 'anpa-colab-desconto', text: o.desconto })]) : null,
+			o.desconto || textoTipo(o.tipo) ? el('p', { class: 'anpa-colab-tarxeta-vantaxe' }, [
+				o.desconto ? el('span', { class: 'anpa-colab-desconto', text: o.desconto }) : null,
+				o.desconto && textoTipo(o.tipo) ? ' ' : null,
+				textoTipo(o.tipo) ? el('span', { class: 'anpa-colab-tipo', text: textoTipo(o.tipo) }) : null,
+			]) : null,
 		]);
 		cab.appendChild(textos);
 		li.appendChild(cab);
 		if (o.sae_o) {
-			li.appendChild(el('p', { class: 'anpa-colab-sae', text: String(o.sae_o) }));
+			// sae_o is when the weekly post announces it: the offer is already valid.
+			li.appendChild(el('p', { class: 'anpa-colab-sae' }, [
+				el('strong', { text: __( 'Xa vale nas tendas.', 'anpa-socios' ) }),
+				' ',
+				textoAnuncio(o.sae_o) + '.',
+			]));
 		}
 		if (o.descricion) {
 			li.appendChild(el('p', { class: 'anpa-colab-texto', text: o.descricion }));
@@ -1183,7 +1318,21 @@
 			el('strong', { text: __( 'Este QR é a clave do teu comercio.', 'anpa-socios' ) + ' ' }),
 			__( 'Con el calquera pode aplicar ofertas no teu nome. Non o poñas á vista do público (nin no mostrador nin no escaparate) e gárdao como unha chave.', 'anpa-socios' ),
 		]));
-		sec.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Escanéao coa cámara do móbil ou da tableta que uses na caixa: ese dispositivo quedará como caixa do teu comercio durante 12 horas. Despois só tes que escanear o carné de cada familia.', 'anpa-socios' ) }));
+		var horasCaixa = parseInt(panel.caixa_horas, 10);
+		if (!(horasCaixa > 0)) { horasCaixa = 12; }
+		sec.appendChild(el('div', { class: 'anpa-colab-caixa-modos' }, [
+			el('p', {}, [
+				el('strong', { text: __( 'Vantaxes sen límite:', 'anpa-socios' ) }),
+				' ',
+				__( 'escanea o carné da familia coa cámara do móbil, mira que pon «Familia socia válida» e aplica o desconto. Non hai que rexistrar nada.', 'anpa-socios' ),
+			]),
+			el('p', {}, [
+				el('strong', { text: __( 'Vantaxes con límite de usos:', 'anpa-socios' ) }),
+				' ',
+				/* translators: %d: hours the till stays open on that device */
+				sprintf( __( 'abre a caixa con este QR unha vez (queda aberta %d horas nese dispositivo), escanea o carné e preme «Aplicar».', 'anpa-socios' ), horasCaixa ),
+			]),
+		]));
 
 		var canvas = canvasQr(caixa.qr || '', [c.nome || '', __( 'QR de caixa · uso interno, non o expoñas', 'anpa-socios' )]);
 		if (!canvas) {
@@ -1237,38 +1386,54 @@
 		showMessage(__( 'QR renovado. O anterior xa non funciona: escanea o novo nos dispositivos da caixa.', 'anpa-socios' ), 'success');
 	}
 
-	/* ── d. Guided offer form ──────────────────────────────────────── */
+	/* ── d. Offer form (one screen: type, value, title, description) ─ */
+
+	/** The order fields are checked and focused in (server keys included). */
+	var CAMPOS_OFERTA = ['tipo', 'valor', 'desconto', 'titulo', 'descricion', 'valida_dende', 'valida_ata', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
+	/** Fields inside «Máis opcións». */
+	var CAMPOS_MAIS = ['valida_dende', 'valida_ata', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
 
 	function abrirAsistente(o) {
 		showMessage('', 'info');
-		var usos = o ? parseInt(o.usos_familia, 10) : 1;
+		var usos = o ? parseInt(o.usos_familia, 10) : 0;
+		var tipo = o && TIPOS.indexOf(o.tipo) >= 0 ? o.tipo : (o ? 'outra' : 'porcentaxe');
+		var n = o ? parseFloat(o.valor) : NaN;
+		var v = {
+			tipo: tipo,
+			valor: o && tipoConValor(tipo) && n > 0 ? formatarNumero(n) : '',
+			desconto: o && !tipoConValor(tipo) ? (o.desconto || '') : '',
+			titulo: o ? (o.titulo || '') : '',
+			descricion: o ? (o.descricion || '') : '',
+			condicions: o ? (o.condicions || '') : '',
+			valida_dende: o && !dataBaleira(o.valida_dende) ? o.valida_dende : '',
+			valida_ata: o && !dataBaleira(o.valida_ata) ? o.valida_ata : '',
+			acumulable: !!(o && o.acumulable),
+			usos_familia: isNaN(usos) || usos < 0 ? 0 : usos,
+		};
 		asistente = {
 			id: o ? parseInt(o.id, 10) : 0,
 			estado: o ? o.estado : '',
-			paso: 1,
 			erros: {},
 			imaxeActual: o ? (o.imaxe_url || '') : '',
 			imaxeNova: null,
 			quitarImaxe: false,
-			v: {
-				titulo: o ? (o.titulo || '') : '',
-				desconto: o ? (o.desconto || '') : '',
-				descricion: o ? (o.descricion || '') : '',
-				condicions: o ? (o.condicions || '') : '',
-				valida_dende: o && !dataBaleira(o.valida_dende) ? o.valida_dende : '',
-				valida_ata: o && !dataBaleira(o.valida_ata) ? o.valida_ata : '',
-				acumulable: !!(o && o.acumulable),
-				usos_familia: isNaN(usos) || usos < 0 ? 1 : usos,
-			},
+			// An offer that already uses the advanced fields opens with them shown.
+			mais: !!(v.valida_dende || v.valida_ata || v.usos_familia !== 0 || v.acumulable || v.condicions || (o && o.imaxe_url)),
+			v: v,
 		};
 		renderAsistente();
 	}
 
 	function valores() {
 		var v = asistente.v;
+		var conValor = tipoConValor(v.tipo);
+		var n = lerNumero(v.valor);
 		return {
+			tipo: v.tipo,
+			// A number when it reads as one; otherwise the raw text, so the server says why.
+			valor: conValor ? (isNaN(n) ? String(v.valor || '').trim() : n) : 0,
+			desconto: conValor ? '' : linha(v.desconto),
 			titulo: linha(v.titulo),
-			desconto: linha(v.desconto),
 			descricion: parrafo(v.descricion),
 			condicions: parrafo(v.condicions),
 			valida_dende: String(v.valida_dende || '').trim(),
@@ -1278,366 +1443,365 @@
 		};
 	}
 
-	/** Same rules as ANPA_Socios_Colab::limpar_oferta(), for one step (or all). */
-	function validar(paso) {
+	/** Same rules as the server's offer cleaning; the server checks again. */
+	function validar() {
 		var d = valores();
 		var e = {};
-		var todos = !paso;
 		var maxD = maxDescricion();
-		if (todos || paso === 1) {
-			var nt = lonxitude(d.titulo);
-			if (nt < 5) {
-				e.titulo = __( 'Escribe un título de polo menos 5 caracteres.', 'anpa-socios' );
-			} else if (nt > LIMITES.titulo) {
-				e.titulo = __( 'O título pode ter como moito 80 caracteres.', 'anpa-socios' );
+		if (TIPOS.indexOf(d.tipo) < 0) {
+			e.tipo = __( 'Escolle o tipo de vantaxe.', 'anpa-socios' );
+		} else if (tipoConValor(d.tipo)) {
+			var bruto = String(asistente.v.valor || '').trim();
+			if (bruto === '') {
+				e.valor = d.tipo === 'prezo' ? __( 'Escribe o prezo especial.', 'anpa-socios' ) : __( 'Escribe a cantidade do desconto.', 'anpa-socios' );
+			} else if (typeof d.valor !== 'number') {
+				e.valor = __( 'Escribe só un número (por exemplo 10 ou 7,5).', 'anpa-socios' );
+			} else if (d.valor <= 0) {
+				e.valor = __( 'Ten que ser maior que 0.', 'anpa-socios' );
+			} else if (d.tipo === 'porcentaxe' && d.valor > 100) {
+				e.valor = __( 'Unha porcentaxe non pode pasar de 100.', 'anpa-socios' );
 			}
-			if (d.desconto === '') {
-				e.desconto = __( 'Indica o desconto ou a vantaxe (por exemplo «10 %» ou «2x1»).', 'anpa-socios' );
-			} else if (lonxitude(d.desconto) > LIMITES.desconto) {
-				e.desconto = __( 'O desconto pode ter como moito 60 caracteres.', 'anpa-socios' );
-			}
+		} else if (d.desconto === '') {
+			e.desconto = d.tipo === 'agasallo'
+				? __( 'Conta que agasallo dás (por exemplo «Unha bolsa de regalo»).', 'anpa-socios' )
+				: __( 'Conta que vantaxe ofreces (por exemplo «2x1 en cafés»).', 'anpa-socios' );
+		} else if (lonxitude(d.desconto) > LIMITES.desconto) {
+			e.desconto = __( 'Pode ter como moito 60 caracteres.', 'anpa-socios' );
 		}
-		if (todos || paso === 2) {
-			var nd = lonxitude(d.descricion);
-			if (nd < 10) {
-				e.descricion = __( 'Describe a oferta (polo menos 10 caracteres).', 'anpa-socios' );
-			} else if (nd > maxD) {
-				/* translators: %d: maximum characters */
-				e.descricion = sprintf( __( 'A descrición pode ter como moito %d caracteres.', 'anpa-socios' ), maxD );
-			}
-			if (lonxitude(d.condicions) > LIMITES.condicions) {
-				e.condicions = __( 'As condicións poden ter como moito 400 caracteres.', 'anpa-socios' );
-			}
+		var nt = lonxitude(d.titulo);
+		if (nt < 5) {
+			e.titulo = __( 'Escribe un título de polo menos 5 caracteres.', 'anpa-socios' );
+		} else if (nt > LIMITES.titulo) {
+			e.titulo = __( 'O título pode ter como moito 80 caracteres.', 'anpa-socios' );
 		}
-		if (todos || paso === 3) {
-			['valida_dende', 'valida_ata'].forEach(function (k) {
-				if (d[k] !== '' && !dataValida(d[k])) {
-					e[k] = __( 'A data non é válida.', 'anpa-socios' );
-				}
-			});
-			if (!e.valida_dende && !e.valida_ata && d.valida_dende && d.valida_ata && d.valida_ata < d.valida_dende) {
-				e.valida_ata = __( 'A data final non pode ser anterior á inicial.', 'anpa-socios' );
+		var nd = lonxitude(d.descricion);
+		if (nd < 10) {
+			e.descricion = __( 'Describe a oferta (polo menos 10 caracteres).', 'anpa-socios' );
+		} else if (nd > maxD) {
+			/* translators: %d: maximum characters */
+			e.descricion = sprintf( __( 'A descrición pode ter como moito %d caracteres.', 'anpa-socios' ), maxD );
+		}
+		if (lonxitude(d.condicions) > LIMITES.condicions) {
+			e.condicions = __( 'As condicións poden ter como moito 400 caracteres.', 'anpa-socios' );
+		}
+		['valida_dende', 'valida_ata'].forEach(function (k) {
+			if (d[k] !== '' && !dataValida(d[k])) {
+				e[k] = __( 'A data non é válida.', 'anpa-socios' );
 			}
-			if (d.usos_familia < 0 || d.usos_familia > 99) {
-				e.usos_familia = __( 'Os usos por familia van de 1 a 99 (ou ilimitados).', 'anpa-socios' );
-			}
+		});
+		if (!e.valida_dende && !e.valida_ata && d.valida_dende && d.valida_ata && d.valida_ata < d.valida_dende) {
+			e.valida_ata = __( 'A data final non pode ser anterior á inicial.', 'anpa-socios' );
+		}
+		if (d.usos_familia < 0 || d.usos_familia > 99) {
+			e.usos_familia = __( 'Os usos por familia van de 1 a 99 (ou sen límite).', 'anpa-socios' );
 		}
 		return e;
-	}
-
-	function nomesPasos() {
-		return [
-			__( 'Que ofreces', 'anpa-socios' ),
-			__( 'Detalles', 'anpa-socios' ),
-			__( 'Datas e usos', 'anpa-socios' ),
-			__( 'Imaxe', 'anpa-socios' ),
-			__( 'Revisar e enviar', 'anpa-socios' ),
-		];
-	}
-
-	function progreso(paso) {
-		var ol = el('ol', { class: 'anpa-colab-pasos' });
-		nomesPasos().forEach(function (n, i) {
-			var num = i + 1;
-			var estado = num < paso ? 'feito' : (num === paso ? 'actual' : 'pendente');
-			var li = el('li', { class: 'anpa-colab-paso anpa-colab-paso--' + estado }, [
-				el('span', { class: 'anpa-colab-paso-num', text: String(num), attrs: { 'aria-hidden': 'true' } }),
-				el('span', { class: 'anpa-colab-paso-nome', text: n }),
-			]);
-			if (num === paso) { li.setAttribute('aria-current', 'step'); }
-			ol.appendChild(li);
-		});
-		var enchido = el('span', { class: 'anpa-colab-progreso-enchido' });
-		enchido.style.width = Math.round(paso / TOTAL_PASOS * 100) + '%';
-		var barra = el('div', { class: 'anpa-colab-progreso-barra', attrs: { 'aria-hidden': 'true' } }, [enchido]);
-		/* translators: 1: current step, 2: total steps */
-		var texto = el('p', { class: 'anpa-colab-progreso-texto', text: sprintf( __( 'Paso %1$d de %2$d', 'anpa-socios' ), paso, TOTAL_PASOS ) });
-		return el('div', { class: 'anpa-colab-progreso' }, [texto, barra, ol]);
-	}
-
-	/** Image the offer will show: new local file, current one, or the shop logo. */
-	function imaxeDaOferta() {
-		var a = asistente;
-		if (a.imaxeNova) { return { src: urlLocal(a.imaxeNova), local: true }; }
-		if (a.imaxeActual && !a.quitarImaxe) { return { src: urlSegura(a.imaxeActual), local: false }; }
-		return { src: urlSegura((panel && panel.comercio && panel.comercio.logo_url) || ''), local: false, logo: true };
 	}
 
 	function renderAsistente(focusField) {
 		var a = asistente;
 		limparVista();
 		var editando = a.id > 0;
-		var titulo = el('h2', { class: 'anpa-colab-asistente-titulo', text: editando ? __( 'Editar oferta', 'anpa-socios' ) : __( 'Nova oferta', 'anpa-socios' ) });
-		var h = cabeceira('h3', nomesPasos()[a.paso - 1]);
+		var h = cabeceira('h2', editando ? __( 'Editar oferta', 'anpa-socios' ) : __( 'Nova oferta', 'anpa-socios' ));
 		var corpo = el('div', { class: 'anpa-colab-paso-corpo' });
 		var campos = {};
+		corpo.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Escolle o tipo de vantaxe, a cantidade e un título. O resto é opcional.', 'anpa-socios' ) }));
 
-		function engadirCampo(opts) {
+		function limparErro(nome, c) {
+			if (a.erros[nome]) {
+				delete a.erros[nome];
+				marcarErro(c, '');
+			}
+		}
+		function engadirCampo(opts, destino) {
 			opts.value = a.v[opts.name];
 			var c = campo(opts);
 			c.input.addEventListener('input', function () {
 				a.v[opts.name] = c.input.value;
-				if (a.erros[opts.name]) {
-					delete a.erros[opts.name];
-					marcarErro(c, '');
-				}
+				limparErro(opts.name, c);
 			});
 			if (a.erros[opts.name]) { marcarErro(c, a.erros[opts.name]); }
 			campos[opts.name] = c;
-			corpo.appendChild(c.wrap);
+			(destino || corpo).appendChild(c.wrap);
 			return c;
 		}
 
-		if (a.paso === 1) {
-			corpo.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Conta en poucas palabras que lles ofreces ás familias socias.', 'anpa-socios' ) }));
-			engadirCampo({
-				name: 'titulo',
-				label: __( 'Título da oferta', 'anpa-socios' ),
-				hint: __( 'Entre 5 e 80 caracteres.', 'anpa-socios' ),
-				placeholder: __( 'Por exemplo: 10 % en material escolar', 'anpa-socios' ),
-				max: LIMITES.titulo,
-				min: 5,
-			});
-			engadirCampo({
-				name: 'desconto',
-				label: __( 'Desconto ou vantaxe', 'anpa-socios' ),
-				hint: __( 'O que se verá destacado: unha cifra ou unha vantaxe curta.', 'anpa-socios' ),
-				placeholder: __( 'Por exemplo: 10 % ou 2x1', 'anpa-socios' ),
-				max: LIMITES.desconto,
-			});
-		} else if (a.paso === 2) {
-			var maxD = maxDescricion();
-			engadirCampo({
-				name: 'descricion',
-				label: __( 'Descrición curta', 'anpa-socios' ),
-				/* translators: %d: maximum characters */
-				hint: sprintf( __( 'Que se ofrece, en poucas liñas (entre 10 e %d caracteres).', 'anpa-socios' ), maxD ),
-				multiline: true,
-				rows: 4,
-				max: maxD,
-				min: 10,
-			});
-			engadirCampo({
-				name: 'condicions',
-				label: __( 'Condicións', 'anpa-socios' ),
-				optional: true,
-				hint: __( 'Exclusións, se hai que avisar antes, compra mínima…', 'anpa-socios' ),
-				multiline: true,
-				rows: 3,
-				max: LIMITES.condicions,
-			});
-		} else if (a.paso === 3) {
-			corpo.appendChild(el('p', { class: 'anpa-colab-aviso anpa-colab-aviso--info', text: __( 'As datas son opcionais. Sen datas, a oferta non ten fin ata que a retires.', 'anpa-socios' ) }));
-			var cDende = engadirCampo({
-				name: 'valida_dende',
-				type: 'date',
-				label: __( 'Válida desde', 'anpa-socios' ),
-				optional: true,
-				hint: __( 'Baleiro: desde que se publique.', 'anpa-socios' ),
-				placeholder: 'AAAA-MM-DD',
-			});
-			var cAta = engadirCampo({
-				name: 'valida_ata',
-				type: 'date',
-				label: __( 'Válida ata', 'anpa-socios' ),
-				optional: true,
-				hint: __( 'Baleiro: sen data de fin.', 'anpa-socios' ),
-				placeholder: 'AAAA-MM-DD',
-			});
-			var porMin = function () {
-				if (dataValida(cDende.input.value)) { cAta.input.min = cDende.input.value; } else { cAta.input.removeAttribute('min'); }
-			};
-			cDende.input.addEventListener('change', porMin);
-			porMin();
+		// Type of advantage.
+		var cTipo = campoSelect({
+			name: 'tipo',
+			label: __( 'Tipo de vantaxe', 'anpa-socios' ),
+			value: a.v.tipo,
+			opcions: tiposOferta(),
+		});
+		if (a.erros.tipo) { marcarErro(cTipo, a.erros.tipo); }
+		campos.tipo = cTipo;
+		corpo.appendChild(cTipo.wrap);
 
-			var cAcum = radios({
-				name: 'acumulable',
-				label: __( 'Acumulable con outras ofertas', 'anpa-socios' ),
-				hint: __( 'Se se pode xuntar con outras promocións ou descontos do teu comercio.', 'anpa-socios' ),
-				value: a.v.acumulable ? '1' : '0',
-				opcions: [
-					{ valor: '0', texto: __( 'Non', 'anpa-socios' ) },
-					{ valor: '1', texto: __( 'Si', 'anpa-socios' ) },
-				],
-				onChange: function (v) { a.v.acumulable = v === '1'; },
-			});
-			campos.acumulable = cAcum;
-			corpo.appendChild(cAcum.wrap);
+		// The amount (with a % / € suffix) or, for a gift or other advantage, a short text.
+		var cValor = engadirCampo({
+			name: 'valor',
+			label: '',
+			placeholder: '10',
+			counter: false,
+			attrs: { inputmode: 'decimal', autocomplete: 'off', maxlength: '9' },
+		});
+		cValor.wrap.classList.add('anpa-colab-campo--valor');
+		var sufixo = el('span', { class: 'anpa-colab-sufixo', attrs: { 'aria-hidden': 'true' } });
+		var grupo = el('span', { class: 'anpa-colab-valor-grupo' });
+		cValor.input.parentNode.insertBefore(grupo, cValor.input);
+		grupo.appendChild(cValor.input);
+		grupo.appendChild(sufixo);
+		var etiquetaValor = cValor.wrap.querySelector('label');
 
-			var opcions = USOS_OPCIONS.slice();
-			if (opcions.indexOf(a.v.usos_familia) < 0) { opcions.splice(opcions.length - 1, 0, a.v.usos_familia); }
-			var cUsos = radios({
-				name: 'usos_familia',
-				label: __( 'Cantas veces pode usala cada familia?', 'anpa-socios' ),
-				hint: __( 'Na caixa réstase un uso cada vez que a aplicas.', 'anpa-socios' ),
-				value: String(a.v.usos_familia),
-				opcions: opcions.map(function (n) {
-					var texto;
-					if (n === 0) {
-						texto = __( 'Ilimitado', 'anpa-socios' );
-					} else if (n === 1) {
-						texto = __( '1 vez', 'anpa-socios' );
-					} else {
-						/* translators: %d: number of uses */
-						texto = sprintf( __( '%d veces', 'anpa-socios' ), n );
-					}
-					return { valor: String(n), texto: texto };
-				}),
-				onChange: function (v) {
-					a.v.usos_familia = parseInt(v, 10) || 0;
-					if (a.erros.usos_familia) { delete a.erros.usos_familia; marcarErro(cUsos, ''); }
-				},
-			});
-			if (a.erros.usos_familia) { marcarErro(cUsos, a.erros.usos_familia); }
-			campos.usos_familia = cUsos;
-			corpo.appendChild(cUsos.wrap);
-		} else if (a.paso === 4) {
-			var temLogo = !!urlSegura((panel && panel.comercio && panel.comercio.logo_url) || '');
-			var actual = a.imaxeActual && !a.quitarImaxe ? a.imaxeActual : '';
-			var cImaxe = selectorImaxe({
-				name: 'imaxe',
-				label: __( 'Imaxe da oferta', 'anpa-socios' ),
-				optional: true,
-				hint: __( 'Unha foto pequena do produto ou servizo. JPG, PNG ou WebP, ata 2 MB.', 'anpa-socios' ),
-				actual: actual,
-				alt: __( 'Imaxe da oferta', 'anpa-socios' ),
-				textoActual: __( 'Imaxe actual.', 'anpa-socios' ),
-				textoSen: temLogo
-					? __( 'Se non engades imaxe, usarase o logo do teu comercio.', 'anpa-socios' )
-					: __( 'Se non engades imaxe, usarase o logo do teu comercio (cando o teñas).', 'anpa-socios' ),
-				onChange: function (f) {
-					a.imaxeNova = f;
-					if (f) { a.quitarImaxe = false; }
-				},
-			});
-			if (a.imaxeNova) {
-				cImaxe.amosar(urlLocal(a.imaxeNova), __( 'Imaxe nova (aínda sen enviar).', 'anpa-socios' ));
-			}
-			campos.imaxe = cImaxe;
-			corpo.appendChild(cImaxe.wrap);
-			if (a.imaxeActual || a.imaxeNova) {
-				corpo.appendChild(el('div', { class: 'anpa-colab-accions' }, [
-					boton(__( 'Quitar a imaxe', 'anpa-socios' ), 'ligazon', function () {
-						a.imaxeNova = null;
-						a.quitarImaxe = !!a.imaxeActual;
-						renderAsistente('imaxe');
-					}),
-				]));
-			}
-		} else {
-			corpo.appendChild(resumo(editando));
+		var cDesconto = engadirCampo({
+			name: 'desconto',
+			label: __( 'Que ofreces', 'anpa-socios' ),
+			hint: __( 'Unha vantaxe curta, por exemplo «Unha bolsa de regalo» ou «2x1 en cafés».', 'anpa-socios' ),
+			max: LIMITES.desconto,
+		});
+
+		// Live preview of how the advantage will read.
+		var previaTexto = el('span', { class: 'anpa-colab-desconto' });
+		var previaBaleira = el('span', { class: 'anpa-colab-axuda', text: __( 'Escribe a cantidade ou a vantaxe para ver como queda.', 'anpa-socios' ) });
+		var previa = el('p', { class: 'anpa-colab-vantaxe-previa', attrs: { 'aria-live': 'polite' } }, [
+			el('span', { class: 'anpa-colab-vantaxe-previa-etiqueta', text: __( 'Así se lerá:', 'anpa-socios' ) + ' ' }),
+			previaTexto,
+			previaBaleira,
+		]);
+		corpo.appendChild(previa);
+
+		function actualizarPrevia() {
+			var t = textoVantaxe(a.v.tipo, a.v.valor, a.v.desconto);
+			previaTexto.textContent = t;
+			previaTexto.hidden = !t;
+			previaBaleira.hidden = !!t;
 		}
-
-		// Navigation.
-		var nav = el('div', { class: 'anpa-colab-accions anpa-colab-accions--asistente' });
-		if (a.paso > 1) {
-			nav.appendChild(boton(__( 'Anterior', 'anpa-socios' ), 'secundario', function () {
-				a.paso -= 1;
-				renderAsistente();
-			}));
+		function actualizarTipo() {
+			var conValor = tipoConValor(a.v.tipo);
+			cValor.wrap.hidden = !conValor;
+			cDesconto.wrap.hidden = conValor;
+			sufixo.textContent = a.v.tipo === 'porcentaxe' ? '%' : '€';
+			etiquetaValor.textContent = a.v.tipo === 'porcentaxe'
+				? __( 'Desconto (en %)', 'anpa-socios' )
+				: (a.v.tipo === 'euros' ? __( 'Desconto (en euros)', 'anpa-socios' ) : __( 'Prezo especial para as familias (en euros)', 'anpa-socios' ));
+			cValor.input.placeholder = a.v.tipo === 'prezo' ? '12' : (a.v.tipo === 'euros' ? '5' : '10');
+			actualizarPrevia();
 		}
-		if (a.paso < TOTAL_PASOS) {
-			nav.appendChild(boton(__( 'Seguinte', 'anpa-socios' ), 'primario', function () {
-				var e = validar(a.paso);
-				if (Object.keys(e).length) {
-					a.erros = Object.assign({}, a.erros, e);
-					renderAsistente(PASOS[a.paso].filter(function (k) { return e[k]; })[0]);
-					showMessage(__( 'Revisa os campos marcados.', 'anpa-socios' ), 'error');
-					return;
+		cTipo.input.addEventListener('change', function () {
+			a.v.tipo = cTipo.input.value;
+			limparErro('tipo', cTipo);
+			actualizarTipo();
+		});
+		cValor.input.addEventListener('input', actualizarPrevia);
+		cDesconto.input.addEventListener('input', actualizarPrevia);
+		actualizarTipo();
+
+		engadirCampo({
+			name: 'titulo',
+			label: __( 'Título da oferta', 'anpa-socios' ),
+			hint: __( 'Entre 5 e 80 caracteres.', 'anpa-socios' ),
+			placeholder: __( 'Por exemplo: 10 % en toda a tenda', 'anpa-socios' ),
+			max: LIMITES.titulo,
+			min: 5,
+		});
+		var maxD = maxDescricion();
+		engadirCampo({
+			name: 'descricion',
+			label: __( 'Descrición curta', 'anpa-socios' ),
+			/* translators: %d: maximum characters */
+			hint: sprintf( __( 'Que se ofrece, en poucas liñas (entre 10 e %d caracteres).', 'anpa-socios' ), maxD ),
+			multiline: true,
+			rows: 3,
+			max: maxD,
+			min: 10,
+		});
+
+		// Everything else, folded.
+		var mais = el('div', { class: 'anpa-colab-mais-corpo' });
+		var detalles = el('details', { class: 'anpa-colab-mais' }, [
+			el('summary', {}, [
+				el('span', { class: 'anpa-colab-mais-titulo', text: __( 'Máis opcións', 'anpa-socios' ) }),
+				' ',
+				el('span', { class: 'anpa-colab-mais-resumo', text: __( '(datas, usos por familia, acumulable, condicións, imaxe)', 'anpa-socios' ) }),
+			]),
+			mais,
+		]);
+		detalles.open = !!a.mais;
+		detalles.addEventListener('toggle', function () { a.mais = detalles.open; });
+
+		mais.appendChild(el('p', { class: 'anpa-colab-aviso anpa-colab-aviso--info', text: __( 'Sen datas, a vantaxe é permanente: vale desde que se aproba ata que a retires.', 'anpa-socios' ) }));
+		var cDende = engadirCampo({
+			name: 'valida_dende',
+			type: 'date',
+			label: __( 'Válida desde', 'anpa-socios' ),
+			optional: true,
+			hint: __( 'Baleiro: desde que se aprobe.', 'anpa-socios' ),
+			placeholder: 'AAAA-MM-DD',
+		}, mais);
+		var cAta = engadirCampo({
+			name: 'valida_ata',
+			type: 'date',
+			label: __( 'Válida ata', 'anpa-socios' ),
+			optional: true,
+			hint: __( 'Baleiro: permanente, sen data de fin.', 'anpa-socios' ),
+			placeholder: 'AAAA-MM-DD',
+		}, mais);
+		var porMin = function () {
+			if (dataValida(cDende.input.value)) { cAta.input.min = cDende.input.value; } else { cAta.input.removeAttribute('min'); }
+		};
+		cDende.input.addEventListener('change', porMin);
+		porMin();
+
+		var opcions = USOS_OPCIONS.slice();
+		if (opcions.indexOf(a.v.usos_familia) < 0) { opcions.push(a.v.usos_familia); }
+		var notaUsos = el('p', {
+			class: 'anpa-colab-aviso anpa-colab-aviso--info',
+			text: __( 'Con límite, cada uso rexístrase na caixa: abres a caixa co QR do comercio, escaneas o carné da familia e premes «Aplicar». Sen límite non hai que rexistrar nada.', 'anpa-socios' ),
+		});
+		notaUsos.hidden = !(a.v.usos_familia > 0);
+		var cUsos = radios({
+			name: 'usos_familia',
+			label: __( 'Cantas veces pode usala cada familia?', 'anpa-socios' ),
+			value: String(a.v.usos_familia),
+			opcions: opcions.map(function (n) {
+				var texto;
+				if (n === 0) {
+					texto = __( 'Sen límite', 'anpa-socios' );
+				} else if (n === 1) {
+					texto = __( '1 vez', 'anpa-socios' );
+				} else {
+					/* translators: %d: number of uses */
+					texto = sprintf( __( '%d veces', 'anpa-socios' ), n );
 				}
-				PASOS[a.paso].forEach(function (k) { delete a.erros[k]; });
-				showMessage('', 'info');
-				a.paso += 1;
-				renderAsistente();
-			}));
-		} else {
-			nav.appendChild(boton(editando ? __( 'Gardar os cambios', 'anpa-socios' ) : __( 'Enviar a oferta', 'anpa-socios' ), 'primario', enviarOferta));
+				return { valor: String(n), texto: texto };
+			}),
+			onChange: function (v) {
+				a.v.usos_familia = parseInt(v, 10) || 0;
+				notaUsos.hidden = !(a.v.usos_familia > 0);
+				limparErro('usos_familia', cUsos);
+			},
+		});
+		if (a.erros.usos_familia) { marcarErro(cUsos, a.erros.usos_familia); }
+		campos.usos_familia = cUsos;
+		mais.appendChild(cUsos.wrap);
+		mais.appendChild(notaUsos);
+
+		var cAcum = radios({
+			name: 'acumulable',
+			label: __( 'Acumulable con outras ofertas', 'anpa-socios' ),
+			hint: __( 'Se se pode xuntar con outras promocións ou descontos do teu comercio.', 'anpa-socios' ),
+			value: a.v.acumulable ? '1' : '0',
+			opcions: [
+				{ valor: '0', texto: __( 'Non', 'anpa-socios' ) },
+				{ valor: '1', texto: __( 'Si', 'anpa-socios' ) },
+			],
+			onChange: function (v) {
+				a.v.acumulable = v === '1';
+				limparErro('acumulable', cAcum);
+			},
+		});
+		if (a.erros.acumulable) { marcarErro(cAcum, a.erros.acumulable); }
+		campos.acumulable = cAcum;
+		mais.appendChild(cAcum.wrap);
+
+		engadirCampo({
+			name: 'condicions',
+			label: __( 'Condicións', 'anpa-socios' ),
+			optional: true,
+			hint: __( 'Exclusións, se hai que avisar antes, compra mínima…', 'anpa-socios' ),
+			multiline: true,
+			rows: 3,
+			max: LIMITES.condicions,
+		}, mais);
+
+		var temLogo = !!urlSegura((panel && panel.comercio && panel.comercio.logo_url) || '');
+		var actual = a.imaxeActual && !a.quitarImaxe ? a.imaxeActual : '';
+		var cImaxe = selectorImaxe({
+			name: 'imaxe',
+			label: __( 'Imaxe da oferta', 'anpa-socios' ),
+			optional: true,
+			hint: __( 'Unha foto pequena do produto ou servizo. JPG, PNG ou WebP, ata 2 MB.', 'anpa-socios' ),
+			actual: actual,
+			alt: __( 'Imaxe da oferta', 'anpa-socios' ),
+			textoActual: __( 'Imaxe actual.', 'anpa-socios' ),
+			textoSen: temLogo
+				? __( 'Se non engades imaxe, usarase o logo do teu comercio.', 'anpa-socios' )
+				: __( 'Se non engades imaxe, usarase o logo do teu comercio (cando o teñas).', 'anpa-socios' ),
+			onChange: function (f) {
+				a.imaxeNova = f;
+				if (f) { a.quitarImaxe = false; }
+			},
+		});
+		if (a.imaxeNova) {
+			cImaxe.amosar(urlLocal(a.imaxeNova), __( 'Imaxe nova (aínda sen enviar).', 'anpa-socios' ));
 		}
-		nav.appendChild(boton(__( 'Cancelar', 'anpa-socios' ), 'ligazon', function () {
-			showMessage('', 'info');
-			renderPanel(true);
+		if (a.erros.imaxe) { marcarErro(cImaxe, a.erros.imaxe); }
+		campos.imaxe = cImaxe;
+		mais.appendChild(cImaxe.wrap);
+		if (a.imaxeActual || a.imaxeNova) {
+			mais.appendChild(el('div', { class: 'anpa-colab-accions' }, [
+				boton(__( 'Quitar a imaxe', 'anpa-socios' ), 'ligazon', function () {
+					a.imaxeNova = null;
+					a.quitarImaxe = !!a.imaxeActual;
+					renderAsistente('imaxe');
+				}),
+			]));
+		}
+		corpo.appendChild(detalles);
+
+		// What happens next.
+		var horas = horasAprobacion();
+		corpo.appendChild(el('p', {
+			class: 'anpa-colab-aviso anpa-colab-aviso--info',
+			text: horas > 0
+				/* translators: %d: hours */
+				? sprintf( __( 'A xunta directiva revisará a oferta (se ninguén a revisa, aprobarase soa en %d horas). Desde que se aproba xa vale nas tendas.', 'anpa-socios' ), horas )
+				: __( 'A xunta directiva revisará a oferta. Desde que se aproba xa vale nas tendas.', 'anpa-socios' ),
 		}));
+		var envio = panel && panel.seguinte_envio ? textoAnuncio(panel.seguinte_envio) : '';
+		if (envio) {
+			corpo.appendChild(el('p', {
+				class: 'anpa-colab-axuda',
+				/* translators: %s: «Anunciarase o xoves 3 ás 16:00» */
+				text: sprintf( __( 'Na web e no correo ás familias anúnciase co seguinte resumo semanal (%s).', 'anpa-socios' ), envio ),
+			}));
+		}
+		if (editando && a.estado === 'aprobada') {
+			corpo.appendChild(el('p', {
+				class: 'anpa-colab-aviso',
+				text: __( 'Ao gardar os cambios, a oferta deixa de estar publicada ata que se aprobe de novo.', 'anpa-socios' ),
+			}));
+		}
+
+		var enviar = el('button', { type: 'submit', class: 'anpa-colab-boton anpa-colab-boton--primario', text: editando ? __( 'Gardar os cambios', 'anpa-socios' ) : __( 'Enviar a oferta', 'anpa-socios' ) });
+		var nav = el('div', { class: 'anpa-colab-accions anpa-colab-accions--asistente' }, [
+			enviar,
+			boton(__( 'Cancelar', 'anpa-socios' ), 'ligazon', function () {
+				showMessage('', 'info');
+				renderPanel(true);
+			}),
+		]);
 
 		var form = el('form', { class: 'anpa-colab-form', noValidate: true }, [corpo, nav]);
-		form.addEventListener('submit', function (ev) { ev.preventDefault(); });
+		form.addEventListener('submit', function (ev) {
+			ev.preventDefault();
+			enviarOferta();
+		});
 
-		vista.appendChild(el('section', { class: 'anpa-colab-asistente' }, [titulo, progreso(a.paso), h, form]));
+		vista.appendChild(el('section', { class: 'anpa-colab-asistente' }, [h, form]));
 
 		if (focusField && campos[focusField]) {
+			if (CAMPOS_MAIS.indexOf(focusField) >= 0) { detalles.open = true; }
 			enfocar(campos[focusField].input);
 		} else {
 			enfocar(h);
 		}
 	}
 
-	/** Last step: the offer as families will see it, plus what happens next. */
-	function resumo(editando) {
-		var d = valores();
-		var wrap = el('div', { class: 'anpa-colab-resumo' });
-		wrap.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Así verán a oferta as familias socias:', 'anpa-socios' ) }));
-
-		var im = imaxeDaOferta();
-		var oferta = el('li', { class: 'anpa-colab-oferta' }, [
-			im.src ? el('img', { class: 'anpa-colab-oferta-imaxe', src: im.src, alt: '' }) : null,
-			el('span', { class: 'anpa-colab-desconto', text: d.desconto }),
-			el('strong', { class: 'anpa-colab-titulo', text: d.titulo }),
-			el('p', { class: 'anpa-colab-texto', text: d.descricion }),
-		]);
-		if (d.condicions) {
-			oferta.appendChild(el('p', { class: 'anpa-colab-condicions', text: d.condicions }));
-		}
-		oferta.appendChild(el('p', { class: 'anpa-colab-etiquetas' }, [
-			el('span', { class: 'anpa-colab-etiqueta' + (d.acumulable ? ' anpa-colab-etiqueta--si' : ''), text: textoAcumulable(d.acumulable) }),
-			' ',
-			el('span', { class: 'anpa-colab-etiqueta', text: textoUsosFamilia(d.usos_familia) }),
-		]));
-		if (d.valida_ata) {
-			/* translators: %s: date */
-			oferta.appendChild(el('p', { class: 'anpa-colab-vixencia', text: sprintf( __( 'Válida ata o %s', 'anpa-socios' ), formatarData(d.valida_ata) ) }));
-		}
-		var nome = (panel && panel.comercio && panel.comercio.nome) || '';
-		wrap.appendChild(el('div', { class: 'anpa-colab-vista-previa', attrs: { role: 'group', 'aria-label': __( 'Vista previa', 'anpa-socios' ) } }, [
-			nome ? el('p', { class: 'anpa-colab-vista-previa-comercio', text: nome }) : null,
-			el('ul', { class: 'anpa-colab-ofertas' }, [oferta]),
-		]));
-
-		var dl = el('dl', { class: 'anpa-colab-ficha' }, [
-			el('dt', { text: __( 'Vixencia', 'anpa-socios' ) }),
-			el('dd', { text: textoVixencia(d.valida_dende, d.valida_ata) }),
-			el('dt', { text: __( 'Imaxe', 'anpa-socios' ) }),
-			el('dd', { text: im.logo ? __( 'Logo do comercio', 'anpa-socios' ) : (im.local ? __( 'Imaxe nova', 'anpa-socios' ) : __( 'Imaxe actual', 'anpa-socios' )) }),
-		]);
-		wrap.appendChild(dl);
-
-		var horas = horasAprobacion();
-		var envio = panel && panel.seguinte_envio ? String(panel.seguinte_envio) : '';
-		wrap.appendChild(el('p', {
-			class: 'anpa-colab-aviso anpa-colab-aviso--info',
-			text: horas > 0
-				/* translators: %d: hours */
-				? sprintf( __( 'A xunta directiva revisará a oferta. Se ninguén a revisa, aprobarase soa en %d horas.', 'anpa-socios' ), horas )
-				: __( 'A oferta aprobarase cando a xunta directiva a revise.', 'anpa-socios' ),
-		}));
-		if (envio) {
-			wrap.appendChild(el('p', {
-				class: 'anpa-colab-axuda',
-				/* translators: %s: «Sae o xoves 3 ás 16:00» */
-				text: sprintf( __( 'Unha vez aprobada, publícase co seguinte envío semanal ás familias (%s).', 'anpa-socios' ), envio ),
-			}));
-		}
-		if (editando && asistente.estado === 'aprobada') {
-			wrap.appendChild(el('p', {
-				class: 'anpa-colab-aviso',
-				text: __( 'Ao gardar os cambios, a oferta deixa de estar publicada ata que se aprobe de novo.', 'anpa-socios' ),
-			}));
-		}
-		return wrap;
-	}
-
 	async function enviarOferta() {
 		if (busyDepth > 0) { return; }
 		var a = asistente;
-		var e = validar(0);
+		var e = validar();
 		if (Object.keys(e).length) {
 			irAoErro(e);
 			showMessage(__( 'Revisa os campos marcados.', 'anpa-socios' ), 'error');
@@ -1652,7 +1816,10 @@
 			if (res.status === 400 && fields && typeof fields === 'object' && asistente === a) {
 				var e2 = {};
 				Object.keys(fields).forEach(function (k) {
-					if (typeof fields[k] === 'string') { e2[k] = fields[k]; }
+					if (typeof fields[k] !== 'string') { return; }
+					// The server builds the label of the numeric types: its error belongs to the amount.
+					var destino = k === 'desconto' && tipoConValor(a.v.tipo) ? 'valor' : k;
+					e2[destino] = fields[k];
 				});
 				if (Object.keys(e2).length) { irAoErro(e2); }
 			}
@@ -1686,25 +1853,13 @@
 			: __( 'Oferta enviada. A xunta directiva revisaraa en breve.', 'anpa-socios' ), 'success');
 	}
 
-	/** Jumps to the first step with an error and marks the fields. */
+	/** Marks the fields with an error and focuses the first (opening «Máis opcións» if needed). */
 	function irAoErro(erros) {
 		var a = asistente;
-		var primeiro = 0;
-		var campoErro = '';
-		for (var p = 1; p <= TOTAL_PASOS && !primeiro; p++) {
-			for (var i = 0; i < PASOS[p].length; i++) {
-				if (erros[PASOS[p][i]]) {
-					primeiro = p;
-					campoErro = PASOS[p][i];
-					break;
-				}
-			}
-		}
 		a.erros = erros;
-		if (primeiro) {
-			a.paso = primeiro;
-			renderAsistente(campoErro);
-		}
+		var primeiro = CAMPOS_OFERTA.filter(function (k) { return erros[k]; })[0] || '';
+		if (CAMPOS_MAIS.some(function (k) { return erros[k]; })) { a.mais = true; }
+		renderAsistente(primeiro);
 	}
 
 	/* ── Start ─────────────────────────────────────────────────────── */

@@ -632,8 +632,9 @@ final class ANPA_Socios_Backup {
 		}
 
 		// 1.105.0: the collaborators module goes too (shops, offers, sessions,
-		// login codes, cards, uses, family cards) and comes back switched off.
-		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias' ) as $s ) {
+		// login codes, cards, uses, family cards, 1.106.0 card checks log) and
+		// comes back switched off.
+		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias', 'consultas' ) as $s ) {
 			$t = $wpdb->prefix . 'anpa_colab_' . $s;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- irreversible admin wipe.
 			if ( false === $wpdb->query( "DROP TABLE IF EXISTS `{$t}`" ) ) {
@@ -645,7 +646,10 @@ final class ANPA_Socios_Backup {
 			ANPA_Socios_Colab_DB::VERSION_OPTION,
 			ANPA_Socios_Colab_DB::OPTION_ACTIVO,
 			ANPA_Socios_Colab_DB::OPTION_HORAS,
+			ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS,
+			ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES,
 			ANPA_Socios_Colab_DB::OPTION_LOGO_CARNE,
+			'anpa_colab_cache_dia',
 			'anpa_colab_pub_dia',
 			'anpa_colab_pub_hora',
 			'anpa_colab_pub_sempre',

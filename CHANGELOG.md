@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.106.0] - 2026-11-30
+
+### Added
+
+- **Rede de colaboradores: comprobar o carné sen identificarse.** O comercio escanea o carné da familia coa cámara do
+  móbil e a web di «Familia socia válida» ou «Carné non válido», coas vantaxes en vigor de todos os establecementos e
+  un buscador. Para as vantaxes sen límite de usos non hai que facer nada máis. A resposta non leva ningún dato da
+  familia e as comprobacións están limitadas por dispositivo.
+- **Vantaxes con tipo e valor.** Porcentaxe de desconto, desconto en euros, prezo especial, agasallo ou outra
+  vantaxe. O formulario do comercio queda nunha soa pantalla: tipo, valor, título e descrición; as datas, o máximo de
+  usos por familia, «acumulable» e a imaxe pasan a «Máis opcións».
+- **Categorías e buscador na páxina de establecementos colaboradores**, con distinción entre vantaxes permanentes e
+  promocións con data de fin. A xunta ou o propio comercio escollen a categoría.
+- **Usos e consultas (só a xunta).** *ANPA → Colaboradores → Usos e consultas* garda cada consulta dun carné (día,
+  hora, familia, comercio cando a caixa está aberta e resultado) e cada uso aplicado ou desfeito, con resumo por
+  período, filtros e descarga en CSV. Unha consulta consta como «posible uso de desconto», nunca como uso seguro. Non
+  se garda a dirección IP; as consultas bórranse soas aos meses configurados (24 por defecto) e quedan anónimas cando
+  a familia se elimina definitivamente. A pantalla do carné informa disto ás familias.
+- **«Renovar usos».** A xunta pode devolver ás familias os usos dunha vantaxe con límite sen borrar o historial.
+- **Axustes novos** en *ANPA → Colaboradores*: horas que a caixa queda aberta nun dispositivo (12 por defecto) e meses
+  que se conservan as consultas.
+- **Axuda.** Sección nova «Rede de colaboradores» coa guía completa para a xunta.
+
+### Changed
+
+- **Unha vantaxe aprobada está en vigor dende a aprobación.** Antes non valía ata saír na publicación semanal. O
+  anuncio (entrada na web e correo) segue saíndo no momento configurado e só cando hai novidades.
+- **Sen límite de usos por defecto.** As vantaxes novas son permanentes e sen límite salvo que o comercio indique
+  outra cousa (antes, un uso por familia). As que xa existían non cambian.
+- **As vantaxes sen límite xa non se «aplican» na caixa**: amósanse como «aplícaa directamente» e non restan nada.
+  As que teñen límite seguen co botón «Aplicar» e os 10 minutos para desfacer.
+- **Carné de familia socia redeseñado**: cabeceira verde co logo, nomes, curso, código alternativo e un QR con máis
+  marxe para que as cámaras o lean mellor. «Imprimir» imprime só o carné.
+- **Menú do plugin.** «Documentación» pasa a chamarse «Axuda» e queda sempre a última entrada; «Colaboradores» vai
+  enriba. A ligazón á páxina é a mesma.
+- A caixa do comercio amosa sempre «Escanear outro carné» e «Pechar a caixa neste dispositivo».
+
+### Notes
+
+- Esquema do módulo 1.3.0: táboa nova `anpa_colab_consultas` e columnas novas en comercios (`categoria`) e ofertas
+  (`tipo`, `valor`, `usos_dende_ts`). Actualízase só ao instalar a versión, sen perder datos.
+- O correo ás familias coas ofertas segue apagado ata que a xunta o active.
+
 ## [1.105.1] - 2026-11-27
 
 ### Changed

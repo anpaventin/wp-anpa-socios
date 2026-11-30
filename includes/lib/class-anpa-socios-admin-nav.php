@@ -153,8 +153,8 @@ final class ANPA_Socios_Admin_Nav {
 		),
 		'documentation' => array(
 			'slug'       => 'anpa-socios-docs',
-			'menu_label' => 'Documentación',
-			'page_title' => 'Documentación Xestión ANPA',
+			'menu_label' => 'Axuda',
+			'page_title' => 'Axuda Xestión ANPA',
 		),
 	);
 
@@ -227,6 +227,7 @@ final class ANPA_Socios_Admin_Nav {
 		'ciclo-curso'            => 'Ciclo anual e checklist de setembro',
 		'socios'                 => 'Socios/as: altas, aprobación, baixas e importación',
 		'extraescolares'         => 'Extraescolares: grupos, matrículas e ofertas',
+		'colaboradores'          => 'Rede de colaboradores: comercios, vantaxes e carné',
 		'comunicacions'          => 'Comunicacións: plantillas de email e Lista Gmail',
 		'exportacions-copias'    => 'Exportacións e copias',
 		'privacidade-seguridade' => 'Privacidade e seguridade',

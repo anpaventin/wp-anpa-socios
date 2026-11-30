@@ -20,8 +20,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.2.0';
+	const DB_VERSION     = '1.3.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
+
+	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
+	const OPTION_CAIXA_HORAS = 'anpa_colab_caixa_horas';
+
+	/** 1.106.0: months the card checks log is kept (0 = for ever). */
+	const OPTION_CONSULTAS_MESES = 'anpa_colab_consultas_meses';
 
 	/** Module switch (off until the junta turns it on). */
 	const OPTION_ACTIVO = 'anpa_colab_activo';
@@ -93,6 +99,58 @@ final class ANPA_Socios_Colab_DB {
 	}
 
 	/**
+	 * @return string Card checks and uses log (1.106.0). Linked to a family id
+	 *                only for the admin; never shown to a shop. A check is
+	 *                «the card was checked» (a possible use), never a sure use.
+	 */
+	public static function consultas(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'anpa_colab_consultas';
+	}
+
+	/**
+	 * Hours a till device stays open (1.106.0), 1–720, default 12.
+	 *
+	 * @return int
+	 */
+	public static function caixa_horas(): int {
+		$h = get_option( self::OPTION_CAIXA_HORAS, null );
+		if ( null === $h || '' === $h || false === $h ) {
+			return 12;
+		}
+
+		return max( 1, min( 720, (int) $h ) );
+	}
+
+	/**
+	 * Months the card checks log is kept (1.106.0), 0–120, default 24; 0 =
+	 * kept for ever.
+	 *
+	 * @return int
+	 */
+	public static function consultas_meses(): int {
+		$m = get_option( self::OPTION_CONSULTAS_MESES, null );
+		if ( null === $m || '' === $m || false === $m ) {
+			return 24;
+		}
+
+		return max( 0, min( 120, (int) $m ) );
+	}
+
+	/**
+	 * Brings the schema up to date when the module is on (1.106.0): for the
+	 * paths that may run before any admin or REST request after an update
+	 * (the public list, the hourly job).
+	 *
+	 * @return void
+	 */
+	public static function asegurar(): void {
+		if ( self::activo() ) {
+			self::instalar();
+		}
+	}
+
+	/**
 	 * Attachment id of the logo on the member card (0 = use the site logo).
 	 *
 	 * @return int
@@ -155,12 +213,14 @@ final class ANPA_Socios_Colab_DB {
 			proposta_motivo varchar(300) not null default '',
 			qr_version smallint(5) unsigned not null default 1,
 			qr_digest char(64) not null default '',
+			categoria varchar(24) not null default '',
 			creado_en datetime not null,
 			actualizado_en datetime not null,
 			unique key email (email),
 			key estado (estado),
 			key qr_digest (qr_digest),
 			key proposta_ts (proposta_ts),
+			key categoria (categoria),
 			PRIMARY KEY  (id)
 		) {$cc};" );
 
@@ -180,9 +240,12 @@ final class ANPA_Socios_Colab_DB {
 			resolta_ts int(10) unsigned not null default 0,
 			resolta_por varchar(190) not null default '',
 			acumulable tinyint(1) unsigned not null default 0,
-			usos_familia smallint(5) unsigned not null default 1,
+			usos_familia smallint(5) unsigned not null default 0,
 			imaxe_id bigint(20) unsigned not null default 0,
 			publicada_ts int(10) unsigned not null default 0,
+			tipo varchar(12) not null default 'outra',
+			valor decimal(8,2) not null default 0.00,
+			usos_dende_ts int(10) unsigned not null default 0,
 			creado_en datetime not null,
 			actualizado_en datetime not null,
 			key comercio_id (comercio_id),
@@ -265,12 +328,44 @@ final class ANPA_Socios_Colab_DB {
 			PRIMARY KEY  (id)
 		) {$cc};" );
 
+		// 1.106.0: every card check and use, for the admin only. No code, no
+		// raw IP or user agent: `disp` is a keyed digest of both.
+		dbDelta( 'CREATE TABLE ' . self::consultas() . " (
+			id bigint(20) unsigned not null auto_increment,
+			familia_id bigint(20) unsigned not null default 0,
+			comercio_id bigint(20) unsigned not null default 0,
+			oferta_id bigint(20) unsigned not null default 0,
+			tipo varchar(10) not null,
+			resultado varchar(10) not null default 'valida',
+			orixe varchar(8) not null default 'publica',
+			disp char(64) not null default '',
+			creado_ts int(10) unsigned not null,
+			key familia_id (familia_id),
+			key comercio_id (comercio_id),
+			key creado_ts (creado_ts),
+			key tipo_creado (tipo,creado_ts),
+			PRIMARY KEY  (id)
+		) {$cc};" );
+
+		// The version is recorded only when the schema really is there: if an
+		// ALTER failed (a lock, a full disk), the next request tries again
+		// instead of leaving every query on the new columns failing for good.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own tables, fixed names.
+		$col_oferta   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::ofertas() . " LIKE 'usos_dende_ts'" );
+		$col_comercio = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'categoria'" );
+		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
+		// phpcs:enable
+		if ( null === $col_oferta || null === $col_comercio || self::consultas() !== (string) $consultas ) {
+			return;
+		}
+
 		update_option( self::VERSION_OPTION, self::DB_VERSION, false );
 	}
 
 	/**
 	 * Removes what has expired: sessions, login codes and the 1.104.0 card
 	 * codes (none is created any more; they all expired within minutes).
+	 * 1.106.0: and the card checks older than consultas_meses() (when > 0).
 	 *
 	 * @return void
 	 */
@@ -286,6 +381,11 @@ final class ANPA_Socios_Colab_DB {
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::carnes() . ' WHERE expira_ts < %d', $agora ) );
 		// An undone use older than a year is only noise in the counts' table.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::usos() . ' WHERE desfeito_ts > 0 AND desfeito_ts < %d', $agora - YEAR_IN_SECONDS ) );
+		$meses = self::consultas_meses();
+		if ( $meses > 0 ) {
+			$corte = ( new DateTimeImmutable( '@' . $agora ) )->modify( '-' . $meses . ' months' )->getTimestamp();
+			$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::consultas() . ' WHERE creado_ts < %d', $corte ) );
+		}
 		// phpcs:enable
 	}
 }

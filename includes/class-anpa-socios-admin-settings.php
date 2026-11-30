@@ -24,6 +24,9 @@ final class ANPA_Socios_Admin_Settings {
 	public const OVERVIEW_SLUG = 'anpa-socios';
 	const SETTINGS_SLUG  = 'anpa-socios-settings';
 	const DOCS_SLUG      = 'anpa-socios-docs';
+
+	/** 1.106.0: admin_menu priority of «Axuda», after any module's own screen. */
+	const HELP_MENU_PRIORITY = 9999;
 	const MIN_PASSPHRASE = 12;
 	const LANDING_OPTION = 'anpa_socios_landing_page_id';
 	const AREA_SHORTCODE = '[anpa_socios_area]';
@@ -35,6 +38,9 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
+		// 1.106.0: «Axuda» is registered after every other screen of the plugin
+		// (modules add theirs at later priorities), so it always closes the menu.
+		add_action( 'admin_menu', array( __CLASS__, 'register_help_menu' ), self::HELP_MENU_PRIORITY );
 		add_filter( 'plugin_action_links_' . plugin_basename( ANPA_SOCIOS_PLUGIN_FILE ), array( __CLASS__, 'action_links' ) );
 		add_action( 'admin_post_anpa_socios_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_anpa_socios_save_location', array( __CLASS__, 'handle_save_location' ) );
@@ -62,15 +68,16 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	public static function action_links( $links ) {
 		$axustes = sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ), esc_html__( 'Axustes', 'anpa-socios' ) );
-		$docs    = sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ), esc_html__( 'Docs', 'anpa-socios' ) );
+		$docs    = sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ), esc_html__( 'Axuda', 'anpa-socios' ) );
 		array_unshift( $links, $axustes, $docs );
 
 		return $links;
 	}
 
 	/**
-	 * Registers the configurable top-level overview and its three stable
-	 * submenu pages: Xestión, Axustes, Documentación.
+	 * Registers the configurable top-level overview and its stable submenu
+	 * pages: Xestión, Plantillas de Email, Axustes. «Axuda» (the former
+	 * Documentación, same slug) is added last by register_help_menu().
 	 *
 	 * The visible top-level label comes from ANPA_Socios_Config::menu_name()
 	 * so admins can rebrand the sidebar without touching slugs or deep links.
@@ -100,15 +107,26 @@ final class ANPA_Socios_Admin_Settings {
 			self::SETTINGS_SLUG,
 			array( __CLASS__, 'render_settings_page' )
 		);
+		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
+	}
+
+	/**
+	 * Registers «Axuda» (help and documentation of the whole plugin) as the
+	 * last entry of the plugin menu. Hooked late on purpose: see register().
+	 * The slug is the one «Documentación» had, so existing links keep working.
+	 *
+	 * @since  1.106.0
+	 * @return void
+	 */
+	public static function register_help_menu(): void {
 		add_submenu_page(
 			self::OVERVIEW_SLUG,
-			esc_html__( 'Documentación', 'anpa-socios' ),
-			esc_html__( 'Documentación', 'anpa-socios' ),
+			esc_html__( 'Axuda', 'anpa-socios' ),
+			esc_html__( 'Axuda', 'anpa-socios' ),
 			self::CAP,
 			self::DOCS_SLUG,
 			array( __CLASS__, 'render_docs_page' )
 		);
-		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
 	}
 
 	/**
@@ -124,7 +142,7 @@ final class ANPA_Socios_Admin_Settings {
 		$destinations = array(
 			array( 'Xestión', 'Xestiona socios/as, fillos/as, empresas, actividades, grupos e matrículas.', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
 			array( 'Axustes', 'Configura o curso escolar, a estrutura do centro, o comedor e as opcións xerais.', self::SETTINGS_SLUG ),
-			array( 'Documentación', 'Consulta as guías de uso, seguridade, copias e operación diaria.', self::DOCS_SLUG ),
+			array( 'Axuda', 'Consulta as guías de uso, seguridade, copias e operación diaria.', self::DOCS_SLUG ),
 		);
 
 		echo '<div class="wrap anpa-overview">';
@@ -199,7 +217,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 		self::render_eye_script();
 
-		echo '<p style="margin-top:16px"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ) . '">' . esc_html__( 'Ver documentación', 'anpa-socios' ) . '</a></p>';
+		echo '<p style="margin-top:16px"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ) . '">' . esc_html__( 'Ver a axuda', 'anpa-socios' ) . '</a></p>';
 		echo '</div>';
 	}
 
@@ -3049,7 +3067,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<div class="wrap anpa-docs">';
 		echo self::docs_styles();
-		echo '<h1>' . esc_html__( 'Documentación', 'anpa-socios' ) . '</h1>';
+		echo '<h1>' . esc_html__( 'Axuda', 'anpa-socios' ) . '</h1>';
 		$p( __( 'Guía para a xunta directiva: posta en marcha, ciclo anual, socios, extraescolares, comunicacións, copias e privacidade. Ao final hai un manual para as familias e unha lista de comprobación para quen se incorpore á administración.', 'anpa-socios' ) );
 
 		echo '<nav class="card anpa-docs-index" aria-label="' . esc_attr__( 'Índice de documentación', 'anpa-socios' ) . '">';
@@ -3170,6 +3188,30 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Ao aprobarse, con praza a matrícula queda activa; sen praza (ou grupo pechado) vai a lista de espera por orde de solicitude. O correo de confirmación di se ten praza ou lista de espera e o estado do grupo (en marcha, sen crear ou sen o mínimo), sen números; os avisos á xunta levan as cifras e, se está activada, a hora da aprobación automática. Cando queda unha praza, o sistema ofrécella á primeira persoa por correo e na área, dicindo cando comeza; ten tres días para aceptala, se non pasa á seguinte. Unha oferta aceptada apróbase ao momento se a aprobación automática está activada; se non, decídea a xunta.', 'anpa-socios' ) );
 		$li( __( 'A baixa dunha matrícula sólicitaa a familia e confírmaa a xunta en Xestión → Matrículas; se a comunica a empresa, usa «Baixa comunicada pola empresa» (ver «Correos automáticos ás familias nas baixas»). Desde a ficha do grupo pódese mover un alumno/a a outro grupo aberto da mesma actividade.', 'anpa-socios' ) );
 		$li( __( 'O trimestre dunha matrícula derívase da data en que se fai, segundo as datas operativas do curso. Unha praza ofrecida para o trimestre seguinte queda nese trimestre.', 'anpa-socios' ) );
+		echo '</ul></section>';
+
+		// 4b. Rede de colaboradores (1.106.0).
+		echo '<section id="colaboradores" class="card"><h2>' . esc_html( $sections['colaboradores'] ) . '</h2>';
+		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores e está apagado ata que a xunta o activa alí. A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
+		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
+		$li( __( 'O caso habitual é un desconto permanente e sen límite de usos: o comercio escolle o tipo (porcentaxe, euros, prezo especial, agasallo ou outra vantaxe), pon o valor, un título e unha descrición breve. En «Máis opcións» pode poñer datas, un máximo de usos por familia, se é acumulable e unha imaxe.', 'anpa-socios' ) );
+		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente e sae na seguinte publicación.', 'anpa-socios' ) );
+		$li( __( 'A xunta pode corrixir, retirar ou recuperar calquera vantaxe. «Renovar usos» devolve ás familias os usos dunha vantaxe con límite sen borrar o historial; editar unha vantaxe nunca reinicia os usos.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Cada familia socia ten un carné cun código QR permanente na área de socios («O meu carné»), que pode descargar, imprimir ou renovar (o anterior deixa de valer). Se a familia causa baixa, o carné deixa de ser válido ao momento.', 'anpa-socios' ) );
+		$li( __( 'Vantaxes sen límite: o comercio escanea o carné coa cámara do móbil, sen aplicación nin identificarse; a web amosa «Familia socia válida» ou «Carné non válido» e as vantaxes en vigor. Aplica o desconto e non hai nada que rexistrar.', 'anpa-socios' ) );
+		$li( __( 'Vantaxes con límite de usos: o comercio abre a caixa unha vez co seu QR privado (queda aberta nese dispositivo as horas configuradas), escanea o carné e preme «Aplicar» para restar un uso; pode desfacelo durante 10 minutos. O QR do comercio é privado: non debe estar á vista do público.', 'anpa-socios' ) );
+		$li( __( 'O comercio nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas propias vantaxes. Un carné pode ensinarse dende outro móbil ou nunha foto: acredita que a familia é socia, non a identidade de quen o leva.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Usos e consultas (só a xunta)', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'ANPA → Colaboradores → «Usos e consultas» garda cada consulta dun carné (día, hora, familia, comercio cando a caixa está aberta e resultado) e cada uso aplicado ou desfeito. Hai resumo por período, filtros por familia, comercio, tipo e resultado, e descarga en CSV.', 'anpa-socios' ) );
+		$li( __( 'Unha consulta é un posible uso de desconto, non un uso seguro: por iso consta como «Consulta do carné (posible uso)». Dúas consultas do mesmo carné no mesmo dispositivo en dez minutos contan como unha. Se o comercio non abriu a caixa, a consulta queda sen comercio.', 'anpa-socios' ) );
+		$li( __( 'Só as persoas administradoras ven este rexistro; os comercios e as demais familias non. Non se garda a dirección IP. As consultas bórranse soas pasados os meses configurados (0 = non se borran) e, cando unha familia se elimina definitivamente, as súas quedan anónimas. As familias son informadas na pantalla do carné; a política de privacidade da web debe mencionalo.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
 		// 5. Comunicacións.

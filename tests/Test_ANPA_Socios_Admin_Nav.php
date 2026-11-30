@@ -345,8 +345,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 				),
 				'documentation' => array(
 					'slug'       => 'anpa-socios-docs',
-					'menu_label' => 'Documentación',
-					'page_title' => 'Documentación Xestión ANPA',
+					'menu_label' => 'Axuda',
+					'page_title' => 'Axuda Xestión ANPA',
 				),
 			),
 			ANPA_Socios_Admin_Nav::plugin_submenus()
@@ -355,7 +355,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 	/**
 	 * The configurable top-level opens a distinct plugin overview. Management,
-	 * Axustes and Documentación stay stable below it.
+	 * Axustes and Axuda (the former Documentación) stay stable below it.
 	 */
 	public function test_register_menu_uses_configurable_sidebar_label_and_management_callback(): void {
 		$settings   = file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php' );
@@ -399,17 +399,40 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			$GLOBALS['anpa_socios_admin_nav_menu_calls'][0]
 		);
 
+		// 1.106.0: the main registration no longer adds the help page…
 		$this->assertSame(
-			// Since 1.64.0 the retired «Rexistro de envíos» is gone: Xestión, Plantillas, Axustes, Documentación.
+			array( 'anpa-socios-management', 'anpa-socios-templates', 'anpa-socios-settings' ),
+			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
+		);
+
+		// …it is added by its own late hook, so it closes the menu whatever the
+		// modules (Colaboradores at priority 30) add in between.
+		ANPA_Socios_Admin_Settings::register_help_menu();
+
+		$this->assertSame(
 			array( 'anpa-socios-management', 'anpa-socios-templates', 'anpa-socios-settings', 'anpa-socios-docs' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		$this->assertSame(
-			array( 'Xestión', 'Plantillas de Email', 'Axustes', 'Documentación' ),
+			array( 'Xestión', 'Plantillas de Email', 'Axustes', 'Axuda' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 )
 		);
 		$this->assertNotContains( 'ANPA Socios', array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 ) );
 		$this->assertSame( array( array( 'anpa-socios', 'anpa-socios' ) ), $GLOBALS['anpa_socios_admin_nav_removed_submenus'] );
+	}
+
+	/**
+	 * 1.106.0: «Axuda» is hooked after every module screen, and the
+	 * collaborators screen before it.
+	 */
+	public function test_help_menu_is_hooked_after_the_modules(): void {
+		$settings = file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php' );
+		$colab    = file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-admin.php' );
+
+		$this->assertSame( 9999, ANPA_Socios_Admin_Settings::HELP_MENU_PRIORITY );
+		$this->assertStringContainsString( "add_action( 'admin_menu', array( __CLASS__, 'register_help_menu' ), self::HELP_MENU_PRIORITY );", $settings );
+		$this->assertSame( 1, preg_match( "/add_action\( 'admin_menu', array\( __CLASS__, 'register_menu' \), (\d+) \);/", $colab, $m ) );
+		$this->assertLessThan( ANPA_Socios_Admin_Settings::HELP_MENU_PRIORITY, (int) $m[1] );
 	}
 
 	public function test_overview_is_explanatory_and_links_the_three_destinations(): void {
@@ -419,7 +442,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertStringContainsString( 'Este plugin centraliza', $settings );
 		$this->assertStringContainsString( "'Xestión'", $settings );
 		$this->assertStringContainsString( "'Axustes'", $settings );
-		$this->assertStringContainsString( "'Documentación'", $settings );
+		$this->assertStringContainsString( "'Axuda'", $settings );
 	}
 
 	public function test_management_requires_completed_setup(): void {
@@ -460,6 +483,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 				'ciclo-curso',
 				'socios',
 				'extraescolares',
+				'colaboradores',
 				'comunicacions',
 				'exportacions-copias',
 				'privacidade-seguridade',

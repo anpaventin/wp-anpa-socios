@@ -2,7 +2,8 @@
 /**
  * Collaborators network (1.104.0): public pages.
  *
- * - [anpa_colaboradores]: shops and their published offers (cacheable).
+ * - [anpa_colaboradores]: shops and their published offers (cacheable; 1.106.0
+ *   adds client-side search and category chips, colab-directorio.js).
  * - [anpa_colaboradores_acceso]: the shop's own panel (sign in, data, offers, till QR).
  * - [anpa_colaboradores_caixa] (1.105.0 v2): the till — shop QR, family QR,
  *   apply an offer. [anpa_colaboradores_verificar] (1.104.0) renders the same.
@@ -38,6 +39,7 @@ final class ANPA_Socios_Colab_Page {
 		add_shortcode( self::SC_CAIXA, array( __CLASS__, 'render_caixa' ) );
 		add_shortcode( self::SC_VERIFICAR, array( __CLASS__, 'render_caixa' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
 	}
 
 	/**
@@ -70,6 +72,36 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
+	 * URL of the public directory page ([anpa_colaboradores]; '' when there is none).
+	 *
+	 * @since  1.106.0
+	 * @return string
+	 */
+	public static function url_directorio(): string {
+		return ANPA_Socios_Hub_Page::find_page_url( self::SC_LISTA );
+	}
+
+	/**
+	 * The till page is not for search engines (1.106.0).
+	 *
+	 * @param  array<string,mixed> $robots Robots directives.
+	 * @return array<string,mixed>
+	 */
+	public static function robots( $robots ) {
+		global $post;
+		if ( ! is_array( $robots ) || ! is_singular() || ! ( $post instanceof WP_Post ) ) {
+			return $robots;
+		}
+		$contido = (string) $post->post_content;
+		if ( has_shortcode( $contido, self::SC_CAIXA ) || has_shortcode( $contido, self::SC_VERIFICAR ) ) {
+			$robots['noindex']  = true;
+			$robots['nofollow'] = true;
+		}
+
+		return $robots;
+	}
+
+	/**
 	 * [anpa_colaboradores] — the public list (published offers only). Prints
 	 * nothing while the module is off.
 	 *
@@ -83,16 +115,34 @@ final class ANPA_Socios_Colab_Page {
 		}
 		$grupos = ANPA_Socios_Colab_Service::publicas();
 		if ( array() === $grupos ) {
-			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai ofertas publicadas.', 'anpa-socios' ) . '</p>';
+			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai establecementos colaboradores con vantaxes en vigor.', 'anpa-socios' ) . '</p>';
 		}
-		$html = '<div class="anpa-colab-lista">';
+		$categorias = self::categorias();
+		$usadas     = array();
+		$lista      = '';
 		foreach ( $grupos as $g ) {
-			$c     = $g['comercio'];
-			$html .= '<article class="anpa-colab-comercio"><header>';
-			if ( '' !== $c['logo_url'] ) {
-				$html .= '<img class="anpa-colab-logo" src="' . esc_url( $c['logo_url'] ) . '" alt="' . esc_attr( $c['nome'] ) . '" loading="lazy" decoding="async">';
+			$c         = $g['comercio'];
+			$categoria = isset( $c['categoria'] ) ? sanitize_key( (string) $c['categoria'] ) : '';
+			$cat_texto = '' !== $categoria && isset( $categorias[ $categoria ] ) ? (string) $categorias[ $categoria ] : '';
+			if ( '' !== $cat_texto ) {
+				$usadas[ $categoria ] = $cat_texto;
 			}
-			$html .= '<h3>' . esc_html( $c['nome'] ) . '</h3>';
+			// Everything the client-side search looks at, lower case and without accents.
+			$texto = array( (string) $c['nome'], $cat_texto, (string) $c['enderezo'], (string) $c['descricion'] );
+			foreach ( $g['ofertas'] as $o ) {
+				$texto[] = (string) $o['titulo'];
+				$texto[] = (string) $o['desconto'];
+				$texto[] = (string) $o['descricion'];
+				$texto[] = (string) $o['condicions'];
+			}
+			$lista .= '<article class="anpa-colab-comercio" data-categoria="' . esc_attr( '' !== $cat_texto ? $categoria : '' ) . '" data-texto="' . esc_attr( self::texto_busca( implode( ' ', $texto ) ) ) . '"><header>';
+			if ( '' !== $c['logo_url'] ) {
+				$lista .= '<img class="anpa-colab-logo" src="' . esc_url( $c['logo_url'] ) . '" alt="' . esc_attr( $c['nome'] ) . '" loading="lazy" decoding="async">';
+			}
+			if ( '' !== $cat_texto ) {
+				$lista .= '<p class="anpa-colab-categoria">' . esc_html( $cat_texto ) . '</p>';
+			}
+			$lista .= '<h3>' . esc_html( $c['nome'] ) . '</h3>';
 			$datos = array();
 			if ( '' !== $c['enderezo'] ) {
 				$datos[] = esc_html( $c['enderezo'] );
@@ -104,37 +154,102 @@ final class ANPA_Socios_Colab_Page {
 				$datos[] = '<a href="' . esc_url( $c['url_web'], array( 'http', 'https' ) ) . '" rel="noopener nofollow" target="_blank">' . esc_html__( 'Web', 'anpa-socios' ) . '</a>';
 			}
 			if ( array() !== $datos ) {
-				$html .= '<p class="anpa-colab-datos">' . implode( ' · ', $datos ) . '</p>';
+				$lista .= '<p class="anpa-colab-datos">' . implode( ' · ', $datos ) . '</p>';
 			}
 			if ( '' !== $c['descricion'] ) {
-				$html .= '<p class="anpa-colab-descricion">' . nl2br( esc_html( $c['descricion'] ) ) . '</p>';
+				$lista .= '<p class="anpa-colab-descricion">' . nl2br( esc_html( $c['descricion'] ) ) . '</p>';
 			}
-			$html .= '</header><ul class="anpa-colab-ofertas">';
+			$lista .= '</header><ul class="anpa-colab-ofertas">';
 			foreach ( $g['ofertas'] as $o ) {
-				$imaxe = '' !== (string) $o['imaxe_url'] ? (string) $o['imaxe_url'] : (string) $c['logo_url'];
-				$html .= '<li class="anpa-colab-oferta">';
+				$imaxe  = '' !== (string) $o['imaxe_url'] ? (string) $o['imaxe_url'] : (string) $c['logo_url'];
+				$lista .= '<li class="anpa-colab-oferta">';
 				if ( '' !== $imaxe ) {
-					$html .= '<img class="anpa-colab-oferta-imaxe" src="' . esc_url( $imaxe ) . '" alt="" loading="lazy" decoding="async">';
+					$lista .= '<img class="anpa-colab-oferta-imaxe" src="' . esc_url( $imaxe ) . '" alt="" loading="lazy" decoding="async">';
 				}
-				$html .= '<span class="anpa-colab-desconto">' . esc_html( (string) $o['desconto'] ) . '</span>'
+				$lista .= '<span class="anpa-colab-desconto">' . esc_html( (string) $o['desconto'] ) . '</span>'
 					. '<strong class="anpa-colab-titulo">' . esc_html( (string) $o['titulo'] ) . '</strong>'
 					. '<p>' . nl2br( esc_html( (string) $o['descricion'] ) ) . '</p>';
 				if ( '' !== (string) $o['condicions'] ) {
-					$html .= '<p class="anpa-colab-condicions">' . nl2br( esc_html( (string) $o['condicions'] ) ) . '</p>';
+					$lista .= '<p class="anpa-colab-condicions">' . nl2br( esc_html( (string) $o['condicions'] ) ) . '</p>';
 				}
-				$html .= '<p class="anpa-colab-etiquetas"><span class="anpa-colab-etiqueta">' . esc_html( $o['acumulable'] ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</span> '
-					. '<span class="anpa-colab-etiqueta">' . esc_html( self::texto_usos( (int) $o['usos_familia'] ) ) . '</span></p>';
 				$ata = (string) $o['valida_ata'];
-				if ( '' !== $ata && '0000-00-00' !== $ata ) {
+				if ( self::permanente( $ata ) ) {
+					$vixencia = '<span class="anpa-colab-etiqueta anpa-colab-etiqueta--permanente">' . esc_html__( 'Vantaxe permanente', 'anpa-socios' ) . '</span> ';
+				} else {
 					/* translators: %s: date */
-					$html .= '<p class="anpa-colab-vixencia">' . esc_html( sprintf( __( 'Válida ata o %s', 'anpa-socios' ), date_i18n( 'j \d\e F \d\e Y', (int) strtotime( $ata ) ) ) ) . '</p>';
+					$vixencia = '<span class="anpa-colab-etiqueta anpa-colab-etiqueta--promocion">' . esc_html( sprintf( __( 'Promoción ata o %s', 'anpa-socios' ), date_i18n( 'j \d\e F \d\e Y', (int) strtotime( $ata ) ) ) ) . '</span> ';
 				}
-				$html .= '</li>';
+				$lista .= '<p class="anpa-colab-etiquetas">' . $vixencia
+					. '<span class="anpa-colab-etiqueta">' . esc_html( $o['acumulable'] ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</span> '
+					. '<span class="anpa-colab-etiqueta">' . esc_html( self::texto_usos( (int) $o['usos_familia'] ) ) . '</span></p>';
+				$lista .= '</li>';
 			}
-			$html .= '</ul></article>';
+			$lista .= '</ul></article>';
 		}
 
-		return $html . '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha oferta, ensina no comercio o carné de socio/a da túa familia (na área de socios, «O meu carné»).', 'anpa-socios' ) . '</p>';
+		// Search and category chips: hidden until colab-directorio.js runs, so
+		// without JavaScript the whole list shows and nothing is broken.
+		$filtros  = '<div class="anpa-colab-filtros" hidden>'
+			. '<div class="anpa-colab-campo anpa-colab-busca-campo" role="search">'
+			. '<label class="anpa-colab-etiqueta" for="anpa-colab-directorio-busca">' . esc_html__( 'Buscar por nome, categoría ou vantaxe', 'anpa-socios' ) . '</label>'
+			. '<input type="search" id="anpa-colab-directorio-busca" class="anpa-colab-busca" autocomplete="off" spellcheck="false" enterkeyhint="search">'
+			. '</div>';
+		if ( array() !== $usadas ) {
+			asort( $usadas );
+			$filtros .= '<div class="anpa-colab-chips" role="group" aria-label="' . esc_attr__( 'Categorías', 'anpa-socios' ) . '">'
+				. '<button type="button" class="anpa-colab-chip-filtro" data-categoria="" aria-pressed="true">' . esc_html__( 'Todas', 'anpa-socios' ) . '</button>';
+			foreach ( $usadas as $slug => $texto ) {
+				$filtros .= '<button type="button" class="anpa-colab-chip-filtro" data-categoria="' . esc_attr( (string) $slug ) . '" aria-pressed="false">' . esc_html( $texto ) . '</button>';
+			}
+			$filtros .= '</div>';
+		}
+		$filtros .= '<p class="anpa-colab-conta-resultados" aria-live="polite" aria-atomic="true"></p></div>';
+
+		return '<div class="anpa-colab-directorio">' . $filtros
+			. '<div class="anpa-colab-lista">' . $lista . '</div>'
+			. '<p class="anpa-colab-sen-resultados" hidden>' . esc_html__( 'Ningún establecemento coincide coa busca.', 'anpa-socios' ) . '</p>'
+			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>';
+	}
+
+	/**
+	 * Shop categories (slug => label), or none while the helper is missing.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function categorias(): array {
+		if ( ! method_exists( 'ANPA_Socios_Colab', 'categorias' ) ) {
+			return array();
+		}
+		$c = ANPA_Socios_Colab::categorias();
+
+		return is_array( $c ) ? $c : array();
+	}
+
+	/**
+	 * Whether an offer has no end date.
+	 *
+	 * @param  string $valida_ata End date ('' or 0000-00-00 = none).
+	 * @return bool
+	 */
+	private static function permanente( string $valida_ata ): bool {
+		if ( method_exists( 'ANPA_Socios_Colab', 'permanente' ) ) {
+			return (bool) ANPA_Socios_Colab::permanente( $valida_ata );
+		}
+
+		return '' === $valida_ata || '0000-00-00' === $valida_ata || false === strtotime( $valida_ata );
+	}
+
+	/**
+	 * Lower case and without accents, for the data-texto attribute.
+	 *
+	 * @param  string $texto Text.
+	 * @return string
+	 */
+	private static function texto_busca( string $texto ): string {
+		$texto = remove_accents( wp_strip_all_tags( $texto ) );
+		$texto = function_exists( 'mb_strtolower' ) ? mb_strtolower( $texto, 'UTF-8' ) : strtolower( $texto );
+
+		return trim( (string) preg_replace( '/\s+/u', ' ', $texto ) );
 	}
 
 	/**
@@ -205,7 +320,10 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-familia-url="' . esc_attr( rest_url( $base . '/familia' ) ) . '"'
 			. ' data-aplicar-url="' . esc_attr( rest_url( $base . '/aplicar' ) ) . '"'
 			. ' data-desfacer-url="' . esc_attr( rest_url( $base . '/desfacer' ) ) . '"'
+			. ' data-verificar-url="' . esc_attr( rest_url( 'anpa-socios/v1/colab/verificar' ) ) . '"'
+			. ' data-publicas-url="' . esc_attr( rest_url( 'anpa-socios/v1/colab/publicas' ) ) . '"'
 			. ' data-acceso-paxina="' . esc_attr( self::url_acceso() ) . '"'
+			. ' data-directorio-paxina="' . esc_attr( self::url_directorio() ) . '"'
 			. ' data-asociacion="' . esc_attr( ANPA_Socios_Config::association_name() ) . '">'
 			. '<noscript>' . esc_html__( 'Esta páxina precisa JavaScript.', 'anpa-socios' ) . '</noscript></div>';
 	}
@@ -228,6 +346,10 @@ final class ANPA_Socios_Colab_Page {
 			return;
 		}
 		self::enqueue_style();
+		if ( $lista ) {
+			// Filtering of the (cached) public directory; the list works without it.
+			self::enqueue_script( 'anpa-colab-directorio', 'assets/js/colab-directorio.js' );
+		}
 		if ( $acceso ) {
 			self::enqueue_script( 'anpa-colab-portal', 'assets/js/colab-portal.js', array( self::registrar_qr() ) );
 		}

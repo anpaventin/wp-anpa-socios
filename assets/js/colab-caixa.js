@@ -2,9 +2,17 @@
  * Collaborators network (1.105.0 v2): the till (caixa) of a shop.
  *
  * Three steps: 1) scan the shop's QR (its key; the device remembers it for
- * 12 hours), 2) scan the family's card QR, 3) see «valid member family» and
- * that family's offers at this shop, choose one and apply it (with undo for
- * 10 minutes).
+ * the hours the server says, 12 by default), 2) scan the family's card QR,
+ * 3) see «valid member family» and that family's offers at this shop, choose
+ * one and apply it (with undo for 10 minutes). Unlimited offers are applied
+ * directly and never registered.
+ *
+ * 1.106.0, public card check: on a device with no shop key, a family card
+ * (#f=…, typically opened by the phone's own camera) is checked against the
+ * public endpoint, which only answers valid / not valid, and the advantages
+ * in force at every shop are listed with a search box. «Son un comercio»
+ * goes to step 1 and, once the key is accepted, the same family code is
+ * checked again without scanning.
  *
  * Codes arrive only in the URL fragment (#k=… shop key, #f=… family code),
  * which is removed from the address bar before anything else, and travel
@@ -33,12 +41,14 @@
 	}
 	fragmentoInicial = tomarFragmento();
 
-	const { __, sprintf } = wp.i18n;
+	const { __, _n, sprintf } = wp.i18n;
 
 	var CAIXA_HEADER = 'X-Anpa-Colab-Caixa';
 	var STORE_KEY = 'anpa_colab_caixa';
-	var DURACION_CLAVE = 12 * 3600 * 1000;
+	var HORAS_DEFECTO = 12; // Until GET /colab/caixa says otherwise.
+	var HORA_MS = 3600 * 1000;
 	var DESFACER_MS = 10 * 60 * 1000;
+	var PUBLICAS_MS = 10 * 60 * 1000; // The public advantages list is reused this long.
 	var ALFABETO = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 	var LONX_FAMILIA = 12;
 	var LONX_CLAVE = 26;
@@ -53,7 +63,10 @@
 		familia: root.dataset.familiaUrl || '',
 		aplicar: root.dataset.aplicarUrl || '',
 		desfacer: root.dataset.desfacerUrl || '',
+		verificar: root.dataset.verificarUrl || '',
+		publicas: root.dataset.publicasUrl || '',
 		acceso: root.dataset.accesoPaxina || '',
+		directorio: root.dataset.directorioPaxina || '',
 	};
 	var asociacion = root.dataset.asociacion || '';
 
@@ -66,10 +79,12 @@
 		ofertas: [],
 		escollida: 0,
 		ultimoUso: null,      // {id, titulo, desconto, ts}
+		horas: HORAS_DEFECTO, // How long the shop key stays on this device.
 	};
 	var busyDepth = 0;
 	var desfacerTimer = null;
 	var escaner = null;
+	var publicasCache = null; // {ts, comercios}: memory only, this page load.
 
 	/* ── Codes ─────────────────────────────────────────────────────── */
 
@@ -112,11 +127,38 @@
 		return String(c || '').replace(/(.{4})(?=.)/g, '$1-');
 	}
 
-	/* ── Shop key storage (12 hours; works for the session without storage) ── */
+	/* ── Shop key storage (server hours; works for the session without storage) ── */
 
-	function gardarClave(k) {
-		memClave = { k: k, exp: Date.now() + DURACION_CLAVE };
+	/** The key lifetime the server sent (1–720 hours), or the default. */
+	function lerHoras(data) {
+		var h = parseInt(data && data.horas, 10);
+		return h >= 1 && h <= 720 ? h : HORAS_DEFECTO;
+	}
+
+	function textoHoras(h) {
+		/* translators: %d: number of hours */
+		return sprintf( _n( '%d hora', '%d horas', h, 'anpa-socios' ), h );
+	}
+
+	function gardarClave(k, horas) {
+		memClave = { k: k, exp: Date.now() + horas * HORA_MS };
 		try { window.localStorage.setItem(STORE_KEY, JSON.stringify(memClave)); } catch (_) {}
+	}
+
+	/**
+	 * A key stored earlier never outlives the lifetime the server sends now
+	 * (when the association shortens it). It is never extended.
+	 */
+	function limitarClave(k, horas) {
+		var max = Date.now() + horas * HORA_MS;
+		var exp = 0;
+		try {
+			var raw = window.localStorage.getItem(STORE_KEY);
+			var d = raw ? JSON.parse(raw) : null;
+			if (d && d.k === k && typeof d.exp === 'number') { exp = d.exp; }
+		} catch (_) {}
+		if (!exp && memClave && memClave.k === k) { exp = memClave.exp; }
+		if (exp > max) { gardarClave(k, horas); }
 	}
 
 	function lerClave() {
@@ -207,6 +249,35 @@
 		return sprintf( __( 'Quedan %d usos', 'anpa-socios' ), n );
 	}
 
+	/** «d/m/aaaa» from «aaaa-mm-dd» ('' when it is not a date). */
+	function dataCurta(ymd) {
+		var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+		if (!m || m[1] === '0000') { return ''; }
+		return parseInt(m[3], 10) + '/' + parseInt(m[2], 10) + '/' + m[1];
+	}
+
+	/** «Permanente» or «Ata o d/m/aaaa» (null when neither is known). */
+	function etiquetaVixencia(o) {
+		var ata = dataCurta(o.valida_ata);
+		if (o.permanente === true || (o.permanente === undefined && !ata && 'valida_ata' in o)) {
+			return el('span', { class: 'anpa-colab-etiqueta anpa-colab-etiqueta--permanente', text: __( 'Permanente', 'anpa-socios' ) });
+		}
+		if (!ata) { return null; }
+		/* translators: %s: date (d/m/yyyy) */
+		return el('span', { class: 'anpa-colab-etiqueta anpa-colab-etiqueta--promocion', text: sprintf( __( 'Ata o %s', 'anpa-socios' ), ata ) });
+	}
+
+	function ilimitada(o) {
+		return !!o && o.ilimitada === true;
+	}
+
+	/** Lower case, no accents, single spaces: for the client-side search. */
+	function paraBusca(s) {
+		var t = String(s === undefined || s === null ? '' : s).toLowerCase();
+		try { t = t.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (_) {}
+		return t.replace(/\s+/g, ' ').trim();
+	}
+
 	/* ── Layout ────────────────────────────────────────────────────── */
 
 	while (root.firstChild) { root.removeChild(root.firstChild); }
@@ -256,18 +327,21 @@
 		]));
 		topo.appendChild(el('button', {
 			type: 'button',
-			class: 'anpa-colab-boton anpa-colab-boton--secundario',
-			text: __( 'Saír', 'anpa-socios' ),
-			onclick: function () {
-				if (!window.confirm(__( 'Este dispositivo deixará de ser a caixa do comercio ata que escanees de novo o seu QR. Saír?', 'anpa-socios' ))) { return; }
-				esquecerClave();
-				estado.comercio = '';
-				limparFamilia();
-				pintarTopo();
-				renderPaso1();
-				showMessage(__( 'Saíches. Este dispositivo xa non lembra o comercio.', 'anpa-socios' ), 'info');
-			},
+			class: 'anpa-colab-boton anpa-colab-boton--secundario anpa-colab-caixa-pechar',
+			text: __( 'Pechar a caixa neste dispositivo', 'anpa-socios' ),
+			onclick: pecharCaixa,
 		}));
+	}
+
+	function pecharCaixa() {
+		if (busyDepth > 0) { return; }
+		if (!window.confirm(__( 'Este dispositivo deixará de ser a caixa do comercio ata que escanees de novo o seu QR. Pechar a caixa?', 'anpa-socios' ))) { return; }
+		esquecerClave();
+		estado.comercio = '';
+		limparFamilia();
+		pintarTopo();
+		renderPaso1();
+		showMessage(__( 'Caixa pechada. Este dispositivo xa non lembra o comercio.', 'anpa-socios' ), 'info');
 	}
 
 	function indicador(paso) {
@@ -349,6 +423,36 @@
 
 	function codigoErro(res) {
 		return res && res.data && typeof res.data.code === 'string' ? res.data.code : '';
+	}
+
+	/**
+	 * A public request (no shop key, no cookies). Always returns
+	 * {rede, ok, status, data}; `rede` is true when the network failed.
+	 */
+	async function pedirPublico(method, url, body) {
+		if (!url) { return { rede: true, ok: false, status: 0, data: null }; }
+		var headers = { Accept: 'application/json' };
+		if (body !== undefined) { headers['Content-Type'] = 'application/json'; }
+		setBusy(true);
+		try {
+			var res;
+			try {
+				res = await fetch(url, {
+					method: method,
+					headers: headers,
+					body: body !== undefined ? JSON.stringify(body) : undefined,
+					credentials: 'omit',
+					cache: 'no-store',
+				});
+			} catch (_) {
+				return { rede: true, ok: false, status: 0, data: null };
+			}
+			var data = null;
+			try { data = await res.json(); } catch (_) { data = null; }
+			return { rede: false, ok: res.ok, status: res.status, data: data };
+		} finally {
+			setBusy(false);
+		}
 	}
 
 	function limparFamilia() {
@@ -494,9 +598,9 @@
 		limparVista();
 		var h = cabeceira(__( 'Escanea o QR do teu comercio', 'anpa-socios' ));
 		var sec = el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-caixa-paso' }, [indicador(1), h]);
-		sec.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Usa a cámara deste móbil ou tableta para escanear o QR do panel do teu comercio. O dispositivo lembrará o comercio durante 12 horas.', 'anpa-socios' ) }));
+		sec.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Usa a cámara deste móbil ou tableta para escanear o QR do panel do teu comercio. O dispositivo lembrará o comercio unhas horas, para non ter que escanealo con cada familia.', 'anpa-socios' ) }));
 		if (estado.pendenteFamilia) {
-			sec.appendChild(el('p', { class: 'anpa-colab-aviso', text: __( 'Escaneaches o carné dunha familia, pero antes hai que escanear o QR do teu comercio. Despois comprobaremos ese carné.', 'anpa-socios' ) }));
+			sec.appendChild(el('p', { class: 'anpa-colab-aviso', text: __( 'Despois de identificar a caixa verás as ofertas do carné que escaneaches, sen escanealo de novo.', 'anpa-socios' ) }));
 		}
 		var zona = el('div', { class: 'anpa-colab-escaner-zona' });
 		if (podeEscanear()) {
@@ -550,6 +654,20 @@
 				el('a', { href: acceso, class: 'anpa-colab-ligazon', text: __( 'Ir ao panel do comercio', 'anpa-socios' ) }),
 			]));
 		}
+
+		// Without identifying the till: back to the card just scanned, or check one.
+		var pendente = estado.pendenteFamilia;
+		sec.appendChild(el('div', { class: 'anpa-colab-accions anpa-colab-caixa-alternativa' }, [
+			pendente
+				? boton(__( 'Volver ao carné sen identificar a caixa', 'anpa-socios' ), 'ligazon', function () {
+					verificarPublico(pendente);
+				})
+				: boton(__( 'Só quero comprobar un carné', 'anpa-socios' ), 'ligazon', function () {
+					limparFamilia();
+					showMessage('', 'info');
+					renderPaso2();
+				}),
+		]));
 		vista.appendChild(sec);
 		enfocar(h);
 	}
@@ -566,34 +684,50 @@
 			showMessage(errorMessage(res), 'error');
 			return;
 		}
-		gardarClave(k);
+		estado.horas = lerHoras(res.data);
+		gardarClave(k, estado.horas);
 		estado.comercio = res.data.comercio;
 		pintarTopo();
 		var pendente = estado.pendenteFamilia;
 		estado.pendenteFamilia = '';
 		if (pendente) {
+			// The family card scanned before: checked now, without scanning again.
 			comprobarFamilia(pendente);
 			return;
 		}
 		renderPaso2();
-		/* translators: %s: shop name */
-		showMessage(sprintf( __( 'Listo: este dispositivo é a caixa de %s durante 12 horas.', 'anpa-socios' ), estado.comercio ), 'success');
+		/* translators: 1: shop name, 2: «12 horas», «1 hora»… */
+		showMessage(sprintf( __( 'Listo: este dispositivo é a caixa de %1$s durante %2$s.', 'anpa-socios' ), estado.comercio, textoHoras(estado.horas) ), 'success');
 	}
 
 	/* ── Step 2: the family QR ─────────────────────────────────────── */
 
-	function renderPaso2() {
+	/**
+	 * The family QR. Without a shop key on the device it is the public card
+	 * check (no step counter). `opts.abrir` opens the camera at once (only
+	 * from a button, so the browser sees a user gesture).
+	 */
+	function renderPaso2(opts) {
 		limparVista();
-		var h = cabeceira(__( 'Escanea o QR da familia', 'anpa-socios' ));
-		var sec = el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-caixa-paso' }, [indicador(2), h]);
-		sec.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Pídelle á familia o seu carné de socio/a (no móbil ou impreso) e escanea o QR.', 'anpa-socios' ) }));
+		var publico = !lerClave();
+		var h = cabeceira(publico ? __( 'Comproba o carné da familia', 'anpa-socios' ) : __( 'Escanea o QR da familia', 'anpa-socios' ));
+		var sec = el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-caixa-paso' }, [publico ? null : indicador(2), h]);
+		sec.appendChild(el('p', { class: 'anpa-colab-intro', text: publico
+			? __( 'Escanea o QR do carné de socio/a (no móbil da familia ou impreso) para saber se é válido.', 'anpa-socios' )
+			: __( 'Pídelle á familia o seu carné de socio/a (no móbil ou impreso) e escanea o QR.', 'anpa-socios' ) }));
 		var zona = el('div', { class: 'anpa-colab-escaner-zona' });
+		var b = null;
 		if (podeEscanear()) {
-			var b = boton(__( 'Escanear o carné', 'anpa-socios' ), 'primario', function () {
+			b = boton(__( 'Escanear o carné', 'anpa-socios' ), 'primario', function () {
 				showMessage('', 'info');
 				abrirEscaner(zona, b, function (texto) {
 					var q = lerQr(texto);
 					if (q.k && !q.f) {
+						if (!lerClave()) {
+							// A shop QR on a device with no key: identify the till with it.
+							usarClave(q.k);
+							return;
+						}
 						showMessage(__( 'Ese QR é o dun comercio, non o dun carné. Escanea o carné da familia.', 'anpa-socios' ), 'error');
 						enfocar(b);
 						return;
@@ -630,8 +764,29 @@
 			usarFamilia(q.f || input.value);
 		});
 		sec.appendChild(form);
+		if (publico) {
+			sec.appendChild(el('div', { class: 'anpa-colab-accions anpa-colab-caixa-alternativa' }, [
+				botonSonComercio(''),
+			]));
+		}
 		vista.appendChild(sec);
 		enfocar(h);
+		if (opts && opts.abrir && b) { b.click(); }
+	}
+
+	/** «Son un comercio: identificar esta caixa» (keeps `codigo` for after). */
+	function botonSonComercio(codigo) {
+		return boton(__( 'Son un comercio: identificar esta caixa', 'anpa-socios' ), 'secundario', function () {
+			limparFamilia();
+			estado.pendenteFamilia = codigo || '';
+			showMessage('', 'info');
+			renderPaso1();
+		});
+	}
+
+	/** «Escanear outro carné»: a new family, camera open when it can be. */
+	function botonOutroCarne(variante) {
+		return boton(__( 'Escanear outro carné', 'anpa-socios' ), variante || 'primario', seguinteFamilia);
 	}
 
 	function usarFamilia(cru) {
@@ -646,10 +801,8 @@
 	async function comprobarFamilia(codigo, msg) {
 		var clave = lerClave();
 		if (!clave) {
-			estado.comercio = '';
-			pintarTopo();
-			estado.pendenteFamilia = codigo;
-			renderPaso1();
+			// No shop key on this device: the public check (flow A).
+			verificarPublico(codigo);
 			return;
 		}
 		// Kept while the request runs: if the key turns out to be bad (401),
@@ -669,10 +822,206 @@
 		estado.valida = res.data.valida === true;
 		estado.ofertas = Array.isArray(res.data.ofertas) ? res.data.ofertas : [];
 		estado.ultimoUso = null;
-		var libres = estado.ofertas.filter(function (o) { return o.disponible; });
+		var libres = estado.ofertas.filter(function (o) { return o.disponible && !ilimitada(o); });
 		estado.escollida = libres.length === 1 ? parseInt(libres[0].id, 10) : 0;
 		renderPaso3();
 		showMessage(msg || '', 'error');
+	}
+
+	/* ── Public card check (no shop key on this device) ────────────── */
+
+	/**
+	 * Asks the public endpoint whether the card is valid. The code travels
+	 * only in the POST body and stays only in memory.
+	 */
+	async function verificarPublico(codigo) {
+		estado.comercio = '';
+		pintarTopo();
+		limparFamilia();
+		estado.familia = codigo;
+		showMessage('', 'info');
+		var res = await pedirPublico('POST', urls.verificar, { codigo: codigo });
+		if (estado.familia !== codigo || lerClave()) { return; } // Superseded meanwhile.
+		if (res.rede) {
+			renderVerificacionErro(codigo, __( 'Non se puido comprobar o carné: non hai conexión. Comproba a rede e téntao de novo.', 'anpa-socios' ));
+			return;
+		}
+		if (res.status === 429) {
+			renderVerificacionErro(codigo, __( 'Demasiadas comprobacións, agarda uns minutos.', 'anpa-socios' ));
+			return;
+		}
+		if (!res.ok || !res.data || typeof res.data.valida !== 'boolean') {
+			renderVerificacionErro(codigo, errorMessage(res));
+			return;
+		}
+		estado.valida = res.data.valida === true;
+		renderVerificacion();
+	}
+
+	function renderVerificacionErro(codigo, texto) {
+		limparVista();
+		var h = cabeceira(__( 'Non se puido comprobar o carné', 'anpa-socios' ));
+		var sec = el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-caixa-paso anpa-colab-verificacion' }, [h]);
+		sec.appendChild(el('p', { class: 'anpa-colab-aviso anpa-colab-aviso--perigo', attrs: { role: 'alert' }, text: texto }));
+		sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [
+			boton(__( 'Tentar de novo', 'anpa-socios' ), 'primario', function () {
+				if (busyDepth > 0) { return; }
+				verificarPublico(codigo);
+			}),
+			botonOutroCarne('secundario'),
+		]));
+		vista.appendChild(sec);
+		enfocar(h);
+	}
+
+	function renderVerificacion() {
+		limparVista();
+		var valida = estado.valida;
+		var titulo = valida ? __( 'Familia socia válida', 'anpa-socios' ) : __( 'Carné non válido', 'anpa-socios' );
+		var h = cabeceira(titulo);
+		h.classList.add('anpa-colab-visualmente-oculto');
+		var sec = el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-caixa-paso anpa-colab-verificacion' }, [h]);
+		sec.appendChild(resultado(valida, titulo, valida ? '' : __( 'Pode estar caducado ou renovado. Pídelle á familia que abra o seu carné na área de socios.', 'anpa-socios' )));
+		if (valida) {
+			sec.appendChild(el('p', { class: 'anpa-colab-verificacion-nota', text: __( 'As vantaxes sen límite de usos aplícanse directamente; as que teñen límite rexístranse desde a caixa do comercio.', 'anpa-socios' ) }));
+		}
+		sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [
+			botonOutroCarne('primario'),
+			// The same code continues once the till is identified.
+			botonSonComercio(valida ? estado.familia : ''),
+		]));
+		if (valida) {
+			var zona = el('div', { class: 'anpa-colab-vantaxes' });
+			sec.appendChild(zona);
+			cargarVantaxes(zona);
+		}
+		vista.appendChild(sec);
+		enfocar(h);
+	}
+
+	/** The advantages in force at every shop (public list, cached in memory). */
+	async function cargarVantaxes(zona) {
+		while (zona.firstChild) { zona.removeChild(zona.firstChild); }
+		if (publicasCache && Date.now() - publicasCache.ts < PUBLICAS_MS) {
+			pintarVantaxes(zona, publicasCache.comercios);
+			return;
+		}
+		zona.appendChild(el('p', { class: 'anpa-colab-axuda', text: __( 'Cargando as vantaxes…', 'anpa-socios' ) }));
+		var res = await pedirPublico('GET', urls.publicas);
+		if (!zona.isConnected) { return; }
+		while (zona.firstChild) { zona.removeChild(zona.firstChild); }
+		if (!res.ok || !res.data || !Array.isArray(res.data.comercios)) {
+			zona.appendChild(el('p', { class: 'anpa-colab-aviso', text: res.rede
+				? __( 'Non se puideron cargar as vantaxes: non hai conexión.', 'anpa-socios' )
+				: __( 'Non se puideron cargar as vantaxes.', 'anpa-socios' ) }));
+			zona.appendChild(el('div', { class: 'anpa-colab-accions' }, [
+				boton(__( 'Tentar de novo', 'anpa-socios' ), 'secundario', function () {
+					if (busyDepth > 0) { return; }
+					cargarVantaxes(zona);
+				}),
+			]));
+			return;
+		}
+		publicasCache = { ts: Date.now(), comercios: res.data.comercios };
+		pintarVantaxes(zona, res.data.comercios);
+	}
+
+	function etiquetasVantaxe(o) {
+		var usos = parseInt(o.usos_familia, 10) || 0;
+		var sen = o.ilimitada === true || (o.ilimitada === undefined && usos <= 0);
+		return el('p', { class: 'anpa-colab-etiquetas' }, [
+			etiquetaVixencia(o),
+			el('span', {
+				class: 'anpa-colab-etiqueta' + (sen ? ' anpa-colab-etiqueta--si' : ''),
+				/* translators: %d: uses per family */
+				text: sen ? __( 'Sen límite', 'anpa-socios' ) : sprintf( _n( '%d uso por familia', '%d usos por familia', usos, 'anpa-socios' ), usos ),
+			}),
+			o.acumulable === true ? el('span', { class: 'anpa-colab-etiqueta', text: __( 'Acumulable', 'anpa-socios' ) }) : null,
+		]);
+	}
+
+	function pintarVantaxes(zona, comercios) {
+		var grupos = (comercios || []).filter(function (c) {
+			return c && Array.isArray(c.ofertas) && c.ofertas.length;
+		});
+		var h = el('h3', { class: 'anpa-colab-vantaxes-titulo', text: __( 'Vantaxes en vigor', 'anpa-socios' ) });
+		zona.appendChild(h);
+		if (!grupos.length) {
+			zona.appendChild(el('p', { class: 'anpa-colab-intro', text: __( 'Agora mesmo non hai vantaxes en vigor.', 'anpa-socios' ) }));
+			return;
+		}
+
+		var id = 'anpa-colab-caixa-busca';
+		var busca = el('input', {
+			type: 'search',
+			id: id,
+			class: 'anpa-colab-busca',
+			attrs: { autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', 'aria-describedby': id + '-conta' },
+		});
+		var conta = el('p', { class: 'anpa-colab-conta-resultados', id: id + '-conta', attrs: { 'aria-live': 'polite', 'aria-atomic': 'true' } });
+		var ningun = el('p', { class: 'anpa-colab-sen-resultados', hidden: true, text: __( 'Ningunha vantaxe coincide coa busca.', 'anpa-socios' ) });
+		zona.appendChild(el('div', { class: 'anpa-colab-campo anpa-colab-busca-campo', attrs: { role: 'search' } }, [
+			el('label', { class: 'anpa-colab-etiqueta', attrs: { for: id }, text: __( 'Buscar por comercio, categoría ou vantaxe', 'anpa-socios' ) }),
+			busca,
+		]));
+		zona.appendChild(conta);
+
+		var lista = el('div', { class: 'anpa-colab-vantaxes-lista' });
+		var indice = [];
+		grupos.forEach(function (c) {
+			var nome = String(c.nome || '');
+			var cat = String(c.categoria_texto || '');
+			var ul = el('ul', { class: 'anpa-colab-ofertas' });
+			var items = [];
+			c.ofertas.forEach(function (o) {
+				var limitada = !(o.ilimitada === true || (o.ilimitada === undefined && !(parseInt(o.usos_familia, 10) > 0)));
+				var li = el('li', { class: 'anpa-colab-vantaxe' }, [
+					o.desconto ? el('span', { class: 'anpa-colab-desconto', text: String(o.desconto) }) : null,
+					el('strong', { class: 'anpa-colab-titulo', text: String(o.titulo || '') }),
+					o.condicions ? el('p', { class: 'anpa-colab-condicions', text: String(o.condicions) }) : null,
+					etiquetasVantaxe(o),
+					limitada ? el('p', { class: 'anpa-colab-vantaxe-nota', text: __( 'Para rexistrar este uso, identifica a caixa do comercio', 'anpa-socios' ) }) : null,
+				]);
+				ul.appendChild(li);
+				items.push({ li: li, texto: paraBusca([o.titulo, o.desconto, o.descricion, o.condicions].join(' ')) });
+			});
+			var art = el('article', { class: 'anpa-colab-vantaxes-comercio' }, [
+				el('div', { class: 'anpa-colab-vantaxes-cab' }, [
+					el('h4', { class: 'anpa-colab-vantaxes-nome', text: nome }),
+					cat ? el('p', { class: 'anpa-colab-categoria', text: cat }) : null,
+				]),
+				ul,
+			]);
+			lista.appendChild(art);
+			indice.push({ art: art, texto: paraBusca(nome + ' ' + cat + ' ' + String(c.categoria || '')), items: items });
+		});
+		zona.appendChild(lista);
+		zona.appendChild(ningun);
+
+		var filtrar = function () {
+			var palabras = paraBusca(busca.value).split(' ').filter(Boolean);
+			var cumpre = function (texto) {
+				return palabras.every(function (p) { return texto.indexOf(p) >= 0; });
+			};
+			var n = 0;
+			indice.forEach(function (g) {
+				var todo = cumpre(g.texto);
+				var algunha = false;
+				g.items.forEach(function (it) {
+					var ve = todo || cumpre(g.texto + ' ' + it.texto);
+					it.li.hidden = !ve;
+					if (ve) { algunha = true; }
+				});
+				g.art.hidden = !algunha;
+				if (algunha) { n += 1; }
+			});
+			/* translators: %d: number of shops */
+			conta.textContent = sprintf( _n( '%d establecemento', '%d establecementos', n, 'anpa-socios' ), n );
+			ningun.hidden = n > 0;
+		};
+		busca.addEventListener('input', filtrar);
+		busca.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); busca.blur(); } });
+		filtrar();
 	}
 
 	/* ── Step 3: result and offers ─────────────────────────────────── */
@@ -708,9 +1057,9 @@
 			h = cabeceira(__( 'Carné non válido', 'anpa-socios' ));
 			h.classList.add('anpa-colab-visualmente-oculto');
 			sec.appendChild(h);
-			sec.appendChild(resultado(false, __( 'Carné non válido', 'anpa-socios' ), __( 'Este carné non é dunha familia socia agora mesmo (ou foi renovado). Non apliques ningunha oferta.', 'anpa-socios' )));
+			sec.appendChild(resultado(false, __( 'Carné non válido', 'anpa-socios' ), __( 'Pode estar caducado ou renovado. Pídelle á familia que abra o seu carné na área de socios. Non apliques ningunha oferta.', 'anpa-socios' )));
 			sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [
-				boton(__( 'Seguinte familia', 'anpa-socios' ), 'primario', seguinteFamilia),
+				botonOutroCarne('primario'),
 			]));
 			vista.appendChild(sec);
 			enfocar(h);
@@ -725,12 +1074,15 @@
 		if (!ofertas.length) {
 			sec.appendChild(el('p', { class: 'anpa-colab-aviso', text: __( 'O teu comercio non ten ofertas publicadas en vigor neste momento.', 'anpa-socios' ) }));
 			sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [
-				boton(__( 'Seguinte familia', 'anpa-socios' ), 'primario', seguinteFamilia),
+				botonOutroCarne('primario'),
 			]));
 			vista.appendChild(sec);
 			enfocar(h);
 			return;
 		}
+
+		var limitadas = ofertas.filter(function (o) { return !ilimitada(o); });
+		var directas = ofertas.filter(ilimitada);
 
 		var grupo = 'anpa-colab-caixa-oferta';
 		var lista = el('div', { class: 'anpa-colab-caixa-ofertas' });
@@ -738,7 +1090,7 @@
 			el('legend', { class: 'anpa-colab-etiqueta', text: __( 'Escolle a oferta que vas aplicar', 'anpa-socios' ) }),
 			lista,
 		]);
-		ofertas.forEach(function (o) {
+		limitadas.forEach(function (o) {
 			var id = parseInt(o.id, 10);
 			if (!(id > 0)) { return; }
 			var inputId = grupo + '-' + id;
@@ -750,6 +1102,8 @@
 				el('span', { class: 'anpa-colab-etiqueta anpa-colab-etiqueta--restan' + (o.disponible ? '' : ' anpa-colab-etiqueta--esgotada'), text: textoRestan(o) }),
 				' ',
 				el('span', { class: 'anpa-colab-etiqueta' + (o.acumulable ? ' anpa-colab-etiqueta--si' : ''), text: o.acumulable ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) }),
+				' ',
+				etiquetaVixencia(o),
 			]);
 			var corpo = el('span', { class: 'anpa-colab-caixa-oferta-corpo' }, [
 				o.desconto ? el('span', { class: 'anpa-colab-desconto', text: String(o.desconto) }) : null,
@@ -763,16 +1117,47 @@
 				attrs: { for: inputId },
 			}, [input, corpo]));
 		});
-		sec.appendChild(fs);
-		var aplicarB = boton(__( 'Aplicar', 'anpa-socios' ), 'primario', aplicar);
-		var hai = ofertas.some(function (o) { return o.disponible; });
-		if (!hai) {
-			aplicarB.disabled = true;
-			sec.appendChild(el('p', { class: 'anpa-colab-aviso', text: __( 'Esta familia xa usou todas as ofertas do teu comercio.', 'anpa-socios' ) }));
+		var aplicarB = null;
+		if (limitadas.length) {
+			sec.appendChild(fs);
+			aplicarB = boton(__( 'Aplicar', 'anpa-socios' ), 'primario', aplicar);
+			var hai = limitadas.some(function (o) { return o.disponible; });
+			if (!hai) {
+				aplicarB.disabled = true;
+				sec.appendChild(el('p', { class: 'anpa-colab-aviso', text: directas.length
+					? __( 'Esta familia xa usou todas as ofertas con límite do teu comercio.', 'anpa-socios' )
+					: __( 'Esta familia xa usou todas as ofertas do teu comercio.', 'anpa-socios' ) }));
+			}
+			sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [aplicarB]));
 		}
+
+		// Unlimited offers: shown, never registered (no apply button).
+		if (directas.length) {
+			var ul = el('ul', { class: 'anpa-colab-ofertas anpa-colab-caixa-directas-lista' });
+			directas.forEach(function (o) {
+				ul.appendChild(el('li', { class: 'anpa-colab-caixa-directa' }, [
+					o.desconto ? el('span', { class: 'anpa-colab-desconto', text: String(o.desconto) }) : null,
+					el('strong', { class: 'anpa-colab-titulo', text: String(o.titulo || '') }),
+					o.descricion ? el('p', { class: 'anpa-colab-texto', text: String(o.descricion) }) : null,
+					o.condicions ? el('p', { class: 'anpa-colab-condicions', text: String(o.condicions) }) : null,
+					el('p', { class: 'anpa-colab-etiquetas' }, [
+						el('span', { class: 'anpa-colab-etiqueta anpa-colab-etiqueta--si', text: __( 'Sen límite', 'anpa-socios' ) }),
+						' ',
+						el('span', { class: 'anpa-colab-etiqueta', text: o.acumulable ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) }),
+						' ',
+						etiquetaVixencia(o),
+					]),
+					el('p', { class: 'anpa-colab-caixa-directa-nota', text: __( 'Aplícaa directamente: non hai que rexistrala', 'anpa-socios' ) }),
+				]));
+			});
+			sec.appendChild(el('div', { class: 'anpa-colab-caixa-directas' }, [
+				el('h3', { class: 'anpa-colab-caixa-directas-titulo', text: __( 'Sen límite de usos', 'anpa-socios' ) }),
+				ul,
+			]));
+		}
+
 		sec.appendChild(el('div', { class: 'anpa-colab-accions' }, [
-			aplicarB,
-			boton(__( 'Seguinte familia', 'anpa-socios' ), 'secundario', seguinteFamilia),
+			botonOutroCarne(limitadas.length ? 'secundario' : 'primario'),
 		]));
 		vista.appendChild(sec);
 		enfocar(h);
@@ -782,6 +1167,10 @@
 		if (busyDepth > 0) { return; }
 		var id = estado.escollida;
 		var oferta = estado.ofertas.filter(function (o) { return parseInt(o.id, 10) === id; })[0];
+		if (ilimitada(oferta)) {
+			showMessage(__( 'Esta oferta non ten límite de usos: aplícaa directamente, non hai que rexistrala.', 'anpa-socios' ), 'info');
+			return;
+		}
 		if (!oferta || !oferta.disponible) {
 			showMessage(__( 'Escolle unha oferta dispoñible.', 'anpa-socios' ), 'error');
 			var primeiro = vista.querySelector('input[type="radio"]:not(:disabled)');
@@ -795,7 +1184,7 @@
 			pintarTopo();
 			estado.pendenteFamilia = estado.familia;
 			renderPaso1();
-			showMessage(__( 'Pasaron as 12 horas: escanea de novo o QR do teu comercio.', 'anpa-socios' ), 'error');
+			showMessage(__( 'Pasou o tempo da caixa neste dispositivo: escanea de novo o QR do teu comercio.', 'anpa-socios' ), 'error');
 			return;
 		}
 		showMessage('', 'info');
@@ -803,6 +1192,11 @@
 		if (!res) { return; }
 		if (!res.ok) {
 			var c = codigoErro(res);
+			if (c === 'anpa_colab_ilimitada') {
+				// The offer became unlimited meanwhile: reload this family's offers.
+				comprobarFamilia(estado.familia, __( 'Esta oferta non ten límite de usos: aplícaa directamente, non hai que rexistrala.', 'anpa-socios' ));
+				return;
+			}
 			if (res.status === 403 || c === 'anpa_colab_familia_non_valida') {
 				estado.valida = false;
 				estado.ofertas = [];
@@ -867,9 +1261,9 @@
 		actualizar();
 		desfacerTimer = window.setInterval(actualizar, 15000);
 
-		var seguinte = boton(__( 'Seguinte familia', 'anpa-socios' ), 'primario', seguinteFamilia);
+		var seguinte = botonOutroCarne('primario');
 		var accions = el('div', { class: 'anpa-colab-accions' }, [seguinte, desfacerB]);
-		if (estado.ofertas.some(function (o) { return o.disponible; })) {
+		if (estado.ofertas.some(function (o) { return o.disponible && !ilimitada(o); })) {
 			accions.appendChild(boton(__( 'Outra oferta para esta familia', 'anpa-socios' ), 'secundario', function () {
 				estado.escollida = 0;
 				estado.ultimoUso = null;
@@ -891,7 +1285,7 @@
 		}
 		var clave = lerClave();
 		if (!clave) {
-			showMessage(__( 'Pasaron as 12 horas: escanea de novo o QR do teu comercio.', 'anpa-socios' ), 'error');
+			showMessage(__( 'Pasou o tempo da caixa neste dispositivo: escanea de novo o QR do teu comercio.', 'anpa-socios' ), 'error');
 			return;
 		}
 		var res = await api('POST', urls.desfacer, clave, { codigo: estado.familia, uso_id: u.id });
@@ -913,16 +1307,20 @@
 		showMessage(__( 'Uso desfeito. A familia recupera ese uso.', 'anpa-socios' ), 'success');
 	}
 
+	/** «Escanear outro carné», from every state: forget this family, scan again. */
 	function seguinteFamilia() {
+		if (busyDepth > 0) { return; }
 		limparFamilia();
 		showMessage('', 'info');
-		if (!lerClave()) {
+		if (!lerClave() && estado.comercio) {
+			// The key expired while serving: carry on with the public check.
 			estado.comercio = '';
 			pintarTopo();
-			renderPaso1();
+			renderPaso2({ abrir: true });
+			showMessage(__( 'Pasou o tempo da caixa neste dispositivo. Podes seguir comprobando carnés ou identificar de novo a caixa.', 'anpa-socios' ), 'info');
 			return;
 		}
-		renderPaso2();
+		renderPaso2({ abrir: true });
 	}
 
 	/* ── Start ─────────────────────────────────────────────────────── */
@@ -945,6 +1343,14 @@
 		if (feito) { return; }
 		var clave = lerClave();
 		if (!clave) {
+			if (estado.pendenteFamilia) {
+				// A family card opened with the phone's camera on a device
+				// that is not a till: the public check (flow A).
+				var f = estado.pendenteFamilia;
+				estado.pendenteFamilia = '';
+				verificarPublico(f);
+				return;
+			}
 			renderPaso1();
 			return;
 		}
@@ -958,6 +1364,8 @@
 			showMessage(errorMessage(res), 'error');
 			return;
 		}
+		estado.horas = lerHoras(res.data);
+		limitarClave(clave, estado.horas);
 		estado.comercio = res.data.comercio;
 		pintarTopo();
 		var pendente = estado.pendenteFamilia;

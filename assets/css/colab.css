@@ -13,6 +13,7 @@
 
 /* ── Tokens ──────────────────────────────────────────────────────── */
 .anpa-colab-app,
+.anpa-colab-directorio,
 .anpa-colab-lista,
 .anpa-colab-baleiro,
 .anpa-colab-nota,
@@ -51,7 +52,8 @@
 }
 
 .anpa-colab-app [hidden],
-.anpa-colab-app[hidden] {
+.anpa-colab-app[hidden],
+.anpa-colab-directorio [hidden] {
 	display: none !important;
 }
 
@@ -365,6 +367,8 @@
 }
 
 .anpa-colab-app input[type="text"],
+.anpa-colab-app input[type="search"],
+.anpa-colab-directorio input[type="search"],
 .anpa-colab-app input[type="email"],
 .anpa-colab-app input[type="tel"],
 .anpa-colab-app input[type="url"],
@@ -407,6 +411,8 @@
 .anpa-colab-app a:focus-visible,
 .anpa-colab-app summary:focus-visible,
 .anpa-colab-lista a:focus-visible,
+.anpa-colab-directorio input:focus-visible,
+.anpa-colab-directorio button:focus-visible,
 .anpa-carne-correo input:focus-visible {
 	outline: 3px solid var(--anpa-focus-ring);
 	outline-offset: 2px;
@@ -1241,6 +1247,253 @@
 	border: 0;
 }
 
+/* ── 1.106.0: public directory filters (colab-directorio.js) ────── */
+.anpa-colab-directorio {
+	color: var(--anpa-text);
+}
+
+.anpa-colab-directorio *,
+.anpa-colab-directorio *::before,
+.anpa-colab-directorio *::after {
+	box-sizing: border-box;
+}
+
+.anpa-colab-directorio .anpa-colab-filtros {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	margin: 1.5rem 0 0;
+}
+
+.anpa-colab-directorio .anpa-colab-busca-campo,
+.anpa-colab-app .anpa-colab-busca-campo {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	max-width: 36rem;
+}
+
+.anpa-colab-directorio .anpa-colab-etiqueta {
+	font-weight: 700;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-directorio input.anpa-colab-busca {
+	max-width: 100%;
+}
+
+.anpa-colab-directorio .anpa-colab-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.anpa-colab-directorio .anpa-colab-chip-filtro {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin: 0;
+	padding: 0.45rem 1rem;
+	border: 2px solid var(--anpa-secondary-border);
+	border-radius: 999px;
+	background: #ffffff;
+	color: var(--anpa-secondary-text);
+	font: inherit;
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.anpa-colab-directorio .anpa-colab-chip-filtro:hover {
+	background: var(--anpa-secondary-hover-bg);
+	border-color: var(--anpa-accent);
+}
+
+.anpa-colab-directorio .anpa-colab-chip-filtro[aria-pressed="true"] {
+	background: var(--anpa-accent);
+	border-color: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+}
+
+.anpa-colab-directorio .anpa-colab-conta-resultados,
+.anpa-colab-app .anpa-colab-conta-resultados {
+	margin: 0;
+	font-weight: 600;
+	color: var(--anpa-text-muted);
+}
+
+.anpa-colab-directorio .anpa-colab-sen-resultados,
+.anpa-colab-app .anpa-colab-sen-resultados {
+	margin: 1rem 0;
+	padding: 0.85rem 1rem;
+	border-radius: var(--anpa-radius);
+	border-left: 4px solid var(--anpa-muted-border);
+	background: var(--anpa-muted-bg);
+	color: var(--anpa-text);
+}
+
+/* Category label on a shop card (directory and till). */
+.anpa-colab-lista .anpa-colab-categoria,
+.anpa-colab-app .anpa-colab-categoria {
+	display: inline-block;
+	margin: 0 0 0.35rem;
+	padding: 0.1rem 0.6rem;
+	border-radius: 999px;
+	background: var(--anpa-surface-muted);
+	color: var(--anpa-secondary-text);
+	font-size: 0.82rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+
+/* Permanent advantage vs. time-limited promotion. */
+.anpa-colab-lista .anpa-colab-etiquetas .anpa-colab-etiqueta--permanente,
+.anpa-colab-app .anpa-colab-etiquetas .anpa-colab-etiqueta--permanente {
+	background: var(--anpa-ok-bg);
+	color: var(--anpa-ok-text);
+	border-color: var(--anpa-accent);
+	font-weight: 700;
+}
+
+.anpa-colab-lista .anpa-colab-etiquetas .anpa-colab-etiqueta--promocion,
+.anpa-colab-app .anpa-colab-etiquetas .anpa-colab-etiqueta--promocion {
+	background: var(--anpa-warning-bg);
+	color: var(--anpa-warning-text);
+	border-color: var(--anpa-warning-border);
+	font-weight: 700;
+}
+
+/* ── 1.106.0: till — public card check and unlimited offers ─────── */
+.anpa-colab-app .anpa-colab-caixa-topo .anpa-colab-caixa-pechar {
+	flex: 0 1 auto;
+	text-align: center;
+}
+
+.anpa-colab-app .anpa-colab-caixa-alternativa {
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-boton--ligazon.anpa-colab-boton--grande {
+	font-size: 1.05rem;
+	text-align: left;
+}
+
+.anpa-colab-app .anpa-colab-verificacion .anpa-colab-resultado--valido,
+.anpa-colab-app .anpa-colab-verificacion .anpa-colab-resultado--invalido {
+	margin-top: 0;
+}
+
+.anpa-colab-app .anpa-colab-verificacion-nota {
+	padding: 0.75rem 1rem;
+	border-radius: var(--anpa-radius);
+	border-left: 4px solid var(--anpa-focus-ring);
+	background: var(--anpa-info-bg);
+	color: var(--anpa-info-text);
+	font-weight: 600;
+}
+
+.anpa-colab-app .anpa-colab-vantaxes {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-vantaxes-lista {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+}
+
+.anpa-colab-app .anpa-colab-vantaxes-comercio {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	margin: 0;
+	padding: 0.9rem 1rem;
+	border: 1px solid var(--anpa-border);
+	border-left: 4px solid var(--anpa-accent);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface);
+}
+
+.anpa-colab-app .anpa-colab-vantaxes-cab {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.2rem;
+}
+
+.anpa-colab-app .anpa-colab-vantaxes-cab .anpa-colab-categoria {
+	margin: 0;
+}
+
+.anpa-colab-app .anpa-colab-vantaxes-nome {
+	overflow-wrap: anywhere;
+}
+
+.anpa-colab-app .anpa-colab-vantaxe,
+.anpa-colab-app .anpa-colab-caixa-directa {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0.6rem 0 0;
+	border-top: 1px solid var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-vantaxe:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.anpa-colab-app .anpa-colab-vantaxe p,
+.anpa-colab-app .anpa-colab-caixa-directa p {
+	margin: 0;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.anpa-colab-app .anpa-colab-vantaxe .anpa-colab-etiquetas,
+.anpa-colab-app .anpa-colab-caixa-directa .anpa-colab-etiquetas {
+	white-space: normal;
+}
+
+.anpa-colab-app .anpa-colab-vantaxe-nota {
+	font-size: 0.88rem;
+	font-style: italic;
+	color: var(--anpa-text-muted);
+}
+
+.anpa-colab-app .anpa-colab-caixa-directas {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+
+.anpa-colab-app .anpa-colab-caixa-directas-titulo {
+	font-size: 1.1rem;
+}
+
+.anpa-colab-app .anpa-colab-caixa-directa {
+	padding: 0.9rem 1rem;
+	border: 2px solid var(--anpa-accent);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-ok-bg);
+}
+
+.anpa-colab-app .anpa-colab-caixa-directa-nota {
+	padding-left: 0.6rem;
+	border-left: 3px solid var(--anpa-accent);
+	color: var(--anpa-ok-text);
+	font-weight: 700;
+}
+
 /* ── Member card (member area, area.js) ─────────────────────────── */
 .anpa-carne {
 	display: flex;
@@ -1447,9 +1700,15 @@
 
 	/* Till: the main actions take the whole width. */
 	.anpa-colab-app.anpa-colab-caixa .anpa-colab-accions .anpa-colab-boton--grande,
-	.anpa-colab-app.anpa-colab-caixa .anpa-colab-escaner-zona .anpa-colab-boton--grande {
+	.anpa-colab-app.anpa-colab-caixa .anpa-colab-escaner-zona .anpa-colab-boton--grande,
+	.anpa-colab-app .anpa-colab-caixa-topo .anpa-colab-caixa-pechar {
 		flex: 1 1 100%;
 		width: 100%;
+	}
+
+	.anpa-colab-app .anpa-colab-caixa-directa,
+	.anpa-colab-app .anpa-colab-vantaxes-comercio {
+		padding: 0.8rem 0.85rem;
 	}
 
 	.anpa-colab-app .anpa-colab-tarxeta-cab {
@@ -1500,5 +1759,192 @@
 	html.anpa-colab-imprimindo .anpa-colab-imprimible canvas {
 		width: 100% !important;
 		box-shadow: none !important;
+	}
+}
+
+/* ── 1.106.0: shop panel offer form, till help and member card ───────── */
+/* ── 1.106.0: one-screen offer form (colab-portal.js) ────────────── */
+
+/* Fields shown or hidden by the type of advantage («hidden» must win
+ * over the flex/inline-block display of fields and chips). */
+.anpa-colab-app .anpa-colab-paso-corpo [hidden] {
+	display: none !important;
+}
+
+.anpa-colab-app select,
+.anpa-colab-app .anpa-colab-select {
+	width: 100%;
+	max-width: 36rem;
+	min-height: 44px;
+	padding: 0.6rem 0.85rem;
+	border: 1px solid #8a8a8a;
+	border-radius: 6px;
+	background-color: #ffffff;
+	color: var(--anpa-text);
+	font: inherit;
+	font-size: 1rem;
+	line-height: 1.4;
+}
+
+.anpa-colab-app select:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+.anpa-colab-app .anpa-colab-campo--erro select {
+	border: 2px solid var(--anpa-danger);
+	background-color: var(--anpa-error-bg);
+}
+
+/* The amount with its % / € suffix. */
+.anpa-colab-app .anpa-colab-valor-grupo {
+	display: inline-flex;
+	align-items: stretch;
+	max-width: 12rem;
+}
+
+.anpa-colab-app .anpa-colab-valor-grupo input {
+	min-width: 0;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+	font-size: 1.15rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.anpa-colab-app .anpa-colab-sufixo {
+	display: inline-flex;
+	align-items: center;
+	min-width: 2.75rem;
+	justify-content: center;
+	padding: 0 0.6rem;
+	border: 1px solid #8a8a8a;
+	border-left: 0;
+	border-radius: 0 6px 6px 0;
+	background: var(--anpa-surface-muted);
+	color: var(--anpa-text);
+	font-weight: 700;
+	font-size: 1.15rem;
+}
+
+/* Live preview of how the advantage reads. */
+.anpa-colab-app .anpa-colab-vantaxe-previa {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+	max-width: 36rem;
+	margin: 0;
+	padding: 0.6rem 0.85rem;
+	border: 1px dashed var(--anpa-secondary-border);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface-muted);
+}
+
+.anpa-colab-app .anpa-colab-vantaxe-previa-etiqueta {
+	color: var(--anpa-text-muted);
+	font-weight: 600;
+}
+
+.anpa-colab-app .anpa-colab-vantaxe-previa .anpa-colab-desconto {
+	font-size: 1.15rem;
+}
+
+/* «Máis opcións». */
+.anpa-colab-app .anpa-colab-mais {
+	max-width: 36rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface);
+}
+
+.anpa-colab-app .anpa-colab-mais > summary {
+	min-height: 44px;
+	padding: 0.65rem 0.9rem;
+	color: var(--anpa-accent);
+	cursor: pointer;
+}
+
+.anpa-colab-app .anpa-colab-mais-titulo {
+	font-weight: 700;
+}
+
+.anpa-colab-app .anpa-colab-mais-resumo {
+	color: var(--anpa-text-muted);
+	font-size: 0.9rem;
+}
+
+.anpa-colab-app .anpa-colab-mais-corpo {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	padding: 0.25rem 0.9rem 1rem;
+}
+
+/* Offers list: type of advantage next to its label. */
+.anpa-colab-app .anpa-colab-tarxeta-vantaxe {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.anpa-colab-app .anpa-colab-tipo {
+	color: var(--anpa-text-muted);
+	font-size: 0.9rem;
+	font-weight: 600;
+}
+
+/* Till help: the two ways of working. */
+.anpa-colab-app .anpa-colab-caixa-modos {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	padding: 0.7rem 0.9rem;
+	border-left: 4px solid var(--anpa-accent);
+	border-radius: 6px;
+	background: var(--anpa-surface-muted);
+}
+
+.anpa-colab-app .anpa-colab-caixa-modos p {
+	margin: 0;
+}
+
+/* ── 1.106.0: member card (area.js) ─────────────────────────────── */
+.anpa-carne .anpa-carne-tarxeta {
+	width: 100%;
+}
+
+/* The canvas draws its own rounded corners (36 of 1012 × 638 units). */
+.anpa-carne .anpa-carne-canvas {
+	border-radius: 3.56% / 5.64%;
+	background: transparent;
+}
+
+.anpa-carne .anpa-carne-rexistro {
+	margin: 0.25rem 0 0;
+	color: var(--anpa-text-muted);
+	font-size: 0.85rem;
+	line-height: 1.45;
+	text-align: left;
+}
+
+.anpa-carne-etiqueta--ilimitada {
+	border-color: var(--anpa-secondary-border);
+	background: var(--anpa-ok-bg);
+	color: var(--anpa-ok-text);
+}
+
+@media print {
+	html.anpa-colab-imprimindo .anpa-carne-tarxeta.anpa-colab-imprimible {
+		width: 8.56cm !important;
+		max-width: 8.56cm !important;
+	}
+
+	html.anpa-colab-imprimindo .anpa-carne-tarxeta.anpa-colab-imprimible canvas {
+		border-radius: 3.56% / 5.64% !important;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
 	}
 }

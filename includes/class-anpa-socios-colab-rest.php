@@ -9,6 +9,10 @@
  *   the family's card code: it learns «valid family» and that family's
  *   remaining offers at this shop, nothing else.
  * - A member (area session) gets the family's permanent card.
+ * - 1.106.0: anyone may check a card without being a shop (/colab/verificar:
+ *   only «valid» or «not valid») and read the public list (/colab/publicas).
+ *   Every check and use is logged for the admin (see
+ *   ANPA_Socios_Colab_Service::rexistrar_consulta()).
  *
  * @since  1.104.0
  * @package ANPA_Socios
@@ -44,6 +48,12 @@ final class ANPA_Socios_Colab_REST {
 
 	/** Till requests one IP may make in ten minutes. */
 	const CAIXA_IP = 60;
+
+	/** 1.106.0: public card checks one IP may make in ten minutes. */
+	const VERIFICAR_IP = 30;
+
+	/** 1.106.0: public list reads one IP may make in ten minutes. */
+	const PUBLICAS_IP = 60;
 
 	/**
 	 * Routes. Nothing is registered while the module is off.
@@ -139,6 +149,18 @@ final class ANPA_Socios_Colab_REST {
 				'callback'            => array( __CLASS__, 'handle_quitar_imaxe_oferta' ),
 				'permission_callback' => $tenda,
 			),
+		) );
+
+		// 1.106.0: anyone (a shop's phone, not identified) checks a card, and reads the public list.
+		register_rest_route( self::NS, '/colab/verificar', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_verificar' ),
+			'permission_callback' => $publico,
+		) );
+		register_rest_route( self::NS, '/colab/publicas', array(
+			'methods'             => WP_REST_Server::READABLE,
+			'callback'            => array( __CLASS__, 'handle_publicas' ),
+			'permission_callback' => $publico,
 		) );
 
 		// Till (point of sale). Codes only in the header and in POST bodies.
@@ -529,7 +551,8 @@ final class ANPA_Socios_Colab_REST {
 	}
 
 	/**
-	 * GET /colab/caixa — which shop this device is the till of.
+	 * GET /colab/caixa — which shop this device is the till of, and (1.106.0)
+	 * how many hours the device stays open.
 	 *
 	 * @param  WP_REST_Request $request Request.
 	 * @return WP_REST_Response
@@ -537,19 +560,22 @@ final class ANPA_Socios_Colab_REST {
 	public static function handle_caixa( WP_REST_Request $request ) {
 		$tenda = (array) $request->get_param( '_anpa_colab_caixa' );
 
-		return new WP_REST_Response( array( 'comercio' => (string) $tenda['nome'] ), 200 );
+		return new WP_REST_Response( array( 'comercio' => (string) $tenda['nome'], 'horas' => ANPA_Socios_Colab_DB::caixa_horas() ), 200 );
 	}
 
 	/**
 	 * POST /colab/caixa/familia {codigo} — valid member family, and its
-	 * remaining offers at THIS shop. Nothing else about the family.
+	 * remaining offers at THIS shop. Nothing else about the family. 1.106.0:
+	 * the check is logged (a possible use, never a sure one).
 	 *
 	 * @param  WP_REST_Request $request Request.
 	 * @return WP_REST_Response
 	 */
 	public static function handle_caixa_familia( WP_REST_Request $request ) {
 		$tenda   = (array) $request->get_param( '_anpa_colab_caixa' );
-		$familia = self::familia_valida( $request );
+		$do_cod  = self::familia_do_codigo( $request );
+		$familia = self::familia_valida( $request, $do_cod );
+		self::rexistrar( $request, 'consulta', $do_cod, (int) $tenda['id'], 0, $familia > 0, 'caixa' );
 
 		return new WP_REST_Response(
 			array(
@@ -572,10 +598,12 @@ final class ANPA_Socios_Colab_REST {
 		if ( $familia <= 0 ) {
 			return self::erro_familia();
 		}
-		$uso = ANPA_Socios_Colab_Service::aplicar_uso( (int) $tenda['id'], $familia, (int) self::corpo( $request, 'oferta_id' ) );
+		$oferta = (int) self::corpo( $request, 'oferta_id' );
+		$uso    = ANPA_Socios_Colab_Service::aplicar_uso( (int) $tenda['id'], $familia, $oferta );
 		if ( is_wp_error( $uso ) ) {
 			return $uso;
 		}
+		self::rexistrar( $request, 'uso', $familia, (int) $tenda['id'], $oferta, true, 'caixa' );
 
 		return new WP_REST_Response(
 			array(
@@ -600,9 +628,11 @@ final class ANPA_Socios_Colab_REST {
 		if ( $familia <= 0 ) {
 			return self::erro_familia();
 		}
-		if ( ! ANPA_Socios_Colab_Service::desfacer_uso( (int) $tenda['id'], $familia, (int) self::corpo( $request, 'uso_id' ) ) ) {
+		$uso = (int) self::corpo( $request, 'uso_id' );
+		if ( ! ANPA_Socios_Colab_Service::desfacer_uso( (int) $tenda['id'], $familia, $uso ) ) {
 			return new WP_Error( 'anpa_colab_non_desfacer', __( 'Xa non se pode desfacer este uso (pasaron máis de 10 minutos ou xa se desfixo).', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
+		self::rexistrar( $request, 'desfeito', $familia, (int) $tenda['id'], ANPA_Socios_Colab_Service::oferta_do_uso( (int) $tenda['id'], $uso ), true, 'caixa' );
 
 		return new WP_REST_Response(
 			array(
@@ -681,6 +711,77 @@ final class ANPA_Socios_Colab_REST {
 	}
 
 	/**
+	 * POST /colab/verificar {codigo} — 1.106.0: anyone (a shop's phone, not
+	 * identified) checks a card. The answer is ONLY whether the code is of a
+	 * family that is a member now, with the same shape for an unknown code
+	 * and a former member. Limited per IP; the check is logged.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_verificar( WP_REST_Request $request ) {
+		if ( ! self::limite_ip( 'anpa_colab_verif_ip_', self::VERIFICAR_IP, 10 * MINUTE_IN_SECONDS ) ) {
+			return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas peticións. Agarda uns minutos.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$do_cod  = self::familia_do_codigo( $request );
+		$familia = self::familia_valida( $request, $do_cod );
+		self::rexistrar( $request, 'consulta', $do_cod, 0, 0, $familia > 0, 'publica' );
+
+		return new WP_REST_Response( array( 'valida' => $familia > 0 ), 200 );
+	}
+
+	/**
+	 * GET /colab/publicas — 1.106.0: the public list (the same shops and
+	 * offers as the public page) for the card check screen. Only public
+	 * information: no email, nothing of any family. Limited per IP.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_publicas( WP_REST_Request $request ) {
+		unset( $request );
+		if ( ! self::limite_ip( 'anpa_colab_pub_ip_', self::PUBLICAS_IP, 10 * MINUTE_IN_SECONDS ) ) {
+			return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas peticións. Agarda uns minutos.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$comercios = array();
+		foreach ( ANPA_Socios_Colab_Service::publicas() as $g ) {
+			$c       = (array) $g['comercio'];
+			$ofertas = array();
+			foreach ( (array) $g['ofertas'] as $o ) {
+				$ofertas[] = array(
+					'id'           => (int) $o['id'],
+					'titulo'       => (string) $o['titulo'],
+					'desconto'     => (string) $o['desconto'],
+					'tipo'         => (string) $o['tipo'],
+					'descricion'   => (string) $o['descricion'],
+					'condicions'   => (string) $o['condicions'],
+					'valida_dende' => (string) $o['valida_dende'],
+					'valida_ata'   => (string) $o['valida_ata'],
+					'permanente'   => (bool) $o['permanente'],
+					'acumulable'   => (bool) $o['acumulable'],
+					'usos_familia' => (int) $o['usos_familia'],
+					'ilimitada'    => (bool) $o['ilimitada'],
+					'imaxe_url'    => (string) $o['imaxe_url'],
+				);
+			}
+			$comercios[] = array(
+				'id'              => (int) $c['id'],
+				'nome'            => (string) $c['nome'],
+				'categoria'       => (string) $c['categoria'],
+				'categoria_texto' => (string) $c['categoria_texto'],
+				'enderezo'        => (string) $c['enderezo'],
+				'telefono'        => (string) $c['telefono'],
+				'url_web'         => (string) $c['url_web'],
+				'descricion'      => (string) $c['descricion'],
+				'logo_url'        => (string) $c['logo_url'],
+				'ofertas'         => $ofertas,
+			);
+		}
+
+		return new WP_REST_Response( array( 'comercios' => $comercios, 'categorias' => ANPA_Socios_Colab::categorias() ), 200 );
+	}
+
+	/**
 	 * The card payload. The adults' names are the family's own data, only for
 	 * its own card; the code goes after «#» (never sent to a server by a browser).
 	 *
@@ -725,11 +826,16 @@ final class ANPA_Socios_Colab_REST {
 		$usos    = ANPA_Socios_Colab_Service::usos( (int) $c['id'] );
 		$lote    = ANPA_Socios_Colab_Service::texto_lote( ANPA_Socios_Colab_Service::seguinte_lote( time() ) );
 		foreach ( ANPA_Socios_Colab_Service::ofertas_de( (int) $c['id'] ) as $o ) {
+			// 1.106.0: an approved offer is in force at once; `publicada` = already
+			// announced, `sae_o` = when it will be announced.
 			$publicada = ANPA_Socios_Colab::APROBADA === (string) $o['estado'] && (int) $o['publicada_ts'] > 0;
 			$ofertas[] = array(
 				'id'           => (int) $o['id'],
 				'titulo'       => (string) $o['titulo'],
 				'desconto'     => (string) $o['desconto'],
+				'tipo'         => in_array( (string) ( $o['tipo'] ?? '' ), ANPA_Socios_Colab::TIPOS, true ) ? (string) $o['tipo'] : 'outra',
+				'valor'        => (float) ( $o['valor'] ?? 0 ),
+				'permanente'   => ANPA_Socios_Colab::permanente( (string) $o['valida_ata'] ),
 				'descricion'   => (string) $o['descricion'],
 				'condicions'   => (string) $o['condicions'],
 				'valida_dende' => (string) $o['valida_dende'],
@@ -771,9 +877,11 @@ final class ANPA_Socios_Colab_REST {
 				'url_web'     => (string) $c['url_web'],
 				'enderezo'    => (string) $c['enderezo'],
 				'descricion'  => (string) $c['descricion'],
+				'categoria'   => (string) ( $c['categoria'] ?? '' ),
 				'logo_url'    => ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'] ),
 				'cubertos'    => 1 === (int) $c['cubertos'],
 			),
+			'categorias'       => ANPA_Socios_Colab::categorias(),
 			'proposta'         => $proposta,
 			'caixa'            => array(
 				'url'   => $caixa,
@@ -782,6 +890,7 @@ final class ANPA_Socios_Colab_REST {
 			),
 			'ofertas'          => $ofertas,
 			'horas_aprobacion' => ANPA_Socios_Colab_DB::horas_aprobacion(),
+			'caixa_horas'      => ANPA_Socios_Colab_DB::caixa_horas(),
 			'max_ofertas'      => ANPA_Socios_Colab::MAX_OFERTAS,
 			'max_descricion'   => ANPA_Socios_Colab::MAX_DESCRICION,
 			'seguinte_envio'   => $lote,
@@ -836,13 +945,56 @@ final class ANPA_Socios_Colab_REST {
 	 * Family of the card code in the body, if it is a member now (0 otherwise).
 	 *
 	 * @param  WP_REST_Request $request Request.
+	 * @param  int|null        $do_cod  1.106.0: family the code maps to, when already looked up.
 	 * @return int
 	 */
-	private static function familia_valida( WP_REST_Request $request ): int {
-		$codigo  = ANPA_Socios_Colab::normalizar_codigo( self::corpo( $request, 'codigo' ) );
-		$familia = ANPA_Socios_Colab_Service::familia_por_codigo( $codigo );
+	private static function familia_valida( WP_REST_Request $request, ?int $do_cod = null ): int {
+		$familia = null !== $do_cod ? $do_cod : self::familia_do_codigo( $request );
+		// The membership query runs for an unknown code too, so the answer to
+		// «not valid» takes the same work whether the card ever existed or not.
+		$de_alta = ANPA_Socios_Colab_Service::familia_de_alta( max( 1, $familia ) );
 
-		return ( $familia > 0 && ANPA_Socios_Colab_Service::familia_de_alta( $familia ) ) ? $familia : 0;
+		return ( $familia > 0 && $de_alta ) ? $familia : 0;
+	}
+
+	/**
+	 * Family the card code in the body maps to, member or not (0 = unknown
+	 * code). Only for the checks log; never answered to anyone.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return int
+	 */
+	private static function familia_do_codigo( WP_REST_Request $request ): int {
+		$codigo = ANPA_Socios_Colab::normalizar_codigo( self::corpo( $request, 'codigo' ) );
+
+		return ANPA_Socios_Colab_Service::familia_por_codigo( $codigo );
+	}
+
+	/**
+	 * Logs a card check, a use or an undone use (1.106.0). The device is
+	 * stored only as a keyed digest of its IP and user agent.
+	 *
+	 * @param  WP_REST_Request $request  Request.
+	 * @param  string          $tipo     'consulta', 'uso' or 'desfeito'.
+	 * @param  int             $familia  Family the code maps to (0 = unknown).
+	 * @param  int             $comercio Shop of the till (0 = public check).
+	 * @param  int             $oferta   Offer (0 = none).
+	 * @param  bool            $valida   The card was valid.
+	 * @param  string          $orixe    'caixa' or 'publica'.
+	 * @return void
+	 */
+	private static function rexistrar( WP_REST_Request $request, string $tipo, int $familia, int $comercio, int $oferta, bool $valida, string $orixe ): void {
+		ANPA_Socios_Colab_Service::rexistrar_consulta(
+			array(
+				'familia_id'  => $familia,
+				'comercio_id' => $comercio,
+				'oferta_id'   => $oferta,
+				'tipo'        => $tipo,
+				'resultado'   => $valida ? 'valida' : 'non_valida',
+				'orixe'       => $orixe,
+				'disp'        => ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(), (string) $request->get_header( 'user_agent' ) ),
+			)
+		);
 	}
 
 	/**
@@ -888,7 +1040,26 @@ final class ANPA_Socios_Colab_REST {
 	 * @return bool True when the request may go on.
 	 */
 	private static function limite_ip( string $prefix, int $max, int $segundos ): bool {
-		return self::limite( $prefix . md5( self::ip() ), $max, $segundos );
+		return self::limite( $prefix . self::chave_ip( self::ip() ), $max, $segundos );
+	}
+
+	/**
+	 * What a per-IP limit is keyed by (1.106.0): a keyed digest, so the
+	 * transient name does not give the address away, of the address itself
+	 * for IPv4 and of its /64 network for IPv6 (one device owns a whole /64,
+	 * so limiting single IPv6 addresses limits nothing).
+	 *
+	 * @param  string $ip Address as the server saw it.
+	 * @return string 32 hex characters.
+	 */
+	public static function chave_ip( string $ip ): string {
+		$bin = '' !== $ip ? @inet_pton( $ip ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an odd address is just kept as text.
+		if ( is_string( $bin ) && 16 === strlen( $bin ) ) {
+			// ::ffff:a.b.c.d is an IPv4 address: its own, not a shared network.
+			$ip = "\0\0\0\0\0\0\0\0\0\0\xff\xff" === substr( $bin, 0, 12 ) ? (string) inet_ntop( substr( $bin, 12 ) ) : bin2hex( substr( $bin, 0, 8 ) ) . '/64';
+		}
+
+		return substr( hash_hmac( 'sha256', $ip, wp_salt( 'nonce' ) ), 0, 32 );
 	}
 
 	/**

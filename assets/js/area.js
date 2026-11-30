@@ -990,51 +990,210 @@
 			ctx.arcTo(x, y, x + w, y, r);
 			ctx.closePath();
 		}
-		/** Draws the whole card on `canvas` (1012×638, a bank card at 300 dpi). */
+		/** The code grouped as XXXX-XXXX-XXXX (the server usually sends it grouped already). */
+		function carneCodigo(c) {
+			var s = String(c || '').trim();
+			if (s.indexOf('-') >= 0) { return s; }
+			var limpo = s.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+			return limpo.length > 4 ? limpo.match(/.{1,4}/g).join('-') : limpo;
+		}
+		/** A pill: rounded rectangle as tall as `h`, filled and/or outlined. */
+		function carnePilula(ctx, x, y, w, h, fondo, borde, grosor) {
+			carneRect(ctx, x, y, w, h, h / 2);
+			if (fondo) {
+				ctx.fillStyle = fondo;
+				ctx.fill();
+			}
+			if (borde) {
+				ctx.strokeStyle = borde;
+				ctx.lineWidth = grosor || 3;
+				ctx.stroke();
+			}
+		}
+		/** Decoration only: header waves, cloud, birds and the grass/water/bush ground. */
+		function carneFondo(ctx, W, H, cor) {
+			// Soft blue wave under the header, then the green header with a wavy edge.
+			ctx.fillStyle = cor.ondaAzul;
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.lineTo(W, 0);
+			ctx.lineTo(W, 164);
+			ctx.bezierCurveTo(W * 0.72, 136, W * 0.36, 172, 0, 148);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = cor.verde;
+			ctx.beginPath();
+			ctx.moveTo(0, 0);
+			ctx.lineTo(W, 0);
+			ctx.lineTo(W, 144);
+			ctx.bezierCurveTo(W * 0.72, 114, W * 0.36, 150, 0, 128);
+			ctx.closePath();
+			ctx.fill();
+
+			// Cloud and two birds at the right of the header.
+			ctx.fillStyle = cor.nube;
+			[[930, 104, 17], [954, 92, 22], [980, 102, 16]].forEach(function (c) {
+				ctx.beginPath();
+				ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
+				ctx.fill();
+			});
+			carneRect(ctx, 912, 100, 86, 20, 10);
+			ctx.fill();
+			ctx.strokeStyle = cor.paxaro;
+			ctx.lineWidth = 3;
+			ctx.lineCap = 'round';
+			[[912, 36, 1], [946, 58, 0.8]].forEach(function (b) {
+				var s = b[2];
+				ctx.beginPath();
+				ctx.moveTo(b[0] - 14 * s, b[1] - 6 * s);
+				ctx.quadraticCurveTo(b[0] - 6 * s, b[1] - 8 * s, b[0], b[1]);
+				ctx.quadraticCurveTo(b[0] + 6 * s, b[1] - 8 * s, b[0] + 14 * s, b[1] - 6 * s);
+				ctx.stroke();
+			});
+
+			// Ground: water at the bottom, grass at the left, a bush at the right.
+			ctx.fillStyle = cor.ondaAzul;
+			ctx.beginPath();
+			ctx.moveTo(250, H);
+			ctx.bezierCurveTo(360, 588, 560, 604, 720, 590);
+			ctx.bezierCurveTo(840, 580, 930, 582, W, 574);
+			ctx.lineTo(W, H);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = cor.auga;
+			ctx.beginPath();
+			ctx.moveTo(300, H);
+			ctx.bezierCurveTo(420, 606, 600, 620, 760, 606);
+			ctx.bezierCurveTo(870, 598, 950, 600, W, 594);
+			ctx.lineTo(W, H);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = cor.herba;
+			ctx.beginPath();
+			ctx.moveTo(0, H);
+			var topo = function (x) { return 580 + Math.pow(x / 330, 2) * 52; };
+			ctx.lineTo(0, topo(0));
+			for (var gx = 0; gx < 330; gx += 22) {
+				ctx.lineTo(gx + 11, topo(gx + 11) - 12);
+				ctx.lineTo(gx + 22, topo(gx + 22));
+			}
+			ctx.lineTo(380, H);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = cor.arbusto;
+			[[1004, 580, 64], [940, 612, 44], [1030, 540, 40]].forEach(function (c) {
+				ctx.beginPath();
+				ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
+				ctx.fill();
+			});
+			ctx.fillStyle = cor.folla;
+			[[960, 586, -0.6], [992, 560, -0.3], [1000, 606, 0.4], [944, 620, -0.9]].forEach(function (f) {
+				ctx.save();
+				ctx.translate(f[0], f[1]);
+				ctx.rotate(f[2]);
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 13, 6, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.restore();
+			});
+		}
+		/**
+		 * Draws the whole card on `canvas`: 1012×638 layout units (a bank card
+		 * at 300 dpi) rendered at twice that resolution, so it stays sharp on
+		 * high-DPI screens, in the PNG and on paper. Only real data is drawn.
+		 */
 		function debuxarCarneCanvas(canvas, d, logo) {
 			var W = 1012;
 			var H = 638;
-			canvas.width = W;
-			canvas.height = H;
+			var K = 2;
+			canvas.width = W * K;
+			canvas.height = H * K;
 			var ctx = canvas.getContext('2d');
 			if (!ctx) { return false; }
-			var verde = '#2d6a4f';
+			// Text colours are AA (≥ 4.5:1) on the background they sit on.
+			var cor = {
+				verde: '#1b5e3b',      // header; white text on it ≈ 7.8:1
+				textoVerde: '#0f4a2e',
+				crema: '#fdf7ec',
+				ondaAzul: '#8ccbef',
+				nube: '#b9e0f6',
+				paxaro: '#d6ecdf',
+				auga: '#4fa6e0',
+				herba: '#7bbb46',
+				arbusto: '#5a9e34',
+				folla: '#9ccc65',
+				pilulaAzul: '#bfe3f7',
+				pilulaVerde: '#d9ebcf',
+				bordeAzul: '#4a98d8',
+				textoAzul: '#0d4a85',
+				texto: '#1f1f1f',
+			};
 			var sans = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-			ctx.clearRect(0, 0, W, H);
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.clearRect(0, 0, canvas.width, canvas.height);
+			ctx.setTransform(K, 0, 0, K, 0, 0);
 			ctx.save();
 			carneRect(ctx, 0, 0, W, H, 36);
 			ctx.clip();
-			ctx.fillStyle = '#ffffff';
+			ctx.fillStyle = cor.crema;
 			ctx.fillRect(0, 0, W, H);
-			ctx.fillStyle = verde;
-			ctx.fillRect(0, 0, W, 150);
-			ctx.fillRect(0, H - 16, W, 16);
+			carneFondo(ctx, W, H, cor);
 
-			// Header: logo (on a white tile) and the association name.
+			// Header: the logo in a white oval, a divider and the association name.
 			var x = 44;
 			if (logo) {
+				var cx = 126;
+				var cy = 78;
+				var rx = 94;
+				var ry = 68;
+				ctx.save();
+				ctx.shadowColor = 'rgba(0, 0, 0, 0.18)';
+				ctx.shadowBlur = 8;
+				ctx.shadowOffsetY = 2;
 				ctx.fillStyle = '#ffffff';
-				carneRect(ctx, 32, 23, 104, 104, 14);
+				ctx.beginPath();
+				ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
 				ctx.fill();
-				var esc = Math.min(88 / (logo.naturalWidth || 88), 88 / (logo.naturalHeight || 88));
-				var lw = (logo.naturalWidth || 88) * esc;
-				var lh = (logo.naturalHeight || 88) * esc;
-				ctx.drawImage(logo, 32 + (104 - lw) / 2, 23 + (104 - lh) / 2, lw, lh);
-				x = 160;
+				ctx.restore();
+				ctx.save();
+				var ix = rx - 7;
+				var iy = ry - 7;
+				ctx.beginPath();
+				ctx.ellipse(cx, cy, ix, iy, 0, 0, Math.PI * 2);
+				ctx.clip();
+				// Fit the logo to the rectangle inscribed in the oval, a little
+				// larger so wide logos do not look tiny (the corners are clipped).
+				var nw = logo.naturalWidth || 100;
+				var nh = logo.naturalHeight || 100;
+				var r = nw / nh;
+				var hy = 1 / Math.sqrt((r * r) / (ix * ix) + 1 / (iy * iy));
+				var lw = Math.min(2 * ix, 2 * r * hy * 1.12);
+				var lh = lw / r;
+				if (lh > 2 * iy) { lh = 2 * iy; lw = lh * r; }
+				ctx.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
+				ctx.restore();
+				ctx.strokeStyle = '#cfe3d8';
+				ctx.lineWidth = 3;
+				ctx.lineCap = 'round';
+				ctx.beginPath();
+				ctx.moveTo(248, 42);
+				ctx.lineTo(248, 108);
+				ctx.stroke();
+				x = 272;
 			}
 			var nome = String(d.asociacion || '');
-			var maxW = W - x - 40;
+			var maxW = 884 - x;
 			ctx.fillStyle = '#ffffff';
 			ctx.textBaseline = 'middle';
 			ctx.textAlign = 'left';
-			var tam = 44;
+			var tam = 40;
 			ctx.font = '700 ' + tam + 'px ' + sans;
 			while (tam > 28 && ctx.measureText(nome).width > maxW) {
 				tam -= 2;
 				ctx.font = '700 ' + tam + 'px ' + sans;
 			}
 			if (ctx.measureText(nome).width <= maxW) {
-				ctx.fillText(nome, x, 75);
+				ctx.fillText(nome, x, 72);
 			} else {
 				// Two lines: split at the space nearest the middle.
 				var medio = Math.floor(nome.length / 2);
@@ -1043,62 +1202,140 @@
 				var l1 = corte > 0 ? nome.slice(0, corte) : nome;
 				var l2 = corte > 0 ? nome.slice(corte + 1) : '';
 				ctx.fillText(carneTexto(ctx, l1, maxW), x, 52);
-				ctx.fillText(carneTexto(ctx, l2, maxW), x, 100);
+				ctx.fillText(carneTexto(ctx, l2, maxW), x, 94);
 			}
 
-			// QR (right).
-			var lado = 360;
-			var qx = W - lado - 44;
-			var qy = 186;
+			// QR (right): white rounded box, dark green border, pure black
+			// modules and a quiet zone of at least 4 modules.
+			var lado = 334;
+			var qx = W - lado - 52;
+			var qy = 178;
+			carneRect(ctx, qx, qy, lado, lado, 26);
 			ctx.fillStyle = '#ffffff';
-			ctx.fillRect(qx, qy, lado, lado);
+			ctx.fill();
+			ctx.strokeStyle = cor.verde;
+			ctx.lineWidth = 5;
+			ctx.stroke();
 			if (d.url && typeof window.qrcode === 'function') {
 				try {
 					var qr = window.qrcode(0, 'M');
 					qr.addData(String(d.url));
 					qr.make();
 					var n = qr.getModuleCount();
-					var m = Math.floor(lado / (n + 4));
-					var off = Math.round((lado - m * n) / 2);
-					ctx.fillStyle = '#000000';
-					for (var r = 0; r < n; r++) {
-						for (var c = 0; c < n; c++) {
-							if (qr.isDark(r, c)) { ctx.fillRect(qx + off + c * m, qy + off + r * m, m, m); }
+					var interior = (lado - 20) * K; // Inside the border, in device pixels.
+					var m = Math.floor(interior / (n + 8));
+					if (m >= 1) {
+						var ox = Math.round(qx * K + (lado * K - m * n) / 2);
+						var oy = Math.round(qy * K + (lado * K - m * n) / 2);
+						ctx.save();
+						ctx.setTransform(1, 0, 0, 1, 0, 0); // Whole device pixels: sharp edges.
+						ctx.fillStyle = '#000000';
+						for (var rr = 0; rr < n; rr++) {
+							for (var c = 0; c < n; c++) {
+								if (qr.isDark(rr, c)) { ctx.fillRect(ox + c * m, oy + rr * m, m, m); }
+							}
 						}
+						ctx.restore();
 					}
 				} catch (_) {}
 			}
 
 			// Body (left): «Familia socia», names, school year, code.
-			var bx = 48;
-			var bw = qx - bx - 32;
-			ctx.textBaseline = 'alphabetic';
-			ctx.fillStyle = '#1f513b';
-			ctx.font = '800 58px ' + sans;
-			ctx.fillText(carneTexto(ctx, __( 'Familia socia', 'anpa-socios' ), bw), bx, 236);
-			ctx.fillStyle = '#1f1f1f';
-			var adultos = Array.isArray(d.adultos) ? d.adultos.slice(0, 4) : [];
+			var bx = 40;
+			var bw = qx - bx - 30;
+			ctx.textBaseline = 'middle';
+			ctx.font = '800 52px ' + sans;
+			var fam = carneTexto(ctx, __( 'Familia socia', 'anpa-socios' ), bw - 60);
+			var pw = Math.min(bw, ctx.measureText(fam).width + 60);
+			carnePilula(ctx, bx, 180, pw, 76, cor.pilulaAzul);
+			ctx.fillStyle = cor.textoVerde;
+			ctx.fillText(fam, bx + 30, 220);
+			if (bx + pw + 44 < qx - 6) {
+				// Three short strokes, like the mock-up's sparkle.
+				ctx.strokeStyle = '#2e7d32';
+				ctx.lineWidth = 5;
+				ctx.lineCap = 'round';
+				[[pw + 8, 178, pw + 16, 162], [pw + 18, 192, pw + 32, 182], [pw + 22, 208, pw + 38, 206]].forEach(function (s) {
+					ctx.beginPath();
+					ctx.moveTo(bx + s[0], s[1]);
+					ctx.lineTo(bx + s[2], s[3]);
+					ctx.stroke();
+				});
+			}
+
+			var adultos = Array.isArray(d.adultos) ? d.adultos.map(String).filter(function (a) { return a.trim() !== ''; }).slice(0, 4) : [];
+			// Names band: down to the school year pill, or to the code without one.
+			var faixa = { topo: 266, alto: d.curso ? 120 : 190 };
+			var base = adultos.length <= 2 ? 34 : (adultos.length === 3 ? 29 : 25);
+			var linhaAlto = adultos.length <= 2 ? 48 : (adultos.length === 3 ? 38 : 30);
+			var y0 = faixa.topo + (faixa.alto - linhaAlto * adultos.length) / 2 + linhaAlto / 2;
+			ctx.fillStyle = cor.texto;
 			adultos.forEach(function (a, i) {
 				// Long names get a smaller font before they are ever cut.
-				var t = String(a || '');
-				var fs = 36;
+				var fs = base;
 				ctx.font = '600 ' + fs + 'px ' + sans;
-				while (fs > 22 && ctx.measureText(t).width > bw) {
-					fs -= 2;
+				while (fs > 22 && ctx.measureText(a).width > bw - 16) {
+					fs -= 1;
 					ctx.font = '600 ' + fs + 'px ' + sans;
 				}
-				ctx.fillText(carneTexto(ctx, t, bw), bx, 300 + i * 46);
+				ctx.fillText(carneTexto(ctx, a, bw - 16), bx + 16, y0 + i * linhaAlto);
 			});
+
 			if (d.curso) {
-				ctx.fillStyle = '#4d4d4d';
-				ctx.font = '500 28px ' + sans;
+				ctx.font = '600 30px ' + sans;
 				/* translators: %s: school year */
-				ctx.fillText(carneTexto(ctx, sprintf( __( 'Curso %s', 'anpa-socios' ), String(d.curso) ), bw), bx, 300 + adultos.length * 46 + 18);
+				var curso = carneTexto(ctx, sprintf( __( 'Curso %s', 'anpa-socios' ), String(d.curso) ), bw - 100);
+				var cw = Math.min(bw - 4, ctx.measureText(curso).width + 100);
+				carnePilula(ctx, bx + 4, 396, cw, 58, null, cor.bordeAzul, 3);
+				// Calendar icon.
+				ctx.strokeStyle = cor.textoVerde;
+				ctx.lineWidth = 3.5;
+				ctx.lineJoin = 'round';
+				ctx.lineCap = 'round';
+				carneRect(ctx, bx + 28, 410, 32, 30, 5);
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(bx + 28, 420);
+				ctx.lineTo(bx + 60, 420);
+				ctx.moveTo(bx + 37, 405);
+				ctx.lineTo(bx + 37, 413);
+				ctx.moveTo(bx + 51, 405);
+				ctx.lineTo(bx + 51, 413);
+				ctx.stroke();
+				ctx.fillStyle = cor.textoAzul;
+				ctx.fillText(curso, bx + 76, 426);
 			}
-			ctx.fillStyle = '#1f1f1f';
-			ctx.font = '700 46px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
-			ctx.fillText(carneTexto(ctx, String(d.codigo || ''), bw + 20), bx, H - 52);
+
+			var codigo = carneCodigo(d.codigo);
+			if (codigo) {
+				ctx.font = '700 40px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace';
+				var cod = carneTexto(ctx, codigo, bw - 84);
+				var kw = Math.min(bw + 6, ctx.measureText(cod).width + 104);
+				carnePilula(ctx, bx - 6, 470, kw, 68, cor.pilulaVerde);
+				// Tag icon.
+				ctx.save();
+				ctx.translate(bx + 34, 504);
+				ctx.rotate(-Math.PI / 4);
+				ctx.strokeStyle = cor.textoVerde;
+				ctx.lineWidth = 4;
+				ctx.lineJoin = 'round';
+				ctx.beginPath();
+				ctx.moveTo(-16, -11);
+				ctx.lineTo(8, -11);
+				ctx.lineTo(18, 0);
+				ctx.lineTo(8, 11);
+				ctx.lineTo(-16, 11);
+				ctx.closePath();
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.arc(5, 0, 3, 0, Math.PI * 2);
+				ctx.stroke();
+				ctx.restore();
+				ctx.fillStyle = cor.textoVerde;
+				ctx.fillText(cod, bx + 66, 506);
+			}
 			ctx.restore();
+			ctx.setTransform(1, 0, 0, 1, 0, 0); // Callers copy the canvas pixel for pixel.
 			return true;
 		}
 		function cargarLogoCarne(url) {
@@ -1127,11 +1364,19 @@
 			canvas.setAttribute('aria-label', sprintf( __( 'Carné de familia socia de %1$s: %2$s. Código %3$s.', 'anpa-socios' ), String(d.asociacion || ''), nomes, String(d.codigo || '') ));
 			debuxarCarneCanvas(canvas, d, null);
 			carneCanvas = canvas;
-			host.appendChild(canvas);
+			// The wrapper is what «Imprimir» prints (only the card).
+			var tarxeta = document.createElement('div');
+			tarxeta.className = 'anpa-carne-tarxeta';
+			tarxeta.appendChild(canvas);
+			host.appendChild(tarxeta);
 			var cod = document.createElement('p');
 			cod.className = 'anpa-carne-codigo';
-			cod.textContent = String(d.codigo || '');
+			cod.textContent = carneCodigo(d.codigo);
 			host.appendChild(cod);
+			var rexistro = document.createElement('p');
+			rexistro.className = 'anpa-carne-rexistro anpa-area-muted';
+			rexistro.textContent = __( 'Cada vez que un establecemento consulta este carné queda rexistrado (día, hora e establecemento) para as estatísticas da ANPA e para revisar posibles erros. Só a xunta directiva pode velo.', 'anpa-socios' );
+			host.appendChild(rexistro);
 			if (!d.url) {
 				var aviso = document.createElement('p');
 				aviso.className = 'anpa-carne-aviso';
@@ -1164,6 +1409,7 @@
 			});
 		}
 		function textoRestanCarne(o) {
+			if (o.ilimitada) { return __( 'Sen límite: non hai que rexistrala', 'anpa-socios' ); }
 			if (o.restan === null || o.restan === undefined) { return __( 'Usos ilimitados', 'anpa-socios' ); }
 			var n = parseInt(o.restan, 10) || 0;
 			if (n <= 0) { return __( 'Xa usada', 'anpa-socios' ); }
@@ -1233,7 +1479,9 @@
 				var et = document.createElement('p');
 				et.className = 'anpa-carne-oferta-etiquetas';
 				var resta = document.createElement('span');
-				resta.className = 'anpa-carne-etiqueta anpa-carne-etiqueta--restan' + (o.disponible === false ? ' anpa-carne-etiqueta--usada' : '');
+				resta.className = 'anpa-carne-etiqueta anpa-carne-etiqueta--restan'
+					+ (o.ilimitada ? ' anpa-carne-etiqueta--ilimitada' : '')
+					+ (o.disponible === false && !o.ilimitada ? ' anpa-carne-etiqueta--usada' : '');
 				resta.textContent = textoRestanCarne(o);
 				et.appendChild(resta);
 				et.appendChild(document.createTextNode(' '));
@@ -1242,13 +1490,18 @@
 				acu.textContent = o.acumulable ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' );
 				et.appendChild(acu);
 				var ata = String(o.valida_ata || '');
-				if (/^\d{4}-\d{2}-\d{2}$/.test(ata) && ata !== '0000-00-00') {
+				var conFin = /^\d{4}-\d{2}-\d{2}$/.test(ata) && ata !== '0000-00-00';
+				if (conFin || o.permanente !== false) {
 					et.appendChild(document.createTextNode(' '));
 					var vx = document.createElement('span');
 					vx.className = 'anpa-carne-etiqueta';
-					var p = ata.split('-');
-					/* translators: %s: date (d/m/yyyy) */
-					vx.textContent = sprintf( __( 'Ata o %s', 'anpa-socios' ), parseInt(p[2], 10) + '/' + parseInt(p[1], 10) + '/' + p[0] );
+					if (conFin) {
+						var p = ata.split('-');
+						/* translators: %s: date (d/m/yyyy) */
+						vx.textContent = sprintf( __( 'Ata o %s', 'anpa-socios' ), parseInt(p[2], 10) + '/' + parseInt(p[1], 10) + '/' + p[0] );
+					} else {
+						vx.textContent = __( 'Permanente', 'anpa-socios' );
+					}
 					et.appendChild(vx);
 				}
 				corpo.appendChild(et);
@@ -1323,7 +1576,9 @@
 			}
 		});
 		bind('[data-action="carne-imprimir"]', 'click', function () {
-			var host = root.querySelector('[data-panel-carne]');
+			var panelCarne = root.querySelector('[data-panel-carne]');
+			// Only the card itself goes to paper (not the code line or the notice).
+			var host = (panelCarne && panelCarne.querySelector('.anpa-carne-tarxeta')) || panelCarne;
 			if (!host || !carneCanvas) { return; }
 			var html = document.documentElement;
 			var limpar = function () {

@@ -34,13 +34,16 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringNotContainsString( '<', $r['datos']['descricion'] );
 		$this->assertStringContainsString( "tenda.\n\nalert(1)Agás", $r['datos']['descricion'], 'tags go, at most one blank line stays' );
 		$this->assertSame( 0, $r['datos']['acumulable'], 'not combinable unless the shop says so' );
-		$this->assertSame( 1, $r['datos']['usos_familia'], 'one use per family by default' );
+		$this->assertSame( 0, $r['datos']['usos_familia'], '1.106.0: unlimited by default' );
+		$this->assertSame( 'outra', $r['datos']['tipo'], 'a typed advantage without a type stays as before 1.106.0' );
+		$this->assertSame( 0.0, $r['datos']['valor'] );
+		$this->assertSame( '10 %', $r['datos']['desconto'] );
 		$this->assertArrayNotHasKey( 'imaxe_id', $r['datos'], 'the image never comes from the JSON' );
 	}
 
 	public function test_offer_errors(): void {
 		$r = ANPA_Socios_Colab::limpar_oferta( array( 'titulo' => 'abc', 'desconto' => '', 'descricion' => 'curta', 'valida_dende' => '2027-02-30', 'valida_ata' => '2026-01-01' ) );
-		$this->assertSame( array( 'titulo', 'desconto', 'descricion', 'valida_dende' ), array_keys( $r['erros'] ) );
+		$this->assertSame( array( 'titulo', 'valor', 'descricion', 'valida_dende' ), array_keys( $r['erros'] ), 'no type and no advantage = a percentage without its value' );
 		$r = ANPA_Socios_Colab::limpar_oferta( array( 'titulo' => 'Título bo', 'desconto' => '5 %', 'descricion' => 'Descrición suficiente', 'valida_dende' => '2027-03-01', 'valida_ata' => '2027-02-01' ) );
 		$this->assertSame( array( 'valida_ata' ), array_keys( $r['erros'] ) );
 		$longo = ANPA_Socios_Colab::limpar_oferta( array( 'titulo' => str_repeat( 'a', 200 ), 'desconto' => str_repeat( 'b', 200 ), 'descricion' => str_repeat( 'c', 2000 ) ) );
@@ -53,7 +56,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: combinable and uses per family. */
 	public function test_offer_uses_per_family_and_combinable(): void {
 		$base = array( 'titulo' => 'Título bo', 'desconto' => '5 %', 'descricion' => 'Descrición suficiente' );
-		foreach ( array( array( 0, 0 ), array( 1, 1 ), array( '5', 5 ), array( 99, 99 ), array( ' 10 ', 10 ), array( '', 1 ), array( null, 1 ) ) as $c ) {
+		foreach ( array( array( 0, 0 ), array( 1, 1 ), array( '5', 5 ), array( 99, 99 ), array( ' 10 ', 10 ), array( '', 0 ), array( null, 0 ) ) as $c ) {
 			$r = ANPA_Socios_Colab::limpar_oferta( $base + array( 'usos_familia' => $c[0] ) );
 			$this->assertSame( array(), $r['erros'], var_export( $c[0], true ) );
 			$this->assertSame( $c[1], $r['datos']['usos_familia'], var_export( $c[0], true ) );
@@ -90,9 +93,12 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 
 	/** 1.105.0 v2: what a shop proposes about itself never carries the login email. */
 	public function test_shop_profile_proposal_is_cleaned(): void {
-		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => ' Froitería <b>Ana</b> ', 'email' => 'outro@example.com', 'url_web' => 'https://example.com', 'descricion' => "Liña 1\n\n\n\nLiña 2" ) );
+		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => ' Froitería <b>Ana</b> ', 'email' => 'outro@example.com', 'url_web' => 'https://example.com', 'descricion' => "Liña 1\n\n\n\nLiña 2", 'categoria' => 'alimentacion' ) );
 		$this->assertSame( array(), $r['erros'] );
 		$this->assertSame( ANPA_Socios_Colab::campos_perfil(), array_keys( $r['datos'] ) );
+		$this->assertSame( 'alimentacion', $r['datos']['categoria'] );
+		$sen = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => 'Froitería Ana' ) );
+		$this->assertArrayNotHasKey( 'categoria', $sen['datos'], '1.106.0: a client that does not send the category never clears it' );
 		$this->assertArrayNotHasKey( 'email', $r['datos'] );
 		$this->assertSame( 'Froitería Ana', $r['datos']['nome'] );
 		$this->assertSame( "Liña 1\n\nLiña 2", $r['datos']['descricion'] );
@@ -179,7 +185,9 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 			$this->assertStringNotContainsString( 'tabela_sesions(', $s, "$f has its own sessions" );
 			$todo .= $s;
 		}
-		$this->assertSame( 2, substr_count( $todo, 'tabela_socios()' ), 'two reads of the members table: membership and the card names' );
+		// 1.106.0: a third read, admin only, turns an email typed by the admin into a family id to filter the log.
+		$this->assertSame( 3, substr_count( $todo, 'tabela_socios()' ), 'three reads of the members table: membership, the card names and the admin log filter' );
+		$this->assertStringContainsString( "'SELECT COALESCE(NULLIF(familia_id, 0), id) FROM ' . ANPA_Socios_DB::tabela_socios() . \" WHERE email = %s AND rol <> 'master' ORDER BY id ASC LIMIT 1\"", $this->src( 'includes/class-anpa-socios-colab-admin.php' ), 'the admin filter reads the family id only' );
 		$svc = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$this->assertStringContainsString( "'SELECT COUNT(*) FROM ' . ANPA_Socios_DB::tabela_socios()", $svc, 'membership only counts' );
 		$this->assertStringContainsString( "'SELECT nome, apelidos FROM ' . ANPA_Socios_DB::tabela_socios()", $svc, 'the card only reads names' );
@@ -193,7 +201,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: the till learns «valid family» and its offers, nothing else. */
 	public function test_till_never_gets_family_data(): void {
 		$r    = $this->src( 'includes/class-anpa-socios-colab-rest.php' );
-		$this->assertStringContainsString( "array( 'comercio' => (string) \$tenda['nome'] )", $r, 'GET /colab/caixa: only the shop name' );
+		$this->assertStringContainsString( "array( 'comercio' => (string) \$tenda['nome'], 'horas' => ANPA_Socios_Colab_DB::caixa_horas() )", $r, 'GET /colab/caixa: only the shop name and the hours the device stays open' );
 		$from = (int) strpos( $r, 'public static function handle_caixa_familia(' );
 		$body = substr( $r, $from, (int) strpos( $r, 'public static function handle_carne' ) - $from );
 		$this->assertGreaterThan( 1000, strlen( $body ) );
@@ -207,11 +215,12 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$s    = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$from = (int) strpos( $s, 'public static function ofertas_caixa' );
 		$fn   = substr( $s, $from, (int) strpos( $s, 'public static function aplicar_uso' ) - $from );
-		$this->assertSame( 10, substr_count( $fn, "\t\t\t\t'" ), 'ten keys per offer' );
+		$this->assertSame( 13, substr_count( $fn, "\t\t\t\t'" ), 'thirteen keys per offer (1.106.0: tipo, ilimitada, permanente)' );
 		foreach ( array( 'familia_id', 'nome', 'email' ) as $k ) {
 			$this->assertStringNotContainsString( "'" . $k . "'", $fn, $k );
 		}
-		$this->assertStringContainsString( 'WHERE o.comercio_id = %d AND o.estado = %s AND o.publicada_ts > 0', $fn, 'only this shop, approved and published' );
+		$this->assertStringContainsString( 'WHERE o.comercio_id = %d AND o.estado = %s ORDER BY', $fn, 'only this shop and approved (1.106.0: in force without waiting for the announcement)' );
+		$this->assertStringContainsString( 'AND x.creado_ts > o.usos_dende_ts', $fn, 'only the uses since they were renewed' );
 
 		// Till auth: the key in a header, the same 401 for any bad key, limits.
 		$this->assertStringContainsString( "const CAIXA_HEADER = 'X-Anpa-Colab-Caixa';", $r );
@@ -222,7 +231,6 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "const CAIXA_IP = 60;", $r );
 		$this->assertStringContainsString( "hash_equals( (string) \$row['qr_digest'], \$d )", $s, 'constant-time comparison after the digest lookup' );
 		$this->assertStringContainsString( "'activo' !== (string) \$row['estado']", $s, 'a deactivated shop key is useless' );
-		$this->assertStringNotContainsString( "'/colab/verificar'", $r, 'no anonymous check any more' );
 		$this->assertStringNotContainsString( 'CARNE_TTL', $r );
 	}
 
@@ -232,8 +240,11 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$from = (int) strpos( $s, 'public static function aplicar_uso' );
 		$fn   = substr( $s, $from, (int) strpos( $s, 'public static function desfacer_uso' ) - $from );
 		$this->assertSame( 1, substr_count( $fn, 'INSERT INTO {$u}' ) );
-		$this->assertStringContainsString( '( SELECT COUNT(*) AS usados FROM {$u} WHERE oferta_id = %d AND familia_id = %d AND desfeito_ts = 0 ) k', $fn );
-		$this->assertStringContainsString( 'AND ( o.usos_familia = 0 OR k.usados < o.usos_familia )', $fn );
+		$this->assertStringContainsString( '( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > y.usos_dende_ts ) k', $fn, 'only the uses since they were renewed' );
+		$this->assertStringContainsString( 'AND o.usos_familia > 0 AND k.usados < o.usos_familia', $fn );
+		$this->assertStringNotContainsString( 'publicada_ts', $fn, '1.106.0: in force without waiting for the announcement' );
+		$this->assertStringContainsString( "'anpa_colab_ilimitada'", $fn, 'an unlimited offer is not registered' );
+		$this->assertLessThan( strpos( $fn, 'GET_LOCK' ), strpos( $fn, "'anpa_colab_ilimitada'" ) );
 		$this->assertStringContainsString( 'SELECT GET_LOCK( %s, 5 )', $fn );
 		$this->assertStringContainsString( 'SELECT RELEASE_LOCK( %s )', $fn );
 		$this->assertStringNotContainsString( '$wpdb->insert(', $fn, 'no separate check-then-insert' );
@@ -297,14 +308,15 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "array( 'id' => \$id, 'comercio_id' => \$comercio_id )", $s, 'writes scoped to the shop' );
 		$this->assertStringContainsString( "WHERE id = %d AND estado = %s\", \$estado, \$motivo, time(), \$por, \$agora, \$id, ANPA_Socios_Colab::PENDENTE", $s, 'only a pending offer is approved or rejected, in one statement' );
 		$a = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
-		$this->assertSame( 6, substr_count( $a, 'self::gardar( ' ), 'every admin handler checks capability and nonce' );
-		$this->assertSame( 6, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
+		// 1.106.0: three more handlers (renew uses, log filter, log CSV), gated like the rest.
+		$this->assertSame( 9, substr_count( $a, 'self::gardar( ' ), 'every admin handler checks capability and nonce' );
+		$this->assertSame( 9, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
 		$this->assertStringContainsString( "ANPA_Socios_Colab_Service::editar_oferta_xunta( \$id, \$r['datos'], self::actor() )", $a, 'the junta edits through the same cleaning as a shop' );
 		$p = $this->src( 'includes/class-anpa-socios-colab-publicacion.php' );
 		$this->assertStringContainsString( "if ( 'especial' !== \$modo && \$novas <= 0 ) {", $p, 'a week without new offers publishes and emails nothing' );
 		$this->assertStringNotContainsString( 'name="sempre"', $p, 'no setting brings the empty weekly post back' );
 		$this->assertSame( 3, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication are gated' );
-		$this->assertSame( 6, substr_count( $a, 'public static function handle_' ) );
+		$this->assertSame( 9, substr_count( $a, 'public static function handle_' ) );
 		$this->assertStringContainsString( "do_action( 'anpa_colab_admin_seccions', \$post );", $a );
 		$this->assertStringContainsString( "array_intersect_key( (array) \$in, array( 'nome' => 1, 'email' => 1 ) )", $a, 'the junta only sets name and login email' );
 	}
@@ -329,26 +341,28 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "WHERE proposta_ts > 0 AND proposta_manual = 0 AND estado = 'activo' AND proposta_ts <= %d", $s );
 		$this->assertStringContainsString( "max( time(), (int) \$c['proposta_ts'] + 1 )", $s, 'every proposal version has its own stamp' );
 		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0'", $s, 'the batch releases approved offers' );
-		$this->assertStringContainsString( "o.estado = %s AND o.publicada_ts > 0 AND c.estado = 'activo'", $s, 'the public list shows only published offers' );
+		$this->assertStringContainsString( "WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC", $s, '1.106.0: the public list shows the approved offers at once' );
 		$a = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
 		$this->assertSame( 2, substr_count( $a, 'name="enviada" value="' ) );
 		$this->assertStringContainsString( 'self::actor(), $motivo, $vista )', $a );
 		$this->assertStringContainsString( "'aprobar' === \$accion, self::actor(), \$motivo, \$vista )", $a );
 
 		$b = $this->src( 'includes/class-anpa-socios-backup.php' );
-		$this->assertStringContainsString( "array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias' )", $b, 'the wipe drops the module tables' );
+		$this->assertStringContainsString( "array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias', 'consultas' )", $b, 'the wipe drops the module tables' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::OPTION_ACTIVO,', $b );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS,', $b );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES,', $b );
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias' ) as $t ) {
+		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias', 'consultas' ) as $t ) {
 			$this->assertStringContainsString( "\$wpdb->prefix . 'anpa_colab_" . $t . "'", $db, $t );
 		}
-		$this->assertSame( 7, substr_count( $db, "return \$wpdb->prefix . 'anpa_colab_" ), 'no module table the wipe does not know' );
+		$this->assertSame( 8, substr_count( $db, "return \$wpdb->prefix . 'anpa_colab_" ), 'no module table the wipe does not know' );
 	}
 
 	/** 1.105.0 v2: schema of the uses and the family cards. */
 	public function test_schema_keeps_no_secret_and_no_personal_data(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.2.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.3.0';", $db );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );
@@ -372,8 +386,19 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		}
 		$this->assertStringNotContainsString( 'clave', $com, 'the shop key itself is never stored' );
 		$of = $cut( "dbDelta( 'CREATE TABLE ' . self::ofertas()" );
-		foreach ( array( 'acumulable tinyint(1)', 'usos_familia smallint(5) unsigned not null default 1', 'imaxe_id', 'publicada_ts' ) as $col ) {
+		foreach ( array( 'acumulable tinyint(1)', 'usos_familia smallint(5) unsigned not null default 0', 'imaxe_id', 'publicada_ts', "tipo varchar(12) not null default 'outra'", 'valor decimal(8,2) not null default 0.00', 'usos_dende_ts int(10) unsigned not null default 0' ) as $col ) {
 			$this->assertStringContainsString( $col, $of, $col );
+		}
+		$this->assertStringContainsString( "categoria varchar(24) not null default ''", $com );
+		$this->assertStringContainsString( 'key categoria (categoria)', $com );
+		// 1.106.0: the card checks log keeps no code, no raw IP and no user agent.
+		$cons = $cut( "dbDelta( 'CREATE TABLE ' . self::consultas()" );
+		$this->assertNotSame( '', $cons );
+		foreach ( array( 'email', 'nome', 'codigo', ' ip ', 'ip_', 'user_agent', 'ua ' ) as $col ) {
+			$this->assertStringNotContainsString( $col, $cons, "the checks log has no $col" );
+		}
+		foreach ( array( 'familia_id bigint(20) unsigned not null default 0', 'comercio_id bigint(20) unsigned not null default 0', 'oferta_id bigint(20) unsigned not null default 0', 'tipo varchar(10) not null', "resultado varchar(10) not null default 'valida'", "orixe varchar(8) not null default 'publica'", "disp char(64) not null default ''", 'creado_ts int(10) unsigned not null', 'key familia_id (familia_id)', 'key comercio_id (comercio_id)', 'key creado_ts (creado_ts)', 'key tipo_creado (tipo,creado_ts)' ) as $col ) {
+			$this->assertStringContainsString( $col, $cons, $col );
 		}
 	}
 

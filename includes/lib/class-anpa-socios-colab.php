@@ -11,6 +11,10 @@
  * derived from a secret (nothing secret is stored, only keyed digests to find
  * them), offers with uses per family, and shop data sent as proposals.
  *
+ * 1.106.0: an offer has a type and a value (usually a permanent, unlimited
+ * percentage), shops have a category, and an approved offer is in force at
+ * once (the weekly publication only announces it).
+ *
  * @since  1.104.0
  * @package ANPA_Socios
  */
@@ -61,6 +65,21 @@ final class ANPA_Socios_Colab {
 
 	/** Seconds a shop may undo a use it applied. */
 	const DESFACER_SEGUNDOS = 600;
+
+	/**
+	 * 1.106.0: kinds of advantage. 'porcentaxe', 'euros' and 'prezo' carry a
+	 * value and their label is generated; 'agasallo' and 'outra' are text.
+	 */
+	const TIPOS = array( 'porcentaxe', 'euros', 'prezo', 'agasallo', 'outra' );
+
+	/** 1.106.0: highest money value (euros off or special price). */
+	const MAX_EUROS = 9999.99;
+
+	/**
+	 * 1.106.0: seconds in which a second identical card check (same family,
+	 * shop, result and device) is not logged again.
+	 */
+	const CONSULTA_REPETIDA_SEGUNDOS = 600;
 
 	/**
 	 * One line of plain text: no tags, no control characters, single spaces.
@@ -132,15 +151,23 @@ final class ANPA_Socios_Colab {
 	 * Cleans and checks an offer sent by a shop.
 	 *
 	 * 1.105.0 (v2): `acumulable` (0/1, default 0) and `usos_familia` (0–99,
-	 * 0 = unlimited, default 1). The image is never taken from here: it only
-	 * arrives as an upload.
+	 * 0 = unlimited). The image is never taken from here: it only arrives as
+	 * an upload.
+	 *
+	 * 1.106.0: `usos_familia` missing or empty = 0 (unlimited, the usual
+	 * case). `tipo` (one of TIPOS) and `valor`: without a type, an offer with
+	 * a typed advantage is 'outra' (as every offer before 1.106.0) and one
+	 * without it is 'porcentaxe'. For 'porcentaxe', 'euros' and 'prezo' the
+	 * value is required («7,5» or «7.5») and `desconto` is generated
+	 * (etiqueta_vantaxe()); for 'agasallo' and 'outra' the value is 0 and
+	 * `desconto` is the typed text.
 	 *
 	 * @param  array<string,mixed> $in Raw fields.
-	 * @return array{datos:array<string,string|int>,erros:array<string,string>}
+	 * @return array{datos:array<string,string|int|float>,erros:array<string,string>}
 	 */
 	public static function limpar_oferta( array $in ): array {
 		$usos_cru = $in['usos_familia'] ?? null;
-		$usos     = 1;
+		$usos     = 0;
 		$usos_ok  = true;
 		if ( null !== $usos_cru && '' !== $usos_cru ) {
 			if ( is_int( $usos_cru ) || ( is_string( $usos_cru ) && 1 === preg_match( '/^\s*\d{1,3}\s*$/', $usos_cru ) ) ) {
@@ -150,22 +177,52 @@ final class ANPA_Socios_Colab {
 				$usos_ok = false;
 			}
 		}
+		$texto    = self::texto( $in['desconto'] ?? '', 60 );
+		$tipo_cru = is_scalar( $in['tipo'] ?? null ) ? strtolower( trim( (string) $in['tipo'] ) ) : '';
+		if ( '' === $tipo_cru ) {
+			$tipo_cru = '' !== $texto ? 'outra' : 'porcentaxe';
+		}
+		$tipo_ok   = in_array( $tipo_cru, self::TIPOS, true );
+		$tipo      = $tipo_ok ? $tipo_cru : 'outra';
+		$con_valor = in_array( $tipo, array( 'porcentaxe', 'euros', 'prezo' ), true );
+		$valor     = $con_valor ? self::valor( $in['valor'] ?? null ) : 0.0;
+		$valor_ok  = true;
+		if ( $con_valor ) {
+			$max      = 'porcentaxe' === $tipo ? 100.0 : self::MAX_EUROS;
+			$valor_ok = null !== $valor && $valor > 0 && $valor <= $max;
+		}
+		$valor = ( $con_valor && $valor_ok ) ? (float) $valor : 0.0;
+		if ( $con_valor ) {
+			$desconto = $valor_ok ? self::etiqueta_vantaxe( $tipo, $valor, '' ) : '';
+		} else {
+			$desconto = $texto;
+		}
 		$d = array(
 			'titulo'       => self::texto( $in['titulo'] ?? '', 80 ),
-			'desconto'     => self::texto( $in['desconto'] ?? '', 60 ),
+			'tipo'         => $tipo,
+			'valor'        => $valor,
+			'desconto'     => $desconto,
 			'descricion'   => self::parrafo( $in['descricion'] ?? '', self::MAX_DESCRICION ),
 			'condicions'   => self::parrafo( $in['condicions'] ?? '', 400 ),
 			'valida_dende' => self::data( $in['valida_dende'] ?? '' ),
 			'valida_ata'   => self::data( $in['valida_ata'] ?? '' ),
 			'acumulable'   => self::si( $in['acumulable'] ?? false ) ? 1 : 0,
-			'usos_familia' => $usos_ok ? $usos : 1,
+			'usos_familia' => $usos_ok ? $usos : 0,
 		);
 		$e = array();
 		if ( self::lonxitude( $d['titulo'] ) < 5 ) {
 			$e['titulo'] = 'Escribe un título de polo menos 5 caracteres.';
 		}
-		if ( '' === $d['desconto'] ) {
-			$e['desconto'] = 'Indica o desconto ou a vantaxe (por exemplo «10 %» ou «2x1»).';
+		if ( ! $tipo_ok ) {
+			$e['tipo'] = 'Escolle o tipo de vantaxe.';
+		} elseif ( ! $valor_ok ) {
+			$e['valor'] = 'porcentaxe' === $tipo
+				? 'Indica unha porcentaxe maior que 0 e ata 100.'
+				: 'Indica un importe en euros maior que 0 (por exemplo «5» ou «2,50»).';
+		} elseif ( '' === $d['desconto'] ) {
+			$e['desconto'] = 'agasallo' === $tipo
+				? 'Indica o agasallo (por exemplo «Un marcapáxinas»).'
+				: 'Indica o desconto ou a vantaxe (por exemplo «10 %» ou «2x1»).';
 		}
 		if ( self::lonxitude( $d['descricion'] ) < 10 ) {
 			$e['descricion'] = 'Describe a oferta (polo menos 10 caracteres).';
@@ -187,7 +244,88 @@ final class ANPA_Socios_Colab {
 	}
 
 	/**
+	 * A typed amount («7,5», «7.5», 10) or null when it is not one: at most
+	 * four whole digits and two decimals.
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return float|null
+	 */
+	public static function valor( $v ): ?float {
+		if ( is_int( $v ) ) {
+			$v = (string) $v;
+		} elseif ( is_float( $v ) ) {
+			$v = is_finite( $v ) ? number_format( $v, 2, '.', '' ) : '';
+		}
+		if ( ! is_string( $v ) || 1 !== preg_match( '/^\s*(\d{1,4})(?:[.,](\d{1,2}))?\s*$/', $v, $m ) ) {
+			return null;
+		}
+
+		return round( (float) ( $m[1] . '.' . ( $m[2] ?? '0' ) ), 2 );
+	}
+
+	/**
+	 * The advantage as people read it: «10 %», «7,5 %», «5 €», «2,50 €»,
+	 * «Prezo especial: 12 €». A gift or another advantage is its own text.
+	 *
+	 * @param  string $tipo  One of TIPOS.
+	 * @param  float  $valor Percentage or euros.
+	 * @param  string $texto Typed text (gift or other advantage).
+	 * @return string
+	 */
+	public static function etiqueta_vantaxe( string $tipo, float $valor, string $texto ): string {
+		if ( 'porcentaxe' === $tipo ) {
+			return self::numero( $valor, false ) . ' %';
+		}
+		if ( 'euros' === $tipo ) {
+			return self::numero( $valor, true ) . ' €';
+		}
+		if ( 'prezo' === $tipo ) {
+			return 'Prezo especial: ' . self::numero( $valor, true ) . ' €';
+		}
+
+		return self::texto( $texto, 60 );
+	}
+
+	/**
+	 * Whether an offer has no end date.
+	 *
+	 * @param  string $ata YYYY-MM-DD, '' or '0000-00-00'.
+	 * @return bool
+	 */
+	public static function permanente( string $ata ): bool {
+		$ata = trim( $ata );
+
+		return '' === $ata || '0000-00-00' === $ata;
+	}
+
+	/**
+	 * Shop categories in the order they are shown (1.106.0).
+	 *
+	 * @return array<string,string> Slug => label.
+	 */
+	public static function categorias(): array {
+		return array(
+			'alimentacion' => 'Alimentación',
+			'hostalaria'   => 'Hostalaría',
+			'moda'         => 'Moda e calzado',
+			'libraria'     => 'Libraría e papelaría',
+			'xoguetes'     => 'Xoguetes e agasallos',
+			'deporte'      => 'Deporte',
+			'saude'        => 'Saúde e óptica',
+			'beleza'       => 'Beleza e perruquería',
+			'fogar'        => 'Fogar e ferraxaría',
+			'ocio'         => 'Ocio e cultura',
+			'servizos'     => 'Servizos',
+			'outros'       => 'Outros',
+		);
+	}
+
+	/**
 	 * Cleans and checks a shop typed by the junta.
+	 *
+	 * 1.106.0: `categoria` ('' or a slug of categorias()) is in `datos` only
+	 * when the input has the key, so a form or a client that does not send it
+	 * never clears the shop's category.
 	 *
 	 * @param  array<string,mixed> $in Raw fields.
 	 * @return array{datos:array<string,string>,erros:array<string,string>}
@@ -214,6 +352,13 @@ final class ANPA_Socios_Colab {
 		if ( '' !== $web && 1 !== preg_match( '#^https?://[^\s]+$#i', $web ) ) {
 			$e['url_web'] = 'A web debe comezar por http:// ou https://.';
 		}
+		if ( array_key_exists( 'categoria', $in ) ) {
+			$cat            = is_scalar( $in['categoria'] ) ? strtolower( trim( (string) $in['categoria'] ) ) : '';
+			$d['categoria'] = ( '' === $cat || isset( self::categorias()[ $cat ] ) ) ? $cat : '';
+			if ( ( null !== $in['categoria'] && ! is_scalar( $in['categoria'] ) ) || ( '' !== $cat && '' === $d['categoria'] ) ) {
+				$e['categoria'] = 'Escolle unha categoría da lista.';
+			}
+		}
 
 		return array( 'datos' => $d, 'erros' => $e );
 	}
@@ -225,11 +370,14 @@ final class ANPA_Socios_Colab {
 	 * @return array<int,string>
 	 */
 	public static function campos_perfil(): array {
-		return array( 'nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion' );
+		return array( 'nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion', 'categoria' );
 	}
 
 	/**
 	 * Cleans and checks the data a shop proposes about itself.
+	 *
+	 * 1.106.0: a field the shop did not send (only `categoria` can be missing)
+	 * is left out of `datos`; the proposal then keeps its current value.
 	 *
 	 * @param  array<string,mixed> $in Raw fields.
 	 * @return array{datos:array<string,string>,erros:array<string,string>}
@@ -238,7 +386,9 @@ final class ANPA_Socios_Colab {
 		$r = self::limpar_comercio( array_merge( $in, array( 'email' => 'comercio@example.com' ) ) );
 		$d = array();
 		foreach ( self::campos_perfil() as $k ) {
-			$d[ $k ] = (string) $r['datos'][ $k ];
+			if ( array_key_exists( $k, $r['datos'] ) ) {
+				$d[ $k ] = (string) $r['datos'][ $k ];
+			}
 		}
 		unset( $r['erros']['email'] );
 
@@ -411,22 +561,43 @@ final class ANPA_Socios_Colab {
 	/**
 	 * Label of an offer state for people.
 	 *
+	 * 1.106.0: an approved offer is in force at once; `$publicada` only says
+	 * whether a publication already announced it.
+	 *
 	 * @param  string $estado    State.
-	 * @param  bool   $publicada For an approved offer: whether it is already out.
+	 * @param  bool   $publicada For an approved offer: whether it was already announced.
 	 * @return string
 	 */
 	public static function etiqueta_estado( string $estado, bool $publicada = true ): string {
 		if ( self::APROBADA === $estado && ! $publicada ) {
-			return 'Aprobada (sae no próximo envío)';
+			return 'Aprobada: en vigor, pendente de anunciar';
 		}
 		$m = array(
 			self::PENDENTE  => 'Pendente de aprobación',
-			self::APROBADA  => 'Publicada',
+			self::APROBADA  => 'Aprobada: en vigor',
 			self::REXEITADA => 'Non aprobada',
 			self::RETIRADA  => 'Retirada',
 		);
 
 		return $m[ $estado ] ?? $estado;
+	}
+
+	/**
+	 * A number with a decimal comma: a whole number without decimals; money
+	 * with two decimals, anything else without trailing zeros.
+	 *
+	 * @param  float $n     Number.
+	 * @param  bool  $moeda Money (two decimals when not whole).
+	 * @return string
+	 */
+	private static function numero( float $n, bool $moeda ): string {
+		$n = round( $n, 2 );
+		if ( abs( $n - round( $n ) ) < 0.001 ) {
+			return (string) (int) round( $n );
+		}
+		$s = number_format( $n, 2, ',', '' );
+
+		return $moeda ? $s : rtrim( rtrim( $s, '0' ), ',' );
 	}
 
 	/**
