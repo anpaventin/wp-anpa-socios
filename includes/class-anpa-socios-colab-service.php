@@ -1725,17 +1725,19 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
-	 * Logo on the member card: the one the junta chose, or the site logo.
+	 * Logo on the member card: the one the junta chose; otherwise the site
+	 * icon (1.106.0: the round logo the website already uses, which is the
+	 * one that fits the card's round frame) and, without it, the site logo.
 	 *
 	 * @return string URL or ''.
 	 */
 	public static function logo_carne_url(): string {
 		$u = self::imaxe_url( ANPA_Socios_Colab_DB::logo_carne_id(), 'medium' );
+		if ( '' === $u && function_exists( 'get_site_icon_url' ) ) {
+			$u = (string) get_site_icon_url( 512 );
+		}
 		if ( '' === $u ) {
 			$u = self::imaxe_url( (int) get_theme_mod( 'custom_logo', 0 ), 'medium' );
-		}
-		if ( '' === $u && function_exists( 'get_site_icon_url' ) ) {
-			$u = (string) get_site_icon_url( 256 );
 		}
 
 		return $u;

@@ -37,7 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **As vantaxes sen límite xa non se «aplican» na caixa**: amósanse como «aplícaa directamente» e non restan nada.
   As que teñen límite seguen co botón «Aplicar» e os 10 minutos para desfacer.
 - **Carné de familia socia redeseñado**: cabeceira verde co logo, nomes, curso, código alternativo e un QR con máis
-  marxe para que as cámaras o lean mellor. «Imprimir» imprime só o carné.
+  marxe para que as cámaras o lean mellor. «Imprimir» imprime só o carné. Se a xunta non escolle outro logo en
+  *ANPA → Colaboradores*, o carné leva a icona redonda do sitio (a mesma da web) nun marco circular.
 - **Menú do plugin.** «Documentación» pasa a chamarse «Axuda» e queda sempre a última entrada; «Colaboradores» vai
   enriba. A ligazón á páxina é a mesma.
 - A caixa do comercio amosa sempre «Escanear outro carné» e «Pechar a caixa neste dispositivo».

@@ -1010,7 +1010,7 @@
 				ctx.stroke();
 			}
 		}
-		/** Decoration only: header waves, cloud, birds and the grass/water/bush ground. */
+		/** Decoration only: header waves and the grass/water/bush ground (1.106.0: no cloud, no birds). */
 		function carneFondo(ctx, W, H, cor) {
 			// Soft blue wave under the header, then the green header with a wavy edge.
 			ctx.fillStyle = cor.ondaAzul;
@@ -1029,27 +1029,6 @@
 			ctx.bezierCurveTo(W * 0.72, 114, W * 0.36, 150, 0, 128);
 			ctx.closePath();
 			ctx.fill();
-
-			// Cloud and two birds at the right of the header.
-			ctx.fillStyle = cor.nube;
-			[[930, 104, 17], [954, 92, 22], [980, 102, 16]].forEach(function (c) {
-				ctx.beginPath();
-				ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
-				ctx.fill();
-			});
-			carneRect(ctx, 912, 100, 86, 20, 10);
-			ctx.fill();
-			ctx.strokeStyle = cor.paxaro;
-			ctx.lineWidth = 3;
-			ctx.lineCap = 'round';
-			[[912, 36, 1], [946, 58, 0.8]].forEach(function (b) {
-				var s = b[2];
-				ctx.beginPath();
-				ctx.moveTo(b[0] - 14 * s, b[1] - 6 * s);
-				ctx.quadraticCurveTo(b[0] - 6 * s, b[1] - 8 * s, b[0], b[1]);
-				ctx.quadraticCurveTo(b[0] + 6 * s, b[1] - 8 * s, b[0] + 14 * s, b[1] - 6 * s);
-				ctx.stroke();
-			});
 
 			// Ground: water at the bottom, grass at the left, a bush at the right.
 			ctx.fillStyle = cor.ondaAzul;
@@ -1116,8 +1095,6 @@
 				textoVerde: '#0f4a2e',
 				crema: '#fdf7ec',
 				ondaAzul: '#8ccbef',
-				nube: '#b9e0f6',
-				paxaro: '#d6ecdf',
 				auga: '#4fa6e0',
 				herba: '#7bbb46',
 				arbusto: '#5a9e34',
@@ -1139,13 +1116,18 @@
 			ctx.fillRect(0, 0, W, H);
 			carneFondo(ctx, W, H, cor);
 
-			// Header: the logo in a white oval, a divider and the association name.
+			// Header: the logo in a white frame, a divider and the association
+			// name. A round or square logo (the site icon) sits in a circle and
+			// fills it; a wide one keeps the oval.
 			var x = 44;
 			if (logo) {
-				var cx = 126;
-				var cy = 78;
-				var rx = 94;
-				var ry = 68;
+				var proporcion = (logo.naturalWidth || 100) / (logo.naturalHeight || 100);
+				var redondo = proporcion >= 0.8 && proporcion <= 1.25;
+				var cx = redondo ? 116 : 126;
+				var cy = redondo ? 84 : 78;
+				var rx = redondo ? 74 : 94;
+				var ry = redondo ? 74 : 68;
+				var divisor = redondo ? 216 : 248;
 				ctx.save();
 				ctx.shadowColor = 'rgba(0, 0, 0, 0.18)';
 				ctx.shadowBlur = 8;
@@ -1156,33 +1138,42 @@
 				ctx.fill();
 				ctx.restore();
 				ctx.save();
-				var ix = rx - 7;
-				var iy = ry - 7;
+				var ix = rx - (redondo ? 5 : 7);
+				var iy = ry - (redondo ? 5 : 7);
 				ctx.beginPath();
 				ctx.ellipse(cx, cy, ix, iy, 0, 0, Math.PI * 2);
 				ctx.clip();
-				// Fit the logo to the rectangle inscribed in the oval, a little
-				// larger so wide logos do not look tiny (the corners are clipped).
 				var nw = logo.naturalWidth || 100;
 				var nh = logo.naturalHeight || 100;
 				var r = nw / nh;
-				var hy = 1 / Math.sqrt((r * r) / (ix * ix) + 1 / (iy * iy));
-				var lw = Math.min(2 * ix, 2 * r * hy * 1.12);
-				var lh = lw / r;
-				if (lh > 2 * iy) { lh = 2 * iy; lw = lh * r; }
+				var lw;
+				var lh;
+				if (redondo) {
+					// Cover the circle: a round logo fills its frame edge to edge.
+					lw = r >= 1 ? 2 * iy * r : 2 * ix;
+					lh = lw / r;
+				} else {
+					// Fit the logo to the rectangle inscribed in the oval, a little
+					// larger so wide logos do not look tiny (the corners are clipped).
+					var hy = 1 / Math.sqrt((r * r) / (ix * ix) + 1 / (iy * iy));
+					lw = Math.min(2 * ix, 2 * r * hy * 1.12);
+					lh = lw / r;
+					if (lh > 2 * iy) { lh = 2 * iy; lw = lh * r; }
+				}
 				ctx.drawImage(logo, cx - lw / 2, cy - lh / 2, lw, lh);
 				ctx.restore();
 				ctx.strokeStyle = '#cfe3d8';
 				ctx.lineWidth = 3;
 				ctx.lineCap = 'round';
 				ctx.beginPath();
-				ctx.moveTo(248, 42);
-				ctx.lineTo(248, 108);
+				ctx.moveTo(divisor, 42);
+				ctx.lineTo(divisor, 108);
 				ctx.stroke();
-				x = 272;
+				x = divisor + 24;
 			}
 			var nome = String(d.asociacion || '');
-			var maxW = 884 - x;
+			// Without the cloud the name may use the whole header.
+			var maxW = 968 - x;
 			ctx.fillStyle = '#ffffff';
 			ctx.textBaseline = 'middle';
 			ctx.textAlign = 'left';
