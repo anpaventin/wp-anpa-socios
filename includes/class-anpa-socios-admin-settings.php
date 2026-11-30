@@ -3192,7 +3192,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 4b. Rede de colaboradores (1.106.0).
 		echo '<section id="colaboradores" class="card"><h2>' . esc_html( $sections['colaboradores'] ) . '</h2>';
-		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores e está apagado ata que a xunta o activa alí. A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
+		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Establecementos, Vantaxes, Difusión, Usos e consultas e Axustes), e está apagado ata que a xunta o activa na pestana «Axustes». A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
 		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );

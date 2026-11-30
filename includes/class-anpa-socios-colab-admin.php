@@ -12,6 +12,12 @@
  * where only the admin sees every card check and use linked to its family,
  * with statistics and a CSV of the current filter.
  *
+ * 1.108.0: the page is split into tabs in the order of the process (`&vista=`):
+ * Resumo (default), Establecementos, Vantaxes, Difusión (the only place the
+ * `anpa_colab_admin_seccions` sections are printed), Usos e consultas and
+ * Axustes. Each handler goes back to its tab. Other code adds tabs through
+ * the `anpa_colab_admin_pestanas` filter (see pestanas()).
+ *
  * @since  1.104.0
  * @package ANPA_Socios
  */
@@ -34,6 +40,9 @@ final class ANPA_Socios_Colab_Admin {
 
 	/** 1.106.0: most rows in one CSV download. */
 	const CONSULTAS_CSV_MAX = 5000;
+
+	/** 1.108.0: the tab shown when `vista` is empty or unknown. */
+	const VISTA_DEFECTO = 'resumo';
 
 	/**
 	 * Hooks.
@@ -103,14 +112,16 @@ final class ANPA_Socios_Colab_Admin {
 	}
 
 	/**
-	 * Back to the page with a notice (PRG).
+	 * Back to the page with a notice (PRG). 1.108.0: to the tab where the
+	 * task was done, so the notice shows there.
 	 *
 	 * @param  string              $msg   Notice key.
+	 * @param  string              $vista Tab key (see pestanas_base()).
 	 * @param  array<string,mixed> $extra Extra query args.
 	 * @return void
 	 */
-	private static function volver( string $msg, array $extra = array() ): void {
-		wp_safe_redirect( add_query_arg( array_merge( array( 'colab_msg' => $msg ), $extra ), ANPA_Socios_Colab_Service::admin_url() ) );
+	private static function volver( string $msg, string $vista, array $extra = array() ): void {
+		wp_safe_redirect( add_query_arg( array_merge( array( 'colab_msg' => $msg ), $extra ), self::url( $vista ) ) );
 		exit;
 	}
 
@@ -149,7 +160,7 @@ final class ANPA_Socios_Colab_Admin {
 		update_option( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, $meses, false );
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'axustes', '1' === $activo ? 'colab_activado' : 'colab_desactivado' );
 		ANPA_Socios_Colab_Service::limpar_cache();
-		self::volver( 'axustes' );
+		self::volver( 'axustes', 'axustes' );
 	}
 
 	/**
@@ -170,15 +181,15 @@ final class ANPA_Socios_Colab_Admin {
 		$r               = ANPA_Socios_Colab::limpar_comercio( $in );
 		if ( array() !== $r['erros'] ) {
 			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => $r['datos'], 'erros' => $r['erros'] ), 5 * MINUTE_IN_SECONDS );
-			self::volver( 'comercio_erro', $id > 0 ? array( 'editar' => $id ) : array() );
+			self::volver( 'comercio_erro', 'establecementos', $id > 0 ? array( 'editar' => $id ) : array() );
 		}
 		$res = ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'], $id );
 		if ( is_wp_error( $res ) ) {
 			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => $r['datos'], 'erros' => array( 'email' => $res->get_error_message() ) ), 5 * MINUTE_IN_SECONDS );
-			self::volver( 'comercio_erro', $id > 0 ? array( 'editar' => $id ) : array() );
+			self::volver( 'comercio_erro', 'establecementos', $id > 0 ? array( 'editar' => $id ) : array() );
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $res, $id > 0 ? 'update' : 'create' );
-		self::volver( 'comercio' );
+		self::volver( 'comercio', 'establecementos' );
 	}
 
 	/**
@@ -191,10 +202,10 @@ final class ANPA_Socios_Colab_Admin {
 		$id     = isset( $_POST['id'] ) ? (int) wp_unslash( $_POST['id'] ) : 0;
 		$estado = isset( $_POST['estado'] ) && 'activo' === sanitize_key( wp_unslash( $_POST['estado'] ) ) ? 'activo' : 'inactivo';
 		if ( ! ANPA_Socios_Colab_Service::estado_comercio( $id, $estado ) ) {
-			self::volver( 'erro' );
+			self::volver( 'erro', 'establecementos' );
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $id, 'comercio_' . $estado );
-		self::volver( 'comercio' );
+		self::volver( 'comercio', 'establecementos' );
 	}
 
 	/**
@@ -216,9 +227,9 @@ final class ANPA_Socios_Colab_Admin {
 		);
 		if ( ! isset( $mapa[ $accion ] ) || ! ANPA_Socios_Colab_Service::resolver( $id, $mapa[ $accion ], self::actor(), $motivo, $vista ) ) {
 			// Someone else (or the 24 h rule) resolved it first, or the shop edited it.
-			self::volver( 'oferta_xa' );
+			self::volver( 'oferta_xa', 'vantaxes' );
 		}
-		self::volver( 'oferta_' . $accion );
+		self::volver( 'oferta_' . $accion, 'vantaxes' );
 	}
 
 	/**
@@ -238,12 +249,12 @@ final class ANPA_Socios_Colab_Admin {
 		if ( array() !== $r['erros'] ) {
 			// 1.106.0: the form comes back with what was typed and each error.
 			set_transient( 'anpa_colab_oferta_form_' . get_current_user_id(), array( 'id' => $id, 'datos' => $r['datos'], 'erros' => $r['erros'] ), 5 * MINUTE_IN_SECONDS );
-			self::volver( 'oferta_campos', array( 'oferta' => $id ) );
+			self::volver( 'oferta_campos', 'vantaxes', array( 'oferta' => $id ) );
 		}
 		if ( is_wp_error( ANPA_Socios_Colab_Service::editar_oferta_xunta( $id, $r['datos'], self::actor() ) ) ) {
-			self::volver( 'oferta_xa' );
+			self::volver( 'oferta_xa', 'vantaxes' );
 		}
-		self::volver( 'oferta_editada' );
+		self::volver( 'oferta_editada', 'vantaxes' );
 	}
 
 	/**
@@ -283,9 +294,9 @@ final class ANPA_Socios_Colab_Admin {
 		self::gardar( 'anpa_colab_renovar_usos' );
 		$id = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
 		if ( $id <= 0 || ! ANPA_Socios_Colab_Service::renovar_usos( $id, self::actor() ) ) {
-			self::volver( 'usos_non_renovados' );
+			self::volver( 'usos_non_renovados', 'vantaxes' );
 		}
-		self::volver( 'usos_renovados' );
+		self::volver( 'usos_renovados', 'vantaxes' );
 	}
 
 	/**
@@ -393,13 +404,167 @@ final class ANPA_Socios_Colab_Admin {
 		$motivo = isset( $_POST['motivo'] ) ? sanitize_text_field( wp_unslash( $_POST['motivo'] ) ) : '';
 		$vista  = isset( $_POST['enviada'] ) ? max( 0, (int) wp_unslash( $_POST['enviada'] ) ) : 0;
 		if ( $vista <= 0 || ! in_array( $accion, array( 'aprobar', 'rexeitar' ), true ) || ! ANPA_Socios_Colab_Service::resolver_proposta( $id, 'aprobar' === $accion, self::actor(), $motivo, $vista ) ) {
-			self::volver( 'proposta_xa' );
+			self::volver( 'proposta_xa', 'establecementos' );
 		}
-		self::volver( 'proposta_' . $accion );
+		self::volver( 'proposta_' . $accion, 'establecementos' );
 	}
 
 	/**
-	 * The page.
+	 * 1.108.0: URL of one tab of the page ('' or 'resumo' = the page itself).
+	 *
+	 * @param  string $vista Tab key.
+	 * @return string Unescaped URL.
+	 */
+	public static function url( string $vista = '' ): string {
+		$base = ANPA_Socios_Colab_Service::admin_url();
+
+		return ( '' === $vista || self::VISTA_DEFECTO === $vista ) ? $base : add_query_arg( 'vista', $vista, $base );
+	}
+
+	/**
+	 * 1.108.0: the tabs of the module itself, in the order of the process.
+	 * Each one: label, order, the callback that prints it (it gets the escaped
+	 * admin-post URL) and how many things wait in it (shown on the label).
+	 *
+	 * 1.109.0 is meant to add «Captación» (`captacion`, order 20) between
+	 * Resumo and Establecementos through the `anpa_colab_admin_pestanas` filter.
+	 *
+	 * @param  bool                                $activo Whether the module is on (off = only Resumo and Axustes).
+	 * @param  array{ofertas?:int,propostas?:int} $contas What waits for the junta (see contas()).
+	 * @return array<string,array{etiqueta:string,orde:int,render:callable,pendentes:int}>
+	 */
+	private static function pestanas_base( bool $activo, array $contas = array() ): array {
+		$contas = array_merge( array( 'ofertas' => 0, 'propostas' => 0 ), $contas );
+		$todas  = array(
+			'resumo'          => array( 'etiqueta' => __( 'Resumo', 'anpa-socios' ), 'orde' => 10, 'render' => array( __CLASS__, 'render_vista_resumo' ), 'pendentes' => 0 ),
+			'establecementos' => array( 'etiqueta' => __( 'Establecementos', 'anpa-socios' ), 'orde' => 30, 'render' => array( __CLASS__, 'render_vista_establecementos' ), 'pendentes' => (int) $contas['propostas'] ),
+			'vantaxes'        => array( 'etiqueta' => __( 'Vantaxes', 'anpa-socios' ), 'orde' => 40, 'render' => array( __CLASS__, 'render_vista_vantaxes' ), 'pendentes' => (int) $contas['ofertas'] ),
+			'difusion'        => array( 'etiqueta' => __( 'Difusión', 'anpa-socios' ), 'orde' => 50, 'render' => array( __CLASS__, 'render_vista_difusion' ), 'pendentes' => 0 ),
+			'consultas'       => array( 'etiqueta' => __( 'Usos e consultas', 'anpa-socios' ), 'orde' => 60, 'render' => array( __CLASS__, 'render_vista_consultas' ), 'pendentes' => 0 ),
+			'axustes'         => array( 'etiqueta' => __( 'Axustes', 'anpa-socios' ), 'orde' => 70, 'render' => array( __CLASS__, 'render_vista_axustes' ), 'pendentes' => 0 ),
+		);
+		if ( ! $activo ) {
+			return array_intersect_key( $todas, array( 'resumo' => 1, 'axustes' => 1 ) );
+		}
+
+		return $todas;
+	}
+
+	/**
+	 * 1.108.0: the tabs shown, with the ones other code adds.
+	 *
+	 * @param  bool $activo Whether the module is on.
+	 * @return array<string,array{etiqueta:string,orde:int,render:callable,pendentes:int}>
+	 */
+	private static function pestanas( bool $activo ): array {
+		$base = self::pestanas_base( $activo, $activo ? self::contas() : array() );
+		if ( ! $activo ) {
+			return $base;
+		}
+
+		/**
+		 * 1.108.0: more tabs on ANPA → Colaboradores (only while the module is on).
+		 * Add an entry keyed by its `vista` value:
+		 * array( 'etiqueta' => string, 'orde' => int, 'render' => callable( string $post ): void, 'pendentes' => int ).
+		 * Core tabs: resumo 10, establecementos 30, vantaxes 40, difusion 50,
+		 * consultas 60, axustes 70; they cannot be replaced or removed. The page
+		 * checks the capability before any tab is printed.
+		 *
+		 * @param array $pestanas Tabs by key.
+		 * @param bool  $activo   Whether the module is on (always true here).
+		 */
+		return self::limpar_pestanas( $base, apply_filters( 'anpa_colab_admin_pestanas', $base, $activo ) );
+	}
+
+	/**
+	 * 1.108.0: keeps the core tabs as they are, adds the valid extra ones
+	 * (a key that sanitize_key() leaves unchanged, a label and a callable) and
+	 * sorts them all by `orde`.
+	 *
+	 * @param  array<string,array<string,mixed>> $base      Core tabs.
+	 * @param  mixed                             $filtradas What the filter returned.
+	 * @return array<string,array{etiqueta:string,orde:int,render:callable,pendentes:int}>
+	 */
+	private static function limpar_pestanas( array $base, $filtradas ): array {
+		$extra = array();
+		foreach ( is_array( $filtradas ) ? $filtradas : array() as $k => $p ) {
+			$k = (string) $k;
+			if ( '' === $k || isset( $base[ $k ] ) || sanitize_key( $k ) !== $k || ! is_array( $p ) ) {
+				continue;
+			}
+			$etiqueta = isset( $p['etiqueta'] ) && is_scalar( $p['etiqueta'] ) ? trim( (string) $p['etiqueta'] ) : '';
+			if ( '' === $etiqueta || ! isset( $p['render'] ) || ! is_callable( $p['render'] ) ) {
+				continue;
+			}
+			$extra[ $k ] = array(
+				'etiqueta'  => $etiqueta,
+				'orde'      => isset( $p['orde'] ) ? (int) $p['orde'] : 100,
+				'render'    => $p['render'],
+				'pendentes' => isset( $p['pendentes'] ) ? max( 0, (int) $p['pendentes'] ) : 0,
+			);
+		}
+		$out = array_merge( $base, $extra );
+		// Stable sort: equal orders keep core first, then the order they were added.
+		uasort(
+			$out,
+			static function ( array $a, array $b ): int {
+				return $a['orde'] <=> $b['orde'];
+			}
+		);
+
+		return $out;
+	}
+
+	/**
+	 * 1.108.0: the tab asked for, or Resumo when it is not one of the tabs.
+	 *
+	 * @param  string                            $pedida   Raw `vista` value.
+	 * @param  array<string,array<string,mixed>> $pestanas Tabs shown.
+	 * @return string Tab key.
+	 */
+	private static function vista( string $pedida, array $pestanas ): string {
+		$k = sanitize_key( $pedida );
+
+		return ( '' !== $k && isset( $pestanas[ $k ] ) ) ? $k : self::VISTA_DEFECTO;
+	}
+
+	/**
+	 * 1.108.0: what waits for the junta, read once per request.
+	 *
+	 * @return array{ofertas:int,propostas:int}
+	 */
+	private static function contas(): array {
+		static $c = null;
+		if ( null === $c ) {
+			$c = array(
+				'ofertas'   => count( ANPA_Socios_Colab_Service::ofertas( ANPA_Socios_Colab::PENDENTE ) ),
+				'propostas' => count( ANPA_Socios_Colab_Service::propostas_pendentes() ),
+			);
+		}
+
+		return $c;
+	}
+
+	/**
+	 * 1.108.0: label of a tab, with a visible counter and its screen-reader text.
+	 *
+	 * @param  array<string,mixed> $p Tab.
+	 * @return string Escaped HTML.
+	 */
+	private static function etiqueta_pestana( array $p ): string {
+		$html = esc_html( (string) $p['etiqueta'] );
+		$n    = (int) ( $p['pendentes'] ?? 0 );
+		if ( $n > 0 ) {
+			/* translators: %d: things waiting for the junta in this tab */
+			$html .= ' <span aria-hidden="true">(' . (int) $n . ')</span><span class="screen-reader-text">' . esc_html( sprintf( _n( '(%d pendente)', '(%d pendentes)', $n, 'anpa-socios' ), $n ) ) . '</span>';
+		}
+
+		return $html;
+	}
+
+	/**
+	 * The page. 1.108.0: one tab per step of the process (`&vista=`); an
+	 * unknown tab falls back to Resumo.
 	 *
 	 * @return void
 	 */
@@ -407,32 +572,171 @@ final class ANPA_Socios_Colab_Admin {
 		if ( ! current_user_can( self::CAP ) ) {
 			wp_die( esc_html__( 'Acceso non permitido.', 'anpa-socios' ) );
 		}
-		$activo = ANPA_Socios_Colab_DB::activo();
-		$post   = esc_url( admin_url( 'admin-post.php' ) );
+		$activo   = ANPA_Socios_Colab_DB::activo();
+		$post     = esc_url( admin_url( 'admin-post.php' ) );
+		$pestanas = self::pestanas( $activo );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation.
+		$vista = self::vista( isset( $_GET['vista'] ) && is_scalar( $_GET['vista'] ) ? wp_unslash( (string) $_GET['vista'] ) : '', $pestanas );
 
 		echo '<div class="wrap"><h1>' . esc_html__( 'Rede de colaboradores', 'anpa-socios' ) . '</h1>';
 		self::render_aviso();
 
-		// 1.106.0: two views of the same page.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation.
-		$vista = isset( $_GET['vista'] ) && 'consultas' === sanitize_key( wp_unslash( $_GET['vista'] ) ) ? 'consultas' : '';
-		if ( $activo ) {
-			echo '<nav class="nav-tab-wrapper" style="margin-bottom:12px">';
-			echo '<a href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '" class="nav-tab' . ( '' === $vista ? ' nav-tab-active' : '' ) . '">' . esc_html__( 'Comercios e ofertas', 'anpa-socios' ) . '</a>';
-			echo '<a href="' . esc_url( add_query_arg( 'vista', 'consultas', ANPA_Socios_Colab_Service::admin_url() ) ) . '" class="nav-tab' . ( 'consultas' === $vista ? ' nav-tab-active' : '' ) . '">' . esc_html__( 'Usos e consultas', 'anpa-socios' ) . '</a>';
-			echo '</nav>';
-			if ( 'consultas' === $vista ) {
-				self::render_consultas();
-				echo '</div>';
-				return;
+		echo '<nav class="nav-tab-wrapper" style="margin-bottom:12px" aria-label="' . esc_attr__( 'Seccións da rede de colaboradores', 'anpa-socios' ) . '">';
+		foreach ( $pestanas as $k => $p ) {
+			$actual = $k === $vista;
+			echo '<a href="' . esc_url( self::url( (string) $k ) ) . '" class="nav-tab' . ( $actual ? ' nav-tab-active' : '' ) . '"' . ( $actual ? ' aria-current="page"' : '' ) . '>' . self::etiqueta_pestana( $p ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- etiqueta_pestana() escapes.
+		}
+		echo '</nav>';
+
+		call_user_func( $pestanas[ $vista ]['render'], $post );
+		echo '</div>';
+	}
+
+	/**
+	 * 1.108.0: «Resumo» — what waits for the junta, each line linking to the
+	 * tab where it is solved, and four figures. While the module is off, a
+	 * notice pointing to Axustes.
+	 *
+	 * @param  string $post Escaped admin-post URL (unused).
+	 * @return void
+	 */
+	private static function render_vista_resumo( string $post ): void {
+		unset( $post );
+		if ( ! ANPA_Socios_Colab_DB::activo() ) {
+			echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>' . esc_html__( 'A rede de colaboradores está desactivada.', 'anpa-socios' ) . '</strong> ' . esc_html__( 'Os comercios non poden entrar, non hai carné na área de socios e as páxinas do módulo non amosan nada.', 'anpa-socios' ) . ' <a href="' . esc_url( self::url( 'axustes' ) ) . '">' . esc_html__( 'Activala en Axustes', 'anpa-socios' ) . '</a></p></div>';
+			return;
+		}
+		$contas  = self::contas();
+		$agardan = (int) ANPA_Socios_Colab_Service::pendentes_de_saida();
+
+		echo '<h2>' . esc_html__( 'Pendente para a xunta', 'anpa-socios' ) . '</h2>';
+		echo '<table class="widefat striped" style="max-width:860px"><tbody>';
+		$filas = array(
+			array( __( 'Ofertas pendentes de aprobación', 'anpa-socios' ), (int) $contas['ofertas'], '', 'vantaxes', __( 'Revisar en Vantaxes', 'anpa-socios' ) ),
+			array( __( 'Datos de comercios pendentes de aprobación', 'anpa-socios' ), (int) $contas['propostas'], '', 'establecementos', __( 'Revisar en Establecementos', 'anpa-socios' ) ),
+			array( __( 'Vantaxes aprobadas pendentes de anunciar', 'anpa-socios' ), $agardan, self::texto_difusion(), 'difusion', __( 'Ir a Difusión', 'anpa-socios' ) ),
+		);
+		foreach ( $filas as $f ) {
+			echo '<tr><th scope="row">' . esc_html( $f[0] ) . '</th><td style="text-align:right"><strong>' . (int) $f[1] . '</strong></td><td>' . ( '' !== $f[2] ? esc_html( $f[2] ) : '' ) . '</td><td><a href="' . esc_url( self::url( $f[3] ) ) . '">' . esc_html( $f[4] ) . '</a></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped parts.
+		}
+		echo '</tbody></table>';
+
+		// Figures: the existing reads, nothing new.
+		$activos = 0;
+		foreach ( ANPA_Socios_Colab_Service::comercios() as $c ) {
+			if ( 'activo' === (string) ( $c['estado'] ?? '' ) ) {
+				++$activos;
 			}
 		}
+		$en_vigor = 0;
+		foreach ( ANPA_Socios_Colab_Service::publicas() as $g ) {
+			$en_vigor += count( (array) ( $g['ofertas'] ?? array() ) );
+		}
+		// Same period as the default of «Usos e consultas»: today and the 29 days before.
+		$dende_ts = ( new DateTimeImmutable( wp_date( 'Y-m-d', time() - 29 * DAY_IN_SECONDS ) . ' 00:00:00', wp_timezone() ) )->getTimestamp();
+		$e        = ANPA_Socios_Colab_Service::estatisticas_consultas( $dende_ts, time() );
+
+		echo '<h2>' . esc_html__( 'A rede en cifras', 'anpa-socios' ) . '</h2>';
+		$cifras = array(
+			array( __( 'Comercios activos', 'anpa-socios' ), $activos, 'establecementos' ),
+			array( __( 'Vantaxes en vigor', 'anpa-socios' ), $en_vigor, 'vantaxes' ),
+			array( __( 'Consultas do carné (últimos 30 días)', 'anpa-socios' ), (int) ( $e['consultas'] ?? 0 ), 'consultas' ),
+			array( __( 'Usos aplicados (últimos 30 días)', 'anpa-socios' ), (int) ( $e['usos'] ?? 0 ), 'consultas' ),
+		);
+		echo '<table class="widefat striped" style="max-width:520px"><tbody>';
+		foreach ( $cifras as $f ) {
+			echo '<tr><th scope="row"><a href="' . esc_url( self::url( $f[2] ) ) . '">' . esc_html( $f[0] ) . '</a></th><td style="text-align:right">' . (int) $f[1] . '</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * 1.108.0: the next publication moment of the advantages, in words, or
+	 * «Difusión desactivada».
+	 *
+	 * @return string
+	 */
+	private static function texto_difusion(): string {
+		if ( ! class_exists( 'ANPA_Socios_Colab_Publicacion' ) || 'desactivada' === ANPA_Socios_Colab_Publicacion::modo() ) {
+			return __( 'Difusión desactivada', 'anpa-socios' );
+		}
+		$proxima = ANPA_Socios_Colab_Publicacion::seguinte_saida();
+		if ( $proxima <= 0 ) {
+			return __( 'Ningún mes está marcado para publicar', 'anpa-socios' );
+		}
+
+		/* translators: %s: next moment («o xoves 3 ás 16:00») */
+		return sprintf( __( 'Próxima publicación: %s', 'anpa-socios' ), ANPA_Socios_Colab_Calendario::texto_saida( $proxima, wp_timezone() ) );
+	}
+
+	/**
+	 * 1.108.0: «Establecementos» — shop data waiting for approval, the shops
+	 * and the add / edit form.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	private static function render_vista_establecementos( string $post ): void {
+		self::render_propostas( $post );
+		self::render_comercios( $post );
+	}
+
+	/**
+	 * 1.108.0: «Vantaxes» — offers waiting for approval, the correction /
+	 * recovery form, every offer and «Renovar usos».
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	private static function render_vista_vantaxes( string $post ): void {
+		self::render_pendentes( $post );
+		self::render_oferta_editar( $post );
+		self::render_ofertas( $post );
+	}
+
+	/**
+	 * 1.108.0: «Difusión» — the only place the module's extra sections (the
+	 * diffusion of the advantages) are printed.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	private static function render_vista_difusion( string $post ): void {
+		/**
+		 * More sections of the module, printed in the «Difusión» tab only
+		 * (the diffusion of the advantages, ANPA_Socios_Colab_Publicacion).
+		 *
+		 * @param string $post Escaped admin-post.php URL for the forms.
+		 */
+		do_action( 'anpa_colab_admin_seccions', $post );
+	}
+
+	/**
+	 * 1.108.0: «Usos e consultas» (unchanged since 1.106.0).
+	 *
+	 * @param  string $post Escaped admin-post URL (render_consultas() builds its own).
+	 * @return void
+	 */
+	private static function render_vista_consultas( string $post ): void {
+		unset( $post );
+		self::render_consultas();
+	}
+
+	/**
+	 * 1.108.0: «Axustes» — the module switch and settings, the card logo and,
+	 * while the module is on, the pages it needs.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	private static function render_vista_axustes( string $post ): void {
+		$activo = ANPA_Socios_Colab_DB::activo();
 
 		// ── Module settings ────────────────────────────────────────────
 		$logo_id  = ANPA_Socios_Colab_DB::logo_carne_id();
 		$logo_url = ANPA_Socios_Colab_Service::logo_carne_url();
 		echo '<h2>' . esc_html__( 'Axustes do módulo', 'anpa-socios' ) . '</h2>';
-		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_axustes">';
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_axustes">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_axustes' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row">' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><td><label><input type="checkbox" name="activo" value="1"' . checked( $activo, true, false ) . '> ' . esc_html__( 'Activar a rede de colaboradores', 'anpa-socios' ) . '</label><p class="description">' . esc_html__( 'Mentres estea desactivada, os comercios non poden entrar, non hai carné na área de socios e as páxinas do módulo non amosan nada.', 'anpa-socios' ) . '</p></td></tr>';
@@ -450,7 +754,6 @@ final class ANPA_Socios_Colab_Admin {
 		echo '</form>';
 
 		if ( ! $activo ) {
-			echo '</div>';
 			return;
 		}
 
@@ -467,20 +770,6 @@ final class ANPA_Socios_Colab_Admin {
 				. '</td></tr>';
 		}
 		echo '</tbody></table>';
-
-		self::render_propostas( $post );
-		self::render_pendentes( $post );
-		self::render_comercios( $post );
-		self::render_oferta_editar( $post );
-		self::render_ofertas( $post );
-
-		/**
-		 * More sections of the module (e.g. the weekly publication settings).
-		 *
-		 * @param string $post Escaped admin-post.php URL for the forms.
-		 */
-		do_action( 'anpa_colab_admin_seccions', $post );
-		echo '</div>';
 	}
 
 	/**
@@ -606,7 +895,7 @@ final class ANPA_Socios_Colab_Admin {
 					: ( 1 === (int) $c['cubertos'] ? __( 'Aprobados', 'anpa-socios' ) : __( 'Aínda sen enviar', 'anpa-socios' ) );
 				$cat    = (string) ( $cats[ (string) ( $c['categoria'] ?? '' ) ] ?? '—' );
 				echo '<tr><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 32 ) . ' <strong>' . esc_html( (string) $c['nome'] ) . '</strong></td><td>' . esc_html( $cat ) . '</td><td>' . esc_html( (string) $c['email'] ) . '</td><td>' . esc_html( $datos ) . '</td><td>' . esc_html( $activo ? __( 'Activo', 'anpa-socios' ) : __( 'Desactivado', 'anpa-socios' ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
-				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'editar', (int) $c['id'], ANPA_Socios_Colab_Service::admin_url() ) ) . '#colab-comercio">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
+				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'editar', (int) $c['id'], self::url( 'establecementos' ) ) ) . '#colab-comercio">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_comercio_estado"><input type="hidden" name="id" value="' . (int) $c['id'] . '"><input type="hidden" name="estado" value="' . ( $activo ? 'inactivo' : 'activo' ) . '">';
 				wp_nonce_field( 'anpa_colab_comercio_estado' );
 				echo '<button type="submit" class="button button-small">' . esc_html( $activo ? __( 'Desactivar', 'anpa-socios' ) : __( 'Activar', 'anpa-socios' ) ) . '</button></form></td></tr>';
@@ -732,7 +1021,7 @@ final class ANPA_Socios_Colab_Admin {
 		echo '</select></fieldset><p class="description">' . esc_html__( 'Sen límite: a familia pode usala cantas veces queira e non se rexistran usos. Cun límite (un uso ao día ou un número en total), o comercio aplica a vantaxe na caixa e cóntanse os usos de cada familia.', 'anpa-socios' ) . '</p>' . $erro( 'usos_familia' ) . $erro( 'usos_periodo' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
 		echo '</tbody></table>';
 		submit_button( $viva ? __( 'Gardar a oferta', 'anpa-socios' ) : __( 'Gardar e recuperar a oferta', 'anpa-socios' ), 'primary', 'submit', false );
-		echo ' <a class="button" href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></form>';
+		echo ' <a class="button" href="' . esc_url( self::url( 'vantaxes' ) ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></form>';
 	}
 
 	/**
@@ -781,11 +1070,11 @@ final class ANPA_Socios_Colab_Admin {
 				echo '<button type="submit" name="resolver" value="retirar" class="button button-small">' . esc_html__( 'Retirar da web', 'anpa-socios' ) . '</button></form> ';
 			}
 			if ( ANPA_Socios_Colab::PENDENTE !== (string) $o['estado'] ) {
-				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'oferta', (int) $o['id'], ANPA_Socios_Colab_Service::admin_url() ) . '#colab-oferta-editar' ) . '">' . esc_html( ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ? __( 'Corrixir', 'anpa-socios' ) : __( 'Recuperar', 'anpa-socios' ) ) . '</a> ';
+				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'oferta', (int) $o['id'], self::url( 'vantaxes' ) ) . '#colab-oferta-editar' ) . '">' . esc_html( ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ? __( 'Corrixir', 'anpa-socios' ) : __( 'Recuperar', 'anpa-socios' ) ) . '</a> ';
 			}
 			if ( $limite ) {
 				// 1.106.0: a confirmation step first (no JavaScript).
-				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'renovar', (int) $o['id'], ANPA_Socios_Colab_Service::admin_url() ) . '#colab-renovar' ) . '">' . esc_html__( 'Renovar usos', 'anpa-socios' ) . '</a>';
+				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'renovar', (int) $o['id'], self::url( 'vantaxes' ) ) . '#colab-renovar' ) . '">' . esc_html__( 'Renovar usos', 'anpa-socios' ) . '</a>';
 			}
 			echo '</td></tr>';
 		}
@@ -816,7 +1105,7 @@ final class ANPA_Socios_Colab_Admin {
 			echo '</strong></p><p>' . esc_html__( 'As familias que xa a usaron poderán usala de novo. Non se borra o historial.', 'anpa-socios' ) . ' ' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '</p>';
 			echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_renovar_usos"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 			wp_nonce_field( 'anpa_colab_renovar_usos' );
-			echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Si, renovar os usos', 'anpa-socios' ) . '</button> <a class="button" href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></p></form></div>';
+			echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Si, renovar os usos', 'anpa-socios' ) . '</button> <a class="button" href="' . esc_url( self::url( 'vantaxes' ) ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></p></form></div>';
 			return;
 		}
 	}

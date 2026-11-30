@@ -87,6 +87,9 @@ final class ANPA_Socios_Colab_Publicacion {
 	/** Notice query arg after a redirect. */
 	const QS_MSG = 'colab_pub_msg';
 
+	/** 1.108.0: the tab of ANPA → Colaboradores that prints this section. */
+	const VISTA = 'difusion';
+
 	/**
 	 * Hooks (the cron call is wired by the main plugin file).
 	 *
@@ -884,6 +887,7 @@ final class ANPA_Socios_Colab_Publicacion {
 	 * «Publicación semanal»). The usual case is short: mode + day and time,
 	 * the months table and the next moments; campaigns, images and texts and
 	 * the other settings stay collapsed.
+	 * 1.108.0: printed in the «Difusión» tab only (`&vista=difusion`).
 	 *
 	 * @param  string $post Escaped admin-post URL.
 	 * @return void
@@ -1562,13 +1566,14 @@ final class ANPA_Socios_Colab_Publicacion {
 	}
 
 	/**
-	 * Back to ANPA → Colaboradores with a notice (PRG).
+	 * Back to ANPA → Colaboradores with a notice (PRG). 1.108.0: to its
+	 * «Difusión» tab, the only one that prints this section.
 	 *
 	 * @param  string $msg Notice key.
 	 * @return void
 	 */
 	private static function volver( string $msg ): void {
-		wp_safe_redirect( add_query_arg( self::QS_MSG, $msg, admin_url( 'admin.php?page=anpa-socios-colab' ) ) . '#colab-publicacion' );
+		wp_safe_redirect( add_query_arg( array( self::QS_MSG => $msg, 'vista' => self::VISTA ), admin_url( 'admin.php?page=anpa-socios-colab' ) ) . '#colab-publicacion' );
 		exit;
 	}
 

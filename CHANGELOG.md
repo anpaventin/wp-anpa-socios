@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.108.0] - 2026-11-30
+
+### Changed
+
+- **ANPA → Colaboradores, reorganizado en pestanas.** A xestión dos establecementos xa non vai mesturada coas
+  vantaxes. As pestanas seguen a orde do proceso:
+  - **Resumo**: o que agarda pola xunta (vantaxes e datos de establecementos por aprobar, vantaxes sen anunciar e a
+    próxima publicación) e catro cifras; cada aviso leva á pestana onde se resolve.
+  - **Establecementos**: lista, alta e edición, e datos pendentes de aprobar.
+  - **Vantaxes**: pendentes de aprobar, todas, corrixir, recuperar e renovar usos.
+  - **Difusión**: a difusión das vantaxes, tal como estaba.
+  - **Usos e consultas**: como estaba.
+  - **Axustes**: acender o módulo, aprobación automática, horas de caixa, conservación, logo do carné e páxinas.
+- As pestanas «Establecementos» e «Vantaxes» amosan cantas cousas hai pendentes.
+- Despois de gardar ou aprobar algo, vólvese á pestana correspondente.
+
+### Notes
+
+- Só cambia a organización da pantalla: as funcións, os datos e as páxinas públicas son os mesmos.
+
 ## [1.107.0] - 2026-11-30
 
 ### Changed

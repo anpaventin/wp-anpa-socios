@@ -178,6 +178,7 @@
       <file>tests/Test_ANPA_Socios_Colab_Consultas.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Admin_1106.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Revision_1106.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Pestanas.php</file>
     </testsuite>
   </testsuites>
 </phpunit>
