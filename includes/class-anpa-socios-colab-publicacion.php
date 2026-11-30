@@ -553,6 +553,17 @@ final class ANPA_Socios_Colab_Publicacion {
 	 */
 	private static function gardar_resultado( array $res ): array {
 		update_option( self::OPT_ULTIMA, $res, false );
+		// 1.109.0: one summary line for the junta when something really went out.
+		if ( (int) ( $res['post_id'] ?? 0 ) > 0 ) {
+			$enviados = (int) ( $res['enviados'] ?? 0 );
+			$linha    = $enviados > 0
+				/* translators: 1: advantages published, 2: families emailed */
+				? sprintf( __( 'Publicáronse %1$d vantaxes na web e enviouse o correo a %2$d familias.', 'anpa-socios' ), (int) ( $res['ofertas'] ?? 0 ), $enviados )
+				/* translators: %d: advantages published */
+				: sprintf( __( 'Publicáronse %d vantaxes na web.', 'anpa-socios' ), (int) ( $res['ofertas'] ?? 0 ) );
+			$titulo   = __( 'Publicación das vantaxes da Rede de colaboradores', 'anpa-socios' );
+			ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_CORREOS, $titulo . ' — ' . ANPA_Socios_Config::association_name(), '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $linha ) . '</p>', $titulo, $linha, 'difusion' );
+		}
 		return $res;
 	}
 

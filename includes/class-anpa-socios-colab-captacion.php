@@ -1,0 +1,1478 @@
+<?php
+/**
+ * Collaborators network (1.109.0): new shops — the public application to
+ * join («Quero colaborar»), the collaboration agreement and the junta's
+ * contacts registry.
+ *
+ * - An applicant confirms the email address with a code before the junta
+ *   sees anything; the junta always approves by hand, and no shop exists
+ *   until it does.
+ * - The agreement is versioned: each acceptance keeps its version, hash,
+ *   time and person. A new text never asks those who accepted again.
+ * - The public answers are the same whether or not the address is already
+ *   a shop or an applicant. Codes and tokens are only stored as hashes.
+ *
+ * @since  1.109.0
+ * @package ANPA_Socios
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Applications to join, agreement versions and contacts.
+ *
+ * @since 1.109.0
+ */
+final class ANPA_Socios_Colab_Captacion {
+
+	/** '1' = the junta opened the public form. */
+	const OPTION_ABERTO = 'anpa_colab_adhesion_aberta';
+
+	/** Rejected applications are deleted this many days after the decision. */
+	const DIAS_REXEITADAS = 90;
+
+	/** Unverified applications are deleted this many hours after they were sent. */
+	const HORAS_SEN_VERIFICAR = 48;
+
+	/** Minutes the email code is valid. */
+	const CODIGO_MINUTOS = 30;
+
+	/** Wrong guesses allowed per code. */
+	const CODIGO_INTENTOS = 5;
+
+	/** 1.109.0: the junta's own standard rejection message ('' / missing = the default). */
+	const OPTION_REXEITAMENTO = 'anpa_colab_msg_rexeitamento';
+
+	/** States the junta can still decide on. */
+	const ABERTAS = array( 'pendente', 'correccions' );
+
+	/** 1.109.0: how a shop accepted the agreement ('' = unknown / none). */
+	const MODOS_ACORDO = array( 'web', 'papel' );
+
+	/** 1.109.0: private directory of the plugin under the uploads base dir (never the media library). */
+	const DIR_PRIVADO = 'anpa-socios-privado';
+
+	/** 1.109.0: its subdirectory with the signed agreements. */
+	const DIR_ACORDOS = 'acordos';
+
+	/** 1.109.0: largest signed document accepted (5 MB). */
+	const DOC_MAX_BYTES = 5242880;
+
+	/** 1.109.0: real content types of a signed document => stored extension. */
+	const DOC_TIPOS = array( 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' );
+
+	/** Columns of an application that may leave this class (never the hashes). */
+	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
+
+	// ── Agreement ─────────────────────────────────────────────────────
+
+	/**
+	 * The agreement in force (the newest version), or null when there is none.
+	 *
+	 * @return array{version:int,texto:string,hash:string,creado_ts:int,creado_por:string}|null
+	 */
+	public static function acordo_vixente(): ?array {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, no input.
+		$row = $wpdb->get_row( 'SELECT version, texto, hash, creado_ts, creado_por FROM ' . ANPA_Socios_Colab_DB::acordos() . ' ORDER BY version DESC LIMIT 1', ARRAY_A );
+
+		return is_array( $row ) ? self::fila_acordo( $row ) : null;
+	}
+
+	/**
+	 * Every version of the agreement, newest first.
+	 *
+	 * @return array<int,array{version:int,texto:string,hash:string,creado_ts:int,creado_por:string}>
+	 */
+	public static function acordos(): array {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, no input.
+		$rows = $wpdb->get_results( 'SELECT version, texto, hash, creado_ts, creado_por FROM ' . ANPA_Socios_Colab_DB::acordos() . ' ORDER BY version DESC', ARRAY_A );
+
+		return array_map( array( __CLASS__, 'fila_acordo' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * Publishes a new version of the agreement (the junta). Shops that
+	 * accepted an older one are not asked again.
+	 *
+	 * @param  string $texto Raw text.
+	 * @param  string $por   Email of the person who publishes it.
+	 * @return int|WP_Error New version.
+	 */
+	public static function publicar_acordo( string $texto, string $por ) {
+		global $wpdb;
+		$r = ANPA_Socios_Colab::limpar_acordo( $texto );
+		if ( '' !== $r['erro'] ) {
+			return new WP_Error( 'anpa_colab_acordo_curto', $r['erro'], array( 'status' => 400 ) );
+		}
+		if ( ! self::esquema() ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$hash  = hash( 'sha256', $r['texto'] );
+		$vixor = self::acordo_vixente();
+		if ( null !== $vixor && hash_equals( $vixor['hash'], $hash ) ) {
+			return new WP_Error( 'anpa_colab_acordo_igual', __( 'O texto é igual ao do acordo en vigor: non se publicou unha versión nova.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$t = ANPA_Socios_Colab_DB::acordos();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, no input.
+		$version = (int) $wpdb->get_var( "SELECT COALESCE(MAX(version), 0) FROM {$t}" ) + 1;
+		// The unique key on `version` stops two publications at once from sharing one.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->insert(
+			$t,
+			array(
+				'version'    => $version,
+				'texto'      => $r['texto'],
+				'hash'       => $hash,
+				'creado_ts'  => time(),
+				'creado_por' => self::persoa( $por ),
+			),
+			array( '%d', '%s', '%s', '%d', '%s' )
+		);
+		if ( false === $ok ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Non se puido publicar o acordo. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'acordo_colab', (string) $version, 'acordo_publicado' );
+		ANPA_Socios_Colab_Service::limpar_cache(); // The directory shows «Quero colaborar» only with an agreement.
+
+		return $version;
+	}
+
+	/**
+	 * Whether the public form takes applications: the module is on, an
+	 * agreement exists and the junta opened the form.
+	 *
+	 * @return bool
+	 */
+	public static function solicitudes_abertas(): bool {
+		return ANPA_Socios_Colab_DB::activo()
+			&& '1' === (string) get_option( self::OPTION_ABERTO, '0' )
+			&& null !== self::acordo_vixente();
+	}
+
+	/**
+	 * Signed stamp for the public form (issued now).
+	 *
+	 * @return string
+	 */
+	public static function selo(): string {
+		return ANPA_Socios_Colab::selo( time(), self::segredo( 'selo' ) );
+	}
+
+	/**
+	 * Whether a stamp sent back by the form is genuine and of a good age.
+	 *
+	 * @param  mixed $selo Stamp.
+	 * @return bool
+	 */
+	public static function selo_valido( $selo ): bool {
+		return ANPA_Socios_Colab::selo_valido( $selo, self::segredo( 'selo' ), time() );
+	}
+
+	// ── Applications ──────────────────────────────────────────────────
+
+	/**
+	 * Stores an application as 'sen_verificar' and emails the code. When the
+	 * address already belongs to an active shop nothing is stored: the
+	 * address gets a short notice instead, and the answer is the same.
+	 *
+	 * @param  array<string,mixed> $datos          Fields (ANPA_Socios_Colab::limpar_solicitude()).
+	 * @param  int                 $acordo_version Version of the agreement the applicant accepted.
+	 * @param  string              $disp           Keyed digest of the device.
+	 * @return array{token:string}|WP_Error
+	 */
+	public static function crear_solicitude( array $datos, int $acordo_version, string $disp ) {
+		global $wpdb;
+		if ( ! self::solicitudes_abertas() ) {
+			return new WP_Error( 'anpa_colab_adhesion_pechada', __( 'A adhesión de novos establecementos non está aberta.', 'anpa-socios' ), array( 'status' => 403 ) );
+		}
+		$acordo = self::acordo_vixente();
+		if ( null === $acordo || $acordo_version !== $acordo['version'] ) {
+			return new WP_Error( 'anpa_colab_acordo_cambiou', __( 'O acordo de colaboración cambiou. Recarga a páxina e leo de novo antes de envialo.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe() );
+		if ( array() !== $r['erros'] ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
+		}
+		$d      = $r['datos'];
+		$token  = bin2hex( random_bytes( 32 ) );
+		$codigo = ANPA_Socios_Codigo_Generator::generate();
+		$hash   = ANPA_Socios_Codigo_Generator::hash_code( $codigo ); // Same work on every path.
+		if ( null !== ANPA_Socios_Colab_Service::comercio_activo( $d['email'] ) ) {
+			self::avisar_xa_colaborador( $d['email'] );
+			return array( 'token' => $token );
+		}
+		$t     = ANPA_Socios_Colab_DB::solicitudes();
+		$agora = time();
+		// Earlier unverified applications of the same address are left alone
+		// (anyone can type an address: a stranger must not be able to void the
+		// code its owner is about to use). They go when one is confirmed, or
+		// by themselves after HORAS_SEN_VERIFICAR.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->insert(
+			$t,
+			array(
+				'estado'           => 'sen_verificar',
+				'nome'             => $d['nome'],
+				'categoria'        => $d['categoria'],
+				'responsable'      => $d['responsable'],
+				'cargo'            => $d['cargo'],
+				'email'            => $d['email'],
+				'telefono'         => $d['telefono'],
+				'enderezo'         => $d['enderezo'],
+				'url_web'          => $d['url_web'],
+				'descricion'       => $d['descricion'],
+				'vantaxe'          => $d['vantaxe'],
+				'colabora_ata'     => $d['colabora_ata'],
+				'acordo_version'   => $acordo['version'],
+				'acordo_hash'      => $acordo['hash'],
+				'aceptado_ts'      => $agora,
+				'token_digest'     => hash( 'sha256', $token ),
+				'codigo_hash'      => $hash,
+				'codigo_expira_ts' => $agora + self::CODIGO_MINUTOS * MINUTE_IN_SECONDS,
+				'intentos'         => 0,
+				'disp'             => substr( preg_replace( '/[^0-9a-f]/', '', strtolower( $disp ) ), 0, 64 ),
+				'creado_ts'        => $agora,
+				'actualizado_ts'   => $agora,
+			),
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
+		);
+		if ( false === $ok ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Non se puido enviar a solicitude. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		self::enviar_codigo( $d['email'], $codigo );
+
+		return array( 'token' => $token );
+	}
+
+	/**
+	 * Checks the email code of an application. Every failure gets the same
+	 * error; a guess is counted before it is checked, in one statement.
+	 *
+	 * @param  string $token  Token crear_solicitude() returned.
+	 * @param  string $codigo Six digits.
+	 * @return true|WP_Error
+	 */
+	public static function verificar_solicitude( string $token, string $codigo ) {
+		global $wpdb;
+		$erro   = new WP_Error( 'anpa_colab_codigo', __( 'Código incorrecto ou caducado', 'anpa-socios' ), array( 'status' => 400 ) );
+		$codigo = (string) preg_replace( '/\D/', '', $codigo );
+		$token  = strtolower( trim( $token ) );
+		$row    = null;
+		if ( 1 === preg_match( '/^[0-9a-f]{64}$/', $token ) && 6 === strlen( $codigo ) && self::esquema() ) {
+			$digest = hash( 'sha256', $token );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, token_digest, codigo_hash, codigo_expira_ts, intentos FROM ' . ANPA_Socios_Colab_DB::solicitudes() . " WHERE token_digest = %s AND estado = 'sen_verificar' LIMIT 1", $digest ), ARRAY_A );
+			if ( is_array( $row ) && ! hash_equals( (string) $row['token_digest'], $digest ) ) {
+				$row = null;
+			}
+		}
+		$agora = time();
+		if ( ! is_array( $row ) || '' === (string) $row['codigo_hash'] || (int) $row['codigo_expira_ts'] < $agora || (int) $row['intentos'] >= self::CODIGO_INTENTOS ) {
+			ANPA_Socios_Codigo_Generator::verify( '' !== $codigo ? $codigo : '000000', self::hash_baleiro() ); // Same work on every path.
+			return $erro;
+		}
+		$id = (int) $row['id'];
+		$t  = ANPA_Socios_Colab_DB::solicitudes();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$contado = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET intentos = intentos + 1 WHERE id = %d AND estado = 'sen_verificar' AND intentos < %d AND codigo_expira_ts >= %d", $id, self::CODIGO_INTENTOS, $agora ) );
+		if ( 1 !== (int) $contado || ! ANPA_Socios_Codigo_Generator::verify( $codigo, (string) $row['codigo_hash'] ) ) {
+			return $erro;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$feito = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = 'pendente', token_digest = '', codigo_hash = '', codigo_expira_ts = 0, intentos = 0, actualizado_ts = %d WHERE id = %d AND estado = 'sen_verificar'", $agora, $id ) );
+		if ( 1 !== (int) $feito ) {
+			return $erro;
+		}
+		$s = self::solicitude( $id );
+		if ( null !== $s ) {
+			// The address is now proven: this application replaces the open
+			// ones the same address had sent before (one per establishment
+			// for the junta to decide, never two).
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE email = %s AND id <> %d AND estado IN ('sen_verificar','pendente','correccions')", (string) $s['email'], $id ) );
+			self::vincular_contacto( $s );
+			self::avisar_xunta_solicitude( (string) $s['nome'] );
+			self::avisar_solicitante_recibida( $s );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Applications, newest first. '' = every state the junta sees (all but
+	 * 'sen_verificar').
+	 *
+	 * @param  string $estado State, or ''.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function solicitudes( string $estado = '' ): array {
+		global $wpdb;
+		if ( ! self::esquema() || ( '' !== $estado && ! isset( ANPA_Socios_Colab::ESTADOS_SOLICITUDE[ $estado ] ) ) ) {
+			return array();
+		}
+		$t = ANPA_Socios_Colab_DB::solicitudes();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, fixed columns.
+		$rows = '' === $estado
+			? $wpdb->get_results( $wpdb->prepare( 'SELECT ' . self::COLUMNAS . " FROM {$t} WHERE estado <> %s ORDER BY creado_ts DESC, id DESC", 'sen_verificar' ), ARRAY_A )
+			: $wpdb->get_results( $wpdb->prepare( 'SELECT ' . self::COLUMNAS . " FROM {$t} WHERE estado = %s ORDER BY creado_ts DESC, id DESC", $estado ), ARRAY_A );
+		// phpcs:enable
+
+		return array_map( array( __CLASS__, 'fila_solicitude' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * One application (never its hashes), or null.
+	 *
+	 * @param  int $id Application id.
+	 * @return array<string,mixed>|null
+	 */
+	public static function solicitude( int $id ): ?array {
+		global $wpdb;
+		if ( $id <= 0 || ! self::esquema() ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, fixed columns.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT ' . self::COLUMNAS . ' FROM ' . ANPA_Socios_Colab_DB::solicitudes() . ' WHERE id = %d', $id ), ARRAY_A );
+
+		return is_array( $row ) ? self::fila_solicitude( $row ) : null;
+	}
+
+	/**
+	 * How many applications are in a state.
+	 *
+	 * @param  string $estado State.
+	 * @return int
+	 */
+	public static function contar_solicitudes( string $estado = 'pendente' ): int {
+		global $wpdb;
+		if ( ! self::esquema() || ! isset( ANPA_Socios_Colab::ESTADOS_SOLICITUDE[ $estado ] ) ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . ANPA_Socios_Colab_DB::solicitudes() . ' WHERE estado = %s', $estado ) );
+	}
+
+	/**
+	 * The junta corrects an application it has not decided on yet.
+	 *
+	 * @param  int                 $id    Application id.
+	 * @param  array<string,mixed> $datos Raw fields (cleaned here).
+	 * @param  string              $por   Email of the person.
+	 * @return true|WP_Error
+	 */
+	public static function editar_solicitude( int $id, array $datos, string $por ) {
+		global $wpdb;
+		$s = self::solicitude( $id );
+		if ( null === $s ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou a solicitude.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		if ( ! in_array( $s['estado'], self::ABERTAS, true ) ) {
+			return new WP_Error( 'anpa_colab_solicitude_resolta', __( 'Esta solicitude xa está resolta e non se pode editar.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		// 1.109.0: an edit that does not send the end date keeps the stored one
+		// (dropped when it is already past).
+		if ( ! array_key_exists( 'colabora_ata', $datos ) ) {
+			$datos['colabora_ata'] = ANPA_Socios_Colab::colaboracion_rematada( (string) $s['colabora_ata'], ANPA_Socios_Colab_Service::hoxe() ) ? '' : (string) $s['colabora_ata'];
+		}
+		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe() );
+		if ( array() !== $r['erros'] ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
+		}
+		$d = $r['datos'];
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET nome = %s, categoria = %s, responsable = %s, cargo = %s, email = %s, telefono = %s, enderezo = %s, url_web = %s, descricion = %s, vantaxe = %s, colabora_ata = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $d['nome'], $d['categoria'], $d['responsable'], $d['cargo'], $d['email'], $d['telefono'], $d['enderezo'], $d['url_web'], $d['descricion'], $d['vantaxe'], $d['colabora_ata'], time(), $id ) );
+		if ( false === $n ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		if ( 1 !== (int) $n ) {
+			return new WP_Error( 'anpa_colab_solicitude_resolta', __( 'Esta solicitude xa está resolta e non se pode editar.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_editada' );
+
+		return true;
+	}
+
+	/**
+	 * Approves an application: creates the shop, keeps its acceptance of the
+	 * agreement and welcomes it. The state changes first, in one conditional
+	 * statement, so two clicks at once never create two shops; when the shop
+	 * cannot be created the application goes back to where it was.
+	 *
+	 * @param  int    $id  Application id.
+	 * @param  string $por Email of the person.
+	 * @return int|WP_Error Shop id.
+	 */
+	public static function aprobar_solicitude( int $id, string $por ) {
+		global $wpdb;
+		$s = self::solicitude( $id );
+		if ( null === $s ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou a solicitude.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$antes = (string) $s['estado'];
+		if ( ! in_array( $antes, self::ABERTAS, true ) ) {
+			return new WP_Error( 'anpa_colab_solicitude_resolta', __( 'Esta solicitude xa está resolta.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$t     = ANPA_Socios_Colab_DB::solicitudes();
+		$agora = time();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$tomada = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = 'aprobada', resolta_ts = %d, resolta_por = %s, actualizado_ts = %d WHERE id = %d AND estado = %s", $agora, self::persoa( $por ), $agora, $id, $antes ) );
+		if ( 1 !== (int) $tomada ) {
+			return new WP_Error( 'anpa_colab_solicitude_resolta', __( 'Esta solicitude xa está resolta.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$c = ANPA_Socios_Colab::limpar_comercio(
+			array(
+				'nome'        => $s['nome'],
+				'email'       => $s['email'],
+				'categoria'   => $s['categoria'],
+				'responsable' => $s['responsable'],
+				'telefono'    => $s['telefono'],
+				'url_web'     => $s['url_web'],
+				'enderezo'    => $s['enderezo'],
+				'descricion'  => $s['descricion'],
+			)
+		);
+		$comercio = array() === $c['erros']
+			? ANPA_Socios_Colab_Service::gardar_comercio( $c['datos'] )
+			: new WP_Error( 'anpa_colab_datos_invalidos', implode( ' ', $c['erros'] ) );
+		if ( is_wp_error( $comercio ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = %s, resolta_ts = 0, resolta_por = '', actualizado_ts = %d WHERE id = %d AND estado = 'aprobada'", $antes, time(), $id ) );
+			$msx = 'anpa_colab_email_dup' === $comercio->get_error_code()
+				? __( 'Non se creou o establecemento: xa hai outro comercio con ese correo. Corrixe o correo da solicitude ou revisa ese comercio.', 'anpa-socios' )
+				: $comercio->get_error_message();
+			return new WP_Error( 'anpa_colab_aprobar', $msx, array( 'status' => 409 ) );
+		}
+		$comercio = (int) $comercio;
+		$persoa   = self::texto_persoa( (string) $s['responsable'], (string) $s['cargo'] );
+		// 1.109.0: the end date the applicant asked for, only while it is still valid.
+		$ata = ANPA_Socios_Colab::limpar_data_remate( (string) $s['colabora_ata'], ANPA_Socios_Colab_Service::hoxe() );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$wpdb->update(
+			ANPA_Socios_Colab_DB::comercios(),
+			array(
+				'responsable'    => $c['datos']['responsable'],
+				'telefono'       => $c['datos']['telefono'],
+				'url_web'        => $c['datos']['url_web'],
+				'enderezo'       => $c['datos']['enderezo'],
+				'descricion'     => $c['datos']['descricion'],
+				'acordo_version' => (int) $s['acordo_version'],
+				'acordo_hash'    => (string) $s['acordo_hash'],
+				'acordo_ts'      => (int) $s['aceptado_ts'],
+				'acordo_persoa'  => $persoa,
+				'acordo_modo'    => 'web',
+				'colabora_ata'   => $ata['valor'],
+				'actualizado_en' => current_time( 'mysql' ),
+			),
+			array( 'id' => $comercio ),
+			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET comercio_id = %d, motivo = '' WHERE id = %d", $comercio, $id ) );
+		$contacto = (int) $s['contacto_id'] > 0 ? (int) $s['contacto_id'] : self::vincular_contacto( $s );
+		if ( $contacto > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::contactos() . " SET estado = 'colaborador', comercio_id = %d, solicitude_id = %d, actualizado_ts = %d WHERE id = %d", $comercio, $id, time(), $contacto ) );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_aprobada' );
+		self::avisar_benvida( $s );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'Novo establecemento colaborador', 'anpa-socios' ), __( 'A xunta aprobou unha solicitude: o establecemento recibiu o correo de benvida.', 'anpa-socios' ), 'establecementos' );
+
+		return $comercio;
+	}
+
+	/**
+	 * Rejects an application and tells the applicant (with the reason).
+	 *
+	 * 1.109.0: `$motivo` is the message the junta sends (usually the standard
+	 * one, edited): several lines, up to REXEITAMENTO_MAX characters.
+	 *
+	 * @param  int    $id     Application id.
+	 * @param  string $motivo Message (optional).
+	 * @param  string $por    Email of the person.
+	 * @return bool
+	 */
+	public static function rexeitar_solicitude( int $id, string $motivo, string $por ): bool {
+		global $wpdb;
+		$s = self::solicitude( $id );
+		if ( null === $s || ! in_array( $s['estado'], self::ABERTAS, true ) ) {
+			return false;
+		}
+		$motivo = ANPA_Socios_Colab::parrafo( $motivo, ANPA_Socios_Colab::REXEITAMENTO_MAX );
+		$agora  = time();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET estado = 'rexeitada', motivo = %s, resolta_ts = %d, resolta_por = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $motivo, $agora, self::persoa( $por ), $agora, $id ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_rexeitada' );
+		self::avisar_resolucion( $s, false, $motivo );
+
+		return true;
+	}
+
+	/**
+	 * 1.109.0: the standard message sent when an application is rejected
+	 * (the junta edits it before each sending).
+	 *
+	 * @return string
+	 */
+	public static function mensaxe_rexeitamento(): string {
+		$m = ANPA_Socios_Colab::parrafo( (string) get_option( self::OPTION_REXEITAMENTO, '' ), ANPA_Socios_Colab::REXEITAMENTO_MAX );
+
+		return '' !== $m ? $m : ANPA_Socios_Colab::mensaxe_rexeitamento_defecto();
+	}
+
+	/**
+	 * 1.109.0: stores the junta's standard rejection message; '' (or the
+	 * default text itself) goes back to the default.
+	 *
+	 * @param  string $texto Message (plain text, several lines).
+	 * @param  string $por   Email of the person.
+	 * @return bool
+	 */
+	public static function gardar_mensaxe_rexeitamento( string $texto, string $por ): bool {
+		$texto = ANPA_Socios_Colab::parrafo( $texto, ANPA_Socios_Colab::REXEITAMENTO_MAX );
+		if ( '' === $texto || ANPA_Socios_Colab::mensaxe_rexeitamento_defecto() === $texto ) {
+			delete_option( self::OPTION_REXEITAMENTO );
+		} else {
+			update_option( self::OPTION_REXEITAMENTO, $texto, false );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'config_colab', 'rexeitamento', 'mensaxe_rexeitamento_gardada' );
+
+		return true;
+	}
+
+	/**
+	 * Asks the applicant for corrections (the reason is required) and tells
+	 * them by email. The junta then edits the application with the answer.
+	 *
+	 * @param  int    $id     Application id.
+	 * @param  string $motivo What to correct.
+	 * @param  string $por    Email of the person.
+	 * @return bool
+	 */
+	public static function pedir_correccions( int $id, string $motivo, string $por ): bool {
+		global $wpdb;
+		$motivo = ANPA_Socios_Colab::texto( $motivo, 300 );
+		$s      = self::solicitude( $id );
+		if ( '' === $motivo || null === $s || ! in_array( $s['estado'], self::ABERTAS, true ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET estado = 'correccions', motivo = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $motivo, time(), $id ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_correccions' );
+		self::avisar_resolucion( $s, true, $motivo );
+
+		return true;
+	}
+
+	/**
+	 * Records that a shop accepted the CURRENT agreement on paper (the junta
+	 * types who signed it and when, and may upload the signed document).
+	 *
+	 * 1.109.0: `acordo_modo` = 'papel'; the date is the day of the signature
+	 * (Y-m-d in the site time zone, never in the future; '' = now). The
+	 * document is optional; when one is sent and it is not valid nothing is
+	 * recorded. A document kept from an earlier acceptance is deleted (it
+	 * belonged to that one).
+	 *
+	 * @param  int                 $comercio_id Shop id.
+	 * @param  string              $persoa      Who signed it for the shop.
+	 * @param  string              $por         Email of the person who records it.
+	 * @param  string              $data        Day of the signature (Y-m-d, '' = now).
+	 * @param  array<string,mixed> $ficheiro    One entry of $_FILES (optional).
+	 * @return true|WP_Error The message of the error is ready to show.
+	 */
+	public static function rexistrar_aceptacion( int $comercio_id, string $persoa, string $por, string $data = '', array $ficheiro = array() ) {
+		global $wpdb;
+		$persoa = ANPA_Socios_Colab::texto( $persoa, 120 );
+		if ( '' === $persoa ) {
+			return new WP_Error( 'anpa_colab_persoa', __( 'Escribe o nome da persoa que asinou o acordo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$acordo = self::acordo_vixente();
+		if ( null === $acordo ) {
+			return new WP_Error( 'anpa_colab_sen_acordo', __( 'Primeiro hai que publicar o acordo de colaboración.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$c = ANPA_Socios_Colab_Service::comercio( $comercio_id );
+		if ( ! is_array( $c ) ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o establecemento.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$ts = self::ts_sinatura( $data, ANPA_Socios_Colab_Service::hoxe(), wp_timezone(), time() );
+		if ( $ts <= 0 ) {
+			return new WP_Error( 'anpa_colab_data_sinatura', __( 'A data da sinatura non é válida: ten que ser unha data de hoxe ou anterior.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$doc = '';
+		if ( self::ficheiro_escollido( $ficheiro ) ) {
+			$doc = self::recibir_documento( $ficheiro );
+			if ( is_wp_error( $doc ) ) {
+				return $doc;
+			}
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$n = $wpdb->update(
+			ANPA_Socios_Colab_DB::comercios(),
+			array(
+				'acordo_version' => $acordo['version'],
+				'acordo_hash'    => $acordo['hash'],
+				'acordo_ts'      => $ts,
+				'acordo_persoa'  => $persoa,
+				'acordo_modo'    => 'papel',
+				'acordo_doc'     => $doc,
+				'actualizado_en' => current_time( 'mysql' ),
+			),
+			array( 'id' => $comercio_id ),
+			array( '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+		if ( false === $n ) {
+			self::borrar_ficheiro_acordo( $doc );
+			return new WP_Error( 'anpa_colab_db', __( 'Non se puido rexistrar a aceptación. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$vello = (string) ( $c['acordo_doc'] ?? '' );
+		if ( '' !== $vello && $vello !== $doc ) {
+			self::borrar_ficheiro_acordo( $vello );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, 'aceptacion_rexistrada' );
+		if ( '' !== $doc ) {
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, 'acordo_doc_gardado' );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Which version of the agreement a shop accepted (zeros when none).
+	 *
+	 * 1.109.0: also how ('web', 'papel' or '' = unknown) and whether a signed
+	 * document is kept.
+	 *
+	 * @param  array<string,mixed> $comercio Shop row.
+	 * @return array{version:int,ts:int,persoa:string,modo:string,doc:bool}
+	 */
+	public static function aceptacion( array $comercio ): array {
+		$modo = (string) ( $comercio['acordo_modo'] ?? '' );
+
+		return array(
+			'version' => max( 0, (int) ( $comercio['acordo_version'] ?? 0 ) ),
+			'ts'      => max( 0, (int) ( $comercio['acordo_ts'] ?? 0 ) ),
+			'persoa'  => (string) ( $comercio['acordo_persoa'] ?? '' ),
+			'modo'    => in_array( $modo, self::MODOS_ACORDO, true ) ? $modo : '',
+			'doc'     => self::nome_doc_valido( (string) ( $comercio['acordo_doc'] ?? '' ) ),
+		);
+	}
+
+	// ── Signed paper agreement (private files) ────────────────────────
+
+	/**
+	 * 1.109.0: stores or replaces the signed document of a shop that accepted
+	 * the agreement on paper. The previous file is deleted.
+	 *
+	 * @param  int                 $comercio_id Shop id.
+	 * @param  array<string,mixed> $ficheiro    One entry of $_FILES.
+	 * @param  string              $por         Email of the person.
+	 * @return true|WP_Error
+	 */
+	public static function gardar_documento_acordo( int $comercio_id, array $ficheiro, string $por ) {
+		global $wpdb;
+		$c = ANPA_Socios_Colab_Service::comercio( $comercio_id );
+		if ( ! is_array( $c ) ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o establecemento.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$a = self::aceptacion( $c );
+		if ( $a['version'] <= 0 || 'papel' !== $a['modo'] ) {
+			return new WP_Error( 'anpa_colab_doc_sen_papel', __( 'Só se pode subir o documento cando o acordo se asinou en papel. Primeiro rexistra a aceptación.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		if ( ! self::ficheiro_escollido( $ficheiro ) ) {
+			return new WP_Error( 'anpa_colab_doc_falta', __( 'Escolle o documento asinado que queres subir.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$doc = self::recibir_documento( $ficheiro );
+		if ( is_wp_error( $doc ) ) {
+			return $doc;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = %s, actualizado_en = %s WHERE id = %d AND acordo_modo = 'papel' AND acordo_version > 0", $doc, current_time( 'mysql' ), $comercio_id ) );
+		if ( 1 !== (int) $n ) {
+			self::borrar_ficheiro_acordo( $doc );
+			return new WP_Error( 'anpa_colab_db', __( 'Non se puido gardar o documento. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$vello = (string) ( $c['acordo_doc'] ?? '' );
+		if ( '' !== $vello ) {
+			self::borrar_ficheiro_acordo( $vello );
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, '' !== $vello ? 'acordo_doc_substituido' : 'acordo_doc_gardado' );
+
+		return true;
+	}
+
+	/**
+	 * 1.109.0: the signed document of a shop, or null when there is none or
+	 * the file is missing. The path never leaves the server.
+	 *
+	 * @param  array<string,mixed> $comercio Shop row.
+	 * @return array{ruta:string,nome:string,mime:string}|null
+	 */
+	public static function documento_acordo( array $comercio ): ?array {
+		$nome = (string) ( $comercio['acordo_doc'] ?? '' );
+		if ( ! self::nome_doc_valido( $nome ) ) {
+			return null;
+		}
+		$dir = self::dir_acordos( false );
+		if ( '' === $dir ) {
+			return null;
+		}
+		$ruta = $dir . '/' . $nome;
+		if ( ! is_file( $ruta ) || ! is_readable( $ruta ) ) {
+			return null;
+		}
+		$ext   = (string) pathinfo( $nome, PATHINFO_EXTENSION );
+		$mimes = array_flip( self::DOC_TIPOS );
+
+		return array(
+			'ruta' => $ruta,
+			'nome' => self::nome_descarga( (string) ( $comercio['nome'] ?? '' ), $ext ),
+			'mime' => (string) ( $mimes[ $ext ] ?? 'application/octet-stream' ),
+		);
+	}
+
+	/**
+	 * 1.109.0: deletes the signed document of a shop (file and column).
+	 *
+	 * @param  int $comercio_id Shop id.
+	 * @return void
+	 */
+	public static function borrar_documento_acordo( int $comercio_id ): void {
+		global $wpdb;
+		$c = ANPA_Socios_Colab_Service::comercio( $comercio_id );
+		if ( ! is_array( $c ) || '' === (string) ( $c['acordo_doc'] ?? '' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = '' WHERE id = %d", $comercio_id ) );
+		self::borrar_ficheiro_acordo( (string) $c['acordo_doc'] );
+	}
+
+	/**
+	 * 1.109.0: deletes one stored document file by its stored name (used too
+	 * when the shop row is already gone). Anything that is not one of our
+	 * names is ignored.
+	 *
+	 * @param  string $nome Stored name (<32 hex>.<ext>).
+	 * @return void
+	 */
+	public static function borrar_ficheiro_acordo( string $nome ): void {
+		if ( ! self::nome_doc_valido( $nome ) ) {
+			return;
+		}
+		$dir = self::dir_acordos( false );
+		if ( '' !== $dir && is_file( $dir . '/' . $nome ) ) {
+			wp_delete_file( $dir . '/' . $nome );
+		}
+	}
+
+	/**
+	 * 1.109.0: deletes the module's private directory with every signed
+	 * document (the module wipe). The parent directory goes too when nothing
+	 * else is left in it.
+	 *
+	 * @return void
+	 */
+	public static function borrar_dir_privado(): void {
+		$dir = self::dir_acordos( false );
+		if ( '' === $dir ) {
+			return;
+		}
+		$base = dirname( $dir );
+		if ( is_dir( $dir ) && ! is_link( $dir ) ) {
+			foreach ( (array) scandir( $dir ) as $f ) {
+				if ( '.' !== $f && '..' !== $f && ( is_file( $dir . '/' . $f ) || is_link( $dir . '/' . $f ) ) ) {
+					wp_delete_file( $dir . '/' . $f );
+				}
+			}
+			@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- not empty = left.
+		}
+		if ( ! is_dir( $base ) || is_link( $base ) ) {
+			return;
+		}
+		$resto = array_diff( (array) scandir( $base ), array( '.', '..', 'index.php', '.htaccess' ) );
+		if ( array() === $resto ) {
+			wp_delete_file( $base . '/index.php' );
+			wp_delete_file( $base . '/.htaccess' );
+			@rmdir( $base ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- not empty = left.
+		}
+	}
+
+	/**
+	 * 1.109.0: whether a form sent a file in this $_FILES entry (chosen, even
+	 * if it failed).
+	 *
+	 * @param  array<string,mixed> $ficheiro One entry of $_FILES.
+	 * @return bool
+	 */
+	public static function ficheiro_escollido( array $ficheiro ): bool {
+		return array() !== $ficheiro && is_scalar( $ficheiro['error'] ?? null ) && UPLOAD_ERR_NO_FILE !== (int) $ficheiro['error'];
+	}
+
+	/**
+	 * 1.109.0: the moment recorded for a signature typed as a day. Today =
+	 * now; an earlier day = its noon in the site time zone; '' = now.
+	 *
+	 * @param  string       $data  Y-m-d or ''.
+	 * @param  string       $hoxe  Today, Y-m-d in the site time zone.
+	 * @param  DateTimeZone $tz    Site time zone.
+	 * @param  int          $agora Now.
+	 * @return int Timestamp, or 0 when the day is not valid or in the future.
+	 */
+	public static function ts_sinatura( string $data, string $hoxe, DateTimeZone $tz, int $agora ): int {
+		$data = trim( $data );
+		if ( '' === $data || $data === $hoxe ) {
+			return $agora;
+		}
+		if ( 1 !== preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $data, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || (int) $m[1] < 2000 || strcmp( $data, $hoxe ) > 0 ) {
+			return 0;
+		}
+		$d = DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $data . ' 12:00', $tz );
+
+		return $d instanceof DateTimeImmutable ? min( $agora, $d->getTimestamp() ) : 0;
+	}
+
+	/**
+	 * 1.109.0: whether a stored document name is one of ours: 32 random hex
+	 * characters and an allowed extension (never a path).
+	 *
+	 * @param  string $nome Stored name.
+	 * @return bool
+	 */
+	public static function nome_doc_valido( string $nome ): bool {
+		return 1 === preg_match( '/^[0-9a-f]{32}\.(pdf|jpg|png)$/', $nome );
+	}
+
+	/**
+	 * 1.109.0: the extension a document is stored with, from its real content
+	 * type (finfo) and what WordPress found (both must agree); '' = rejected.
+	 *
+	 * @param  string $real    Content type read by finfo.
+	 * @param  string $wp_tipo Type wp_check_filetype_and_ext() returned.
+	 * @return string 'pdf', 'jpg', 'png' or ''.
+	 */
+	public static function tipo_documento( string $real, string $wp_tipo ): string {
+		return isset( self::DOC_TIPOS[ $real ] ) && $wp_tipo === $real ? self::DOC_TIPOS[ $real ] : '';
+	}
+
+	/**
+	 * 1.109.0: the download name of a shop's signed document:
+	 * «acordo-<shop name in plain letters>.<ext>».
+	 *
+	 * @param  string $nome Shop name.
+	 * @param  string $ext  Extension.
+	 * @return string
+	 */
+	public static function nome_descarga( string $nome, string $ext ): string {
+		$t = function_exists( 'remove_accents' )
+			? remove_accents( $nome )
+			: strtr( $nome, array( 'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'à' => 'a', 'è' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u', 'ä' => 'a', 'ë' => 'e', 'ï' => 'i', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'ê' => 'e', 'î' => 'i', 'ô' => 'o', 'û' => 'u', 'ñ' => 'n', 'ç' => 'c', 'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'À' => 'A', 'È' => 'E', 'Ì' => 'I', 'Ò' => 'O', 'Ù' => 'U', 'Ä' => 'A', 'Ë' => 'E', 'Ï' => 'I', 'Ö' => 'O', 'Ü' => 'U', 'Ñ' => 'N', 'Ç' => 'C' ) );
+		$t = trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( $t ) ), '-' );
+		$t = trim( substr( $t, 0, 60 ), '-' );
+		$e = in_array( $ext, self::DOC_TIPOS, true ) ? $ext : 'pdf';
+
+		return 'acordo-' . ( '' !== $t ? $t : 'establecemento' ) . '.' . $e;
+	}
+
+	/**
+	 * 1.109.0: the `.htaccess` of the private directory: denies everything
+	 * (Apache 2.4 and 2.2). nginx ignores it, which is why the stored names
+	 * are random and never printed.
+	 *
+	 * @return string
+	 */
+	public static function htaccess_privado(): string {
+		return "# ANPA Socios: private files. Never served by the web server.\n"
+			. "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n"
+			. "<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
+	}
+
+	/**
+	 * 1.109.0: the directory of the signed documents,
+	 * <uploads>/anpa-socios-privado/acordos (outside the media library).
+	 * With `$crear` it is created with its protection files.
+	 *
+	 * @param  bool $crear Create it when missing.
+	 * @return string Absolute path without trailing slash, '' = not available.
+	 */
+	private static function dir_acordos( bool $crear ): string {
+		$up = wp_upload_dir( null, false );
+		if ( ! is_array( $up ) || ! empty( $up['error'] ) || empty( $up['basedir'] ) ) {
+			return '';
+		}
+		$base = untrailingslashit( wp_normalize_path( (string) $up['basedir'] ) ) . '/' . self::DIR_PRIVADO;
+		$dir  = $base . '/' . self::DIR_ACORDOS;
+		if ( ! $crear ) {
+			return $dir;
+		}
+		foreach ( array( $base, $dir ) as $d ) {
+			if ( ( ! is_dir( $d ) && ! wp_mkdir_p( $d ) ) || ! self::protexer_dir( $d ) ) {
+				return '';
+			}
+		}
+
+		return $dir;
+	}
+
+	/**
+	 * 1.109.0: writes the `index.php` (silence) and the `.htaccess` (deny
+	 * all) of a private directory.
+	 *
+	 * @param  string $d Directory.
+	 * @return bool Whether both are there.
+	 */
+	private static function protexer_dir( string $d ): bool {
+		$index = $d . '/index.php';
+		$ht    = $d . '/.htaccess';
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- small fixed files in our own directory.
+		if ( ! is_file( $index ) ) {
+			file_put_contents( $index, "<?php\n// Silence is golden.\n" );
+		}
+		if ( ! is_file( $ht ) || self::htaccess_privado() !== (string) file_get_contents( $ht ) ) {
+			file_put_contents( $ht, self::htaccess_privado() );
+		}
+		// phpcs:enable
+
+		return is_file( $index ) && is_file( $ht );
+	}
+
+	/**
+	 * 1.109.0: checks an uploaded signed document and moves it into the
+	 * private directory under a random name. Only PDF, JPG and PNG, at most
+	 * DOC_MAX_BYTES, checked by WordPress and by the real content type. The
+	 * name the browser sent is used for nothing.
+	 *
+	 * @param  array<string,mixed> $ficheiro One entry of $_FILES.
+	 * @return string|WP_Error Stored name.
+	 */
+	private static function recibir_documento( array $ficheiro ) {
+		$non  = new WP_Error( 'anpa_colab_doc_tipo', __( 'O documento ten que ser un PDF ou unha foto en JPG ou PNG.', 'anpa-socios' ), array( 'status' => 415 ) );
+		$gran = new WP_Error( 'anpa_colab_doc_grande', __( 'O documento non pode pasar de 5 MB. Se é unha foto, fai unha de menos calidade ou escanéao en PDF.', 'anpa-socios' ), array( 'status' => 413 ) );
+		$erro = (int) ( is_scalar( $ficheiro['error'] ?? null ) ? $ficheiro['error'] : UPLOAD_ERR_NO_FILE );
+		if ( UPLOAD_ERR_INI_SIZE === $erro || UPLOAD_ERR_FORM_SIZE === $erro ) {
+			return $gran;
+		}
+		$tmp = is_scalar( $ficheiro['tmp_name'] ?? null ) ? (string) $ficheiro['tmp_name'] : '';
+		if ( UPLOAD_ERR_OK !== $erro || '' === $tmp || ! is_uploaded_file( $tmp ) ) {
+			return new WP_Error( 'anpa_colab_doc_non_recibido', __( 'Non se recibiu o documento. Téntao de novo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$tam = (int) @filesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unreadable = rejected below.
+		if ( $tam <= 0 ) {
+			return $non;
+		}
+		if ( $tam > self::DOC_MAX_BYTES ) {
+			return $gran;
+		}
+		if ( ! class_exists( 'finfo' ) ) {
+			return new WP_Error( 'anpa_colab_doc_finfo', __( 'Este servidor non pode comprobar o tipo do documento, así que non se gardou. Avisa a quen leva a web.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$fi   = new finfo( FILEINFO_MIME_TYPE );
+		$real = (string) $fi->file( $tmp );
+		$ext  = isset( self::DOC_TIPOS[ $real ] ) ? self::DOC_TIPOS[ $real ] : '';
+		if ( '' === $ext ) {
+			return $non;
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		// A fixed name with the extension of the real type: WordPress checks the content against it.
+		$ft = wp_check_filetype_and_ext( $tmp, 'documento.' . $ext, array( 'pdf' => 'application/pdf', 'jpg|jpeg|jpe' => 'image/jpeg', 'png' => 'image/png' ) );
+		if ( '' === self::tipo_documento( $real, (string) ( $ft['type'] ?? '' ) ) || empty( $ft['ext'] ) ) {
+			return $non;
+		}
+		$dir = self::dir_acordos( true );
+		if ( '' === $dir ) {
+			return new WP_Error( 'anpa_colab_doc_dir', __( 'Non se puido gardar o documento. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$nome = bin2hex( random_bytes( 16 ) ) . '.' . $ext;
+		if ( ! @move_uploaded_file( $tmp, $dir . '/' . $nome ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- failure handled.
+			return new WP_Error( 'anpa_colab_doc_dir', __( 'Non se puido gardar o documento. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+
+		return $nome;
+	}
+
+	// ── Contacts registry ─────────────────────────────────────────────
+
+	/**
+	 * Contacts, the most recently updated first.
+	 *
+	 * @param  array<string,mixed> $filtros 'estado' (a slug) and 'texto' (in name, person or email).
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function contactos( array $filtros = array() ): array {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return array();
+		}
+		$where  = array( '1 = 1' );
+		$args   = array();
+		$estado = is_scalar( $filtros['estado'] ?? null ) ? (string) $filtros['estado'] : '';
+		if ( '' !== $estado ) {
+			if ( ! isset( ANPA_Socios_Colab::ESTADOS_CONTACTO[ $estado ] ) ) {
+				return array();
+			}
+			$where[] = 'estado = %s';
+			$args[]  = $estado;
+		}
+		$texto = ANPA_Socios_Colab::texto( $filtros['texto'] ?? '', 100 );
+		if ( '' !== $texto ) {
+			$like    = '%' . $wpdb->esc_like( $texto ) . '%';
+			$where[] = '( nome LIKE %s OR persoa LIKE %s OR email LIKE %s OR nome_norm LIKE %s )';
+			array_push( $args, $like, $like, $like, '%' . $wpdb->esc_like( ANPA_Socios_Colab::normalizar_nome( $texto ) ) . '%' );
+		}
+		$args[] = 1000;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, placeholders only.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::contactos() . ' WHERE ' . implode( ' AND ', $where ) . ' ORDER BY actualizado_ts DESC, id DESC LIMIT %d', $args ), ARRAY_A );
+
+		return array_map( array( __CLASS__, 'fila_contacto' ), is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * One contact, or null.
+	 *
+	 * @param  int $id Contact id.
+	 * @return array<string,mixed>|null
+	 */
+	public static function contacto( int $id ): ?array {
+		global $wpdb;
+		if ( $id <= 0 || ! self::esquema() ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::contactos() . ' WHERE id = %d', $id ), ARRAY_A );
+
+		return is_array( $row ) ? self::fila_contacto( $row ) : null;
+	}
+
+	/**
+	 * Creates or updates a contact. When no one is named as who contacted
+	 * it, a contact that has been contacted keeps `$por`.
+	 *
+	 * @param  array<string,mixed> $datos Raw fields (ANPA_Socios_Colab::limpar_contacto()).
+	 * @param  int                 $id    Contact to update (0 = new).
+	 * @param  string              $por   Email of the person.
+	 * @return int|WP_Error Contact id.
+	 */
+	public static function gardar_contacto( array $datos, int $id = 0, string $por = '' ) {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$r = ANPA_Socios_Colab::limpar_contacto( $datos, wp_timezone() );
+		if ( array() !== $r['erros'] ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
+		}
+		$d     = $r['datos'];
+		$vello = $id > 0 ? self::contacto( $id ) : null;
+		if ( $id > 0 && null === $vello ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o contacto.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$quen = array_key_exists( 'contactado_por', $d ) ? (string) $d['contactado_por'] : ( null !== $vello ? (string) $vello['contactado_por'] : '' );
+		if ( '' === $quen && 'pendente' !== $d['estado'] ) {
+			$quen = self::persoa( $por );
+		}
+		$agora = time();
+		$fila  = array(
+			'nome'           => (string) $d['nome'],
+			'nome_norm'      => ANPA_Socios_Colab::normalizar_nome( (string) $d['nome'] ),
+			'categoria'      => (string) $d['categoria'],
+			'persoa'         => (string) $d['persoa'],
+			'telefono'       => (string) $d['telefono'],
+			'email'          => (string) $d['email'],
+			'estado'         => (string) $d['estado'],
+			'contactado_por' => $quen,
+			'contactado_ts'  => (int) $d['contactado_ts'],
+			'observacions'   => (string) $d['observacions'],
+			'actualizado_ts' => $agora,
+		);
+		$fmt   = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d' );
+		if ( null !== $vello ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+			$ok = $wpdb->update( ANPA_Socios_Colab_DB::contactos(), $fila, array( 'id' => $id ), $fmt, array( '%d' ) );
+		} else {
+			$fila['creado_ts'] = $agora;
+			$fmt[]             = '%d';
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+			$ok = $wpdb->insert( ANPA_Socios_Colab_DB::contactos(), $fila, $fmt );
+			$id = (int) $wpdb->insert_id;
+		}
+		if ( false === $ok || $id <= 0 ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+
+		return $id;
+	}
+
+	/**
+	 * Deletes a contact.
+	 *
+	 * @param  int $id Contact id.
+	 * @return bool
+	 */
+	public static function borrar_contacto( int $id ): bool {
+		global $wpdb;
+		if ( $id <= 0 || ! self::esquema() ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$n = $wpdb->delete( ANPA_Socios_Colab_DB::contactos(), array( 'id' => $id ), array( '%d' ) );
+		if ( (int) $n > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . ' SET contacto_id = 0 WHERE contacto_id = %d', $id ) );
+		}
+
+		return (int) $n > 0;
+	}
+
+	/**
+	 * Contacts, applications (verified) and shops with the same email or the
+	 * same normalised name.
+	 *
+	 * @param  string $nome             Business name.
+	 * @param  string $email            Email ('' = only by name).
+	 * @param  int    $excluir_contacto Contact being edited (left out).
+	 * @return array<int,array{tipo:string,id:int,nome:string,estado:string}>
+	 */
+	public static function duplicados( string $nome, string $email, int $excluir_contacto = 0 ): array {
+		global $wpdb;
+		$norm  = ANPA_Socios_Colab::normalizar_nome( $nome );
+		$email = strtolower( ANPA_Socios_Colab::texto( $email, 190 ) );
+		if ( ( '' === $norm && '' === $email ) || ! self::esquema() ) {
+			return array();
+		}
+		$igual = static function ( array $r ) use ( $norm, $email ): bool {
+			return ( '' !== $email && strtolower( (string) $r['email'] ) === $email )
+				|| ( '' !== $norm && ANPA_Socios_Colab::normalizar_nome( (string) $r['nome'] ) === $norm );
+		};
+		$out = array();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		$contactos = $wpdb->get_results( $wpdb->prepare( 'SELECT id, nome, email, estado FROM ' . ANPA_Socios_Colab_DB::contactos() . " WHERE id <> %d AND ( ( nome_norm = %s AND nome_norm <> '' ) OR ( email = %s AND email <> '' ) ) ORDER BY id DESC LIMIT 20", $excluir_contacto, $norm, $email ), ARRAY_A );
+		$solicit   = $wpdb->get_results( $wpdb->prepare( 'SELECT id, nome, email, estado FROM ' . ANPA_Socios_Colab_DB::solicitudes() . ' WHERE estado <> %s ORDER BY id DESC LIMIT 500', 'sen_verificar' ), ARRAY_A );
+		$comercios = $wpdb->get_results( 'SELECT id, nome, email, estado FROM ' . ANPA_Socios_Colab_DB::comercios() . ' ORDER BY id DESC LIMIT 1000', ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no input.
+		// phpcs:enable
+		foreach ( array( 'contacto' => $contactos, 'solicitude' => $solicit, 'comercio' => $comercios ) as $tipo => $rows ) {
+			foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+				if ( $igual( $r ) ) {
+					$out[] = array(
+						'tipo'   => $tipo,
+						'id'     => (int) $r['id'],
+						'nome'   => (string) $r['nome'],
+						'estado' => (string) $r['estado'],
+					);
+				}
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Hourly: removes the unverified applications older than
+	 * HORAS_SEN_VERIFICAR and the rejected ones decided more than
+	 * DIAS_REXEITADAS days ago.
+	 *
+	 * @return void
+	 */
+	public static function limpar_caducados(): void {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return;
+		}
+		$agora = time();
+		$t     = ANPA_Socios_Colab_DB::solicitudes();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'sen_verificar' AND creado_ts < %d", $agora - self::HORAS_SEN_VERIFICAR * HOUR_IN_SECONDS ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d", $agora - self::DIAS_REXEITADAS * DAY_IN_SECONDS ) );
+		// phpcs:enable
+	}
+
+	// ── Helpers ───────────────────────────────────────────────────────
+
+	/**
+	 * Whether the module's tables are at this version (nothing is queried
+	 * before an update has created them).
+	 *
+	 * @return bool
+	 */
+	private static function esquema(): bool {
+		return ANPA_Socios_Colab_DB::DB_VERSION === (string) get_option( ANPA_Socios_Colab_DB::VERSION_OPTION, '' );
+	}
+
+	/**
+	 * Secret of this file (never stored, never sent).
+	 *
+	 * @param  string $para What it signs.
+	 * @return string
+	 */
+	private static function segredo( string $para ): string {
+		return wp_salt( 'auth' ) . '|anpa_colab_adhesion_' . $para;
+	}
+
+	/**
+	 * A valid bcrypt hash of nothing anyone knows, so a missing application
+	 * costs the same as a wrong code.
+	 *
+	 * @return string
+	 */
+	private static function hash_baleiro(): string {
+		static $h = null;
+		if ( null === $h ) {
+			$h = ANPA_Socios_Codigo_Generator::hash_code( bin2hex( random_bytes( 8 ) ) );
+		}
+
+		return $h;
+	}
+
+	/**
+	 * @param  string $por Email or name of a person.
+	 * @return string What is stored as «who».
+	 */
+	private static function persoa( string $por ): string {
+		return ANPA_Socios_Colab::texto( strtolower( $por ), 190 );
+	}
+
+	/**
+	 * «Responsable (cargo)», as the acceptance is recorded on the shop.
+	 *
+	 * @param  string $responsable Contact person.
+	 * @param  string $cargo       Role ('' = none).
+	 * @return string
+	 */
+	private static function texto_persoa( string $responsable, string $cargo ): string {
+		$t = '' !== trim( $cargo ) ? $responsable . ' (' . $cargo . ')' : $responsable;
+
+		return ANPA_Socios_Colab::texto( $t, 120 );
+	}
+
+	/**
+	 * @param  array<string,mixed> $r Agreement row.
+	 * @return array{version:int,texto:string,hash:string,creado_ts:int,creado_por:string}
+	 */
+	private static function fila_acordo( array $r ): array {
+		return array(
+			'version'    => (int) $r['version'],
+			'texto'      => (string) $r['texto'],
+			'hash'       => (string) $r['hash'],
+			'creado_ts'  => (int) $r['creado_ts'],
+			'creado_por' => (string) $r['creado_por'],
+		);
+	}
+
+	/**
+	 * @param  array<string,mixed> $r Application row (COLUMNAS).
+	 * @return array<string,mixed>
+	 */
+	private static function fila_solicitude( array $r ): array {
+		foreach ( array( 'id', 'acordo_version', 'aceptado_ts', 'resolta_ts', 'comercio_id', 'contacto_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
+			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
+		}
+		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
+			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
+		}
+		unset( $r['token_digest'], $r['codigo_hash'], $r['codigo_expira_ts'], $r['intentos'], $r['disp'] );
+
+		return $r;
+	}
+
+	/**
+	 * @param  array<string,mixed> $r Contact row.
+	 * @return array<string,mixed>
+	 */
+	private static function fila_contacto( array $r ): array {
+		foreach ( array( 'id', 'contactado_ts', 'solicitude_id', 'comercio_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
+			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
+		}
+		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'estado', 'contactado_por', 'observacions' ) as $k ) {
+			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
+		}
+
+		return $r;
+	}
+
+	/**
+	 * Links a just verified application to the contact with the same email
+	 * (the contact becomes «Solicitou a alta»). Never by name alone.
+	 *
+	 * @param  array<string,mixed> $s Application.
+	 * @return int Contact id (0 = none).
+	 */
+	private static function vincular_contacto( array $s ): int {
+		global $wpdb;
+		// Only by the confirmed address: a name is something anyone can type in
+		// the public form, and it must not relabel the junta's notes about
+		// another business. Same names are left to the duplicates warning.
+		$email = strtolower( (string) $s['email'] );
+		if ( '' === $email ) {
+			return 0;
+		}
+		$tc    = ANPA_Socios_Colab_DB::contactos();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tc} WHERE estado <> 'colaborador' AND email = %s ORDER BY actualizado_ts DESC LIMIT 1", $email ) );
+		if ( $id <= 0 ) {
+			return 0;
+		}
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$tc} SET estado = 'solicitou', solicitude_id = %d, actualizado_ts = %d WHERE id = %d", (int) $s['id'], time(), $id ) );
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . ' SET contacto_id = %d WHERE id = %d', $id, (int) $s['id'] ) );
+		// phpcs:enable
+
+		return $id;
+	}
+
+	// ── Emails ────────────────────────────────────────────────────────
+
+	/**
+	 * The code that confirms the applicant's address.
+	 *
+	 * @param  string $email  Applicant.
+	 * @param  string $codigo Six digits.
+	 * @return void
+	 */
+	private static function enviar_codigo( string $email, string $codigo ): void {
+		$html = '<h2>' . esc_html__( 'Confirma o teu correo', 'anpa-socios' ) . '</h2>'
+			. '<p>' . esc_html__( 'Recibimos a túa solicitude para ser establecemento colaborador. Para enviala á xunta directiva, escribe este código no formulario:', 'anpa-socios' ) . '</p>'
+			. '<p style="font-size:28px;font-weight:700;letter-spacing:6px;">' . esc_html( $codigo ) . '</p>'
+			/* translators: %d: minutes */
+			. '<p>' . esc_html( sprintf( __( 'O código vale durante %d minutos. Se non fuches ti, ignora este correo: sen o código non se envía nada.', 'anpa-socios' ), self::CODIGO_MINUTOS ) ) . '</p>';
+		/* translators: %s: association name */
+		ANPA_Socios_Email::enviar_simple( $email, sprintf( __( 'Código para confirmar a túa solicitude — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html );
+	}
+
+	/**
+	 * The address is already an active shop: a short notice with the way into
+	 * its panel (nothing else is stored or sent).
+	 *
+	 * @param  string $email Shop address.
+	 * @return void
+	 */
+	private static function avisar_xa_colaborador( string $email ): void {
+		$url  = ANPA_Socios_Colab_Page::url_acceso();
+		$html = '<h2>' . esc_html__( 'Xa es establecemento colaborador', 'anpa-socios' ) . '</h2>'
+			. '<p>' . esc_html__( 'Alguén enviou unha solicitude para ser establecemento colaborador con este correo, pero este correo xa é dun establecemento colaborador. Non fai falta facer nada máis.', 'anpa-socios' ) . '</p>';
+		if ( '' !== $url ) {
+			$html .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Entrar no panel do teu establecemento', 'anpa-socios' ) . '</a></p>';
+		}
+		/* translators: %s: contact email */
+		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		/* translators: %s: association name */
+		ANPA_Socios_Email::enviar_simple( $email, sprintf( __( 'Xa es establecemento colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html );
+	}
+
+	/**
+	 * Tells the junta a verified application is waiting. Only the business name.
+	 *
+	 * @param  string $nome Business name.
+	 * @return void
+	 */
+	private static function avisar_xunta_solicitude( string $nome ): void {
+		$html = '<h2>' . esc_html__( 'Nova solicitude de establecemento colaborador', 'anpa-socios' ) . '</h2>'
+			/* translators: %s: business name */
+			. '<p>' . esc_html( sprintf( __( '%s solicitou ser establecemento colaborador e confirmou o seu correo. Non se creará ningún establecemento ata que alguén da xunta aprobe a solicitude.', 'anpa-socios' ), $nome ) ) . '</p>'
+			. '<p><a href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Revisar as solicitudes', 'anpa-socios' ) . '</a></p>';
+		/* translators: %s: association name */
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_SOLICITUDE, sprintf( __( 'Nova solicitude de colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Nova solicitude dun establecemento para colaborar', 'anpa-socios' ), __( 'Hai unha solicitude nova para revisar en Captación.', 'anpa-socios' ), 'captacion' );
+	}
+
+	/**
+	 * Tells the applicant the junta received the application.
+	 *
+	 * @param  array<string,mixed> $s Application.
+	 * @return void
+	 */
+	private static function avisar_solicitante_recibida( array $s ): void {
+		$titulo = __( 'Recibimos a túa solicitude', 'anpa-socios' );
+		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+			/* translators: %s: business name */
+			. '<p>' . esc_html( sprintf( __( 'Grazas! A solicitude de %s para ser establecemento colaborador xa está na xunta directiva. Revisarémola e responderémosche por correo.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
+			/* translators: %d: agreement version */
+			. '<p>' . esc_html( sprintf( __( 'Aceptaches a versión %d do acordo de colaboración.', 'anpa-socios' ), (int) $s['acordo_version'] ) ) . '</p>'
+			/* translators: %s: contact email */
+			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+
+	/**
+	 * Tells the applicant it was rejected, or what to correct.
+	 *
+	 * @param  array<string,mixed> $s           Application.
+	 * @param  bool                $correccions Corrections asked (false = rejected).
+	 * @param  string              $motivo      Reason.
+	 * @return void
+	 */
+	private static function avisar_resolucion( array $s, bool $correccions, string $motivo ): void {
+		if ( $correccions ) {
+			$titulo = __( 'A túa solicitude precisa algunha corrección', 'anpa-socios' );
+			$texto  = __( 'A xunta directiva revisou a túa solicitude para ser establecemento colaborador e precisa que corrixas ou completes algún dato. Responde a este correo coas correccións e actualizarémola.', 'anpa-socios' );
+		} else {
+			$titulo = __( 'A túa solicitude non se aprobou', 'anpa-socios' );
+			$texto  = __( 'A xunta directiva revisou a túa solicitude para ser establecemento colaborador e, polo momento, non a aprobou.', 'anpa-socios' );
+		}
+		$html = '<h2>' . esc_html( $titulo ) . '</h2>';
+		if ( ! $correccions && '' !== $motivo ) {
+			// 1.109.0: the junta's message (the standard one, edited) is the whole body.
+			foreach ( preg_split( '/\n{2,}/', $motivo ) as $p ) {
+				$html .= '<p>' . nl2br( esc_html( $p ) ) . '</p>';
+			}
+			ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+			return;
+		}
+		$html .= '<p>' . esc_html( $texto ) . '</p>';
+		if ( '' !== $motivo ) {
+			/* translators: %s: reason */
+			$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $motivo ) ) . '</p>';
+		}
+		/* translators: %s: contact email */
+		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+
+	/**
+	 * Welcome email of an approved shop: how to enter its panel, that its
+	 * first step is to create its advantage there, how the card check works
+	 * and that the till QR is private.
+	 *
+	 * @param  array<string,mixed> $s Application.
+	 * @return void
+	 */
+	private static function avisar_benvida( array $s ): void {
+		$url    = ANPA_Socios_Colab_Page::url_acceso();
+		$titulo = __( 'Benvida á rede de establecementos colaboradores', 'anpa-socios' );
+		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+			/* translators: %s: business name */
+			. '<p>' . esc_html( sprintf( __( 'A xunta directiva aprobou a solicitude de %s. Xa es establecemento colaborador.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
+			. '<h3>' . esc_html__( '1. Entra no teu panel', 'anpa-socios' ) . '</h3>'
+			/* translators: %s: shop email */
+			. '<p>' . esc_html( sprintf( __( 'Entra co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ), (string) $s['email'] ) ) . '</p>';
+		if ( '' !== $url ) {
+			$html .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Entrar no panel do establecemento', 'anpa-socios' ) . '</a></p>';
+		}
+		$html .= '<h3>' . esc_html__( '2. Crea a túa vantaxe', 'anpa-socios' ) . '</h3>'
+			. '<p>' . esc_html__( 'O primeiro paso é crear no panel a vantaxe que ofreces ás familias socias. A xunta revisaraa e, cando estea aprobada, aparecerá na web. No panel tamén podes engadir o logo do teu establecemento.', 'anpa-socios' ) . '</p>';
+		if ( '' !== (string) $s['vantaxe'] ) {
+			/* translators: %s: what the shop proposed to offer */
+			$html .= '<p>' . esc_html( sprintf( __( 'Na solicitude propuxeches: «%s».', 'anpa-socios' ), (string) $s['vantaxe'] ) ) . '</p>';
+		}
+		$html .= '<h3>' . esc_html__( '3. Como se comproba o carné', 'anpa-socios' ) . '</h3>'
+			. '<p>' . esc_html__( 'Cada familia socia ten un carné cun QR. Escanéao co teu móbil: a web dirache se é dunha familia socia e que vantaxes lle quedan no teu establecemento.', 'anpa-socios' ) . '</p>'
+			. '<p>' . esc_html__( 'O QR de caixa que tes no panel é privado: é a clave do teu establecemento. Non o publiques nin o compartas fóra do teu persoal.', 'anpa-socios' ) . '</p>'
+			/* translators: %s: contact email */
+			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+}

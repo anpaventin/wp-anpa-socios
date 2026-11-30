@@ -58,6 +58,21 @@ final class ANPA_Socios_Avisos_Xunta {
 	/** Mass emails to the families (junta in To:, families in Bcc). */
 	const CORREOS_MASIVOS = 'correos_masivos';
 
+	/** 1.109.0: an establishment applied to join the collaborators network. */
+	const COLAB_SOLICITUDE = 'colab_solicitude';
+
+	/** 1.109.0: a collaborator's advantage waits for approval. */
+	const COLAB_OFERTA = 'colab_oferta';
+
+	/** 1.109.0: a collaborator's data or logo wait for approval. */
+	const COLAB_DATOS = 'colab_datos';
+
+	/** 1.109.0: a collaborator left, ended, came back or was removed. */
+	const COLAB_BAIXAS = 'colab_baixas';
+
+	/** 1.109.0: publications and mass emails of the collaborators network. */
+	const COLAB_CORREOS = 'colab_correos';
+
 	/** Channel: email to the junta's inbox. */
 	const CORREO = 'correo';
 
@@ -161,6 +176,43 @@ final class ANPA_Socios_Avisos_Xunta {
 				'descricion'  => __( 'Prazo de matrículas, comezo e fin de curso, avisos dos grupos… O correo vai sempre á conta da xunta coas familias en copia oculta; en Telegram é unha liña de resumo.', 'anpa-socios' ),
 				'correo_fixo' => true,
 				'por_defecto' => $so_correo,
+			),
+			// 1.109.0: the collaborators network. Telegram only ever gets a
+			// fixed title and a line without names, like every other notice.
+			self::COLAB_SOLICITUDE   => array(
+				'grupo'       => self::GRUPO_APROBACIONS,
+				'titulo'      => __( 'Nova solicitude dun establecemento para colaborar', 'anpa-socios' ),
+				'descricion'  => __( 'Un establecemento enviou o formulario «Quero colaborar» e confirmou o seu correo.', 'anpa-socios' ),
+				'correo_fixo' => false,
+				'por_defecto' => $ambos,
+			),
+			self::COLAB_OFERTA       => array(
+				'grupo'       => self::GRUPO_APROBACIONS,
+				'titulo'      => __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ),
+				'descricion'  => __( 'Un establecemento creou ou cambiou unha vantaxe.', 'anpa-socios' ),
+				'correo_fixo' => false,
+				'por_defecto' => $ambos,
+			),
+			self::COLAB_DATOS        => array(
+				'grupo'       => self::GRUPO_APROBACIONS,
+				'titulo'      => __( 'Datos ou logo dun establecemento colaborador pendentes de aprobar', 'anpa-socios' ),
+				'descricion'  => __( 'Un establecemento cambiou os seus datos ou o seu logo.', 'anpa-socios' ),
+				'correo_fixo' => false,
+				'por_defecto' => $ambos,
+			),
+			self::COLAB_BAIXAS       => array(
+				'grupo'       => self::GRUPO_INFORMACION,
+				'titulo'      => __( 'Baixas e voltas de establecementos colaboradores', 'anpa-socios' ),
+				'descricion'  => __( 'Cando un establecemento se dá de baixa, remata pola súa data de fin, volve á Rede ou cambia a data, e cando a xunta o dá de baixa ou o reactiva.', 'anpa-socios' ),
+				'correo_fixo' => false,
+				'por_defecto' => $ambos,
+			),
+			self::COLAB_CORREOS      => array(
+				'grupo'       => self::GRUPO_INFORMACION,
+				'titulo'      => __( 'Publicacións e correos da Rede de colaboradores', 'anpa-socios' ),
+				'descricion'  => __( 'Unha liña de resumo cando sae a publicación das vantaxes, o correo ás familias ou o correo de comezo de curso aos establecementos.', 'anpa-socios' ),
+				'correo_fixo' => false,
+				'por_defecto' => array( self::CORREO => false, self::TELEGRAM => true ),
 			),
 		);
 	}

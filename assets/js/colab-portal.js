@@ -43,8 +43,29 @@
 		logo: root.dataset.logoUrl || '',
 		proposta: root.dataset.propostaUrl || '',
 		qr: root.dataset.qrUrl || '',
+		colaboracion: root.dataset.colaboracionUrl || '',
+		baixa: root.dataset.baixaUrl || '',
+		correoCurso: root.dataset.correoCursoUrl || '',
+		volver: root.dataset.volverUrl || '',
 		ofertas: (root.dataset.ofertasUrl || '').replace(/\/+$/, ''),
 	};
+
+	/*
+	 * 1.109.0: a link of the course-start email (#volver=<token> or
+	 * #sen-correo=<token>). Taken before anything else and removed from the
+	 * address bar at once; nothing changes until the person confirms (POST).
+	 */
+	function tomarLigazon() {
+		var h = '';
+		try { h = String(window.location.hash || ''); } catch (_) {}
+		var m = /^#(volver|sen-correo)=(.*)$/.exec(h);
+		if (!m) { return null; }
+		try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
+		var token = '';
+		try { token = decodeURIComponent(m[2]); } catch (_) { token = ''; }
+		return { accion: m[1] === 'volver' ? 'volver' : 'sen_correo', token: /^[^\s#&<>"']{1,512}$/.test(token) ? token : '' };
+	}
+	var ligazonInicial = tomarLigazon();
 	var contacto = root.dataset.contacto || '';
 	var memToken = null; // Fallback when sessionStorage is not available.
 	var panel = null;    // Last panel answer (every panel route returns it whole).
@@ -479,12 +500,13 @@
 		return !!(res && res.ok && res.data && res.data.comercio);
 	}
 
-	function sessionEnded(msg) {
+	/** `tipo`: the kind of message (an expired session is an error; leaving the network is not). */
+	function sessionEnded(msg, tipo) {
 		clearToken();
 		panel = null;
 		asistente = null;
 		renderEntrar(true);
-		showMessage(msg || __( 'A sesión rematou. Entra de novo.', 'anpa-socios' ), 'error');
+		showMessage(msg || __( 'A sesión rematou. Entra de novo.', 'anpa-socios' ), tipo || 'error');
 	}
 
 	/** Uploads one image file (multipart) to `url` under `nomeCampo`. */
@@ -870,7 +892,7 @@
 		});
 		var topo = el('div', { class: 'anpa-colab-panel-topo' }, [h, sair]);
 
-		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, seccionDatos(), seccionOfertas(), seccionQr()]));
+		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, seccionDatos(), seccionOfertas(), seccionColaboracion(), seccionQr()]));
 		if (focus) { enfocar(h); }
 	}
 
@@ -1311,6 +1333,201 @@
 		panel = res.data;
 		renderPanel(true);
 		showMessage(__( 'Oferta retirada.', 'anpa-socios' ), 'success');
+	}
+
+	/* ── c2b. «A túa colaboración» (1.109.0) ───────────────────────── */
+
+	/** Today on this device as YYYY-MM-DD (only the `min` of the date; the server decides). */
+	function hoxe() {
+		var d = new Date();
+		return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+	}
+
+	/** The end date of the collaboration ('' = no end date). */
+	function colaboraAta() {
+		var a = String((panel && panel.comercio && panel.comercio.colabora_ata) || '');
+		return dataValida(a) ? a : '';
+	}
+
+	/** «Sen data de fin» / «Ata o …»: the server's words when it sends them. */
+	function textoColaboracion() {
+		var t = linha(panel && panel.comercio && panel.comercio.colaboracion_texto);
+		if (t) { return t; }
+		var a = colaboraAta();
+		/* translators: %s: last day of the collaboration */
+		return a ? sprintf( __( 'Ata o %s', 'anpa-socios' ), formatarData(a) ) : __( 'Sen data de fin', 'anpa-socios' );
+	}
+
+	function seccionColaboracion() {
+		var ata = colaboraAta();
+		var sec = el('section', { class: 'anpa-colab-seccion anpa-colab-colaboracion' });
+		var cab = cabeceira('h3', __( 'A túa colaboración', 'anpa-socios' ));
+		sec.appendChild(cab);
+		sec.appendChild(el('p', { class: 'anpa-colab-colaboracion-estado' }, [
+			el('strong', { text: __( 'Colaboras coa ANPA:', 'anpa-socios' ) + ' ' }),
+			textoColaboracion(),
+		]));
+
+		// The end date: optional; the last day is included.
+		var cAta = campo({
+			name: 'ata',
+			type: 'date',
+			label: __( 'Colaborar ata', 'anpa-socios' ),
+			optional: true,
+			hint: __( 'Baleiro quere dicir sen data de fin. Ese día é o último: despois o teu comercio sae da Rede só.', 'anpa-socios' ),
+			value: ata,
+			counter: false,
+			attrs: { min: hoxe() },
+		});
+		cAta.input.addEventListener('input', function () { marcarErro(cAta, ''); });
+		var accionsData = el('div', { class: 'anpa-colab-accions' }, [
+			el('button', { type: 'submit', class: 'anpa-colab-boton anpa-colab-boton--secundario', text: __( 'Gardar', 'anpa-socios' ) }),
+			ata ? boton(__( 'Quitar a data de fin', 'anpa-socios' ), 'ligazon', function () {
+				cAta.input.value = '';
+				gardarColaboracion(cAta, '');
+			}) : null,
+		]);
+		var form = el('form', { class: 'anpa-colab-form anpa-colab-colaboracion-form', noValidate: true }, [cAta.wrap, accionsData]);
+		form.addEventListener('submit', function (ev) {
+			ev.preventDefault();
+			gardarColaboracion(cAta, linha(cAta.input.value));
+		});
+		sec.appendChild(form);
+
+		// 1.109.0: the course-start email, saved as soon as it changes.
+		if (urls.correoCurso) { sec.appendChild(campoCorreoCurso()); }
+
+		// Leaving the network: apart, and only after an inline confirmation.
+		var confId = novoId('baixa');
+		var zona = el('div', { class: 'anpa-colab-baixa' });
+		zona.appendChild(el('h4', { text: __( 'Darse de baixa da Rede', 'anpa-socios' ) }));
+		var abrir = boton(__( 'Darse de baixa da Rede', 'anpa-socios' ), 'perigo', null, { attrs: { 'aria-expanded': 'false', 'aria-controls': confId } });
+		var texto = el('p', {
+			id: confId + '-texto',
+			class: 'anpa-colab-baixa-texto',
+			text: __( 'As túas vantaxes deixarán de estar dispoñibles para as familias. Podes volver cando queiras escribindo á ANPA.', 'anpa-socios' ),
+			attrs: { tabindex: '-1' },
+		});
+		var cancelar = boton(__( 'Cancelar', 'anpa-socios' ), 'secundario', function () {
+			confirmacion.hidden = true;
+			abrir.hidden = false;
+			abrir.setAttribute('aria-expanded', 'false');
+			enfocar(abrir);
+		});
+		var si = boton(__( 'Si, darme de baixa', 'anpa-socios' ), 'perigo', function () { darseDeBaixa(); });
+		var confirmacion = el('div', {
+			id: confId,
+			class: 'anpa-colab-baixa-confirmar',
+			hidden: true,
+			attrs: { role: 'group', 'aria-labelledby': confId + '-texto' },
+		}, [texto, el('div', { class: 'anpa-colab-accions' }, [si, cancelar])]);
+		abrir.addEventListener('click', function () {
+			if (busyDepth > 0) { return; }
+			confirmacion.hidden = false;
+			abrir.hidden = true;
+			abrir.setAttribute('aria-expanded', 'true');
+			enfocar(texto);
+		});
+		zona.appendChild(abrir);
+		zona.appendChild(confirmacion);
+		sec.appendChild(zona);
+		return sec;
+	}
+
+	/** 1.109.0: whether the shop gets the course-start email (missing = yes). */
+	function recibeCorreoCurso() {
+		return !(panel && panel.comercio && panel.comercio.correo_curso === false);
+	}
+
+	/** 1.109.0: «Recibir o correo de comezo de curso», saved on change. */
+	function campoCorreoCurso() {
+		var id = novoId('correo-curso');
+		var input = el('input', { type: 'checkbox', id: id, name: 'correo_curso', checked: recibeCorreoCurso(), attrs: { 'aria-describedby': id + '-axuda' } });
+		input.addEventListener('change', function () { gardarCorreoCurso(input); });
+		return el('div', { class: 'anpa-colab-campo anpa-colab-correo-curso' }, [
+			el('label', { class: 'anpa-colab-check', attrs: { for: id } }, [input, el('span', { text: __( 'Recibir o correo de comezo de curso', 'anpa-socios' ) })]),
+			el('p', { class: 'anpa-colab-axuda', id: id + '-axuda', text: __( 'A ANPA envíao unha vez ao ano, cando comeza o curso, para lembrarche as túas vantaxes e convidarte a crear outras novas.', 'anpa-socios' ) }),
+		]);
+	}
+
+	/** 1.109.0: saves the course-start email choice; on failure the box goes back. */
+	async function gardarCorreoCurso(input) {
+		var recibir = !!input.checked;
+		if (busyDepth > 0) {
+			input.checked = !recibir;
+			return;
+		}
+		input.disabled = true;
+		var res;
+		try {
+			res = await api('POST', urls.correoCurso, { recibir: recibir }, true);
+		} finally {
+			input.disabled = false;
+		}
+		if (!res) {
+			// Network error (already reported) or the session ended.
+			if (input.isConnected) { input.checked = !recibir; }
+			return;
+		}
+		if (!esPanel(res)) {
+			input.checked = !recibir;
+			showMessage(errorMessage(res), 'error');
+			enfocar(input);
+			return;
+		}
+		panel = res.data;
+		input.checked = recibeCorreoCurso();
+		showMessage(input.checked
+			? __( 'Gardado. Recibirás o correo de comezo de curso.', 'anpa-socios' )
+			: __( 'Gardado. Non recibirás o correo de comezo de curso.', 'anpa-socios' ), 'success');
+	}
+
+	/** Saves the end date ('' = no end date) and shows the panel again. */
+	async function gardarColaboracion(c, ata) {
+		if (busyDepth > 0) { return; }
+		if (ata && !dataValida(ata)) {
+			marcarErro(c, __( 'Escribe unha data válida ou déixao baleiro.', 'anpa-socios' ));
+			enfocar(c.input);
+			return;
+		}
+		if (ata === colaboraAta()) {
+			showMessage(__( 'Non cambiaches a data.', 'anpa-socios' ), 'info');
+			return;
+		}
+		marcarErro(c, '');
+		var res = await api('POST', urls.colaboracion, { ata: ata }, true);
+		if (!res) { return; }
+		if (!esPanel(res)) {
+			var f = res.data && res.data.data && res.data.data.fields;
+			if (res.status === 400 && f && typeof f === 'object' && typeof f.ata === 'string') {
+				marcarErro(c, f.ata);
+				enfocar(c.input);
+			}
+			showMessage(errorMessage(res), 'error');
+			return;
+		}
+		panel = res.data;
+		renderPanel(false);
+		enfocar(vista.querySelector('.anpa-colab-colaboracion .anpa-colab-cabeceira'));
+		showMessage(ata
+			/* translators: %s: last day of the collaboration */
+			? sprintf( __( 'Gardado. Colaboras ata o %s; ao día seguinte o teu comercio sae da Rede só.', 'anpa-socios' ), formatarData(ata) )
+			: __( 'Gardado. A túa colaboración non ten data de fin.', 'anpa-socios' ), 'success');
+	}
+
+	/** The shop leaves the network: the session is over afterwards. */
+	async function darseDeBaixa() {
+		if (busyDepth > 0) { return; }
+		var res = await api('POST', urls.baixa, { confirmo: true }, true);
+		if (!res) { return; }
+		if (!res.ok || !res.data || res.data.baixa !== true) {
+			showMessage(errorMessage(res), 'error');
+			return;
+		}
+		sessionEnded(contacto
+			/* translators: %s: ANPA contact email */
+			? sprintf( __( 'Déchete de baixa da Rede de colaboradores: as túas vantaxes xa non están dispoñibles. Grazas por colaborar! Se queres volver, escribe a %s.', 'anpa-socios' ), contacto )
+			: __( 'Déchete de baixa da Rede de colaboradores: as túas vantaxes xa non están dispoñibles. Grazas por colaborar! Se queres volver, escribe á ANPA.', 'anpa-socios' ), 'success');
 	}
 
 	/* ── c3. The shop's till QR ────────────────────────────────────── */
@@ -1883,11 +2100,68 @@
 		renderAsistente(primeiro);
 	}
 
+	/* ── 1.109.0: links of the course-start email ──────────────────── */
+
+	/** What the page shows when no emailed link is being handled. */
+	function inicio(focus, msg, tipo) {
+		if (loadToken()) {
+			cargarPanel(focus, tipo === 'success' ? msg : '', true);
+			if (msg && tipo !== 'success') { showMessage(msg, tipo); }
+			return;
+		}
+		renderEntrar(focus);
+		if (msg) { showMessage(msg, tipo || 'info'); }
+	}
+
+	/**
+	 * The small confirmation screen of an emailed link: nothing is sent until
+	 * the person presses the confirmation button.
+	 */
+	function renderLigazon(l) {
+		asistente = null;
+		limparVista();
+		var volver = l.accion === 'volver';
+		var h = cabeceira('h2', volver ? __( 'Volver colaborar coa ANPA', 'anpa-socios' ) : __( 'Deixar de recibir este correo', 'anpa-socios' ));
+		var intro = el('p', {
+			class: 'anpa-colab-intro',
+			text: volver
+				? __( 'O teu establecemento volverá estar na Rede de colaboradores coas vantaxes que tiña. Ao volver aceptas o acordo de colaboración vixente.', 'anpa-socios' )
+				: __( 'Non che enviaremos máis o correo de comezo de curso.', 'anpa-socios' ),
+		});
+		var si = boton(volver ? __( 'Si, quero volver', 'anpa-socios' ) : __( 'Si, non enviar máis', 'anpa-socios' ), 'primario', function () { confirmarLigazon(l); });
+		var non = boton(volver ? __( 'Agora non', 'anpa-socios' ) : __( 'Cancelar', 'anpa-socios' ), 'secundario', function () {
+			if (busyDepth > 0) { return; }
+			l.token = '';
+			showMessage('', 'info');
+			inicio(true);
+		});
+		vista.appendChild(el('section', { class: 'anpa-colab-tarxeta-paso anpa-colab-volta' }, [h, intro, el('div', { class: 'anpa-colab-accions' }, [si, non])]));
+		enfocar(h);
+	}
+
+	/** Sends the confirmation of an emailed link (public route, no session). */
+	async function confirmarLigazon(l) {
+		if (busyDepth > 0) { return; }
+		var res = await api('POST', urls.volver, { token: l.token, accion: l.accion }, false);
+		if (!res) { return; } // Network error, already reported: the screen stays to try again.
+		l.token = '';
+		if (!res.ok || !res.data || res.data.ok !== true) {
+			inicio(true, errorMessage(res), 'error');
+			return;
+		}
+		inicio(true, l.accion === 'volver'
+			? __( 'Xa estás de novo na Rede. Entra no panel para revisar as túas vantaxes.', 'anpa-socios' )
+			: __( 'Feito: non che enviaremos máis o correo de comezo de curso. Podes cambialo cando queiras no teu panel.', 'anpa-socios' ), 'success');
+	}
+
 	/* ── Start ─────────────────────────────────────────────────────── */
 
-	if (loadToken()) {
-		cargarPanel(false, '', true);
+	if (ligazonInicial && ligazonInicial.token && urls.volver) {
+		renderLigazon(ligazonInicial);
+	} else if (ligazonInicial) {
+		// A broken link: say so and carry on as usual.
+		inicio(false, __( 'A ligazón non é válida ou xa non se pode usar. Se queres, entra no panel.', 'anpa-socios' ), 'error');
 	} else {
-		renderEntrar(false);
+		inicio(false);
 	}
 })();

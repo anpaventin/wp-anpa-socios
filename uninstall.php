@@ -8,6 +8,7 @@
  *   - all plugin options (anpa_*), including the schema-version marker
  *   - plugin transients  (anpa_*)
  *   - any scheduled cron events whose hook starts with "anpa"
+ *   - 1.109.0: the private files in <uploads>/anpa-socios-privado
  *
  * It intentionally does NOT rely on the plugin's classes: WordPress loads this
  * file in isolation, so everything is done directly with $wpdb + core helpers.
@@ -88,6 +89,29 @@ function anpa_socios_uninstall_cleanup() {
 					if ( is_string( $hook ) && 0 === strpos( $hook, 'anpa' ) ) {
 						wp_clear_scheduled_hook( $hook );
 					}
+				}
+			}
+		}
+	}
+
+	// 5. 1.109.0: the plugin's private files (the signed paper agreements of the
+	//    collaborators module) under <uploads>/anpa-socios-privado. Only regular
+	//    files are deleted; symbolic links are removed, never followed.
+	if ( function_exists( 'wp_upload_dir' ) ) {
+		$up = wp_upload_dir( null, false );
+		if ( is_array( $up ) && empty( $up['error'] ) && ! empty( $up['basedir'] ) ) {
+			$privado = rtrim( str_replace( '\\', '/', (string) $up['basedir'] ), '/' ) . '/anpa-socios-privado';
+			if ( is_dir( $privado ) && ! is_link( $privado ) ) {
+				foreach ( array( $privado . '/acordos', $privado ) as $dir ) {
+					if ( ! is_dir( $dir ) || is_link( $dir ) ) {
+						continue;
+					}
+					foreach ( (array) scandir( $dir ) as $f ) {
+						if ( '.' !== $f && '..' !== $f && ( is_file( $dir . '/' . $f ) || is_link( $dir . '/' . $f ) ) ) {
+							@unlink( $dir . '/' . $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.unlink_unlink
+						}
+					}
+					@rmdir( $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 				}
 			}
 		}

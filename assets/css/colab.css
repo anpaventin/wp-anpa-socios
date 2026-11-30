@@ -1948,3 +1948,185 @@
 		print-color-adjust: exact;
 	}
 }
+
+/* ── 1.109.0: «Quero colaborar» (colab-adhesion.js) ──────────────── */
+
+/* The collaboration agreement: its own scrollable box. */
+.anpa-colab-app .anpa-colab-acordo {
+	max-width: none;
+	gap: 0.6rem;
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto {
+	max-height: 18rem;
+	overflow-y: auto;
+	padding: 0.85rem 1rem;
+	border: 1px solid #8a8a8a;
+	border-radius: 6px;
+	background: var(--anpa-muted-bg);
+	color: var(--anpa-text);
+	font-size: 0.95rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	-webkit-overflow-scrolling: touch;
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+/* A checkbox with a 44 px target. */
+.anpa-colab-app .anpa-colab-check {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-height: 44px;
+	padding: 0.35rem 0;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.anpa-colab-app .anpa-colab-check input[type="checkbox"] {
+	flex: 0 0 auto;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin: 0;
+	accent-color: var(--anpa-accent);
+	cursor: pointer;
+}
+
+.anpa-colab-app .anpa-colab-check input[type="checkbox"]:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+.anpa-colab-app .anpa-colab-campo--erro .anpa-colab-check {
+	color: var(--anpa-danger);
+}
+
+.anpa-colab-app .anpa-colab-adhesion .anpa-colab-boton--grande {
+	width: 100%;
+}
+
+@media (min-width: 40rem) {
+	.anpa-colab-app .anpa-colab-adhesion .anpa-colab-boton--grande {
+		width: auto;
+	}
+}
+
+.anpa-colab-app .anpa-colab-adhesion-feito {
+	border-top-color: var(--anpa-accent);
+	background: var(--anpa-ok-bg);
+}
+
+/* The call to action under the public directory. */
+.anpa-colab-nota.anpa-colab-cta-adhesion {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+}
+
+.anpa-colab-cta-adhesion .anpa-colab-cta-texto {
+	font-weight: 700;
+}
+
+.anpa-colab-cta-adhesion .anpa-colab-cta-boton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	padding: 0.6rem 1.15rem;
+	border: 2px solid var(--anpa-accent);
+	border-radius: 8px;
+	background: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+}
+
+.anpa-colab-cta-adhesion .anpa-colab-cta-boton:hover,
+.anpa-colab-cta-adhesion .anpa-colab-cta-boton:focus {
+	background: var(--anpa-accent-hover);
+	border-color: var(--anpa-accent-hover);
+	color: var(--anpa-on-accent);
+}
+
+.anpa-colab-cta-adhesion .anpa-colab-cta-boton:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+/* ── 1.109.0: «A túa colaboración» in the shop panel ─────────────── */
+.anpa-colab-app .anpa-colab-colaboracion-estado {
+	font-size: 1.05rem;
+}
+
+.anpa-colab-app .anpa-colab-colaboracion-form .anpa-colab-campo input[type="date"] {
+	max-width: 16rem;
+}
+
+/* Leaving the network: set apart from the rest of the section. */
+.anpa-colab-app .anpa-colab-baixa {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.6rem;
+	margin-top: 0.5rem;
+	padding-top: 1rem;
+	border-top: 1px dashed var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-baixa-confirmar {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.85rem 1rem;
+	border-left: 4px solid var(--anpa-danger);
+	border-radius: 6px;
+	background: var(--anpa-error-bg);
+	color: var(--anpa-error-text);
+}
+
+.anpa-colab-app .anpa-colab-baixa-confirmar[hidden] {
+	display: none;
+}
+
+.anpa-colab-app .anpa-colab-baixa-texto {
+	font-weight: 700;
+}
+
+.anpa-colab-app .anpa-colab-baixa-texto:focus {
+	outline: none;
+}
+
+.anpa-colab-app .anpa-colab-baixa-texto:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+/* ── 1.109.0: course-start email (switch in the panel, emailed links) ── */
+.anpa-colab-app .anpa-colab-correo-curso {
+	margin-top: 0.5rem;
+	padding-top: 1rem;
+	border-top: 1px dashed var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-correo-curso .anpa-colab-check {
+	font-weight: 400;
+}
+
+.anpa-colab-app .anpa-colab-correo-curso .anpa-colab-check input[type="checkbox"]:disabled {
+	cursor: wait;
+	opacity: 0.6;
+}
+
+.anpa-colab-app .anpa-colab-volta .anpa-colab-accions {
+	flex-wrap: wrap;
+}

@@ -13,6 +13,10 @@
  *   only «valid» or «not valid») and read the public list (/colab/publicas).
  *   Every check and use is logged for the admin (see
  *   ANPA_Socios_Colab_Service::rexistrar_consulta()).
+ * - 1.109.0: a business applies to join (/colab/adhesion) and confirms its
+ *   email with a code (/colab/adhesion/verificar); see
+ *   ANPA_Socios_Colab_Captacion. The signed links of the start-of-course
+ *   email come back to /colab/volver; see ANPA_Socios_Colab_Curso.
  *
  * @since  1.104.0
  * @package ANPA_Socios
@@ -54,6 +58,21 @@ final class ANPA_Socios_Colab_REST {
 
 	/** 1.106.0: public list reads one IP may make in ten minutes. */
 	const PUBLICAS_IP = 60;
+
+	/** 1.109.0: reads of the application form one IP may make in ten minutes. */
+	const ADHESION_LER_IP = 60;
+
+	/** 1.109.0: applications one IP may send per hour. */
+	const ADHESION_IP_HORA = 5;
+
+	/** 1.109.0: applications one email address may send per day. */
+	const ADHESION_EMAIL_DIA = 3;
+
+	/** 1.109.0: email code checks one IP may make in ten minutes. */
+	const ADHESION_VERIFICAR_IP = 20;
+
+	/** 1.109.0: «come back» links one IP may send in ten minutes. */
+	const VOLVER_IP = 20;
 
 	/**
 	 * Routes. Nothing is registered while the module is off.
@@ -123,6 +142,23 @@ final class ANPA_Socios_Colab_REST {
 			'callback'            => array( __CLASS__, 'handle_renovar_qr' ),
 			'permission_callback' => $tenda,
 		) );
+		// 1.109.0: the shop sets the end of its collaboration, or leaves.
+		register_rest_route( self::NS, '/colab/me/colaboracion', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_colaboracion' ),
+			'permission_callback' => $tenda,
+		) );
+		register_rest_route( self::NS, '/colab/me/baixa', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_baixa' ),
+			'permission_callback' => $tenda,
+		) );
+		// 1.109.0: the shop wants (or not) the start-of-course email.
+		register_rest_route( self::NS, '/colab/me/correo-curso', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_correo_curso' ),
+			'permission_callback' => $tenda,
+		) );
 		register_rest_route( self::NS, '/colab/ofertas', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( __CLASS__, 'handle_gardar_oferta' ),
@@ -160,6 +196,32 @@ final class ANPA_Socios_Colab_REST {
 		register_rest_route( self::NS, '/colab/publicas', array(
 			'methods'             => WP_REST_Server::READABLE,
 			'callback'            => array( __CLASS__, 'handle_publicas' ),
+			'permission_callback' => $publico,
+		) );
+
+		// 1.109.0: «Quero colaborar» — a business applies to join (no upload anywhere).
+		register_rest_route( self::NS, '/colab/adhesion', array(
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'handle_adhesion' ),
+				'permission_callback' => $publico,
+			),
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_adhesion_enviar' ),
+				'permission_callback' => $publico,
+			),
+		) );
+		register_rest_route( self::NS, '/colab/adhesion/verificar', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_adhesion_verificar' ),
+			'permission_callback' => $publico,
+		) );
+		// 1.109.0: the signed links of the start-of-course email (token in the
+		// page's URL fragment, sent here only with a POST).
+		register_rest_route( self::NS, '/colab/volver', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_volver' ),
 			'permission_callback' => $publico,
 		) );
 
@@ -451,6 +513,69 @@ final class ANPA_Socios_Colab_REST {
 		}
 		$c = (array) $request->get_param( '_anpa_colab_comercio' );
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( (string) ( $c['email'] ?? '' ) ), 'comercio', 'comercio_colab', (string) $id, 'qr_comercio_renovado' );
+
+		return new WP_REST_Response( self::panel( $id ), 200 );
+	}
+
+	/**
+	 * POST /colab/me/colaboracion {ata} — 1.109.0: the shop sets the last day
+	 * of its collaboration ('' = no end date). The junta is told.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_colaboracion( WP_REST_Request $request ) {
+		$id  = self::id_comercio( $request );
+		$c   = (array) $request->get_param( '_anpa_colab_comercio' );
+		$ata = self::corpo( $request, 'ata' );
+		if ( null !== $ata && ! is_scalar( $ata ) ) {
+			$ata = 'x'; // Not a date: the same field error as any bad value.
+		}
+		$ok = ANPA_Socios_Colab_Service::fixar_remate( $id, null === $ata ? '' : (string) $ata, strtolower( (string) ( $c['email'] ?? '' ) ), 'comercio' );
+		if ( is_wp_error( $ok ) ) {
+			return $ok;
+		}
+
+		return new WP_REST_Response( self::panel( $id ), 200 );
+	}
+
+	/**
+	 * POST /colab/me/baixa {confirmo: true} — 1.109.0: the shop leaves the
+	 * network. The service closes its sessions and emails it and the junta.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_baixa( WP_REST_Request $request ) {
+		if ( true !== self::corpo( $request, 'confirmo' ) ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Confirma que queres dar de baixa o teu comercio.', 'anpa-socios' ), array( 'status' => 400, 'fields' => array( 'confirmo' => __( 'Confirma que queres dar de baixa o teu comercio.', 'anpa-socios' ) ) ) );
+		}
+		$id = self::id_comercio( $request );
+		$c  = (array) $request->get_param( '_anpa_colab_comercio' );
+		if ( ! ANPA_Socios_Colab_Service::dar_baixa_comercio( $id, 'propia', 'peticion', '', strtolower( (string) ( $c['email'] ?? '' ) ) ) ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+
+		return new WP_REST_Response( array( 'baixa' => true ), 200 );
+	}
+
+	/**
+	 * POST /colab/me/correo-curso {recibir: true|false} — 1.109.0: whether the
+	 * shop gets the start-of-course email.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_correo_curso( WP_REST_Request $request ) {
+		$recibir = self::corpo( $request, 'recibir' );
+		if ( ! is_bool( $recibir ) ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Indica se queres recibir o correo.', 'anpa-socios' ), array( 'status' => 400, 'fields' => array( 'recibir' => __( 'Indica se queres recibir o correo.', 'anpa-socios' ) ) ) );
+		}
+		$id = self::id_comercio( $request );
+		$c  = (array) $request->get_param( '_anpa_colab_comercio' );
+		if ( ! ANPA_Socios_Colab_Curso::recibir( $id, $recibir, strtolower( (string) ( $c['email'] ?? '' ) ) ) ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
 
 		return new WP_REST_Response( self::panel( $id ), 200 );
 	}
@@ -783,6 +908,138 @@ final class ANPA_Socios_Colab_REST {
 	}
 
 	/**
+	 * GET /colab/adhesion — 1.109.0: what the «Quero colaborar» form needs:
+	 * whether it is open, the agreement in force, the categories and a
+	 * signed stamp the form sends back. Limited per IP.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_adhesion( WP_REST_Request $request ) {
+		unset( $request );
+		if ( ! self::limite_ip( 'anpa_colab_adh_ler_ip_', self::ADHESION_LER_IP, 10 * MINUTE_IN_SECONDS ) ) {
+			return self::erro_limite();
+		}
+		$aberta = ANPA_Socios_Colab_Captacion::solicitudes_abertas();
+		$acordo = $aberta ? ANPA_Socios_Colab_Captacion::acordo_vixente() : null;
+
+		return new WP_REST_Response(
+			array(
+				'aberta'     => null !== $acordo,
+				'acordo'     => null !== $acordo ? array( 'version' => (int) $acordo['version'], 'texto' => (string) $acordo['texto'] ) : null,
+				'categorias' => ANPA_Socios_Colab::categorias(),
+				'selo'       => ANPA_Socios_Colab_Captacion::selo(),
+			),
+			200
+		);
+	}
+
+	/**
+	 * POST /colab/adhesion — 1.109.0: a business sends its application. The
+	 * answer is the same whether or not the address is already a shop or an
+	 * applicant: `{ token }` and nothing else. A filled honeypot gets that
+	 * same answer and nothing happens; a bad or too new / too old stamp gets
+	 * one generic 422.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_adhesion_enviar( WP_REST_Request $request ) {
+		if ( ! self::limite_ip( 'anpa_colab_adh_ip_', self::ADHESION_IP_HORA, HOUR_IN_SECONDS ) ) {
+			return self::erro_limite();
+		}
+		$body   = $request->get_json_params();
+		$body   = is_array( $body ) ? $body : (array) $request->get_body_params();
+		$trampa = $body['web_empresa'] ?? '';
+		if ( ! is_scalar( $trampa ) || '' !== trim( (string) $trampa ) ) {
+			ANPA_Socios_Codigo_Generator::hash_code( ANPA_Socios_Codigo_Generator::generate() ); // Same work as a real one.
+			return new WP_REST_Response( array( 'token' => bin2hex( random_bytes( 32 ) ) ), 200 );
+		}
+		if ( ! ANPA_Socios_Colab_Captacion::selo_valido( $body['selo'] ?? '' ) ) {
+			return new WP_Error( 'anpa_colab_adhesion_invalida', __( 'Non se puido enviar a solicitude. Recarga a páxina e téntao de novo.', 'anpa-socios' ), array( 'status' => 422 ) );
+		}
+		$r    = ANPA_Socios_Colab::limpar_solicitude( $body, ANPA_Socios_Colab_Service::hoxe() ); // 1.109.0: optional colabora_ata.
+		$erro = $r['erros'];
+		if ( true !== ( $body['acepta'] ?? null ) && ! ANPA_Socios_Colab::si( $body['acepta'] ?? false ) ) {
+			$erro['acepta'] = __( 'Para enviar a solicitude tes que ler e aceptar o acordo de colaboración.', 'anpa-socios' );
+		}
+		if ( array() !== $erro ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $erro ) );
+		}
+		$chave = 'anpa_colab_adh_em_' . substr( hash_hmac( 'sha256', $r['datos']['email'], wp_salt( 'nonce' ) ), 0, 32 );
+		// Read and write of the per-address counter as one step: parallel
+		// requests must not push more mails to one address than the limit.
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $chave ) );
+		$pasa = self::limite( $chave, self::ADHESION_EMAIL_DIA, DAY_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $chave ) );
+		if ( ! $pasa ) {
+			return self::erro_limite();
+		}
+		$version = is_numeric( $body['acordo_version'] ?? null ) ? (int) $body['acordo_version'] : 0;
+		$disp    = ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(), (string) $request->get_header( 'user_agent' ) );
+		$res     = ANPA_Socios_Colab_Captacion::crear_solicitude( $r['datos'], $version, $disp );
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+
+		return new WP_REST_Response( array( 'token' => (string) $res['token'] ), 200 );
+	}
+
+	/**
+	 * POST /colab/adhesion/verificar {token, codigo} — 1.109.0: confirms the
+	 * applicant's address. One generic error for every failure.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_adhesion_verificar( WP_REST_Request $request ) {
+		if ( ! self::limite_ip( 'anpa_colab_adh_ver_ip_', self::ADHESION_VERIFICAR_IP, 10 * MINUTE_IN_SECONDS ) ) {
+			return self::erro_limite();
+		}
+		$token  = self::corpo( $request, 'token' );
+		$codigo = self::corpo( $request, 'codigo' );
+		$ok     = ANPA_Socios_Colab_Captacion::verificar_solicitude( is_scalar( $token ) ? (string) $token : '', is_scalar( $codigo ) ? (string) $codigo : '' );
+		if ( is_wp_error( $ok ) ) {
+			return new WP_Error( 'anpa_colab_codigo', __( 'Código incorrecto ou caducado', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+
+		return new WP_REST_Response( array( 'ok' => true ), 200 );
+	}
+
+	/**
+	 * POST /colab/volver {token, accion} — 1.109.0: a signed link of the
+	 * start-of-course email («volver» or «sen_correo»). One generic error for
+	 * every failure.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_volver( WP_REST_Request $request ) {
+		if ( ! self::limite_ip( 'anpa_colab_volver_ip_', self::VOLVER_IP, 10 * MINUTE_IN_SECONDS ) ) {
+			return self::erro_limite();
+		}
+		$token  = self::corpo( $request, 'token' );
+		$accion = self::corpo( $request, 'accion' );
+		$accion = is_string( $accion ) && in_array( $accion, ANPA_Socios_Colab::ACCIONS_VOLVER, true ) ? $accion : '';
+		$ok     = ANPA_Socios_Colab_Curso::volver( is_string( $token ) ? $token : '', $accion );
+		if ( true !== $ok ) {
+			return new WP_Error( 'anpa_colab_ligazon', __( 'Esta ligazón xa non vale. Se precisas axuda, escribe á ANPA.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+
+		return new WP_REST_Response( array( 'ok' => true, 'accion' => $accion ), 200 );
+	}
+
+	/**
+	 * @return WP_Error Too many requests (the same answer as the till's).
+	 */
+	private static function erro_limite(): WP_Error {
+		return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas peticións. Agarda uns minutos.', 'anpa-socios' ), array( 'status' => 429 ) );
+	}
+
+	/**
 	 * The card payload. The adults' names are the family's own data, only for
 	 * its own card; the code goes after «#» (never sent to a server by a browser).
 	 *
@@ -883,6 +1140,11 @@ final class ANPA_Socios_Colab_REST {
 				'categoria'   => (string) ( $c['categoria'] ?? '' ),
 				'logo_url'    => ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'] ),
 				'cubertos'    => 1 === (int) $c['cubertos'],
+				// 1.109.0: the last day of the collaboration ('' = no end date).
+				'colabora_ata'       => ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) ),
+				'colaboracion_texto' => ANPA_Socios_Colab::texto_colaboracion( (string) ( $c['colabora_ata'] ?? '' ) ),
+				// 1.109.0: whether it gets the start-of-course email.
+				'correo_curso'       => 0 !== (int) ( $c['correo_curso'] ?? 1 ),
 			),
 			'categorias'       => ANPA_Socios_Colab::categorias(),
 			'proposta'         => $proposta,

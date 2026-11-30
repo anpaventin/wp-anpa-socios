@@ -7,6 +7,8 @@
  * - [anpa_colaboradores_acceso]: the shop's own panel (sign in, data, offers, till QR).
  * - [anpa_colaboradores_caixa] (1.105.0 v2): the till — shop QR, family QR,
  *   apply an offer. [anpa_colaboradores_verificar] (1.104.0) renders the same.
+ * - [anpa_colaboradores_adhesion] (1.109.0): «Quero colaborar», the form a
+ *   business applies to join with (colab-adhesion.js).
  *
  * @since  1.104.0
  * @package ANPA_Socios
@@ -27,6 +29,7 @@ final class ANPA_Socios_Colab_Page {
 	const SC_ACCESO    = 'anpa_colaboradores_acceso';
 	const SC_CAIXA     = 'anpa_colaboradores_caixa';
 	const SC_VERIFICAR = 'anpa_colaboradores_verificar';
+	const SC_ADHESION  = 'anpa_colaboradores_adhesion';
 
 	/**
 	 * Hooks.
@@ -38,6 +41,7 @@ final class ANPA_Socios_Colab_Page {
 		add_shortcode( self::SC_ACCESO, array( __CLASS__, 'render_acceso' ) );
 		add_shortcode( self::SC_CAIXA, array( __CLASS__, 'render_caixa' ) );
 		add_shortcode( self::SC_VERIFICAR, array( __CLASS__, 'render_caixa' ) );
+		add_shortcode( self::SC_ADHESION, array( __CLASS__, 'render_adhesion' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'robots' ) );
 	}
@@ -82,6 +86,16 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
+	 * URL of the «Quero colaborar» page ([anpa_colaboradores_adhesion]; '' when there is none).
+	 *
+	 * @since  1.109.0
+	 * @return string
+	 */
+	public static function url_adhesion(): string {
+		return ANPA_Socios_Hub_Page::find_page_url( self::SC_ADHESION );
+	}
+
+	/**
 	 * The till page is not for search engines (1.106.0).
 	 *
 	 * @param  array<string,mixed> $robots Robots directives.
@@ -115,7 +129,7 @@ final class ANPA_Socios_Colab_Page {
 		}
 		$grupos = ANPA_Socios_Colab_Service::publicas();
 		if ( array() === $grupos ) {
-			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai establecementos colaboradores con vantaxes en vigor.', 'anpa-socios' ) . '</p>' . self::ligazon_panel();
+			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai establecementos colaboradores con vantaxes en vigor.', 'anpa-socios' ) . '</p>' . self::ligazon_adhesion() . self::ligazon_panel();
 		}
 		$categorias = self::categorias();
 		$usadas     = array();
@@ -208,7 +222,26 @@ final class ANPA_Socios_Colab_Page {
 		return '<div class="anpa-colab-directorio">' . $filtros
 			. '<div class="anpa-colab-lista">' . $lista . '</div>'
 			. '<p class="anpa-colab-sen-resultados" hidden>' . esc_html__( 'Ningún establecemento coincide coa busca.', 'anpa-socios' ) . '</p>'
-			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>' . self::ligazon_panel();
+			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>' . self::ligazon_adhesion() . self::ligazon_panel();
+	}
+
+	/**
+	 * 1.109.0: the call to action for businesses under the public list, only
+	 * while the junta takes applications and the «Quero colaborar» page exists.
+	 *
+	 * @return string
+	 */
+	private static function ligazon_adhesion(): string {
+		if ( ! class_exists( 'ANPA_Socios_Colab_Captacion' ) || ! ANPA_Socios_Colab_Captacion::solicitudes_abertas() ) {
+			return '';
+		}
+		$url = self::url_adhesion();
+		if ( '' === $url ) {
+			return '';
+		}
+
+		return '<p class="anpa-colab-nota anpa-colab-cta-adhesion"><span class="anpa-colab-cta-texto">' . esc_html__( 'Tes un negocio?', 'anpa-socios' ) . '</span> '
+			. '<a class="anpa-colab-cta-boton" href="' . esc_url( $url ) . '">' . esc_html__( 'Quero colaborar', 'anpa-socios' ) . '</a></p>';
 	}
 
 	/**
@@ -303,6 +336,11 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-logo-url="' . esc_attr( rest_url( $base . 'me/logo' ) ) . '"'
 			. ' data-proposta-url="' . esc_attr( rest_url( $base . 'me/proposta' ) ) . '"'
 			. ' data-qr-url="' . esc_attr( rest_url( $base . 'me/qr' ) ) . '"'
+			. ' data-colaboracion-url="' . esc_attr( rest_url( $base . 'me/colaboracion' ) ) . '"'
+			. ' data-baixa-url="' . esc_attr( rest_url( $base . 'me/baixa' ) ) . '"'
+			// 1.109.0: the course-start email switch, and the landing of its emailed links (public).
+			. ' data-correo-curso-url="' . esc_attr( rest_url( $base . 'me/correo-curso' ) ) . '"'
+			. ' data-volver-url="' . esc_attr( rest_url( $base . 'volver' ) ) . '"'
 			. ' data-ofertas-url="' . esc_attr( rest_url( $base . 'ofertas' ) ) . '"'
 			. ' data-caixa-paxina="' . esc_attr( self::url_caixa() ) . '"'
 			. ' data-asociacion="' . esc_attr( ANPA_Socios_Config::association_name() ) . '"'
@@ -341,6 +379,42 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
+	 * [anpa_colaboradores_adhesion] — 1.109.0: the «Quero colaborar» shell
+	 * (built by colab-adhesion.js). Never cached (the form carries a fresh
+	 * signed stamp). While the junta does not take applications it prints
+	 * a short notice and no form.
+	 *
+	 * @param  mixed $atts Unused.
+	 * @return string
+	 */
+	public static function render_adhesion( $atts = array() ): string {
+		unset( $atts );
+		if ( ! ANPA_Socios_Colab_DB::activo() ) {
+			return '';
+		}
+		ANPA_Socios_Non_Cachear::marcar();
+		ANPA_Socios_Colab_DB::asegurar();
+		$contacto = ANPA_Socios_Config::contact_email();
+		if ( ! class_exists( 'ANPA_Socios_Colab_Captacion' ) || ! ANPA_Socios_Colab_Captacion::solicitudes_abertas() ) {
+			$aviso = '<p class="anpa-colab-nota anpa-colab-adhesion-pechada">' . esc_html__( 'A adhesión de novos establecementos aínda non está aberta.', 'anpa-socios' );
+			if ( '' !== $contacto ) {
+				/* translators: %s: contact email */
+				$aviso .= ' ' . esc_html( sprintf( __( 'Se queres colaborar, escribe a %s.', 'anpa-socios' ), $contacto ) );
+			}
+
+			return $aviso . '</p>';
+		}
+		$base = 'anpa-socios/v1/colab/adhesion';
+
+		return '<div id="anpa-colab-adhesion" class="anpa-colab-app"'
+			. ' data-adhesion-url="' . esc_attr( rest_url( $base ) ) . '"'
+			. ' data-verificar-url="' . esc_attr( rest_url( $base . '/verificar' ) ) . '"'
+			. ' data-asociacion="' . esc_attr( ANPA_Socios_Config::association_name() ) . '"'
+			. ' data-contacto="' . esc_attr( $contacto ) . '">'
+			. '<noscript>' . esc_html__( 'Esta páxina precisa JavaScript.', 'anpa-socios' ) . '</noscript></div>';
+	}
+
+	/**
 	 * Styles and scripts, only on pages that carry one of the shortcodes.
 	 *
 	 * @return void
@@ -350,12 +424,16 @@ final class ANPA_Socios_Colab_Page {
 		if ( ! is_singular() || ! ( $post instanceof WP_Post ) || ! ANPA_Socios_Colab_DB::activo() ) {
 			return;
 		}
-		$contido = (string) $post->post_content;
-		$lista   = has_shortcode( $contido, self::SC_LISTA );
-		$acceso  = has_shortcode( $contido, self::SC_ACCESO );
-		$caixa   = has_shortcode( $contido, self::SC_CAIXA ) || has_shortcode( $contido, self::SC_VERIFICAR );
-		if ( ! $lista && ! $acceso && ! $caixa ) {
+		$contido  = (string) $post->post_content;
+		$lista    = has_shortcode( $contido, self::SC_LISTA );
+		$acceso   = has_shortcode( $contido, self::SC_ACCESO );
+		$caixa    = has_shortcode( $contido, self::SC_CAIXA ) || has_shortcode( $contido, self::SC_VERIFICAR );
+		$adhesion = has_shortcode( $contido, self::SC_ADHESION ); // 1.109.0: «Quero colaborar».
+		if ( ! $lista && ! $acceso && ! $caixa && ! $adhesion ) {
 			return;
+		}
+		if ( $adhesion ) {
+			self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js' );
 		}
 		self::enqueue_style();
 		if ( $lista ) {

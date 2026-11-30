@@ -141,13 +141,19 @@ final class Test_ANPA_Socios_Colab_Pestanas extends TestCase {
 
 	public function test_handlers_go_back_to_their_tab(): void {
 		$espera = array(
-			'handle_axustes'         => array( 'axustes' ),
-			'handle_comercio'        => array( 'establecementos' ),
-			'handle_comercio_estado' => array( 'establecementos' ),
-			'handle_proposta'        => array( 'establecementos' ),
-			'handle_oferta'          => array( 'vantaxes' ),
-			'handle_oferta_editar'   => array( 'vantaxes' ),
-			'handle_renovar_usos'    => array( 'vantaxes' ),
+			'handle_axustes'            => array( 'axustes' ),
+			'handle_comercio'           => array( 'establecementos' ),
+			'handle_comercio_estado'    => array( 'establecementos' ),
+			'handle_comercio_baixa'     => array( 'establecementos' ),
+			'handle_comercio_reactivar' => array( 'establecementos' ),
+			'handle_proposta'           => array( 'establecementos' ),
+			'handle_oferta'             => array( 'vantaxes' ),
+			'handle_oferta_editar'      => array( 'vantaxes' ),
+			'handle_renovar_usos'       => array( 'vantaxes' ),
+			// 1.109.0: the course-start email block, back to Axustes #colab-curso.
+			'handle_curso_axustes'      => array( 'axustes' ),
+			'handle_curso_proba'        => array( 'axustes' ),
+			'handle_curso_enviar'       => array( 'axustes' ),
 		);
 		$total = 0;
 		foreach ( $espera as $h => $vistas ) {
@@ -158,7 +164,7 @@ final class Test_ANPA_Socios_Colab_Pestanas extends TestCase {
 			$total += count( $m[1] );
 		}
 		$this->assertSame( $total, substr_count( $this->src(), 'self::volver( ' ), 'no redirect without a tab' );
-		$this->assertStringContainsString( 'private static function volver( string $msg, string $vista, array $extra = array() ): void {', $this->src() );
+		$this->assertStringContainsString( "private static function volver( string \$msg, string \$vista, array \$extra = array(), string \$ancora = '' ): void {", $this->src() );
 		$this->assertStringContainsString( 'self::url( $vista )', $this->fn( 'volver' ) );
 		$this->assertStringContainsString( "self::volver( 'oferta_campos', 'vantaxes', array( 'oferta' => \$id ) );", $this->fn( 'handle_oferta_editar' ) );
 		$this->assertStringContainsString( "self::volver( 'comercio_erro', 'establecementos', \$id > 0 ? array( 'editar' => \$id ) : array() );", $this->fn( 'handle_comercio' ) );

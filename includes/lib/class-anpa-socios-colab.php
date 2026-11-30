@@ -15,6 +15,10 @@
  * percentage), shops have a category, and an approved offer is in force at
  * once (the weekly publication only announces it).
  *
+ * 1.109.0: applications to join («Quero colaborar»), the contacts registry,
+ * the collaboration agreement and the signed stamp of the public form; the
+ * signed links of the start-of-course email and the retention after a removal.
+ *
  * @since  1.104.0
  * @package ANPA_Socios
  */
@@ -86,6 +90,71 @@ final class ANPA_Socios_Colab {
 	 * shop, result and device) is not logged again.
 	 */
 	const CONSULTA_REPETIDA_SEGUNDOS = 600;
+
+	/**
+	 * 1.109.0: states of a shop's application to join («Quero colaborar»).
+	 * 'sen_verificar' is never shown to the junta: the applicant has not yet
+	 * confirmed the email address.
+	 */
+	const ESTADOS_SOLICITUDE = array(
+		'sen_verificar' => 'Sen verificar o correo',
+		'pendente'      => 'Pendente de revisar',
+		'correccions'   => 'Pedíronse correccións',
+		'aprobada'      => 'Aprobada',
+		'rexeitada'     => 'Rexeitada',
+	);
+
+	/** 1.109.0: states of a business in the junta's contacts registry. */
+	const ESTADOS_CONTACTO = array(
+		'pendente'       => 'Pendente de contactar',
+		'contactado'     => 'Contactado',
+		'interesado'     => 'Interesado',
+		'non_interesado' => 'Non interesado',
+		'solicitou'      => 'Solicitou a alta',
+		'colaborador'    => 'Colaborador',
+	);
+
+	/** 1.109.0: shortest and longest collaboration agreement, in characters. */
+	const ACORDO_MIN = 200;
+	const ACORDO_MAX = 20000;
+
+	/**
+	 * 1.109.0: a signed form stamp is valid this many seconds after it was
+	 * issued (a person needs some time to fill the form)…
+	 */
+	const SELO_MIN_SEGUNDOS = 5;
+
+	/** …and until this many seconds after it. */
+	const SELO_MAX_SEGUNDOS = 7200;
+
+	/**
+	 * 1.109.0: how a shop left the network. 'xunta' = removed by the junta
+	 * (never invited again), 'propia' = it left by itself, 'remate' = its
+	 * collaboration reached the end date it had.
+	 */
+	const TIPOS_BAIXA = array( 'xunta', 'propia', 'remate' );
+
+	/** 1.109.0: longest message sent when an application is rejected. */
+	const REXEITAMENTO_MAX = 600;
+
+	/** 1.109.0: longest written reason of a removal. */
+	const BAIXA_TEXTO_MAX = 500;
+
+	/** 1.109.0: an end date may be at most this many years ahead. */
+	const REMATE_ANOS_MAX = 10;
+
+	/**
+	 * 1.109.0: months a removed shop's data is kept after its removal. Then a
+	 * shop that left by itself (or by its end date) is deleted, and one the
+	 * junta removed keeps only what lets the junta recognise it.
+	 */
+	const MESES_TRAS_BAIXA = 24;
+
+	/**
+	 * 1.109.0: what a signed link of the start-of-course email does: come back
+	 * to the network, or stop receiving that email.
+	 */
+	const ACCIONS_VOLVER = array( 'volver', 'sen_correo' );
 
 	/**
 	 * One line of plain text: no tags, no control characters, single spaces.
@@ -641,6 +710,491 @@ final class ANPA_Socios_Colab {
 		);
 
 		return $m[ $estado ] ?? $estado;
+	}
+
+	/**
+	 * 1.109.0: cleans and checks an application sent with the public form
+	 * «Quero colaborar». The shop rules (limpar_comercio()) do the shared
+	 * fields; `categoria` is always in `datos` ('' when not chosen).
+	 *
+	 * 1.109.0: optional `colabora_ata` (last day of the collaboration, '' =
+	 * no end date), checked against `$hoxe` (UTC today when '').
+	 *
+	 * @param  array<string,mixed> $in   Raw fields.
+	 * @param  string              $hoxe Today, YYYY-MM-DD ('' = UTC today).
+	 * @return array{datos:array<string,string>,erros:array<string,string>}
+	 */
+	public static function limpar_solicitude( array $in, string $hoxe = '' ): array {
+		$r = self::limpar_comercio( array_merge( $in, array( 'categoria' => $in['categoria'] ?? '' ) ) );
+		$d = $r['datos'];
+		$e = $r['erros'];
+
+		$d['cargo']   = self::texto( $in['cargo'] ?? '', 60 );
+		$d['vantaxe'] = self::parrafo( $in['vantaxe'] ?? '', 400 );
+		if ( self::lonxitude( $d['responsable'] ) < 2 ) {
+			$e['responsable'] = 'Escribe o nome da persoa de contacto.';
+		}
+		if ( '' === $d['email'] ) {
+			$e['email'] = 'Escribe o correo electrónico.';
+		}
+		if ( self::lonxitude( $d['vantaxe'] ) < 5 ) {
+			$e['vantaxe'] = 'Conta que vantaxe ofrecerías ás familias socias (polo menos 5 caracteres).';
+		}
+		$ata = self::limpar_data_remate( $in['colabora_ata'] ?? '', '' !== $hoxe ? $hoxe : gmdate( 'Y-m-d' ) );
+		if ( '' !== $ata['erro'] ) {
+			$e['colabora_ata'] = $ata['erro'];
+		}
+		$d['colabora_ata'] = $ata['valor'];
+		$orde = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata' );
+		$out  = array();
+		foreach ( $orde as $k ) {
+			$out[ $k ] = (string) ( $d[ $k ] ?? '' );
+		}
+
+		return array( 'datos' => $out, 'erros' => $e );
+	}
+
+	/**
+	 * 1.109.0: reasons the junta may give when it removes a shop, in the
+	 * order they are shown.
+	 *
+	 * @return array<string,string> Slug => label.
+	 */
+	public static function motivos_baixa(): array {
+		return array(
+			'non_aplica' => 'Deixou de aplicar as vantaxes publicadas',
+			'incumpre'   => 'Incumpriu o acordo de colaboración',
+			'queixas'    => 'Queixas reiteradas das familias',
+			'datos'      => 'Os datos ou as vantaxes non se corresponden coa realidade',
+			'pechou'     => 'O establecemento pechou ou cambiou de actividade',
+			'peticion'   => 'A petición do establecemento',
+			'outro'      => 'Outro motivo',
+		);
+	}
+
+	/**
+	 * 1.109.0: the type of removal a reason means: asked by the shop
+	 * ('propia') or decided by the junta ('xunta').
+	 *
+	 * @param  string $motivo Slug of motivos_baixa().
+	 * @return string
+	 */
+	public static function tipo_de_motivo( string $motivo ): string {
+		return 'peticion' === $motivo ? 'propia' : 'xunta';
+	}
+
+	/**
+	 * 1.109.0: cleans and checks the reason of a removal by the junta.
+	 *
+	 * @param  array<string,mixed> $in Raw fields: motivo, texto.
+	 * @return array{datos:array{motivo:string,texto:string},erros:array<string,string>}
+	 */
+	public static function limpar_baixa( array $in ): array {
+		$motivo = is_scalar( $in['motivo'] ?? null ) ? strtolower( trim( (string) $in['motivo'] ) ) : '';
+		$texto  = self::texto( $in['texto'] ?? '', self::BAIXA_TEXTO_MAX );
+		$e      = array();
+		if ( ! isset( self::motivos_baixa()[ $motivo ] ) ) {
+			$motivo      = '';
+			$e['motivo'] = 'Escolle o motivo da baixa.';
+		}
+		if ( 'outro' === $motivo && self::lonxitude( $texto ) < 3 ) {
+			$e['texto'] = 'Escribe o motivo da baixa.';
+		}
+
+		return array(
+			'datos' => array( 'motivo' => $motivo, 'texto' => $texto ),
+			'erros' => $e,
+		);
+	}
+
+	/**
+	 * 1.109.0: cleans and checks the last day of a collaboration. '' (or
+	 * null) means it has no end date.
+	 *
+	 * @param  mixed  $in   Raw value.
+	 * @param  string $hoxe Today, YYYY-MM-DD.
+	 * @return array{valor:string,erro:string}
+	 */
+	public static function limpar_data_remate( $in, string $hoxe ): array {
+		if ( null === $in || ( is_scalar( $in ) && '' === trim( (string) $in ) ) ) {
+			return array( 'valor' => '', 'erro' => '' );
+		}
+		$d = is_scalar( $in ) ? self::data( trim( (string) $in ) ) : '';
+		if ( '' === $d ) {
+			return array( 'valor' => '', 'erro' => 'A data de fin non é unha data válida.' );
+		}
+		if ( $d < $hoxe ) {
+			return array( 'valor' => '', 'erro' => 'A data de fin non pode ser anterior a hoxe.' );
+		}
+		$max = '' !== self::data( $hoxe )
+			? ( new \DateTimeImmutable( $hoxe . ' 00:00:00', new \DateTimeZone( 'UTC' ) ) )->modify( '+' . self::REMATE_ANOS_MAX . ' years' )->format( 'Y-m-d' )
+			: '';
+		if ( '' !== $max && $d > $max ) {
+			return array( 'valor' => '', 'erro' => sprintf( 'A data de fin non pode ser máis de %d anos despois de hoxe.', self::REMATE_ANOS_MAX ) );
+		}
+
+		return array( 'valor' => $d, 'erro' => '' );
+	}
+
+	/**
+	 * 1.109.0: whether a collaboration has ended (its last day has passed).
+	 *
+	 * @param  string $ata  Last day included, YYYY-MM-DD or ''.
+	 * @param  string $hoxe Today, YYYY-MM-DD.
+	 * @return bool
+	 */
+	public static function colaboracion_rematada( string $ata, string $hoxe ): bool {
+		if ( '' === $ata || '0000-00-00' === $ata ) {
+			return false;
+		}
+
+		return $ata < $hoxe;
+	}
+
+	/**
+	 * 1.109.0: the collaboration period as people read it.
+	 *
+	 * @param  string $ata Last day included, YYYY-MM-DD or ''.
+	 * @return string
+	 */
+	public static function texto_colaboracion( string $ata ): string {
+		$d = self::data( $ata );
+		if ( '' === $d ) {
+			return 'Sen data de fin';
+		}
+
+		return 'Ata o ' . substr( $d, 8, 2 ) . '/' . substr( $d, 5, 2 ) . '/' . substr( $d, 0, 4 );
+	}
+
+	/**
+	 * 1.109.0: the standard message sent when an application to join is not
+	 * accepted (the junta may change it, and edit it before each sending).
+	 *
+	 * @return string
+	 */
+	public static function mensaxe_rexeitamento_defecto(): string {
+		return "Grazas polo voso interese en colaborar coa ANPA.\n\n"
+			.'Despois de revisar a solicitude, a xunta directiva decidiu non incorporar polo de agora o voso establecemento á Rede de Colaboradores. '
+			. 'Se tedes calquera dúbida, podedes responder a este correo.';
+	}
+
+	/**
+	 * 1.109.0: cleans and checks a business of the junta's contacts registry.
+	 *
+	 * `contactado_ts` comes as a 'Y-m-d' date (midnight of that day in `$tz`,
+	 * UTC when none), as a Unix time, or empty (0). `contactado_por` is in
+	 * `datos` only when the input has the key.
+	 *
+	 * @param  array<string,mixed> $in Raw fields.
+	 * @param  \DateTimeZone|null  $tz Time zone of the typed date.
+	 * @return array{datos:array<string,string|int>,erros:array<string,string>}
+	 */
+	public static function limpar_contacto( array $in, ?\DateTimeZone $tz = null ): array {
+		$email  = strtolower( self::texto( $in['email'] ?? '', 190 ) );
+		$estado = is_scalar( $in['estado'] ?? null ) ? strtolower( trim( (string) $in['estado'] ) ) : '';
+		$estado = '' === $estado ? 'pendente' : $estado;
+		$cat    = is_scalar( $in['categoria'] ?? null ) ? strtolower( trim( (string) $in['categoria'] ) ) : '';
+		$d      = array(
+			'nome'          => self::texto( $in['nome'] ?? '', 120 ),
+			'categoria'     => ( '' === $cat || isset( self::categorias()[ $cat ] ) ) ? $cat : '',
+			'persoa'        => self::texto( $in['persoa'] ?? '', 60 ),
+			'telefono'      => self::texto( $in['telefono'] ?? '', 30 ),
+			'email'         => $email,
+			'estado'        => isset( self::ESTADOS_CONTACTO[ $estado ] ) ? $estado : 'pendente',
+			'contactado_ts' => 0,
+			'observacions'  => self::parrafo( $in['observacions'] ?? '', 1000 ),
+		);
+		$e      = array();
+		if ( self::lonxitude( $d['nome'] ) < 2 ) {
+			$e['nome'] = 'Escribe o nome do establecemento.';
+		}
+		if ( '' !== $cat && '' === $d['categoria'] ) {
+			$e['categoria'] = 'Escolle unha categoría da lista.';
+		}
+		if ( '' !== $email && false === filter_var( $email, FILTER_VALIDATE_EMAIL ) ) {
+			$e['email'] = 'O correo non é válido.';
+		}
+		if ( ! isset( self::ESTADOS_CONTACTO[ $estado ] ) ) {
+			$e['estado'] = 'Escolle un estado da lista.';
+		}
+		$cru = $in['contactado_ts'] ?? ( $in['contactado_data'] ?? '' );
+		if ( is_int( $cru ) || ( is_string( $cru ) && 1 === preg_match( '/^\s*\d{9,10}\s*$/', $cru ) ) ) {
+			$d['contactado_ts'] = max( 0, (int) $cru );
+		} elseif ( is_scalar( $cru ) && '' !== trim( (string) $cru ) ) {
+			$data = self::data( $cru );
+			if ( '' === $data ) {
+				$e['contactado_ts'] = 'A data non é válida.';
+			} else {
+				$dt                 = \DateTimeImmutable::createFromFormat( '!Y-m-d', $data, $tz ?? new \DateTimeZone( 'UTC' ) );
+				$d['contactado_ts'] = $dt instanceof \DateTimeImmutable ? max( 0, $dt->getTimestamp() ) : 0;
+			}
+		}
+		if ( array_key_exists( 'contactado_por', $in ) ) {
+			$d['contactado_por'] = self::texto( $in['contactado_por'], 190 );
+		}
+
+		return array( 'datos' => $d, 'erros' => $e );
+	}
+
+	/**
+	 * 1.109.0: a business name in the form duplicates are found by: lower
+	 * case, no accents, no punctuation, no legal suffix at the end (S.L.,
+	 * S.A., S.L.U., S.Coop., C.B.…), single spaces.
+	 *
+	 * @param  string $s Name.
+	 * @return string
+	 */
+	public static function normalizar_nome( string $s ): string {
+		$s = self::texto( $s, 200 );
+		$s = function_exists( 'mb_strtolower' ) ? mb_strtolower( $s, 'UTF-8' ) : strtolower( $s );
+		$s = strtr(
+			$s,
+			array(
+				'á' => 'a', 'à' => 'a', 'â' => 'a', 'ä' => 'a', 'ã' => 'a', 'å' => 'a',
+				'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+				'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
+				'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'ö' => 'o', 'õ' => 'o',
+				'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u',
+				'ñ' => 'n', 'ç' => 'c', 'ª' => 'a', 'º' => 'o',
+			)
+		);
+		$s      = trim( (string) preg_replace( '/[^a-z0-9]+/', ' ', $s ) );
+		$tokens = '' === $s ? array() : explode( ' ', $s );
+		// Legal forms, as the tokens they leave once the punctuation is gone.
+		$sufixos = array(
+			array( 's', 'l', 'u' ),
+			array( 's', 'l', 'l' ),
+			array( 's', 'a', 'u' ),
+			array( 's', 'l' ),
+			array( 's', 'a' ),
+			array( 's', 'c' ),
+			array( 'c', 'b' ),
+			array( 's', 'coop' ),
+			array( 'slu' ),
+			array( 'sll' ),
+			array( 'sau' ),
+			array( 'sl' ),
+			array( 'sa' ),
+			array( 'scoop' ),
+			array( 'coop' ),
+			array( 'cb' ),
+		);
+		do {
+			$quitado = false;
+			foreach ( $sufixos as $suf ) {
+				$n = count( $suf );
+				if ( count( $tokens ) > $n && array_slice( $tokens, -$n ) === $suf ) {
+					$tokens  = array_slice( $tokens, 0, -$n );
+					$quitado = true;
+					break;
+				}
+			}
+		} while ( $quitado );
+
+		return substr( implode( ' ', $tokens ), 0, 120 );
+	}
+
+	/**
+	 * 1.109.0: cleans the collaboration agreement the junta publishes: plain
+	 * text (tags stripped, line breaks kept), at most ACORDO_MAX characters.
+	 *
+	 * @param  string $texto Raw text.
+	 * @return array{texto:string,erro:string}
+	 */
+	public static function limpar_acordo( string $texto ): array {
+		$t = self::parrafo( $texto, self::ACORDO_MAX );
+		$e = self::lonxitude( $t ) < self::ACORDO_MIN
+			? sprintf( 'O texto do acordo debe ter polo menos %d caracteres.', self::ACORDO_MIN )
+			: '';
+
+		return array( 'texto' => $t, 'erro' => $e );
+	}
+
+	/**
+	 * 1.109.0: a signed form stamp: the time it was issued and a keyed hash of it.
+	 *
+	 * @param  int    $ts      Unix time it is issued at.
+	 * @param  string $segredo Secret key.
+	 * @return string
+	 */
+	public static function selo( int $ts, string $segredo ): string {
+		return $ts . '.' . hash_hmac( 'sha256', 'adhesion|' . $ts, $segredo );
+	}
+
+	/**
+	 * 1.109.0: whether a form stamp is genuine, at least SELO_MIN_SEGUNDOS
+	 * old and at most SELO_MAX_SEGUNDOS.
+	 *
+	 * @param  mixed  $selo    Stamp sent back by the form.
+	 * @param  string $segredo Secret key.
+	 * @param  int    $agora   Reference time.
+	 * @return bool
+	 */
+	public static function selo_valido( $selo, string $segredo, int $agora ): bool {
+		if ( ! is_string( $selo ) || 1 !== preg_match( '/^(\d{1,12})\.([0-9a-f]{64})$/', $selo, $m ) ) {
+			return false;
+		}
+		$ts = (int) $m[1];
+		if ( ! hash_equals( hash_hmac( 'sha256', 'adhesion|' . $ts, $segredo ), $m[2] ) ) {
+			return false;
+		}
+		$idade = $agora - $ts;
+
+		return $idade >= self::SELO_MIN_SEGUNDOS && $idade <= self::SELO_MAX_SEGUNDOS;
+	}
+
+	/**
+	 * 1.109.0: the signed link token of the start-of-course email:
+	 * «<id>.<accion>.<caduca_ts>.<nonce>.<hmac-sha256>». The nonce is the
+	 * random one stored on the shop row (single use: the row is emptied when
+	 * the link is used), so a token is only valid while the row still has it.
+	 *
+	 * @param  int    $comercio_id Shop id.
+	 * @param  string $accion      One of ACCIONS_VOLVER.
+	 * @param  int    $caduca      Unix time it stops being valid.
+	 * @param  string $nonce       32 hex characters stored on the shop.
+	 * @param  string $segredo     Secret key.
+	 * @return string '' when an argument cannot be part of a token.
+	 */
+	public static function token_volver( int $comercio_id, string $accion, int $caduca, string $nonce, string $segredo ): string {
+		if ( $comercio_id <= 0 || $caduca <= 0 || ! in_array( $accion, self::ACCIONS_VOLVER, true ) || 1 !== preg_match( '/^[0-9a-f]{32}$/', $nonce ) ) {
+			return '';
+		}
+
+		return $comercio_id . '.' . $accion . '.' . $caduca . '.' . $nonce . '.' . self::mac_volver( $comercio_id, $accion, $caduca, $nonce, $segredo );
+	}
+
+	/**
+	 * 1.109.0: the parts of a link token, or null when it does not have the
+	 * shape of one (nothing is verified here).
+	 *
+	 * @param  mixed $token Raw value.
+	 * @return array{id:int,accion:string,caduca:int,nonce:string,mac:string}|null
+	 */
+	public static function ler_token_volver( $token ): ?array {
+		if ( ! is_string( $token ) || strlen( $token ) > 200 ) {
+			return null;
+		}
+		if ( 1 !== preg_match( '/^([1-9]\d{0,18})\.(volver|sen_correo)\.([1-9]\d{0,11})\.([0-9a-f]{32})\.([0-9a-f]{64})$/', $token, $m ) ) {
+			return null;
+		}
+
+		return array(
+			'id'     => (int) $m[1],
+			'accion' => $m[2],
+			'caduca' => (int) $m[3],
+			'nonce'  => $m[4],
+			'mac'    => $m[5],
+		);
+	}
+
+	/**
+	 * 1.109.0: a link token checked: genuine (constant-time comparison), for
+	 * this action and not expired. The caller still compares the nonce with
+	 * the one stored on the shop.
+	 *
+	 * @param  mixed  $token   Raw value.
+	 * @param  string $accion  Action the request asks for.
+	 * @param  string $segredo Secret key.
+	 * @param  int    $agora   Reference time.
+	 * @return array{id:int,nonce:string}|null
+	 */
+	public static function token_volver_valido( $token, string $accion, string $segredo, int $agora ): ?array {
+		$t = self::ler_token_volver( $token );
+		if ( null === $t ) {
+			return null;
+		}
+		$ok = hash_equals( self::mac_volver( $t['id'], $t['accion'], $t['caduca'], $t['nonce'], $segredo ), $t['mac'] );
+		if ( ! $ok || $t['accion'] !== $accion || $agora > $t['caduca'] ) {
+			return null;
+		}
+
+		return array( 'id' => $t['id'], 'nonce' => $t['nonce'] );
+	}
+
+	/**
+	 * 1.109.0: which start-of-course email a shop gets, if any:
+	 * 'activo' (in the network), 'volver' (out by itself or by its end date:
+	 * invited back), 'xunta' (removed by the junta: never), 'sen_correo'
+	 * (opted out) or '' (legacy inactive shop without a type, or an active
+	 * shop already past its last day).
+	 *
+	 * @param  array<string,mixed> $c    Shop row (estado, baixa_tipo, correo_curso, colabora_ata).
+	 * @param  string              $hoxe Today, YYYY-MM-DD.
+	 * @return string
+	 */
+	public static function destino_curso( array $c, string $hoxe ): string {
+		$estado = (string) ( $c['estado'] ?? '' );
+		$tipo   = (string) ( $c['baixa_tipo'] ?? '' );
+		$recibe = 0 !== (int) ( $c['correo_curso'] ?? 1 );
+		if ( 'activo' === $estado ) {
+			if ( self::colaboracion_rematada( (string) ( $c['colabora_ata'] ?? '' ), $hoxe ) ) {
+				return '';
+			}
+
+			return $recibe ? 'activo' : 'sen_correo';
+		}
+		if ( 'xunta' === $tipo ) {
+			return 'xunta';
+		}
+		if ( in_array( $tipo, array( 'propia', 'remate' ), true ) ) {
+			return $recibe ? 'volver' : 'sen_correo';
+		}
+
+		return '';
+	}
+
+	/**
+	 * 1.109.0: Unix time before which a removal is older than MESES_TRAS_BAIXA.
+	 *
+	 * @param  int $agora Reference time.
+	 * @return int
+	 */
+	public static function corte_retencion( int $agora ): int {
+		return ( new \DateTimeImmutable( '@' . $agora ) )->modify( '-' . self::MESES_TRAS_BAIXA . ' months' )->getTimestamp();
+	}
+
+	/**
+	 * 1.109.0: whether a removal is old enough for the shop's data to go. A
+	 * removal without a time (legacy rows) never is.
+	 *
+	 * @param  int $baixa_ts Unix time of the removal (0 = unknown).
+	 * @param  int $agora    Reference time.
+	 * @return bool
+	 */
+	public static function retencion_vencida( int $baixa_ts, int $agora ): bool {
+		return $baixa_ts > 0 && $baixa_ts < self::corte_retencion( $agora );
+	}
+
+	/**
+	 * 1.109.0: a date as day and month in words («15 de setembro»), '' when
+	 * it is not a date.
+	 *
+	 * @param  string $ymd YYYY-MM-DD.
+	 * @return string
+	 */
+	public static function dia_mes( string $ymd ): string {
+		$d = self::data( $ymd );
+		if ( '' === $d ) {
+			return '';
+		}
+		$meses = array( 'xaneiro', 'febreiro', 'marzo', 'abril', 'maio', 'xuño', 'xullo', 'agosto', 'setembro', 'outubro', 'novembro', 'decembro' );
+
+		return (int) substr( $d, 8, 2 ) . ' de ' . $meses[ (int) substr( $d, 5, 2 ) - 1 ];
+	}
+
+	/**
+	 * Keyed hash of a link token's parts.
+	 *
+	 * @param  int    $id      Shop id.
+	 * @param  string $accion  Action.
+	 * @param  int    $caduca  Expiry.
+	 * @param  string $nonce   Nonce.
+	 * @param  string $segredo Secret key.
+	 * @return string 64 hex characters.
+	 */
+	private static function mac_volver( int $id, string $accion, int $caduca, string $nonce, string $segredo ): string {
+		return hash_hmac( 'sha256', 'volver|' . $id . '|' . $accion . '|' . $caduca . '|' . $nonce, $segredo );
 	}
 
 	/**

@@ -18,6 +18,13 @@
  * Axustes. Each handler goes back to its tab. Other code adds tabs through
  * the `anpa_colab_admin_pestanas` filter (see pestanas()).
  *
+ * 1.109.0: «Captación» comes from ANPA_Socios_Colab_Captacion_Admin, which
+ * also prints a Resumo line, the «Acordo» column of the shops and the
+ * agreement block of Axustes (called here only when that class exists) and
+ * adds its notices through the `anpa_colab_admin_avisos` filter. Axustes also
+ * holds the «Correo de comezo de curso» block (ANPA_Socios_Colab_Curso, only
+ * when that class exists) with its three handlers.
+ *
  * @since  1.104.0
  * @package ANPA_Socios
  */
@@ -44,6 +51,9 @@ final class ANPA_Socios_Colab_Admin {
 	/** 1.108.0: the tab shown when `vista` is empty or unknown. */
 	const VISTA_DEFECTO = 'resumo';
 
+	/** 1.109.0: fragment of the «Correo de comezo de curso» block in Axustes. */
+	const ANCORA_CURSO = '#colab-curso';
+
 	/**
 	 * Hooks.
 	 *
@@ -54,13 +64,20 @@ final class ANPA_Socios_Colab_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_action( 'admin_post_anpa_colab_axustes', array( __CLASS__, 'handle_axustes' ) );
 		add_action( 'admin_post_anpa_colab_comercio', array( __CLASS__, 'handle_comercio' ) );
+		// 1.109.0: the old one-click switch stays registered (forms already open), but it is no longer printed.
 		add_action( 'admin_post_anpa_colab_comercio_estado', array( __CLASS__, 'handle_comercio_estado' ) );
+		add_action( 'admin_post_anpa_colab_comercio_baixa', array( __CLASS__, 'handle_comercio_baixa' ) );
+		add_action( 'admin_post_anpa_colab_comercio_reactivar', array( __CLASS__, 'handle_comercio_reactivar' ) );
 		add_action( 'admin_post_anpa_colab_oferta', array( __CLASS__, 'handle_oferta' ) );
 		add_action( 'admin_post_anpa_colab_proposta', array( __CLASS__, 'handle_proposta' ) );
 		add_action( 'admin_post_anpa_colab_oferta_editar', array( __CLASS__, 'handle_oferta_editar' ) );
 		add_action( 'admin_post_anpa_colab_renovar_usos', array( __CLASS__, 'handle_renovar_usos' ) );
 		add_action( 'admin_post_anpa_colab_consultas_csv', array( __CLASS__, 'handle_consultas_csv' ) );
 		add_action( 'admin_post_anpa_colab_consultas_filtrar', array( __CLASS__, 'handle_consultas_filtrar' ) );
+		// 1.109.0: the course-start email to the shops (block «Correo de comezo de curso» in Axustes).
+		add_action( 'admin_post_anpa_colab_curso_axustes', array( __CLASS__, 'handle_curso_axustes' ) );
+		add_action( 'admin_post_anpa_colab_curso_proba', array( __CLASS__, 'handle_curso_proba' ) );
+		add_action( 'admin_post_anpa_colab_curso_enviar', array( __CLASS__, 'handle_curso_enviar' ) );
 	}
 
 	/**
@@ -118,10 +135,11 @@ final class ANPA_Socios_Colab_Admin {
 	 * @param  string              $msg   Notice key.
 	 * @param  string              $vista Tab key (see pestanas_base()).
 	 * @param  array<string,mixed> $extra Extra query args.
+	 * @param  string              $ancora 1.109.0: fragment of the block ('' or '#…').
 	 * @return void
 	 */
-	private static function volver( string $msg, string $vista, array $extra = array() ): void {
-		wp_safe_redirect( add_query_arg( array_merge( array( 'colab_msg' => $msg ), $extra ), self::url( $vista ) ) );
+	private static function volver( string $msg, string $vista, array $extra = array(), string $ancora = '' ): void {
+		wp_safe_redirect( add_query_arg( array_merge( array( 'colab_msg' => $msg ), $extra ), self::url( $vista ) ) . $ancora );
 		exit;
 	}
 
@@ -131,6 +149,28 @@ final class ANPA_Socios_Colab_Admin {
 	private static function actor(): string {
 		$u = wp_get_current_user();
 		return ( $u instanceof WP_User ) ? strtolower( (string) $u->user_email ) : '';
+	}
+
+	/**
+	 * 1.109.0: keeps a notice text built at run time (a service error) for the
+	 * current user for a few minutes; the redirect carries only the `aviso` key.
+	 *
+	 * @param  string $tipo  'success', 'warning', 'error' or 'info'.
+	 * @param  string $texto Plain text (escaped when printed).
+	 * @return void
+	 */
+	private static function gardar_aviso( string $tipo, string $texto ): void {
+		set_transient( 'anpa_colab_aviso_' . get_current_user_id(), array( 'tipo' => $tipo, 'texto' => $texto ), 5 * MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * 1.109.0: the last day of a shop's collaboration ('' = no end date).
+	 *
+	 * @param  mixed $c Shop row (or null).
+	 * @return string YYYY-MM-DD or ''.
+	 */
+	private static function ata_de( $c ): string {
+		return is_array( $c ) ? ANPA_Socios_Colab::data( $c['colabora_ata'] ?? '' ) : '';
 	}
 
 	/**
@@ -167,6 +207,10 @@ final class ANPA_Socios_Colab_Admin {
 	 * Creates a shop or changes its name / login email. The rest of its data
 	 * is the shop's own (sent as a proposal from its panel).
 	 *
+	 * 1.109.0: with it, optionally, the agreement signed on paper (who, the
+	 * day, the signed document). It is recorded after the shop is saved: an
+	 * error there leaves the shop saved and shows a notice.
+	 *
 	 * @return void
 	 */
 	public static function handle_comercio(): void {
@@ -178,22 +222,139 @@ final class ANPA_Socios_Colab_Admin {
 		// 1.106.0: the category, only one of the listed ones ('' = none).
 		$cat             = isset( $cru['categoria'] ) && is_scalar( $cru['categoria'] ) ? sanitize_key( (string) $cru['categoria'] ) : '';
 		$in['categoria'] = array_key_exists( $cat, ANPA_Socios_Colab::categorias() ) ? $cat : '';
+		// 1.109.0: the last day of the collaboration ('' = no end date), checked by fixar_remate().
+		$ata             = isset( $cru['colabora_ata'] ) && is_scalar( $cru['colabora_ata'] ) ? trim( sanitize_text_field( (string) $cru['colabora_ata'] ) ) : '';
 		$r               = ANPA_Socios_Colab::limpar_comercio( $in );
-		if ( array() !== $r['erros'] ) {
-			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => $r['datos'], 'erros' => $r['erros'] ), 5 * MINUTE_IN_SECONDS );
+		// 1.109.0: the agreement signed on paper (only when it applies to this shop).
+		$papel        = self::acordo_papel_post();
+		$papel_aplica = ! empty( $papel['si'] ) && self::acordo_papel_aplica( $id );
+		$erros_papel  = $papel_aplica ? self::erros_acordo_papel( $papel ) : array();
+		if ( array() !== $r['erros'] || array() !== $erros_papel ) {
+			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => array_merge( $r['datos'], array( 'colabora_ata' => $ata ) ), 'erros' => array_merge( $r['erros'], $erros_papel ), 'acordo' => $papel ), 5 * MINUTE_IN_SECONDS );
 			self::volver( 'comercio_erro', 'establecementos', $id > 0 ? array( 'editar' => $id ) : array() );
 		}
-		$res = ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'], $id );
+		$antes = $id > 0 ? self::ata_de( ANPA_Socios_Colab_Service::comercio( $id ) ) : '';
+		$res   = ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'], $id );
 		if ( is_wp_error( $res ) ) {
-			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => $r['datos'], 'erros' => array( 'email' => $res->get_error_message() ) ), 5 * MINUTE_IN_SECONDS );
+			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => array_merge( $r['datos'], array( 'colabora_ata' => $ata ) ), 'erros' => array( 'email' => $res->get_error_message() ), 'acordo' => $papel ), 5 * MINUTE_IN_SECONDS );
 			self::volver( 'comercio_erro', 'establecementos', $id > 0 ? array( 'editar' => $id ) : array() );
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $res, $id > 0 ? 'update' : 'create' );
-		self::volver( 'comercio', 'establecementos' );
+		// The rest is saved already: an error below only leaves that part as it was.
+		$avisos = array();
+		$form   = array( 'datos' => array_merge( $r['datos'], array( 'colabora_ata' => $ata ) ), 'erros' => array() );
+		if ( $ata !== $antes ) {
+			$fx = ANPA_Socios_Colab_Service::fixar_remate( (int) $res, $ata, self::actor() );
+			if ( is_wp_error( $fx ) ) {
+				$msx                           = trim( (string) $fx->get_error_message() );
+				$form['erros']['colabora_ata'] = $msx;
+				/* translators: %s: why the end date was not saved */
+				$avisos[] = sprintf( __( 'Gardáronse os datos do comercio, pero non a data de fin: %s', 'anpa-socios' ), '' !== $msx ? $msx : __( 'non se puido completar a operación.', 'anpa-socios' ) );
+			}
+		}
+		$papel_ok = false;
+		if ( $papel_aplica ) {
+			$ac = ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( (int) $res, (string) $papel['persoa'], self::actor(), (string) $papel['data'], self::ficheiro_acordo_post() );
+			if ( true === $ac ) {
+				$papel_ok = true;
+			} else {
+				$msx            = is_wp_error( $ac ) ? trim( (string) $ac->get_error_message() ) : '';
+				$form['acordo'] = $papel;
+				/* translators: %s: why the acceptance was not recorded */
+				$avisos[] = sprintf( __( 'Gardouse o comercio, pero non a aceptación do acordo en papel: %s Podes rexistrala de novo aquí ou na columna «Acordo».', 'anpa-socios' ), '' !== $msx ? $msx : __( 'non se puido completar a operación.', 'anpa-socios' ) );
+			}
+		}
+		if ( array() !== $avisos ) {
+			set_transient( 'anpa_colab_form_' . get_current_user_id(), $form, 5 * MINUTE_IN_SECONDS );
+			self::gardar_aviso( 'warning', implode( ' ', $avisos ) );
+			self::volver( 'aviso', 'establecementos', array( 'editar' => (int) $res ) );
+		}
+		self::volver( $papel_ok ? 'comercio_acordo' : 'comercio', 'establecementos' );
+	}
+
+	/**
+	 * 1.109.0: the «Acordo de colaboración» fields of the shop form: whether
+	 * it was signed on paper, who signed it and the day.
+	 *
+	 * @return array{si:bool,persoa:string,data:string}
+	 */
+	private static function acordo_papel_post(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); cleaned below.
+		$in     = isset( $_POST['acordo'] ) && is_array( $_POST['acordo'] ) ? (array) wp_unslash( $_POST['acordo'] ) : array();
+		$persoa = isset( $in['persoa'] ) && is_scalar( $in['persoa'] ) ? trim( sanitize_text_field( (string) $in['persoa'] ) ) : '';
+		$data   = isset( $in['data'] ) && is_scalar( $in['data'] ) ? trim( sanitize_text_field( (string) $in['data'] ) ) : '';
+
+		return array(
+			'si'     => ! empty( $in['si'] ),
+			'persoa' => function_exists( 'mb_substr' ) ? mb_substr( $persoa, 0, 120 ) : substr( $persoa, 0, 120 ),
+			'data'   => '' === $data || 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $data ) ? $data : 'x',
+		);
+	}
+
+	/**
+	 * 1.109.0: whether the paper agreement fields apply to a shop: an
+	 * agreement is published and the shop (new, or being edited) has not
+	 * accepted any version yet.
+	 *
+	 * @param  int $id Shop id (0 = new).
+	 * @return bool
+	 */
+	private static function acordo_papel_aplica( int $id ): bool {
+		if ( ! class_exists( 'ANPA_Socios_Colab_Captacion' ) || null === ANPA_Socios_Colab_Captacion::acordo_vixente() ) {
+			return false;
+		}
+		if ( $id <= 0 ) {
+			return true;
+		}
+		$c = ANPA_Socios_Colab_Service::comercio( $id );
+
+		return is_array( $c ) && 0 === (int) ANPA_Socios_Colab_Captacion::aceptacion( $c )['version'];
+	}
+
+	/**
+	 * 1.109.0: what is wrong in the paper agreement fields (checked before
+	 * the shop is saved, so a missing name never leaves half a record).
+	 *
+	 * @param  array{si:bool,persoa:string,data:string} $p Fields.
+	 * @return array<string,string> Errors by field ('acordo_persoa', 'acordo_data').
+	 */
+	private static function erros_acordo_papel( array $p ): array {
+		$e = array();
+		if ( '' === (string) $p['persoa'] ) {
+			$e['acordo_persoa'] = __( 'Escribe o nome da persoa que asinou o acordo.', 'anpa-socios' );
+		}
+		if ( ANPA_Socios_Colab_Captacion::ts_sinatura( (string) $p['data'], ANPA_Socios_Colab_Service::hoxe(), wp_timezone(), time() ) <= 0 ) {
+			$e['acordo_data'] = __( 'A data da sinatura non é válida: ten que ser unha data de hoxe ou anterior.', 'anpa-socios' );
+		}
+
+		return $e;
+	}
+
+	/**
+	 * 1.109.0: the signed document chosen in the shop form (a single file).
+	 * It is checked by ANPA_Socios_Colab_Captacion; the name the browser
+	 * sent is used for nothing.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function ficheiro_acordo_post(): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); validated by the service.
+		$f = isset( $_FILES['acordo_documento'] ) && is_array( $_FILES['acordo_documento'] ) ? $_FILES['acordo_documento'] : array();
+		if ( ! is_scalar( $f['tmp_name'] ?? null ) || ! is_scalar( $f['error'] ?? null ) ) {
+			return array();
+		}
+
+		return array(
+			'tmp_name' => (string) $f['tmp_name'],
+			'error'    => (int) $f['error'],
+		);
 	}
 
 	/**
 	 * Activates or deactivates a shop.
+	 *
+	 * 1.109.0: kept only for forms printed before the update; the list now
+	 * uses handle_comercio_baixa() (with a reason) and handle_comercio_reactivar().
 	 *
 	 * @return void
 	 */
@@ -206,6 +367,52 @@ final class ANPA_Socios_Colab_Admin {
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $id, 'comercio_' . $estado );
 		self::volver( 'comercio', 'establecementos' );
+	}
+
+	/**
+	 * 1.109.0: the junta removes a shop, always with a reason (one of the
+	 * list, or «Outro motivo» with a text). The service sends the shop the
+	 * email with the reason and takes its advantages out.
+	 *
+	 * @return void
+	 */
+	public static function handle_comercio_baixa(): void {
+		self::gardar( 'anpa_colab_comercio_baixa' );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); cleaned by limpar_baixa().
+		$id = isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+		$in = array(
+			'motivo' => isset( $_POST['motivo'] ) && is_scalar( $_POST['motivo'] ) ? sanitize_key( wp_unslash( (string) $_POST['motivo'] ) ) : '',
+			'texto'  => isset( $_POST['texto'] ) && is_scalar( $_POST['texto'] ) ? sanitize_textarea_field( wp_unslash( (string) $_POST['texto'] ) ) : '',
+		);
+		// phpcs:enable
+		if ( $id <= 0 ) {
+			self::volver( 'erro', 'establecementos' );
+		}
+		$r = ANPA_Socios_Colab::limpar_baixa( $in );
+		if ( array() !== $r['erros'] ) {
+			// What was typed comes back to the open form (never in the URL).
+			set_transient( 'anpa_colab_baixa_form_' . get_current_user_id(), array( 'id' => $id, 'datos' => $r['datos'], 'erros' => $r['erros'] ), 5 * MINUTE_IN_SECONDS );
+			self::volver( 'comercio_baixa_campos', 'establecementos', array( 'baixa' => $id ) );
+		}
+		$motivo = (string) $r['datos']['motivo'];
+		if ( ! ANPA_Socios_Colab_Service::dar_baixa_comercio( $id, ANPA_Socios_Colab::tipo_de_motivo( $motivo ), $motivo, (string) $r['datos']['texto'], self::actor() ) ) {
+			self::volver( 'comercio_baixa_xa', 'establecementos' );
+		}
+		self::volver( 'comercio_baixa', 'establecementos' );
+	}
+
+	/**
+	 * 1.109.0: a shop that left (or was removed) comes back to the network.
+	 *
+	 * @return void
+	 */
+	public static function handle_comercio_reactivar(): void {
+		self::gardar( 'anpa_colab_comercio_reactivar' );
+		$id = isset( $_POST['id'] ) && is_scalar( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
+		if ( $id <= 0 || ! ANPA_Socios_Colab_Service::reactivar_comercio( $id, self::actor() ) ) {
+			self::volver( 'comercio_reactivar_xa', 'establecementos' );
+		}
+		self::volver( 'comercio_reactivado', 'establecementos' );
 	}
 
 	/**
@@ -407,6 +614,94 @@ final class ANPA_Socios_Colab_Admin {
 			self::volver( 'proposta_xa', 'establecementos' );
 		}
 		self::volver( 'proposta_' . $accion, 'establecementos' );
+	}
+
+	// ── 1.109.0: course-start email to the shops ──────────────────────
+
+	/**
+	 * @return bool Whether the server side of the course-start email is loaded.
+	 */
+	private static function curso_disponible(): bool {
+		return class_exists( 'ANPA_Socios_Colab_Curso' );
+	}
+
+	/**
+	 * 1.109.0: turns the automatic course-start email on or off. Turning it
+	 * on sends nothing for the course already running (the service decides).
+	 *
+	 * @return void
+	 */
+	public static function handle_curso_axustes(): void {
+		self::gardar( 'anpa_colab_curso_axustes' );
+		if ( ! self::curso_disponible() ) {
+			self::volver( 'erro', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		$on = ! empty( $_POST['activado'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by gardar().
+		ANPA_Socios_Colab_Curso::activar( $on, self::actor() );
+		self::volver( $on ? 'curso_activado' : 'curso_desactivado', 'axustes', array(), self::ANCORA_CURSO );
+	}
+
+	/**
+	 * 1.109.0: sends one sample of the course-start email (`tipo`: 'activo' or
+	 * 'volver') to the signed-in admin only.
+	 *
+	 * @return void
+	 */
+	public static function handle_curso_proba(): void {
+		self::gardar( 'anpa_colab_curso_proba' );
+		if ( ! self::curso_disponible() ) {
+			self::volver( 'erro', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by gardar().
+		$tipo = isset( $_POST['tipo'] ) && is_scalar( $_POST['tipo'] ) ? sanitize_key( wp_unslash( (string) $_POST['tipo'] ) ) : '';
+		$tipo = 'volver' === $tipo ? 'volver' : 'activo';
+		$to   = self::actor();
+		if ( '' === $to || ! is_email( $to ) || ! ANPA_Socios_Colab_Curso::enviar_proba( $to, $tipo ) ) {
+			self::volver( 'curso_proba_erro', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		self::volver( 'curso_proba', 'axustes', array(), self::ANCORA_CURSO );
+	}
+
+	/**
+	 * 1.109.0: «Enviar agora» — the email of the course whose start was
+	 * notified, to every shop that has not had it yet. Needs the «Si, enviar
+	 * agora» box and the course the form was showing; the counts come back as
+	 * a run-time notice.
+	 *
+	 * @return void
+	 */
+	public static function handle_curso_enviar(): void {
+		self::gardar( 'anpa_colab_curso_enviar' );
+		if ( ! self::curso_disponible() ) {
+			self::volver( 'erro', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- checked by gardar().
+		$confirmo = ! empty( $_POST['confirmo'] );
+		$visto    = isset( $_POST['curso'] ) && is_scalar( $_POST['curso'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['curso'] ) ) : '';
+		// phpcs:enable
+		if ( ! $confirmo ) {
+			self::volver( 'curso_confirmar', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		$curso = (string) ANPA_Socios_Colab_Curso::curso_notificado();
+		if ( '' === $curso || $visto !== $curso ) {
+			// No course started, or it changed while the form was open.
+			self::volver( 'curso_sen_curso', 'axustes', array(), self::ANCORA_CURSO );
+		}
+		$r       = (array) ANPA_Socios_Colab_Curso::enviar( $curso, self::actor() );
+		$activos = (int) ( $r['activos'] ?? 0 );
+		$invit   = (int) ( $r['invitados'] ?? 0 );
+		$erros   = (int) ( $r['erros'] ?? 0 );
+		/* translators: 1: school year, 2: emails to active shops, 3: invitations to come back */
+		$texto = sprintf( __( 'Correo do curso %1$s: %2$d enviados a establecementos activos e %3$d invitacións a volver.', 'anpa-socios' ), $curso, $activos, $invit );
+		if ( $erros > 0 ) {
+			/* translators: %d: emails that could not be sent */
+			$texto .= ' ' . sprintf( _n( 'Non se puido enviar %d correo.', 'Non se puideron enviar %d correos.', $erros, 'anpa-socios' ), $erros );
+		} elseif ( 0 === $activos + $invit ) {
+			/* translators: %s: school year */
+			$texto = sprintf( __( 'Non se enviou nada: todos os establecementos xa recibiran o correo do curso %s ou non lles corresponde.', 'anpa-socios' ), $curso );
+		}
+		self::gardar_aviso( $erros > 0 ? 'warning' : ( 0 === $activos + $invit ? 'info' : 'success' ), $texto );
+		self::volver( 'aviso', 'axustes', array(), self::ANCORA_CURSO );
 	}
 
 	/**
@@ -616,6 +911,10 @@ final class ANPA_Socios_Colab_Admin {
 			array( __( 'Datos de comercios pendentes de aprobación', 'anpa-socios' ), (int) $contas['propostas'], '', 'establecementos', __( 'Revisar en Establecementos', 'anpa-socios' ) ),
 			array( __( 'Vantaxes aprobadas pendentes de anunciar', 'anpa-socios' ), $agardan, self::texto_difusion(), 'difusion', __( 'Ir a Difusión', 'anpa-socios' ) ),
 		);
+		// 1.109.0: applications of the «Quero colaborar» form, first (Captación comes first).
+		if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) && ANPA_Socios_Colab_Captacion_Admin::disponible() ) {
+			array_unshift( $filas, ANPA_Socios_Colab_Captacion_Admin::fila_resumo() );
+		}
 		foreach ( $filas as $f ) {
 			echo '<tr><th scope="row">' . esc_html( $f[0] ) . '</th><td style="text-align:right"><strong>' . (int) $f[1] . '</strong></td><td>' . ( '' !== $f[2] ? esc_html( $f[2] ) : '' ) . '</td><td><a href="' . esc_url( self::url( $f[3] ) ) . '">' . esc_html( $f[4] ) . '</a></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped parts.
 		}
@@ -753,9 +1052,17 @@ final class ANPA_Socios_Colab_Admin {
 		submit_button( __( 'Gardar axustes', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
 
+		// 1.109.0: the collaboration agreement and the «Quero colaborar» form.
+		if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {
+			ANPA_Socios_Colab_Captacion_Admin::render_acordo( $post );
+		}
+
 		if ( ! $activo ) {
 			return;
 		}
+
+		// 1.109.0: the course-start email to the shops.
+		self::render_curso( $post );
 
 		// ── Pages the module needs ─────────────────────────────────────
 		echo '<h2>' . esc_html__( 'Páxinas', 'anpa-socios' ) . '</h2><table class="widefat striped" style="max-width:860px"><tbody>';
@@ -770,6 +1077,108 @@ final class ANPA_Socios_Colab_Admin {
 				. '</td></tr>';
 		}
 		echo '</tbody></table>';
+	}
+
+	/**
+	 * 1.109.0: «Correo de comezo de curso aos establecementos» in Axustes —
+	 * who gets what, the state, who would get it now, the switch, the two
+	 * samples, a test email and «Enviar agora». Nothing when the server side
+	 * (ANPA_Socios_Colab_Curso) is not loaded. No JavaScript needed.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	private static function render_curso( string $post ): void {
+		if ( ! self::curso_disponible() || ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$activado = (bool) ANPA_Socios_Colab_Curso::activado();
+		$curso    = (string) ANPA_Socios_Colab_Curso::curso_notificado();
+		$avisado  = (string) ANPA_Socios_Colab_Curso::avisado();
+		$pendente = (bool) ANPA_Socios_Colab_Curso::pendente();
+		$d        = array_merge( array( 'activos' => 0, 'invitados' => 0, 'excluidos_xunta' => 0, 'sen_correo' => 0 ), (array) ANPA_Socios_Colab_Curso::destinatarios() );
+
+		echo '<h2 id="colab-curso">' . esc_html__( 'Correo de comezo de curso aos establecementos', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		echo '<p>' . esc_html__( 'Cando a xunta preme «Notificar comezo do curso» en Xestión → Extraescolares, cada establecemento recibe un só correo:', 'anpa-socios' ) . '</p><ul style="list-style:disc;padding-left:1.5em">';
+		echo '<li>' . esc_html__( 'Os establecementos activos: que comezou o curso, que seguen na Rede coas vantaxes que teñen, e unha invitación a crear vantaxes novas (agora ou para as próximas campañas) e a amosar na tenda que colaboran.', 'anpa-socios' ) . '</li>';
+		echo '<li>' . esc_html__( 'Os que se deron de baixa eles mesmos ou cuxa data de fin xa pasou: unha invitación a volver, coa ligazón «Quero volver colaborar».', 'anpa-socios' ) . '</li>';
+		echo '<li>' . esc_html__( 'Os dados de baixa pola xunta: non reciben nada.', 'anpa-socios' ) . '</li></ul>';
+		echo '<p class="description">' . esc_html__( 'Ao pé do correo explícase que, se un establecemento non quere recibilo ou quere deixar de colaborar, pode facelo na área de colaboradores.', 'anpa-socios' ) . '</p>';
+
+		// State.
+		$estado   = array();
+		$estado[] = $activado ? __( 'Envío automático: activado.', 'anpa-socios' ) : __( 'Envío automático: desactivado.', 'anpa-socios' );
+		/* translators: %s: school year, e.g. 2026/2027 */
+		$estado[] = '' !== $avisado ? sprintf( __( 'Curso xa avisado: %s.', 'anpa-socios' ), $avisado ) : __( 'Aínda non se enviou ningún.', 'anpa-socios' );
+		if ( $pendente ) {
+			$estado[] = __( 'Enviarase na próxima hora.', 'anpa-socios' );
+		} elseif ( $activado && '' === $curso ) {
+			$estado[] = __( 'Sairá cando a xunta notifique o comezo do curso.', 'anpa-socios' );
+		}
+		echo '<p><strong>' . esc_html__( 'Estado:', 'anpa-socios' ) . '</strong> ' . esc_html( implode( ' ', $estado ) ) . '</p>';
+
+		// Who would get it now.
+		$quen = array(
+			/* translators: %d: number of shops */
+			sprintf( _n( '%d establecemento activo', '%d establecementos activos', (int) $d['activos'], 'anpa-socios' ), (int) $d['activos'] ),
+			/* translators: %d: number of shops */
+			sprintf( _n( '%d convidado a volver', '%d convidados a volver', (int) $d['invitados'], 'anpa-socios' ), (int) $d['invitados'] ),
+			/* translators: %d: number of shops */
+			sprintf( _n( '%d dado de baixa pola xunta (non o recibe)', '%d dados de baixa pola xunta (non o reciben)', (int) $d['excluidos_xunta'], 'anpa-socios' ), (int) $d['excluidos_xunta'] ),
+			/* translators: %d: number of shops */
+			sprintf( _n( '%d que pediu non recibilo', '%d que pediron non recibilo', (int) $d['sen_correo'], 'anpa-socios' ), (int) $d['sen_correo'] ),
+		);
+		echo '<p><strong>' . esc_html__( 'Recibiríano agora:', 'anpa-socios' ) . '</strong> ' . esc_html( implode( ' · ', $quen ) ) . '</p>';
+
+		// Form 1: the switch.
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_curso_axustes">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_curso_axustes' );
+		echo '<p><label><input type="checkbox" name="activado" value="1" aria-describedby="colab-curso-axuda"' . checked( $activado, true, false ) . '> ' . esc_html__( 'Enviar este correo automaticamente ao comezo de cada curso', 'anpa-socios' ) . '</label></p>';
+		echo '<p class="description" id="colab-curso-axuda">' . esc_html__( 'Ao activalo non se envía nada do curso que xa está en marcha.', 'anpa-socios' ) . '</p>';
+		submit_button( __( 'Gardar', 'anpa-socios' ), 'secondary', 'submit', false );
+		echo '</form>';
+
+		// The two samples (never touch the database).
+		$mostras = array(
+			'activo' => __( 'Ver o correo para os establecementos activos', 'anpa-socios' ),
+			'volver' => __( 'Ver o correo de invitación a volver', 'anpa-socios' ),
+		);
+		foreach ( $mostras as $tipo => $etiqueta ) {
+			$m = (array) ANPA_Socios_Colab_Curso::mostra( $tipo );
+			echo '<details style="margin:12px 0"><summary>' . esc_html( $etiqueta ) . '</summary><div style="background:#fff;border:1px solid #dcdcde;padding:8px 12px">';
+			echo '<p><strong>' . esc_html__( 'Asunto:', 'anpa-socios' ) . '</strong> ' . esc_html( (string) ( $m['asunto'] ?? '' ) ) . '</p>';
+			echo wp_kses_post( (string) ( $m['html'] ?? '' ) );
+			echo '</div></details>';
+		}
+
+		// Form 2: a test email to the signed-in admin.
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_curso_proba">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_curso_proba' );
+		echo '<p><label for="colab-curso-proba-tipo">' . esc_html__( 'Correo de proba', 'anpa-socios' ) . '</label> <select id="colab-curso-proba-tipo" name="tipo">';
+		echo '<option value="activo">' . esc_html__( 'Para os establecementos activos', 'anpa-socios' ) . '</option>';
+		echo '<option value="volver">' . esc_html__( 'Invitación a volver', 'anpa-socios' ) . '</option>';
+		echo '</select> <button type="submit" class="button">' . esc_html__( 'Enviarme unha proba', 'anpa-socios' ) . '</button></p>';
+		/* translators: %s: email of the signed-in admin */
+		echo '<p class="description">' . esc_html( sprintf( __( 'Envíase só a %s. Non lle chega a ningún establecemento.', 'anpa-socios' ), self::actor() ) ) . '</p>';
+		echo '</form>';
+
+		// Form 3: send now (only once the course start was notified).
+		if ( '' !== $curso ) {
+			echo '<details style="margin:12px 0"><summary><strong>' . esc_html__( 'Enviar agora', 'anpa-socios' ) . '</strong></summary>';
+			echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_curso_enviar"><input type="hidden" name="curso" value="' . esc_attr( $curso ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+			wp_nonce_field( 'anpa_colab_curso_enviar' );
+			/* translators: %s: school year, e.g. 2026/2027 */
+			echo '<p>' . esc_html( sprintf( __( 'Envía o correo do curso %s a todos os establecementos que aínda non o recibiron.', 'anpa-socios' ), $curso ) ) . '</p>';
+			if ( isset( $d['pendentes'] ) ) {
+				/* translators: %d: shops that have not had this course's email yet */
+				echo '<p class="description">' . esc_html( sprintf( _n( 'Agora mesmo falta %d por recibilo.', 'Agora mesmo faltan %d por recibilo.', (int) $d['pendentes'], 'anpa-socios' ), (int) $d['pendentes'] ) ) . '</p>';
+			}
+			echo '<p><label><input type="checkbox" name="confirmo" value="1" required> ' . esc_html__( 'Si, enviar agora', 'anpa-socios' ) . '</label></p>';
+			submit_button( __( 'Enviar agora', 'anpa-socios' ), 'primary', 'submit', false );
+			echo '</form></details>';
+		}
+		echo '</div>';
 	}
 
 	/**
@@ -886,19 +1295,35 @@ final class ANPA_Socios_Colab_Admin {
 		echo '<h2>' . esc_html__( 'Comercios', 'anpa-socios' ) . '</h2>';
 		$lista = ANPA_Socios_Colab_Service::comercios();
 		$cats  = ANPA_Socios_Colab::categorias();
+		// 1.109.0: the agreement each shop accepted (ANPA_Socios_Colab_Captacion_Admin).
+		$acordo = class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) && ANPA_Socios_Colab_Captacion_Admin::disponible();
 		if ( array() !== $lista ) {
-			echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo de acceso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Datos', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
+			// 1.109.0: the removal form that came back with an error, if any.
+			$baixa_form = get_transient( 'anpa_colab_baixa_form_' . get_current_user_id() );
+			if ( is_array( $baixa_form ) ) {
+				delete_transient( 'anpa_colab_baixa_form_' . get_current_user_id() );
+			} else {
+				$baixa_form = array();
+			}
+			echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo de acceso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Datos', 'anpa-socios' ) . '</th>' . ( $acordo ? '<th>' . esc_html__( 'Acordo', 'anpa-socios' ) . '</th>' : '' ) . '<th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( $lista as $c ) {
-				$activo = 'activo' === (string) $c['estado'];
+				// 1.109.0: active or not, and how and why it left, from the service.
+				$col    = ANPA_Socios_Colab_Service::colaboracion( $c );
+				$activo = ! empty( $col['activa'] );
 				$datos  = (int) $c['proposta_ts'] > 0
 					? __( 'Pendentes de aprobación', 'anpa-socios' )
 					: ( 1 === (int) $c['cubertos'] ? __( 'Aprobados', 'anpa-socios' ) : __( 'Aínda sen enviar', 'anpa-socios' ) );
 				$cat    = (string) ( $cats[ (string) ( $c['categoria'] ?? '' ) ] ?? '—' );
-				echo '<tr><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 32 ) . ' <strong>' . esc_html( (string) $c['nome'] ) . '</strong></td><td>' . esc_html( $cat ) . '</td><td>' . esc_html( (string) $c['email'] ) . '</td><td>' . esc_html( $datos ) . '</td><td>' . esc_html( $activo ? __( 'Activo', 'anpa-socios' ) : __( 'Desactivado', 'anpa-socios' ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
+				$ts     = (int) ( $col['baixa_ts'] ?? 0 );
+				$estado = self::texto_estado( $col, ANPA_Socios_Colab::motivos_baixa(), $ts > 0 ? wp_date( 'j/n/Y', $ts ) : '' );
+				echo '<tr id="colab-comercio-' . (int) $c['id'] . '"><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 32 ) . ' <strong>' . esc_html( (string) $c['nome'] ) . '</strong></td><td>' . esc_html( $cat ) . '</td><td>' . esc_html( (string) $c['email'] ) . '</td><td>' . esc_html( $datos ) . '</td>' . ( $acordo ? '<td>' . ANPA_Socios_Colab_Captacion_Admin::celda_acordo( $c, $post ) . '</td>' : '' ) . '<td>' . esc_html( $estado['estado'] ) . ( '' !== $estado['motivo'] ? '<br><small>' . esc_html( $estado['motivo'] ) . '</small>' : '' ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() and celda_acordo() escape.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'editar', (int) $c['id'], self::url( 'establecementos' ) ) ) . '#colab-comercio">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
-				echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_comercio_estado"><input type="hidden" name="id" value="' . (int) $c['id'] . '"><input type="hidden" name="estado" value="' . ( $activo ? 'inactivo' : 'activo' ) . '">';
-				wp_nonce_field( 'anpa_colab_comercio_estado' );
-				echo '<button type="submit" class="button button-small">' . esc_html( $activo ? __( 'Desactivar', 'anpa-socios' ) : __( 'Activar', 'anpa-socios' ) ) . '</button></form></td></tr>';
+				if ( $activo ) {
+					self::render_baixa_form( $post, (int) $c['id'], (int) ( $baixa_form['id'] ?? 0 ) === (int) $c['id'] ? $baixa_form : array() );
+				} else {
+					self::render_reactivar_form( $post, (int) $c['id'], 'xunta' === (string) ( $col['baixa_tipo'] ?? '' ) );
+				}
+				echo '</td></tr>';
 			}
 			echo '</tbody></table>';
 		}
@@ -916,7 +1341,7 @@ final class ANPA_Socios_Colab_Admin {
 		};
 		echo '<h3 id="colab-comercio">' . esc_html( $editar > 0 ? __( 'Editar comercio', 'anpa-socios' ) : __( 'Engadir comercio', 'anpa-socios' ) ) . '</h3>';
 		echo '<p class="description">' . esc_html__( 'Só o nome, o correo de acceso e a categoría. O comercio entra no seu panel con ese correo (recibe un código en cada acceso, sen contrasinal) e enche alí os seus datos e o seu logo, que revisades antes de publicalos. Dálle a ligazón da páxina do panel.', 'anpa-socios' ) . '</p>';
-		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_comercio"><input type="hidden" name="id" value="' . (int) $editar . '">';
+		echo '<form method="post" action="' . $post . '" enctype="multipart/form-data"><input type="hidden" name="action" value="anpa_colab_comercio"><input type="hidden" name="id" value="' . (int) $editar . '">';
 		wp_nonce_field( 'anpa_colab_comercio' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		$campos = array(
@@ -940,9 +1365,138 @@ final class ANPA_Socios_Colab_Admin {
 			echo '<p style="color:#b32d2e">' . esc_html( (string) $erros['categoria'] ) . '</p>';
 		}
 		echo '</td></tr>';
+		// 1.109.0: the last day of the collaboration (empty = no end date).
+		$erro_ata = isset( $erros['colabora_ata'] ) ? (string) $erros['colabora_ata'] : '';
+		echo '<tr><th scope="row"><label for="colab-colabora-ata">' . esc_html__( 'Colabora ata (opcional)', 'anpa-socios' ) . '</label></th><td><input type="date" id="colab-colabora-ata" name="comercio[colabora_ata]" value="' . esc_attr( ANPA_Socios_Colab::data( $v( 'colabora_ata' ) ) ) . '" aria-describedby="colab-colabora-ata-axuda' . ( '' !== $erro_ata ? ' colab-colabora-ata-erro' : '' ) . '"' . ( '' !== $erro_ata ? ' aria-invalid="true"' : '' ) . '>';
+		echo '<p class="description" id="colab-colabora-ata-axuda">' . esc_html__( 'Baleiro quere dicir sen data de fin. Ao pasar ese día, o establecemento sae da Rede só.', 'anpa-socios' ) . '</p>';
+		if ( '' !== $erro_ata ) {
+			echo '<p id="colab-colabora-ata-erro" style="color:#b32d2e">' . esc_html( $erro_ata ) . '</p>';
+		}
+		echo '</td></tr>';
 		echo '</tbody></table>';
+		// 1.109.0: the agreement signed on paper, only while one is published and
+		// this shop has not accepted any version yet.
+		if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) && self::acordo_papel_aplica( $editar ) ) {
+			$papel = is_array( $garda ) && isset( $garda['acordo'] ) && is_array( $garda['acordo'] ) ? $garda['acordo'] : array();
+			echo ANPA_Socios_Colab_Captacion_Admin::fieldset_acordo_papel( $papel, array_filter( array( 'persoa' => (string) ( $erros['acordo_persoa'] ?? '' ), 'data' => (string) ( $erros['acordo_data'] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fieldset_acordo_papel() escapes.
+		}
 		submit_button( $editar > 0 ? __( 'Gardar comercio', 'anpa-socios' ) : __( 'Engadir comercio', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
+	}
+
+	/**
+	 * 1.109.0: the «Estado» cell of a shop in words: «Activo» (with its end
+	 * date when it has one), or how it left with the date, and the reason
+	 * underneath (shortened). A shop switched off before 1.109.0 has no type:
+	 * «Desactivado».
+	 *
+	 * @param  array<string,mixed>  $col        ANPA_Socios_Colab_Service::colaboracion().
+	 * @param  array<string,string> $motivos    ANPA_Socios_Colab::motivos_baixa().
+	 * @param  string               $data_baixa Day it left, already formatted ('' = unknown).
+	 * @return array{estado:string,motivo:string} Plain text (escaped when printed).
+	 */
+	private static function texto_estado( array $col, array $motivos, string $data_baixa ): array {
+		if ( ! empty( $col['activa'] ) ) {
+			$ata = ANPA_Socios_Colab::data( $col['ata'] ?? '' );
+			if ( '' === $ata ) {
+				return array( 'estado' => __( 'Activo', 'anpa-socios' ), 'motivo' => '' );
+			}
+
+			/* translators: %s: last day of the collaboration (d/m/Y) */
+			return array( 'estado' => sprintf( __( 'Activo · ata o %s', 'anpa-socios' ), substr( $ata, 8, 2 ) . '/' . substr( $ata, 5, 2 ) . '/' . substr( $ata, 0, 4 ) ), 'motivo' => '' );
+		}
+		$tipos = array(
+			'xunta'  => __( 'Baixa pola xunta', 'anpa-socios' ),
+			'propia' => __( 'Baixa propia', 'anpa-socios' ),
+			'remate' => __( 'Colaboración rematada', 'anpa-socios' ),
+		);
+		$tipo  = (string) ( $col['baixa_tipo'] ?? '' );
+		if ( ! isset( $tipos[ $tipo ] ) ) {
+			return array( 'estado' => __( 'Desactivado', 'anpa-socios' ), 'motivo' => '' );
+		}
+		$estado = $tipos[ $tipo ] . ( '' !== $data_baixa ? ' · ' . $data_baixa : '' );
+		if ( 'remate' === $tipo ) {
+			return array( 'estado' => $estado, 'motivo' => '' );
+		}
+		$slug     = (string) ( $col['baixa_motivo'] ?? '' );
+		$etiqueta = trim( (string) ( $col['baixa_motivo_texto'] ?? '' ) );
+		if ( '' === $etiqueta ) {
+			$etiqueta = (string) ( $motivos[ $slug ] ?? '' );
+		}
+		$texto  = trim( (string) ( $col['baixa_texto'] ?? '' ) );
+		$motivo = '' !== $etiqueta && '' !== $texto && $etiqueta !== $texto ? $etiqueta . ': ' . $texto : ( '' !== $texto ? $texto : $etiqueta );
+
+		return array( 'estado' => $estado, 'motivo' => self::curto( $motivo, 120 ) );
+	}
+
+	/**
+	 * 1.109.0: «Dar de baixa» of one active shop, folded (no JavaScript): a
+	 * reason from the list (required) and a text (required for «Outro motivo»).
+	 *
+	 * @param  string              $post  Escaped admin-post URL.
+	 * @param  int                 $id    Shop id.
+	 * @param  array<string,mixed> $garda What came back after an error (datos, erros), or empty.
+	 * @return void
+	 */
+	private static function render_baixa_form( string $post, int $id, array $garda ): void {
+		$datos  = (array) ( $garda['datos'] ?? array() );
+		$erros  = (array) ( $garda['erros'] ?? array() );
+		$motivo = (string) ( $datos['motivo'] ?? '' );
+		$base   = 'colab-baixa-' . $id;
+		$erro   = static function ( string $k ) use ( $erros, $base ): string {
+			return isset( $erros[ $k ] ) ? '<p id="' . esc_attr( $base . '-' . $k . '-erro' ) . '" style="color:#b32d2e;margin:4px 0">' . esc_html( (string) $erros[ $k ] ) . '</p>' : '';
+		};
+		$attrs  = static function ( string $k, string $describedby = '' ) use ( $erros, $base ): string {
+			$ids = trim( $describedby . ( isset( $erros[ $k ] ) ? ' ' . $base . '-' . $k . '-erro' : '' ) );
+			return ( '' !== $ids ? ' aria-describedby="' . esc_attr( $ids ) . '"' : '' ) . ( isset( $erros[ $k ] ) ? ' aria-invalid="true"' : '' );
+		};
+		echo '<details style="margin-top:6px"' . ( array() !== $garda ? ' open' : '' ) . '><summary>' . esc_html__( 'Dar de baixa', 'anpa-socios' ) . '</summary>';
+		echo '<form method="post" action="' . $post . '" style="margin-top:8px;max-width:360px"><input type="hidden" name="action" value="anpa_colab_comercio_baixa"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_comercio_baixa' );
+		echo '<p style="margin:4px 0"><label for="' . esc_attr( $base . '-motivo' ) . '">' . esc_html__( 'Motivo', 'anpa-socios' ) . '</label><br><select id="' . esc_attr( $base . '-motivo' ) . '" name="motivo" required' . $attrs( 'motivo' ) . '><option value="">' . esc_html__( 'Escolle o motivo', 'anpa-socios' ) . '</option>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $attrs() escapes.
+		foreach ( ANPA_Socios_Colab::motivos_baixa() as $slug => $etiqueta ) {
+			echo '<option value="' . esc_attr( (string) $slug ) . '"' . selected( $motivo, (string) $slug, false ) . '>' . esc_html( (string) $etiqueta ) . '</option>';
+		}
+		echo '</select></p>' . $erro( 'motivo' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
+		echo '<p style="margin:4px 0"><label for="' . esc_attr( $base . '-texto' ) . '">' . esc_html__( 'Explicación', 'anpa-socios' ) . '</label><br><textarea id="' . esc_attr( $base . '-texto' ) . '" name="texto" rows="3" class="large-text" maxlength="' . (int) ANPA_Socios_Colab::BAIXA_TEXTO_MAX . '"' . $attrs( 'texto', $base . '-texto-axuda' ) . '>' . esc_textarea( (string) ( $datos['texto'] ?? '' ) ) . '</textarea></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $attrs() escapes.
+		echo '<p class="description" id="' . esc_attr( $base . '-texto-axuda' ) . '" style="margin:4px 0">' . esc_html__( 'Obrigatorio se escolles “Outro motivo”. Envíase ao establecemento.', 'anpa-socios' ) . '</p>' . $erro( 'texto' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
+		echo '<p style="margin:4px 0"><strong>' . esc_html__( 'O establecemento recibirá un correo co motivo e as súas vantaxes deixarán de estar dispoñibles.', 'anpa-socios' ) . '</strong></p>';
+		echo '<p style="margin:4px 0"><button type="submit" class="button button-small">' . esc_html__( 'Dar de baixa', 'anpa-socios' ) . '</button></p></form></details>';
+	}
+
+	/**
+	 * 1.109.0: «Reactivar» of a shop that is not active. The junta decides, so
+	 * nothing more is asked; a shop the junta removed gets a reminder note.
+	 *
+	 * @param  string $post      Escaped admin-post URL.
+	 * @param  int    $id        Shop id.
+	 * @param  bool   $pola_xunta Whether the junta removed it.
+	 * @return void
+	 */
+	private static function render_reactivar_form( string $post, int $id, bool $pola_xunta ): void {
+		echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_comercio_reactivar"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_comercio_reactivar' );
+		echo '<button type="submit" class="button button-small">' . esc_html__( 'Reactivar', 'anpa-socios' ) . '</button></form>';
+		if ( $pola_xunta ) {
+			echo '<p class="description" style="margin:4px 0;max-width:260px">' . esc_html__( 'Dado de baixa pola xunta: non recibe os correos automáticos de comezo de curso.', 'anpa-socios' ) . '</p>';
+		}
+	}
+
+	/**
+	 * 1.109.0: a text on one line, cut to a length with «…» when longer.
+	 *
+	 * @param  string $t   Text.
+	 * @param  int    $max Characters.
+	 * @return string
+	 */
+	private static function curto( string $t, int $max ): string {
+		$t   = trim( (string) preg_replace( '/\s+/u', ' ', $t ) );
+		$len = function_exists( 'mb_strlen' ) ? mb_strlen( $t ) : strlen( $t );
+		if ( $len <= $max ) {
+			return $t;
+		}
+
+		return rtrim( function_exists( 'mb_substr' ) ? mb_substr( $t, 0, $max - 1 ) : substr( $t, 0, $max - 1 ) ) . '…';
 	}
 
 	/**
@@ -1479,23 +2033,55 @@ final class ANPA_Socios_Colab_Admin {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice key.
 		$k = isset( $_GET['colab_msg'] ) ? sanitize_key( wp_unslash( $_GET['colab_msg'] ) ) : '';
 		$m = array(
-			'axustes'            => array( 'success', __( 'Axustes gardados.', 'anpa-socios' ) ),
-			'comercio'           => array( 'success', __( 'Comercio gardado.', 'anpa-socios' ) ),
-			'comercio_erro'      => array( 'error', __( 'Revisa os datos do comercio.', 'anpa-socios' ) ),
-			'oferta_aprobar'     => array( 'success', __( 'Oferta aprobada: xa está en vigor e anunciarase na seguinte publicación das vantaxes. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'oferta_rexeitar'    => array( 'success', __( 'Oferta non aprobada. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'oferta_retirar'     => array( 'success', __( 'Oferta retirada da web. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'oferta_editada'     => array( 'success', __( 'Oferta gardada e aprobada. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'oferta_campos'      => array( 'error', __( 'Non se gardou: revisa os campos marcados da oferta.', 'anpa-socios' ) ),
-			'usos_renovados'     => array( 'success', __( 'Usos renovados: as familias que xa a usaron poden usala de novo. O historial consérvase.', 'anpa-socios' ) ),
-			'usos_non_renovados' => array( 'error', __( 'Non se renovaron os usos: a oferta non existe ou non ten límite de usos por familia.', 'anpa-socios' ) ),
-			'oferta_xa'          => array( 'warning', __( 'Non se fixo nada: esa oferta xa estaba resolta (por outra persoa ou pola aprobación automática) ou o comercio cambiouna mentres a revisabas. Revísaa de novo.', 'anpa-socios' ) ),
-			'proposta_aprobar'   => array( 'success', __( 'Datos do comercio aprobados. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'proposta_rexeitar'  => array( 'success', __( 'Datos do comercio non aprobados. Avisouse ao comercio.', 'anpa-socios' ) ),
-			'proposta_xa'        => array( 'warning', __( 'Non se fixo nada: eses datos xa estaban resoltos ou o comercio cambiounos mentres os revisabas. Revísaos de novo.', 'anpa-socios' ) ),
-			'erro'               => array( 'error', __( 'Non se puido completar a operación.', 'anpa-socios' ) ),
+			'axustes'               => array( 'success', __( 'Axustes gardados.', 'anpa-socios' ) ),
+			'comercio'              => array( 'success', __( 'Comercio gardado.', 'anpa-socios' ) ),
+			// 1.109.0: saved with its agreement signed on paper.
+			'comercio_acordo'       => array( 'success', __( 'Comercio gardado e aceptación do acordo en papel rexistrada.', 'anpa-socios' ) ),
+			'comercio_erro'         => array( 'error', __( 'Revisa os datos do comercio.', 'anpa-socios' ) ),
+			'oferta_aprobar'        => array( 'success', __( 'Oferta aprobada: xa está en vigor e anunciarase na seguinte publicación das vantaxes. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'oferta_rexeitar'       => array( 'success', __( 'Oferta non aprobada. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'oferta_retirar'        => array( 'success', __( 'Oferta retirada da web. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'oferta_editada'        => array( 'success', __( 'Oferta gardada e aprobada. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'oferta_campos'         => array( 'error', __( 'Non se gardou: revisa os campos marcados da oferta.', 'anpa-socios' ) ),
+			'usos_renovados'        => array( 'success', __( 'Usos renovados: as familias que xa a usaron poden usala de novo. O historial consérvase.', 'anpa-socios' ) ),
+			'usos_non_renovados'    => array( 'error', __( 'Non se renovaron os usos: a oferta non existe ou non ten límite de usos por familia.', 'anpa-socios' ) ),
+			'oferta_xa'             => array( 'warning', __( 'Non se fixo nada: esa oferta xa estaba resolta (por outra persoa ou pola aprobación automática) ou o comercio cambiouna mentres a revisabas. Revísaa de novo.', 'anpa-socios' ) ),
+			'proposta_aprobar'      => array( 'success', __( 'Datos do comercio aprobados. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'proposta_rexeitar'     => array( 'success', __( 'Datos do comercio non aprobados. Avisouse ao comercio.', 'anpa-socios' ) ),
+			'proposta_xa'           => array( 'warning', __( 'Non se fixo nada: eses datos xa estaban resoltos ou o comercio cambiounos mentres os revisabas. Revísaos de novo.', 'anpa-socios' ) ),
+			'erro'                  => array( 'error', __( 'Non se puido completar a operación.', 'anpa-socios' ) ),
+			// 1.109.0: removals and reactivations of shops.
+			'comercio_baixa'        => array( 'success', __( 'Establecemento dado de baixa: envióuselle un correo co motivo e as súas vantaxes deixaron de estar dispoñibles.', 'anpa-socios' ) ),
+			'comercio_baixa_campos' => array( 'error', __( 'Non se deu de baixa: revisa o motivo marcado.', 'anpa-socios' ) ),
+			'comercio_baixa_xa'     => array( 'warning', __( 'Non se fixo nada: ese establecemento xa estaba de baixa ou non existe.', 'anpa-socios' ) ),
+			'comercio_reactivado'   => array( 'success', __( 'Establecemento reactivado: volve formar parte da Rede e avisóuselle por correo.', 'anpa-socios' ) ),
+			'comercio_reactivar_xa' => array( 'warning', __( 'Non se fixo nada: ese establecemento xa estaba activo ou non existe.', 'anpa-socios' ) ),
+			// 1.109.0: the course-start email to the shops.
+			'curso_activado'        => array( 'success', __( 'Activado: o correo sairá só ao comezo de cada curso. Do curso que xa está en marcha non se envía nada.', 'anpa-socios' ) ),
+			'curso_desactivado'     => array( 'success', __( 'Desactivado: o correo de comezo de curso non se enviará só.', 'anpa-socios' ) ),
+			'curso_proba'           => array( 'success', __( 'Enviouse a proba ao teu correo.', 'anpa-socios' ) ),
+			'curso_proba_erro'      => array( 'error', __( 'Non se puido enviar a proba. Revisa que a túa conta teña un correo válido.', 'anpa-socios' ) ),
+			'curso_confirmar'       => array( 'warning', __( 'Non se enviou nada: marca «Si, enviar agora» para confirmar.', 'anpa-socios' ) ),
+			'curso_sen_curso'       => array( 'warning', __( 'Non se enviou nada: aínda non se notificou o comezo do curso ou o curso cambiou mentres tiñas a páxina aberta. Revísao de novo.', 'anpa-socios' ) ),
 		);
-		if ( isset( $m[ $k ] ) ) {
+		// 1.109.0: a text built by a handler (a service error), kept for this user only.
+		if ( 'aviso' === $k ) {
+			$chave = 'anpa_colab_aviso_' . get_current_user_id();
+			$a     = get_transient( $chave );
+			if ( is_array( $a ) && isset( $a['texto'] ) && '' !== (string) $a['texto'] ) {
+				delete_transient( $chave );
+				$m['aviso'] = array( in_array( (string) ( $a['tipo'] ?? '' ), array( 'success', 'warning', 'error', 'info' ), true ) ? (string) $a['tipo'] : 'info', (string) $a['texto'] );
+			}
+		}
+		/**
+		 * 1.109.0: notices of other parts of the module (key => array( type, text )).
+		 * The core ones above cannot be replaced.
+		 *
+		 * @param array  $avisos Extra notices.
+		 * @param string $k      Key shown now.
+		 */
+		$m = array_merge( (array) apply_filters( 'anpa_colab_admin_avisos', array(), $k ), $m );
+		if ( isset( $m[ $k ] ) && is_array( $m[ $k ] ) && isset( $m[ $k ][0], $m[ $k ][1] ) && is_scalar( $m[ $k ][0] ) && is_scalar( $m[ $k ][1] ) ) {
 			echo '<div class="notice notice-' . esc_attr( $m[ $k ][0] ) . ' is-dismissible"><p>' . esc_html( $m[ $k ][1] ) . '</p></div>';
 		}
 	}

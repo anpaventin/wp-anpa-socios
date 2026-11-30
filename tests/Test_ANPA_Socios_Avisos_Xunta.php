@@ -16,7 +16,7 @@ final class Test_ANPA_Socios_Avisos_Xunta extends TestCase {
 
 	public function test_catalogue_lists_every_notice_in_order(): void {
 		$this->assertSame(
-			array( 'alta_socio', 'reactivacion_socio', 'baixa_socio', 'matricula_pendente', 'oferta_aceptada', 'baixa_extraescolar', 'baixa_empresa', 'resumo_semanal', 'inicio_curso', 'avisos_empresa', 'correos_masivos' ),
+			array( 'alta_socio', 'reactivacion_socio', 'baixa_socio', 'matricula_pendente', 'oferta_aceptada', 'baixa_extraescolar', 'baixa_empresa', 'resumo_semanal', 'inicio_curso', 'avisos_empresa', 'correos_masivos', 'colab_solicitude', 'colab_oferta', 'colab_datos', 'colab_baixas', 'colab_correos' ),
 			array_keys( ANPA_Socios_Avisos_Xunta::catalogo() )
 		);
 		foreach ( ANPA_Socios_Avisos_Xunta::catalogo() as $id => $def ) {
@@ -91,6 +91,37 @@ final class Test_ANPA_Socios_Avisos_Xunta extends TestCase {
 		foreach ( array( 'prazo_matriculas', 'inicio_curso', 'grupo_comezo_trimestre', 'matricula_pendente', 'fin_curso' ) as $t ) {
 			$this->assertSame( 'correos_masivos', ANPA_Socios_Avisos_Xunta::id_masivo( $t ), $t );
 		}
+	}
+
+	/**
+	 * 1.109.0: every junta notice of the collaborators network goes through
+	 * one helper that honours the channels of the table (email and Telegram).
+	 */
+	public function test_collaborators_notices_use_the_channels_of_the_table(): void {
+		$dir = dirname( __DIR__ ) . '/includes/';
+		$svc = (string) file_get_contents( $dir . 'class-anpa-socios-colab-service.php' );
+		$i   = strpos( $svc, 'public static function avisar_xunta(' );
+		$this->assertNotFalse( $i );
+		$fn  = substr( $svc, (int) $i, (int) strpos( $svc, "\n\t}\n", (int) $i ) - (int) $i );
+		$this->assertStringContainsString( 'ANPA_Socios_Config::aviso_xunta( $aviso_id, ANPA_Socios_Avisos_Xunta::CORREO )', $fn );
+		$this->assertStringContainsString( 'ANPA_Socios_Telegram_Xunta::avisar( $aviso_id, $titulo, $linha, $url )', $fn );
+		$this->assertStringContainsString( "if ( \$correo && '' !== \$html ) {", $fn, 'no email when the event has no body' );
+		// Nothing else in the module writes straight to the junta's inbox (the
+		// diffusion keeps the junta as the visible recipient of the family email).
+		$this->assertSame( 1, substr_count( $svc, 'enviar_simple( ANPA_Socios_Config::master_email()' ) );
+		foreach ( array( 'class-anpa-socios-colab-captacion.php', 'class-anpa-socios-colab-curso.php', 'class-anpa-socios-colab-publicacion.php', 'class-anpa-socios-colab-rest.php' ) as $f ) {
+			$this->assertStringNotContainsString( 'enviar_simple( ANPA_Socios_Config::master_email()', (string) file_get_contents( $dir . $f ), $f );
+		}
+		// Each event names a notice of the catalogue.
+		$todo = $svc . file_get_contents( $dir . 'class-anpa-socios-colab-captacion.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-curso.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-publicacion.php' );
+		foreach ( array( 'COLAB_SOLICITUDE' => 1, 'COLAB_OFERTA' => 1, 'COLAB_DATOS' => 1, 'COLAB_BAIXAS' => 7, 'COLAB_CORREOS' => 2 ) as $c => $n ) {
+			$this->assertSame( $n, substr_count( $todo, 'avisar_xunta( ANPA_Socios_Avisos_Xunta::' . $c . ',' ), $c );
+			$this->assertTrue( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Avisos_Xunta::' . $c ) ), $c );
+		}
+		$canles = ANPA_Socios_Avisos_Xunta::canles( null );
+		$this->assertSame( array( 'correo' => false, 'telegram' => true ), $canles['colab_correos'], 'summaries: Telegram only by default' );
+		// Telegram lines are fixed texts: no variable with a name ever reaches them.
+		$this->assertSame( 0, preg_match( '/avisar_xunta\( ANPA_Socios_Avisos_Xunta::COLAB_(?:SOLICITUDE|OFERTA|DATOS|BAIXAS),[^\n]*\$html, [^\n]*\$(?:nome|c\[|s\[)[^\n]*\);/', $todo ) );
 	}
 
 	public function test_junta_templates_exist_with_their_variables(): void {

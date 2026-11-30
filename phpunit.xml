@@ -179,6 +179,13 @@
       <file>tests/Test_ANPA_Socios_Colab_Admin_1106.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Revision_1106.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Pestanas.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Captacion.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Captacion_Admin.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Ciclo.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Ciclo_Admin.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Curso.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Curso_Admin.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Acordo_Papel.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

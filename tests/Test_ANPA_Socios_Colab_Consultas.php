@@ -365,7 +365,7 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
 		$this->assertStringContainsString( "usos_periodo varchar(6) not null default 'total',", $db );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.3.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.4.0';", $db );
 
 		foreach ( array( 'public static function ofertas_familia', 'public static function ofertas_caixa' ) as $f ) {
 			$this->assertStringContainsString( "'usos_periodo' =>", $this->tramo( $s, $f, "\n\t}\n" ), $f );

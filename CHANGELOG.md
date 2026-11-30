@@ -5,6 +5,58 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.109.0] - 2026-11-30
+
+### Added
+
+- **«Quero colaborar».** Formulario público para que un establecemento solicite sumarse á rede (páxina co shortcode
+  `[anpa_colaboradores_adhesion]`). O establecemento confirma o seu correo cun código antes de que a xunta vexa
+  nada; a alta apróbaa sempre a xunta e non existe ningunha conta ata entón. Ao aprobar, créase o establecemento
+  e envíaselle o correo de benvida co acceso ao seu panel.
+- **Acordo de colaboración con versións.** A xunta publica o texto en *ANPA → Colaboradores → Axustes*. De cada
+  establecemento gárdase que versión aceptou, cando e quen. Se o texto cambia, os que xa aceptaron non teñen que
+  aceptalo de novo. **O formulario queda pechado ata que haxa un texto publicado e a xunta o abra.**
+- **Pestana «Captación».** As solicitudes recibidas (aprobar, corrixir, pedir correccións ou rexeitar con motivo) e
+  o rexistro de contactos: negocio, quen contactou, cando, estado e observacións, con aviso cando xa hai un contacto
+  ou establecemento co mesmo nome ou correo.
+- **Duración da colaboración.** Sen data de fin por defecto. A xunta ou o establecemento poden pór a data «Colabora
+  ata» (na ficha, na solicitude ou no panel do establecemento); ao pasar ese día, o establecemento sae da Rede só e
+  recibe un correo.
+- **Baixa con motivo.** «Dar de baixa» pide un motivo da lista ou un texto propio; o establecemento recibe sempre un
+  correo co motivo e as súas vantaxes deixan de estar dispoñibles. O establecemento tamén pode darse de baixa dende
+  o seu panel. Gárdase se a baixa foi da xunta, do establecemento ou por remate da data. «Reactivar» devólveo á Rede.
+- **Mensaxe estándar de rexeitamento.** Ao rexeitar unha solicitude envíase un texto estándar que a xunta pode
+  cambiar antes de enviar; o texto edítase en *Axustes*.
+- **Correo de comezo de curso aos establecementos.** Cando a xunta fai «Notificar comezo do curso» en Extraescolares,
+  cada establecemento activo recibe un correo co comezo do curso, as súas vantaxes en vigor e a invitación a crear
+  outras novas e a anuncialo no establecemento. Os que se deron de baixa ou remataron pola data de fin reciben unha
+  invitación con «Quero volver colaborar» (ligazón dun só uso, 30 días); os dados de baixa pola xunta, nada. Vén
+  desactivado e ten vista previa, correo de proba e «Enviar agora» en *Axustes*. O establecemento pode deixar de
+  recibilo dende o seu panel.
+- **Avisos á xunta por correo e Telegram.** As solicitudes novas, as vantaxes e os datos pendentes, as baixas e voltas
+  de establecementos e o resumo das publicacións e correos da Rede entran en *Axustes → Xeral → Avisos á xunta*, con
+  correo e Telegram por aviso. Antes ían só por correo. En Telegram vai unha liña sen nomes.
+- **Conservación.** Os datos dun establecemento bórranse sós aos 24 meses da baixa; dos dados de baixa pola xunta
+  consérvanse só o nome, o correo, a categoría e o motivo.
+- **Aceptación na web ou en papel.** En «Establecementos», a columna «Acordo» di que versión aceptou cada un, cando,
+  quen e como. Para os que dá de alta a xunta a man pódese marcar «Asinou o acordo en papel» na propia ficha (ou
+  «Rexistrar aceptación» despois), coa persoa, a data e, se se quere, o documento asinado (PDF, JPG ou PNG). O
+  documento gárdase de forma privada: só a administración pode velo.
+- Na páxina de establecementos colaboradores, a chamada «Tes un negocio? Quero colaborar» mentres o formulario
+  estea aberto.
+
+### Security
+
+- O formulario público non di se un correo xa é dun establecemento ou dunha solicitude, limita os envíos por
+  dispositivo e por correo, leva un campo trampa e un tempo mínimo, e non admite ficheiros. Os códigos e as chaves
+  gárdanse só cifrados e non se garda a dirección IP.
+- As solicitudes sen confirmar bórranse ás 48 horas e as rexeitadas aos 90 días.
+
+### Notes
+
+- Esquema do módulo 1.4.0: táboas novas `anpa_colab_acordos`, `anpa_colab_solicitudes` e `anpa_colab_contactos`, e
+  o rexistro do acordo, da data de remate, da baixa e do correo de comezo de curso en cada establecemento. Actualízase só, sen perder datos.
+
 ## [1.108.0] - 2026-11-30
 
 ### Changed

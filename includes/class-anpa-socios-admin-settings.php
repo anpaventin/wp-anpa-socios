@@ -3192,13 +3192,35 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 4b. Rede de colaboradores (1.106.0).
 		echo '<section id="colaboradores" class="card"><h2>' . esc_html( $sections['colaboradores'] ) . '</h2>';
-		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Establecementos, Vantaxes, Difusión, Usos e consultas e Axustes), e está apagado ata que a xunta o activa na pestana «Axustes». A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
+		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Captación, Establecementos, Vantaxes, Difusión, Usos e consultas e Axustes), e está apagado ata que a xunta o activa na pestana «Axustes». A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
 		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
 		$li( __( 'O caso habitual é un desconto permanente e sen límite de usos: o comercio escolle o tipo (porcentaxe, euros, prezo especial, agasallo ou outra vantaxe), pon o valor, un título e unha descrición breve. En «Máis opcións» pode poñer datas, un límite de usos por familia (un uso ao día, ou un número de usos en total), se é acumulable e unha imaxe.', 'anpa-socios' ) );
 		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente: depende da difusión (ver máis abaixo).', 'anpa-socios' ) );
 		$li( __( 'A xunta pode corrixir, retirar ou recuperar calquera vantaxe. «Renovar usos» devolve ás familias os usos dunha vantaxe con límite sen borrar o historial; editar unha vantaxe nunca reinicia os usos.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Captación: «Quero colaborar», acordo e contactos', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'O acordo de colaboración publícase en Axustes → «Acordo de colaboración». Cada vez que se cambia créase unha versión nova; os establecementos que xa aceptaron seguen coa súa e non teñen que aceptar de novo. En «Establecementos» vese que versión aceptou cada un.', 'anpa-socios' ) );
+		$li( __( 'O formulario público «Quero colaborar» (shortcode [anpa_colaboradores_adhesion]) está pechado ata que hai un acordo publicado e a xunta marca «Admitir solicitudes pola web». O establecemento cobre os seus datos, di que vantaxe ofrecería, acepta o acordo e confirma o seu correo cun código.', 'anpa-socios' ) );
+		$li( __( 'As solicitudes confirmadas chegan a Captación → Solicitudes. A xunta pode corrixir un dato, aprobala (créase o establecemento e recibe o correo de benvida co acceso ao seu panel), pedir correccións ou rexeitala. Ao rexeitar envíase a mensaxe estándar, que se pode cambiar antes de enviala; o texto estándar edítase en Axustes → «Mensaxe estándar de rexeitamento». Unha solicitude sen confirmar bórrase ás 48 horas e unha rexeitada aos 90 días.', 'anpa-socios' ) );
+		$li( __( 'Captación → Contactos é o rexistro dos negocios cos que se falou: quen contactou, cando, en que estado está e as observacións, para non insistirlle a quen xa dixo que non. Avisa cando xa hai un contacto, solicitude ou establecemento co mesmo nome ou correo, e enlázase só coa solicitude e co establecemento cando chegan.', 'anpa-socios' ) );
+		$li( __( 'O acordo pódese aceptar na web (no formulario) ou en papel. Para os establecementos que dá de alta a xunta a man, na ficha márcase «Asinou o acordo en papel» coa persoa e a data, e pódese subir o documento asinado (PDF, JPG ou PNG); tamén se pode facer despois con «Rexistrar aceptación» na columna «Acordo». O documento gárdase de forma privada e só a administración pode velo ou substituílo.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Duración da colaboración e baixas', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Unha colaboración non ten data de fin por defecto. A xunta (na ficha do establecemento) ou o propio establecemento (na solicitude ou no seu panel) poden pór a data «Colabora ata». Ao pasar ese día, o establecemento sae da Rede só e recibe un correo.', 'anpa-socios' ) );
+		$li( __( 'Para dar de baixa un establecemento, en «Establecementos» escóllese «Dar de baixa» e un motivo da lista; con «Outro motivo» hai que escribilo. O establecemento recibe sempre un correo co motivo e as súas vantaxes deixan de estar dispoñibles para as familias.', 'anpa-socios' ) );
+		$li( __( 'O establecemento pode darse de baixa el mesmo dende o seu panel en calquera momento.', 'anpa-socios' ) );
+		$li( __( 'Gárdase quen deu a baixa: a xunta, o establecemento ou o remate da data. «Reactivar» devolve o establecemento á Rede coas vantaxes que tiña.', 'anpa-socios' ) );
+		echo '</ul>';
+		$h3( __( 'Correo de comezo de curso, avisos á xunta e conservación', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Correo de comezo de curso aos establecementos (Axustes → «Correo de comezo de curso aos establecementos»): cando a xunta fai «Notificar comezo do curso» en Extraescolares, cada establecemento activo recibe un correo co comezo do curso, as vantaxes que ten en vigor, a invitación a crear outras novas e a anuncialo no establecemento. Os que se deron de baixa ou remataron pola data de fin reciben unha invitación con «Quero volver colaborar» (ligazón dun só uso, 30 días). Os dados de baixa pola xunta non reciben nada. Vén desactivado: ao activalo non se envía nada do curso que xa está en marcha; hai vista previa, correo de proba e «Enviar agora».', 'anpa-socios' ) );
+		$li( __( 'O establecemento pode deixar de recibir ese correo dende o seu panel («A túa colaboración») e, se xa non colabora, dende a ligazón do propio correo.', 'anpa-socios' ) );
+		$li( __( 'Avisos á xunta: as solicitudes novas, as vantaxes e os datos pendentes de aprobar, as baixas e voltas de establecementos e o resumo das publicacións e correos da Rede escóllense en Axustes → Xeral → «Avisos á xunta», por correo, por Telegram ou polos dous. En Telegram só vai o tipo de aviso e unha liña sen nomes, coa ligazón á pestana.', 'anpa-socios' ) );
+		$li( __( 'Conservación: os datos dun establecemento bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
 		echo '<ul>';

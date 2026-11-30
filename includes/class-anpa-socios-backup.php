@@ -633,13 +633,19 @@ final class ANPA_Socios_Backup {
 
 		// 1.105.0: the collaborators module goes too (shops, offers, sessions,
 		// login codes, cards, uses, family cards, 1.106.0 card checks log) and
-		// comes back switched off.
-		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias', 'consultas' ) as $s ) {
+		// comes back switched off. 1.109.0: agreement versions, applications to
+		// join and the contacts registry too.
+		foreach ( array( 'comercios', 'ofertas', 'sesions', 'codigos', 'carnes', 'usos', 'familias', 'consultas', 'acordos', 'solicitudes', 'contactos' ) as $s ) {
 			$t = $wpdb->prefix . 'anpa_colab_' . $s;
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- irreversible admin wipe.
 			if ( false === $wpdb->query( "DROP TABLE IF EXISTS `{$t}`" ) ) {
 				return $wipe_failed();
 			}
+		}
+		// 1.109.0: the signed paper agreements (private directory, outside the
+		// media library) go with the shops.
+		if ( class_exists( 'ANPA_Socios_Colab_Captacion' ) ) {
+			ANPA_Socios_Colab_Captacion::borrar_dir_privado();
 		}
 
 		foreach ( array(
@@ -649,6 +655,10 @@ final class ANPA_Socios_Backup {
 			ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS,
 			ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES,
 			ANPA_Socios_Colab_DB::OPTION_LOGO_CARNE,
+			ANPA_Socios_Colab_Captacion::OPTION_ABERTO,
+			ANPA_Socios_Colab_Captacion::OPTION_REXEITAMENTO,
+			ANPA_Socios_Colab_Curso::OPTION_ACTIVADO,
+			ANPA_Socios_Colab_Curso::OPTION_AVISADO,
 			'anpa_colab_cache_dia',
 			'anpa_colab_pub_dia',
 			'anpa_colab_pub_hora',

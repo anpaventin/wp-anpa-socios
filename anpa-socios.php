@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ANPA Socios
  * Description: Xestión de socios para asociacións de nais e pais (ANPA/AMPA): área de socios sen contrasinal, fillos e actividades extraescolares, domiciliación SEPA cifrada, ciclo de curso, panel de administración e actualizacións self-hosted. Configurable para calquera asociación.
- * Version: 1.108.0
+ * Version: 1.109.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: ANPA Socios
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ANPA_SOCIOS_VERSION', '1.108.0' );
+define( 'ANPA_SOCIOS_VERSION', '1.109.0' );
 define( 'ANPA_SOCIOS_DB_VERSION', '1.51.0' );
 define( 'ANPA_SOCIOS_PLUGIN_FILE', __FILE__ );
 define( 'ANPA_SOCIOS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -170,6 +170,13 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-service.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-rest.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-admin.php';
+// 1.109.0: new shops — «Quero colaborar», the collaboration agreement and the contacts registry.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion.php';
+if ( file_exists( ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion-admin.php' ) ) {
+	require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion-admin.php';
+}
+// 1.109.0: the start-of-course email to the shops (hourly, from the module's clean-up).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-curso.php';
 // 1.105.0: weekly publication of the partner shops' offers.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-colab-calendario.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-publicacion.php';
@@ -280,6 +287,12 @@ ANPA_Socios_Contenido_Shortcode::register();
 ANPA_Socios_Xunta_Directiva_Page::register();
 ANPA_Socios_Colab_Page::register();
 ANPA_Socios_Colab_Admin::register();
+if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {
+	ANPA_Socios_Colab_Captacion_Admin::register();
+}
+// 1.109.0: the cached directory shows «Quero colaborar» only while the form is open.
+add_action( 'add_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
+add_action( 'update_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
 ANPA_Socios_Colab_Publicacion::register();
 ANPA_Socios_Eventos_Page::register();
 // 1.95.0: «A ANPA en cifras» — [anpa_cifras] and GET area/cifras for the socios panel.

@@ -98,9 +98,31 @@ final class ANPA_Socios_Colab_Service {
 			return null;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, nome, email, responsable, telefono, url_web, enderezo, descricion, estado FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE email = %s LIMIT 1', strtolower( trim( $email ) ) ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, nome, email, responsable, telefono, url_web, enderezo, descricion, estado, colabora_ata FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE email = %s LIMIT 1', strtolower( trim( $email ) ) ), ARRAY_A );
 
-		return ( is_array( $row ) && 'activo' === (string) $row['estado'] ) ? $row : null;
+		return ( is_array( $row ) && self::en_vigor( $row ) ) ? $row : null;
+	}
+
+	/**
+	 * 1.109.0: whether a shop is in the network right now: active and its
+	 * collaboration not past its last day (even before the hourly job takes
+	 * it out). Every public read that decides it uses this.
+	 *
+	 * @param  array<string,mixed> $c Shop row (estado, colabora_ata).
+	 * @return bool
+	 */
+	public static function en_vigor( array $c ): bool {
+		return 'activo' === (string) ( $c['estado'] ?? '' )
+			&& ! ANPA_Socios_Colab::colaboracion_rematada( (string) ( $c['colabora_ata'] ?? '' ), self::hoxe() );
+	}
+
+	/**
+	 * 1.109.0: today in the site time zone.
+	 *
+	 * @return string Y-m-d.
+	 */
+	public static function hoxe(): string {
+		return wp_date( 'Y-m-d' );
 	}
 
 	/**
@@ -202,6 +224,11 @@ final class ANPA_Socios_Colab_Service {
 	 * Activates or deactivates a shop. A deactivated shop cannot sign in, its
 	 * key stops working at the till and its offers leave the public list.
 	 *
+	 * 1.109.0: legacy path (the admin uses dar_baixa_comercio() and
+	 * reactivar_comercio()). 'activo' empties the removal columns like
+	 * reactivar_comercio() (no email); 'inactivo' of an active shop records a
+	 * removal by the junta without a reason and sends no email.
+	 *
 	 * @param  int    $id     Shop id.
 	 * @param  string $estado 'activo' or 'inactivo'.
 	 * @return bool
@@ -213,14 +240,391 @@ final class ANPA_Socios_Colab_Service {
 		if ( null === $c ) {
 			return false;
 		}
+		$datos = array( 'estado' => $estado, 'actualizado_en' => current_time( 'mysql' ) );
+		if ( 'activo' === $estado ) {
+			$datos = array_merge( $datos, self::sen_baixa( $c ) );
+		} elseif ( 'activo' === (string) $c['estado'] ) {
+			$datos = array_merge( $datos, array( 'baixa_tipo' => 'xunta', 'baixa_motivo' => '', 'baixa_texto' => '', 'baixa_ts' => time(), 'baixa_por' => '' ) );
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
-		$ok = false !== $wpdb->update( ANPA_Socios_Colab_DB::comercios(), array( 'estado' => $estado, 'actualizado_en' => current_time( 'mysql' ) ), array( 'id' => $id ) );
+		$ok = false !== $wpdb->update( ANPA_Socios_Colab_DB::comercios(), $datos, array( 'id' => $id ) );
 		if ( $ok && 'inactivo' === $estado ) {
 			self::pechar_sesions( (string) $c['email'] );
 		}
 		self::limpar_cache();
 
 		return $ok;
+	}
+
+	// ── Collaboration period and removals (1.109.0) ───────────────────
+
+	/**
+	 * Sets (or clears) the last day of a shop's collaboration.
+	 *
+	 * @param  int    $id   Shop id.
+	 * @param  string $ata  Last day included, 'Y-m-d', or '' (no end date).
+	 * @param  string $por  Admin or shop email.
+	 * @param  string $quen 'admin' or 'comercio' (then the junta is told).
+	 * @return true|WP_Error
+	 */
+	public static function fixar_remate( int $id, string $ata, string $por, string $quen = 'admin' ) {
+		global $wpdb;
+		$c = self::comercio( $id );
+		if ( null === $c ) {
+			return new WP_Error( 'anpa_colab_non_existe', __( 'Non existe ese comercio.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$r = ANPA_Socios_Colab::limpar_data_remate( $ata, self::hoxe() );
+		if ( '' !== $r['erro'] ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', $r['erro'], array( 'status' => 400, 'fields' => array( 'ata' => $r['erro'] ) ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->update( ANPA_Socios_Colab_DB::comercios(), array( 'colabora_ata' => $r['valor'], 'actualizado_en' => current_time( 'mysql' ) ), array( 'id' => $id ) );
+		if ( false === $ok ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		$propio = 'comercio' === $quen;
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), $propio ? 'comercio' : 'admin', 'comercio_colab', (string) $id, 'remate_fixado' );
+		self::limpar_cache();
+		// One notice a day per shop at most: the panel must not be a way to
+		// fill the junta's inbox.
+		if ( $propio && (string) ( $c['colabora_ata'] ?? '' ) !== $r['valor'] && false === get_transient( 'anpa_colab_remate_aviso_' . $id ) ) {
+			set_transient( 'anpa_colab_remate_aviso_' . $id, 1, DAY_IN_SECONDS );
+			self::avisar_xunta_remate( (string) $c['nome'], $r['valor'] );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Takes a shop out of the network: it can no longer sign in, its till key
+	 * stops working and its offers leave the public list. The shop is always
+	 * told by email.
+	 *
+	 * @param  int    $id     Shop id.
+	 * @param  string $tipo   One of ANPA_Socios_Colab::TIPOS_BAIXA.
+	 * @param  string $motivo Slug of ANPA_Socios_Colab::motivos_baixa() or ''.
+	 * @param  string $texto  Written reason (plain text) or ''.
+	 * @param  string $por    Admin email, the shop's own email or 'auto'.
+	 * @return bool True when this call removed the shop.
+	 */
+	public static function dar_baixa_comercio( int $id, string $tipo, string $motivo, string $texto, string $por ): bool {
+		global $wpdb;
+		if ( ! in_array( $tipo, ANPA_Socios_Colab::TIPOS_BAIXA, true ) ) {
+			return false;
+		}
+		$c = self::comercio( $id );
+		if ( null === $c || 'activo' !== (string) $c['estado'] ) {
+			return false;
+		}
+		$motivo = isset( ANPA_Socios_Colab::motivos_baixa()[ $motivo ] ) ? $motivo : '';
+		$texto  = ANPA_Socios_Colab::texto( $texto, ANPA_Socios_Colab::BAIXA_TEXTO_MAX );
+		$por    = strtolower( trim( $por ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; only from the active state.
+		$n = $wpdb->update(
+			ANPA_Socios_Colab_DB::comercios(),
+			array(
+				'estado'         => 'inactivo',
+				'baixa_tipo'     => $tipo,
+				'baixa_motivo'   => $motivo,
+				'baixa_texto'    => $texto,
+				'baixa_ts'       => time(),
+				'baixa_por'      => ANPA_Socios_Colab::texto( $por, 190 ),
+				'actualizado_en' => current_time( 'mysql' ),
+			),
+			array( 'id' => $id, 'estado' => 'activo' )
+		);
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		self::pechar_sesions( (string) $c['email'] );
+		self::limpar_cache();
+		$propio = '' !== $por && strtolower( (string) $c['email'] ) === $por;
+		if ( 'auto' === $por ) {
+			ANPA_Socios_Admin_Shared::write_audit_actor( 'sistema', 'sistema', 'comercio_colab', (string) $id, 'comercio_baixa_' . $tipo );
+		} else {
+			ANPA_Socios_Admin_Shared::write_audit_actor( $por, $propio ? 'comercio' : 'admin', 'comercio_colab', (string) $id, 'comercio_baixa_' . $tipo );
+		}
+		self::avisar_comercio_baixa( $c, $tipo, $motivo, $texto );
+		if ( 'propia' === $tipo && $propio ) {
+			self::avisar_xunta_baixa( (string) $c['nome'] );
+		}
+		if ( 'xunta' === $tipo ) {
+			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'A xunta deu de baixa un establecemento colaborador', 'anpa-socios' ), __( 'O establecemento recibiu o correo co motivo e as súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), 'establecementos' );
+		} elseif ( 'remate' === $tipo ) {
+			$html = '<h2>' . esc_html__( 'Rematou a colaboración dun establecemento', 'anpa-socios' ) . '</h2>'
+				/* translators: %s: shop name */
+				. '<p>' . esc_html( sprintf( __( '%s chegou á data de fin da súa colaboración e saíu da Rede. Recibiu un correo e as súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), (string) $c['nome'] ) ) . '</p>'
+				. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
+			/* translators: %s: association name */
+			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Rematou a colaboración dun establecemento — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Rematou a colaboración dun establecemento', 'anpa-socios' ), __( 'Chegou a súa data de fin e saíu da Rede.', 'anpa-socios' ), 'establecementos' );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Brings a removed shop back: active, without removal data, and without
+	 * an end date that has already passed.
+	 *
+	 * 1.109.0: `$por` 'ligazon' = the shop came back itself with the signed
+	 * link of the start-of-course email (audited as the shop, other email).
+	 *
+	 * @param  int    $id  Shop id.
+	 * @param  string $por Admin email, or 'ligazon'.
+	 * @return bool True when this call reactivated the shop.
+	 */
+	public static function reactivar_comercio( int $id, string $por ): bool {
+		global $wpdb;
+		$c = self::comercio( $id );
+		if ( null === $c || 'inactivo' !== (string) $c['estado'] ) {
+			return false;
+		}
+		$ligazon = 'ligazon' === $por;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; only from the inactive state.
+		$n = $wpdb->update(
+			ANPA_Socios_Colab_DB::comercios(),
+			array_merge( array( 'estado' => 'activo', 'actualizado_en' => current_time( 'mysql' ) ), self::sen_baixa( $c ) ),
+			array( 'id' => $id, 'estado' => 'inactivo' )
+		);
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		if ( $ligazon ) {
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( (string) $c['email'] ), 'comercio', 'comercio_colab', (string) $id, 'comercio_reactivado' );
+		} else {
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $id, 'comercio_reactivado' );
+		}
+		self::limpar_cache();
+		$titulo = $ligazon ? __( 'Grazas por volver á Rede de Colaboradores', 'anpa-socios' ) : __( 'O teu comercio volve estar na Rede de Colaboradores', 'anpa-socios' );
+		$texto  = $ligazon
+			? __( 'O teu comercio volve estar na Rede de Colaboradores. Podes entrar no teu panel coma sempre para revisar os teus datos e publicar as vantaxes para as familias socias.', 'anpa-socios' )
+			: __( 'A xunta directiva activou de novo o teu comercio. Podes entrar no teu panel coma sempre e as túas vantaxes volven estar dispoñibles para as familias socias.', 'anpa-socios' );
+		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+			. '<p>' . esc_html( $texto ) . '</p>'
+			/* translators: %s: contact email */
+			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		if ( ! $ligazon ) {
+			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'A xunta reactivou un establecemento colaborador', 'anpa-socios' ), __( 'Volve estar na Rede coas vantaxes que tiña.', 'anpa-socios' ), 'establecementos' );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Takes out every active shop whose collaboration is past its last day
+	 * (from the module's hourly clean-up; at most 50 per run).
+	 *
+	 * @return int Shops taken out.
+	 */
+	public static function rematar_colaboracions(): int {
+		global $wpdb;
+		$hoxe = self::hoxe();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, colabora_ata FROM ' . ANPA_Socios_Colab_DB::comercios() . " WHERE estado = 'activo' AND colabora_ata <> '' AND colabora_ata < %s ORDER BY id ASC LIMIT 50", $hoxe ), ARRAY_A );
+		$n    = 0;
+		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+			if ( ANPA_Socios_Colab::colaboracion_rematada( (string) $r['colabora_ata'], $hoxe ) && self::dar_baixa_comercio( (int) $r['id'], 'remate', '', '', 'auto' ) ) {
+				++$n;
+			}
+		}
+
+		return $n;
+	}
+
+	/**
+	 * 1.109.0: retention. ANPA_Socios_Colab::MESES_TRAS_BAIXA months after a
+	 * removal (hourly, at most 20 shops per run):
+	 *
+	 * - a shop that left by itself or by its end date is deleted with what
+	 *   belongs only to it: offers, the module's own unapproved images, its
+	 *   sessions and login codes, its proposal and its applications to join;
+	 *   registry contacts keep their row without the link. The uses and checks
+	 *   logs keep their rows (a shop id, no personal data);
+	 * - a shop the junta removed keeps only its name, email, category, state,
+	 *   the removal and the agreement version it accepted (so the junta still
+	 *   recognises it if it applies again); its offers go and `depurado` = 1.
+	 *
+	 * 1.109.0: both delete the signed paper agreement (private file).
+	 *
+	 * A legacy inactive shop without a removal time is never touched.
+	 *
+	 * @return int Shops processed.
+	 */
+	public static function purgar_baixas(): int {
+		global $wpdb;
+		$corte = ANPA_Socios_Colab::corte_retencion( time() );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::comercios() . " WHERE estado = 'inactivo' AND baixa_ts > 0 AND baixa_ts < %d AND depurado = 0 AND baixa_tipo IN ( 'xunta', 'propia', 'remate' ) ORDER BY baixa_ts ASC, id ASC LIMIT 20", $corte ), ARRAY_A );
+		$n    = 0;
+		foreach ( is_array( $rows ) ? $rows : array() as $c ) {
+			if ( ! ANPA_Socios_Colab::retencion_vencida( (int) $c['baixa_ts'], time() ) ) {
+				continue;
+			}
+			$ok = 'xunta' === (string) $c['baixa_tipo'] ? self::depurar_comercio( $c ) : self::eliminar_por_retencion( $c );
+			if ( $ok ) {
+				++$n;
+			}
+		}
+
+		return $n;
+	}
+
+	/**
+	 * 1.109.0: deletes a shop that left by itself, MESES_TRAS_BAIXA months later.
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return bool True when this call deleted it.
+	 */
+	private static function eliminar_por_retencion( array $c ): bool {
+		global $wpdb;
+		$id      = (int) $c['id'];
+		$ofertas = self::ofertas_de( $id );
+		// One conditional statement: a shop reactivated meanwhile is never deleted.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ANPA_Socios_Colab_DB::comercios() . " WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", $id, (int) $c['baixa_ts'] ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		self::borrar_ofertas_comercio( $id, $ofertas );
+		self::borrar_imaxes_comercio( $c );
+		self::borrar_documento_acordo( $c );
+		self::pechar_sesions( (string) $c['email'] );
+		$s  = ANPA_Socios_Colab_DB::solicitudes();
+		$ct = ANPA_Socios_Colab_DB::contactos();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own tables; the ids are integers.
+		$sol = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$s} WHERE comercio_id = %d", $id ) );
+		$sol = array_values( array_filter( array_map( 'intval', is_array( $sol ) ? $sol : array() ) ) );
+		if ( array() !== $sol ) {
+			$lista = implode( ',', $sol );
+			$wpdb->query( "UPDATE {$ct} SET solicitude_id = 0 WHERE solicitude_id IN ( {$lista} )" );
+			$wpdb->query( "DELETE FROM {$s} WHERE id IN ( {$lista} )" );
+		}
+		$wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET comercio_id = 0 WHERE comercio_id = %d", $id ) );
+		// phpcs:enable
+		ANPA_Socios_Admin_Shared::write_audit_actor( 'sistema', 'sistema', 'comercio_colab', (string) $id, 'comercio_eliminado_retencion' );
+		self::limpar_cache();
+
+		return true;
+	}
+
+	/**
+	 * 1.109.0: reduces a shop the junta removed to what lets the junta
+	 * recognise it, MESES_TRAS_BAIXA months later.
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return bool True when this call reduced it.
+	 */
+	private static function depurar_comercio( array $c ): bool {
+		global $wpdb;
+		$id      = (int) $c['id'];
+		$ofertas = self::ofertas_de( $id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; only from the state read.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		self::borrar_ofertas_comercio( $id, $ofertas );
+		self::borrar_imaxes_comercio( $c );
+		self::borrar_documento_acordo( $c );
+		self::pechar_sesions( (string) $c['email'] );
+		// Its applications to join carry the contact person's data.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . ANPA_Socios_Colab_DB::solicitudes() . ' WHERE comercio_id = %d', $id ) );
+		ANPA_Socios_Admin_Shared::write_audit_actor( 'sistema', 'sistema', 'comercio_colab', (string) $id, 'comercio_depurado' );
+
+		return true;
+	}
+
+	/**
+	 * 1.109.0: deletes the signed paper agreement of a shop (a private file
+	 * with a signature and a name), by the name read before its row changed.
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return void
+	 */
+	private static function borrar_documento_acordo( array $c ): void {
+		$doc = (string) ( $c['acordo_doc'] ?? '' );
+		if ( '' !== $doc && class_exists( 'ANPA_Socios_Colab_Captacion' ) ) {
+			ANPA_Socios_Colab_Captacion::borrar_ficheiro_acordo( $doc );
+		}
+	}
+
+	/**
+	 * Deletes the offers of a shop and their images (only the module's own
+	 * unapproved uploads: an approved one may be in a published post).
+	 *
+	 * @param  int                             $id      Shop id.
+	 * @param  array<int,array<string,mixed>> $ofertas Its offers, read before.
+	 * @return void
+	 */
+	private static function borrar_ofertas_comercio( int $id, array $ofertas ): void {
+		global $wpdb;
+		foreach ( $ofertas as $o ) {
+			self::borrar_imaxe_non_aprobada( (int) ( $o['imaxe_id'] ?? 0 ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$wpdb->delete( ANPA_Socios_Colab_DB::ofertas(), array( 'comercio_id' => $id ), array( '%d' ) );
+	}
+
+	/**
+	 * The logo of a shop and the one of its proposal (the module's helper
+	 * keeps an approved image, which may be in a published post).
+	 *
+	 * @param  array<string,mixed> $c Shop row (before).
+	 * @return void
+	 */
+	private static function borrar_imaxes_comercio( array $c ): void {
+		$p = self::proposta( $c );
+		self::borrar_imaxe_non_aprobada( (int) ( $c['logo_id'] ?? 0 ) );
+		if ( null !== $p && $p['logo_id'] > 0 && $p['logo_id'] !== (int) ( $c['logo_id'] ?? 0 ) ) {
+			self::borrar_imaxe_non_aprobada( $p['logo_id'] );
+		}
+	}
+
+	/**
+	 * The collaboration period and the removal of a shop, for the panels.
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return array{activa:bool,ata:string,texto:string,baixa_tipo:string,baixa_motivo:string,baixa_motivo_texto:string,baixa_texto:string,baixa_ts:int,pode_volver:bool}
+	 */
+	public static function colaboracion( array $c ): array {
+		$ata     = ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) );
+		$tipo    = in_array( (string) ( $c['baixa_tipo'] ?? '' ), ANPA_Socios_Colab::TIPOS_BAIXA, true ) ? (string) $c['baixa_tipo'] : '';
+		$motivo  = (string) ( $c['baixa_motivo'] ?? '' );
+		$motivos = ANPA_Socios_Colab::motivos_baixa();
+		$activa  = 'activo' === (string) ( $c['estado'] ?? '' );
+
+		return array(
+			'activa'             => $activa,
+			'ata'                => $ata,
+			'texto'              => ANPA_Socios_Colab::texto_colaboracion( $ata ),
+			'baixa_tipo'         => $tipo,
+			'baixa_motivo'       => isset( $motivos[ $motivo ] ) ? $motivo : '',
+			'baixa_motivo_texto' => (string) ( $motivos[ $motivo ] ?? '' ),
+			'baixa_texto'        => (string) ( $c['baixa_texto'] ?? '' ),
+			'baixa_ts'           => (int) ( $c['baixa_ts'] ?? 0 ),
+			'pode_volver'        => ! $activa && in_array( $tipo, array( 'propia', 'remate' ), true ),
+		);
+	}
+
+	/**
+	 * Columns that undo a removal (and drop an end date already past).
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return array<string,string|int>
+	 */
+	private static function sen_baixa( array $c ): array {
+		$datos = array( 'baixa_tipo' => '', 'baixa_motivo' => '', 'baixa_texto' => '', 'baixa_ts' => 0, 'baixa_por' => '' );
+		// 1.109.0: a pending «come back» link stops working, and a shop whose
+		// data was reduced by the retention is a normal shop again.
+		$datos['volver_nonce'] = '';
+		$datos['depurado']     = 0;
+		if ( ANPA_Socios_Colab::colaboracion_rematada( (string) ( $c['colabora_ata'] ?? '' ), self::hoxe() ) ) {
+			$datos['colabora_ata'] = '';
+		}
+
+		return $datos;
 	}
 
 	/**
@@ -481,8 +885,8 @@ final class ANPA_Socios_Colab_Service {
 			return null;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, nome, estado, qr_digest FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE qr_digest = %s LIMIT 1', $d ), ARRAY_A );
-		if ( ! is_array( $row ) || ! hash_equals( (string) $row['qr_digest'], $d ) || 'activo' !== (string) $row['estado'] ) {
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, nome, estado, colabora_ata, qr_digest FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE qr_digest = %s LIMIT 1', $d ), ARRAY_A );
+		if ( ! is_array( $row ) || ! hash_equals( (string) $row['qr_digest'], $d ) || ! self::en_vigor( $row ) ) {
 			return null;
 		}
 
@@ -1119,7 +1523,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$c = ANPA_Socios_Colab_DB::comercios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.enderezo, c.telefono, c.descricion AS comercio_descricion, c.logo_id FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.enderezo, c.telefono, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$cats = ANPA_Socios_Colab::categorias();
 		$out  = array();
@@ -1127,6 +1531,11 @@ final class ANPA_Socios_Colab_Service {
 			if ( ! ANPA_Socios_Colab::vixente( (string) $r['valida_dende'], (string) $r['valida_ata'], $hoxe ) ) {
 				continue;
 			}
+			// 1.109.0: a collaboration past its last day is out before the hourly job runs.
+			if ( ! self::en_vigor( array( 'estado' => $r['comercio_estado'], 'colabora_ata' => $r['colabora_ata'] ) ) ) {
+				continue;
+			}
+			unset( $r['comercio_estado'], $r['colabora_ata'] );
 			$cid = (int) $r['comercio_id'];
 			if ( ! isset( $out[ $cid ] ) ) {
 				$out[ $cid ] = array(
@@ -1801,6 +2210,44 @@ final class ANPA_Socios_Colab_Service {
 	// ── Helpers ───────────────────────────────────────────────────────
 
 	/**
+	 * 1.109.0: one notice of the module to the junta, by the channels ticked
+	 * in Axustes → Xeral → Avisos á xunta: the email (with the details) to
+	 * the junta's inbox and/or a Telegram message, which only ever carries
+	 * the fixed title, a line without names and the link to the tab.
+	 * Best-effort: never throws.
+	 *
+	 * @param  string $aviso_id ANPA_Socios_Avisos_Xunta notice id.
+	 * @param  string $asunto   Email subject.
+	 * @param  string $html     Escaped email body ('' = no email for this event).
+	 * @param  string $titulo   Telegram title (no names).
+	 * @param  string $linha    Telegram line (no names).
+	 * @param  string $vista    Tab of ANPA → Colaboradores the link opens ('' = Resumo).
+	 * @return void
+	 */
+	public static function avisar_xunta( string $aviso_id, string $asunto, string $html, string $titulo, string $linha, string $vista = '' ): void {
+		$correo = true;
+		try {
+			if ( class_exists( 'ANPA_Socios_Avisos_Xunta' ) ) {
+				$correo = ANPA_Socios_Config::aviso_xunta( $aviso_id, ANPA_Socios_Avisos_Xunta::CORREO );
+			}
+		} catch ( \Throwable $e ) {
+			$correo = true;
+		}
+		if ( $correo && '' !== $html ) {
+			ANPA_Socios_Email::enviar_simple( ANPA_Socios_Config::master_email(), $asunto, $html );
+		}
+		if ( ! class_exists( 'ANPA_Socios_Telegram_Xunta' ) ) {
+			return;
+		}
+		try {
+			$url = '' === $vista ? self::admin_url() : add_query_arg( 'vista', $vista, self::admin_url() );
+			ANPA_Socios_Telegram_Xunta::avisar( $aviso_id, $titulo, $linha, $url );
+		} catch ( \Throwable $e ) {
+			return;
+		}
+	}
+
+	/**
 	 * URL of the junta's Colaboradores page.
 	 *
 	 * @return string
@@ -1913,7 +2360,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%s enviou os seus datos ou o seu logo.', 'anpa-socios' ), $nome ) ) . ' ' . esc_html( $prazo ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Revisar os datos pendentes', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		ANPA_Socios_Email::enviar_simple( ANPA_Socios_Config::master_email(), sprintf( __( 'Datos de colaborador pendentes — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html );
+		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_DATOS, sprintf( __( 'Datos de colaborador pendentes — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Datos dun establecemento colaborador pendentes de aprobar', 'anpa-socios' ), __( 'Un establecemento cambiou os seus datos ou o seu logo.', 'anpa-socios' ), 'establecementos' );
 	}
 
 	/**
@@ -1962,7 +2409,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%1$s enviou a oferta «%2$s».', 'anpa-socios' ), $nome, $titulo ) ) . ' ' . esc_html( $prazo ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Revisar as ofertas pendentes', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		ANPA_Socios_Email::enviar_simple( ANPA_Socios_Config::master_email(), sprintf( __( 'Nova oferta de colaborador pendente — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html );
+		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_OFERTA, sprintf( __( 'Nova oferta de colaborador pendente — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ), __( 'Hai unha vantaxe nova ou cambiada para revisar.', 'anpa-socios' ), 'vantaxes' );
 	}
 
 	/**
@@ -2005,5 +2452,80 @@ final class ANPA_Socios_Colab_Service {
 		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
 		unset( $auto );
 		ANPA_Socios_Email::enviar_simple( (string) $r['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+
+	/**
+	 * 1.109.0: tells the shop it is out of the network (and why, when the
+	 * junta took it out).
+	 *
+	 * @param  array<string,mixed> $c      Shop row (before).
+	 * @param  string              $tipo   One of ANPA_Socios_Colab::TIPOS_BAIXA.
+	 * @param  string              $motivo Slug of motivos_baixa() or ''.
+	 * @param  string              $texto  Written reason or ''.
+	 * @return void
+	 */
+	private static function avisar_comercio_baixa( array $c, string $tipo, string $motivo, string $texto ): void {
+		/* translators: %s: contact email */
+		$volver = sprintf( __( 'Se queres volver á Rede de Colaboradores, escribe á ANPA a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() );
+		if ( 'xunta' === $tipo ) {
+			$titulo = __( 'A ANPA rematou a colaboración co teu comercio', 'anpa-socios' );
+			$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+				. '<p>' . esc_html__( 'A xunta directiva da ANPA decidiu rematar a colaboración co teu comercio na Rede de Colaboradores. Desde agora as túas vantaxes xa non están dispoñibles para as familias socias e o panel do comercio queda pechado.', 'anpa-socios' ) . '</p>';
+			$label  = (string) ( ANPA_Socios_Colab::motivos_baixa()[ $motivo ] ?? '' );
+			if ( '' !== $label ) {
+				/* translators: %s: reason */
+				$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $label ) ) . '</p>';
+			}
+			if ( '' !== $texto ) {
+				$html .= '<p>' . esc_html( $texto ) . '</p>';
+			}
+			/* translators: %s: contact email */
+			$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		} elseif ( 'propia' === $tipo ) {
+			$titulo = __( 'O teu comercio deixou a Rede de Colaboradores', 'anpa-socios' );
+			$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+				. '<p>' . esc_html__( 'Confirmamos que o teu comercio xa non está na Rede de Colaboradores: as túas vantaxes deixaron de estar dispoñibles para as familias socias e o panel do comercio queda pechado. Grazas pola túa colaboración.', 'anpa-socios' ) . '</p>'
+				. '<p>' . esc_html( $volver ) . '</p>';
+		} else {
+			$titulo = __( 'Rematou a colaboración do teu comercio', 'anpa-socios' );
+			$ata    = ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) );
+			$texto  = '' !== $ata
+				/* translators: %s: last day of the collaboration (d/m/Y) */
+				? sprintf( __( 'A colaboración do teu comercio coa Rede de Colaboradores tiña como último día o %s e xa rematou. As túas vantaxes deixaron de estar dispoñibles para as familias socias. Grazas pola túa colaboración.', 'anpa-socios' ), substr( $ata, 8, 2 ) . '/' . substr( $ata, 5, 2 ) . '/' . substr( $ata, 0, 4 ) )
+				: __( 'A colaboración do teu comercio coa Rede de Colaboradores rematou. As túas vantaxes deixaron de estar dispoñibles para as familias socias. Grazas pola túa colaboración.', 'anpa-socios' );
+			$html   = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $texto ) . '</p><p>' . esc_html( $volver ) . '</p>';
+		}
+		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+
+	/**
+	 * 1.109.0: tells the junta a shop left the network from its panel.
+	 *
+	 * @param  string $nome Shop name.
+	 * @return void
+	 */
+	private static function avisar_xunta_baixa( string $nome ): void {
+		$html = '<h2>' . esc_html__( 'Un comercio deixou a Rede de Colaboradores', 'anpa-socios' ) . '</h2>'
+			/* translators: %s: shop name */
+			. '<p>' . esc_html( sprintf( __( '%s deu de baixa o seu comercio desde o panel. As súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), $nome ) ) . '</p>'
+			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
+		/* translators: %s: association name */
+		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Baixa dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Baixa dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento deuse de baixa da Rede dende o seu panel.', 'anpa-socios' ), 'establecementos' );
+	}
+
+	/**
+	 * 1.109.0: tells the junta a shop changed the end date of its collaboration.
+	 *
+	 * @param  string $nome Shop name.
+	 * @param  string $ata  New last day ('' = no end date).
+	 * @return void
+	 */
+	private static function avisar_xunta_remate( string $nome, string $ata ): void {
+		$html = '<h2>' . esc_html__( 'Un comercio cambiou a data de fin da súa colaboración', 'anpa-socios' ) . '</h2>'
+			/* translators: 1: shop name, 2: «Sen data de fin» or «Ata o 30/06/2027» */
+			. '<p>' . esc_html( sprintf( __( '%1$s cambiou o período da súa colaboración: %2$s.', 'anpa-socios' ), $nome, ANPA_Socios_Colab::texto_colaboracion( $ata ) ) ) . '</p>'
+			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
+		/* translators: %s: association name */
+		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Data de fin dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Data de fin dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento cambiou a data ata a que colabora.', 'anpa-socios' ), 'establecementos' );
 	}
 }
