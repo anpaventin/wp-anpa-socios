@@ -760,6 +760,7 @@ final class ANPA_Socios_Colab_REST {
 					'permanente'   => (bool) $o['permanente'],
 					'acumulable'   => (bool) $o['acumulable'],
 					'usos_familia' => (int) $o['usos_familia'],
+					'usos_periodo' => (string) $o['usos_periodo'],
 					'ilimitada'    => (bool) $o['ilimitada'],
 					'imaxe_url'    => (string) $o['imaxe_url'],
 				);
@@ -842,6 +843,7 @@ final class ANPA_Socios_Colab_REST {
 				'valida_ata'   => (string) $o['valida_ata'],
 				'acumulable'   => 1 === (int) $o['acumulable'],
 				'usos_familia' => (int) $o['usos_familia'],
+				'usos_periodo' => ( 'dia' === (string) ( $o['usos_periodo'] ?? 'total' ) && (int) $o['usos_familia'] > 0 ) ? 'dia' : 'total',
 				'imaxe_url'    => ANPA_Socios_Colab_Service::imaxe_url( (int) $o['imaxe_id'] ),
 				'estado'       => (string) $o['estado'],
 				'estado_texto' => ANPA_Socios_Colab::etiqueta_estado( (string) $o['estado'], $publicada ),

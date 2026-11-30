@@ -60,6 +60,12 @@ final class ANPA_Socios_Colab {
 	/** Highest number of uses per family an offer may set (0 = unlimited). */
 	const MAX_USOS_FAMILIA = 99;
 
+	/**
+	 * 1.106.0: what the uses limit counts. 'total' = for the whole life of
+	 * the offer (since its uses were last renewed), 'dia' = each local day.
+	 */
+	const PERIODOS = array( 'total', 'dia' );
+
 	/** Longest offer description, in characters. */
 	const MAX_DESCRICION = 300;
 
@@ -162,6 +168,11 @@ final class ANPA_Socios_Colab {
 	 * (etiqueta_vantaxe()); for 'agasallo' and 'outra' the value is 0 and
 	 * `desconto` is the typed text.
 	 *
+	 * 1.106.0: `usos_periodo` (one of PERIODOS) says whether the limit is in
+	 * total or per day; missing or empty = 'total'. A daily limit always has
+	 * a number (0 or missing becomes one use a day), and an offer with no
+	 * limit is always stored as 'total'.
+	 *
 	 * @param  array<string,mixed> $in Raw fields.
 	 * @return array{datos:array<string,string|int|float>,erros:array<string,string>}
 	 */
@@ -176,6 +187,19 @@ final class ANPA_Socios_Colab {
 			} else {
 				$usos_ok = false;
 			}
+		}
+		$usos        = $usos_ok ? $usos : 0;
+		$periodo_cru = $in['usos_periodo'] ?? null;
+		$periodo     = is_scalar( $periodo_cru ) ? strtolower( trim( (string) $periodo_cru ) ) : '';
+		$periodo     = '' === $periodo ? 'total' : $periodo;
+		$periodo_ok  = ( null === $periodo_cru || is_scalar( $periodo_cru ) ) && in_array( $periodo, self::PERIODOS, true );
+		if ( ! $periodo_ok ) {
+			$periodo = 'total';
+		} elseif ( 'dia' === $periodo && $usos_ok && 0 === $usos ) {
+			$usos = 1;
+		}
+		if ( 0 === $usos ) {
+			$periodo = 'total';
 		}
 		$texto    = self::texto( $in['desconto'] ?? '', 60 );
 		$tipo_cru = is_scalar( $in['tipo'] ?? null ) ? strtolower( trim( (string) $in['tipo'] ) ) : '';
@@ -207,7 +231,8 @@ final class ANPA_Socios_Colab {
 			'valida_dende' => self::data( $in['valida_dende'] ?? '' ),
 			'valida_ata'   => self::data( $in['valida_ata'] ?? '' ),
 			'acumulable'   => self::si( $in['acumulable'] ?? false ) ? 1 : 0,
-			'usos_familia' => $usos_ok ? $usos : 0,
+			'usos_familia' => $usos,
+			'usos_periodo' => $periodo,
 		);
 		$e = array();
 		if ( self::lonxitude( $d['titulo'] ) < 5 ) {
@@ -238,6 +263,9 @@ final class ANPA_Socios_Colab {
 		}
 		if ( ! $usos_ok ) {
 			$e['usos_familia'] = 'Os usos por familia van de 1 a 99 (ou ilimitados).';
+		}
+		if ( ! $periodo_ok ) {
+			$e['usos_periodo'] = 'O período do límite non é válido.';
 		}
 
 		return array( 'datos' => $d, 'erros' => $e );
@@ -441,6 +469,39 @@ final class ANPA_Socios_Colab {
 		}
 
 		return max( 0, $usos_familia - max( 0, $usados ) );
+	}
+
+	/**
+	 * The uses limit as people read it (1.106.0): «Sen límite de usos», «Un
+	 * uso por familia», «3 usos por familia», «Un uso ao día por familia»…
+	 *
+	 * @param  int    $usos    Uses per family (0 = unlimited).
+	 * @param  string $periodo One of PERIODOS ('total' when unknown).
+	 * @return string
+	 */
+	public static function texto_usos( int $usos, string $periodo = 'total' ): string {
+		if ( $usos <= 0 ) {
+			return 'Sen límite de usos';
+		}
+		if ( 'dia' === $periodo ) {
+			return 1 === $usos ? 'Un uso ao día por familia' : sprintf( '%d usos ao día por familia', $usos );
+		}
+
+		return 1 === $usos ? 'Un uso por familia' : sprintf( '%d usos por familia', $usos );
+	}
+
+	/**
+	 * Unix time of local midnight of the day of a moment (1.106.0), for the
+	 * daily uses limit. A day with a DST change still starts at its own 00:00.
+	 *
+	 * @param  int           $agora Unix time.
+	 * @param  \DateTimeZone $tz    Site time zone.
+	 * @return int
+	 */
+	public static function inicio_dia( int $agora, \DateTimeZone $tz ): int {
+		$d = ( new \DateTimeImmutable( '@' . $agora ) )->setTimezone( $tz )->setTime( 0, 0, 0 );
+
+		return $d->getTimestamp();
 	}
 
 	/**

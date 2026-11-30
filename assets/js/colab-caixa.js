@@ -240,9 +240,16 @@
 		return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 	}
 
+	/** 1.106.0: whether the uses limit of an offer counts per day. */
+	function porDia(o) {
+		return !!o && o.usos_periodo === 'dia';
+	}
+
 	function textoRestan(o) {
 		if (o.restan === null || o.restan === undefined) { return __( 'Usos ilimitados', 'anpa-socios' ); }
 		var n = parseInt(o.restan, 10) || 0;
+		// A per-day offer: `restan` is today's.
+		if (porDia(o)) { return n > 0 ? __( 'Dispoñible hoxe', 'anpa-socios' ) : __( 'Xa usada hoxe', 'anpa-socios' ); }
 		if (n <= 0) { return __( 'Xa usada', 'anpa-socios' ); }
 		if (n === 1) { return __( 'Queda 1 uso', 'anpa-socios' ); }
 		/* translators: %d: remaining uses */
@@ -929,12 +936,21 @@
 	function etiquetasVantaxe(o) {
 		var usos = parseInt(o.usos_familia, 10) || 0;
 		var sen = o.ilimitada === true || (o.ilimitada === undefined && usos <= 0);
+		var texto;
+		if (sen) {
+			texto = __( 'Sen límite', 'anpa-socios' );
+		} else if (porDia(o)) {
+			/* translators: %d: uses per family each day */
+			texto = usos === 1 ? __( 'Un uso ao día', 'anpa-socios' ) : sprintf( __( '%d usos ao día', 'anpa-socios' ), usos );
+		} else {
+			/* translators: %d: uses per family */
+			texto = sprintf( _n( '%d uso por familia', '%d usos por familia', usos, 'anpa-socios' ), usos );
+		}
 		return el('p', { class: 'anpa-colab-etiquetas' }, [
 			etiquetaVixencia(o),
 			el('span', {
 				class: 'anpa-colab-etiqueta' + (sen ? ' anpa-colab-etiqueta--si' : ''),
-				/* translators: %d: uses per family */
-				text: sen ? __( 'Sen límite', 'anpa-socios' ) : sprintf( _n( '%d uso por familia', '%d usos por familia', usos, 'anpa-socios' ), usos ),
+				text: texto,
 			}),
 			o.acumulable === true ? el('span', { class: 'anpa-colab-etiqueta', text: __( 'Acumulable', 'anpa-socios' ) }) : null,
 		]);
@@ -1239,7 +1255,9 @@
 				text: agora.disponible
 					/* translators: %s: «Queda 1 uso», «Usos ilimitados»… */
 					? sprintf( __( 'Para esta familia: %s.', 'anpa-socios' ), textoRestan(agora) )
-					: __( 'Esta familia xa non ten máis usos desta oferta.', 'anpa-socios' ),
+					: (porDia(agora)
+						? __( 'Esta familia xa usou hoxe esta vantaxe. Poderá usala de novo mañá.', 'anpa-socios' )
+						: __( 'Esta familia xa non ten máis usos desta oferta.', 'anpa-socios' )),
 			}));
 		}
 

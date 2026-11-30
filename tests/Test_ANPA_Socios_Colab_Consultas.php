@@ -177,9 +177,9 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 	/** Uses are counted per offer and renewed only on purpose. */
 	public function test_uses_are_renewed_only_explicitly(): void {
 		$s = $this->src( 'includes/class-anpa-socios-colab-service.php' );
-		$this->assertStringContainsString( 'x.creado_ts > o.usos_dende_ts', $this->tramo( $s, 'public static function ofertas_familia', "\n\t}\n" ) );
-		$this->assertStringContainsString( 'x.creado_ts > o.usos_dende_ts', $this->tramo( $s, 'public static function ofertas_caixa', "\n\t}\n" ) );
-		$this->assertStringContainsString( 'x.creado_ts > y.usos_dende_ts', $this->tramo( $s, 'public static function aplicar_uso', "\n\t}\n" ) );
+		$this->assertStringContainsString( 'x.creado_ts > GREATEST( o.usos_dende_ts,', $this->tramo( $s, 'public static function ofertas_familia', "\n\t}\n" ) );
+		$this->assertStringContainsString( 'x.creado_ts > GREATEST( o.usos_dende_ts,', $this->tramo( $s, 'public static function ofertas_caixa', "\n\t}\n" ) );
+		$this->assertStringContainsString( 'x.creado_ts > GREATEST( y.usos_dende_ts,', $this->tramo( $s, 'public static function aplicar_uso', "\n\t}\n" ) );
 		$ren = $this->tramo( $s, 'public static function renovar_usos( int $oferta_id, string $por ): bool', "\n\t}\n" );
 		$this->assertStringContainsString( 'SET usos_dende_ts = %d', $ren );
 		$this->assertStringContainsString( "write_audit_actor( strtolower( \$por ), 'admin', 'oferta_colab', (string) \$oferta_id, 'oferta_usos_renovados' )", $ren );
@@ -266,5 +266,113 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 		foreach ( array( "'tipo'", "'valor'        => (float)", "'permanente'", "'categoria'   =>", "'categorias'       => ANPA_Socios_Colab::categorias()", "'caixa_horas'      => ANPA_Socios_Colab_DB::caixa_horas()" ) as $k ) {
 			$this->assertStringContainsString( $k, $panel, $k );
 		}
+	}
+
+	/** A uses limit per day: defaults, one a day by default, bad values. */
+	public function test_offer_uses_period(): void {
+		$d = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10' ) );
+		$this->assertSame( array(), $d['erros'] );
+		$this->assertSame( 'total', $d['datos']['usos_periodo'], 'missing = total' );
+		$this->assertSame( 0, $d['datos']['usos_familia'] );
+		foreach ( array( '', null, ' TOTAL ' ) as $v ) {
+			$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => '3', 'usos_periodo' => $v ) );
+			$this->assertSame( array(), $r['erros'], var_export( $v, true ) );
+			$this->assertSame( 'total', $r['datos']['usos_periodo'], var_export( $v, true ) );
+			$this->assertSame( 3, $r['datos']['usos_familia'] );
+		}
+		foreach ( array( null, '', 0, '0' ) as $usos ) {
+			$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => $usos, 'usos_periodo' => 'dia' ) );
+			$this->assertSame( array(), $r['erros'], var_export( $usos, true ) );
+			$this->assertSame( 'dia', $r['datos']['usos_periodo'] );
+			$this->assertSame( 1, $r['datos']['usos_familia'], 'a daily limit is one a day by default' );
+		}
+		$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => 2, 'usos_periodo' => 'Dia' ) );
+		$this->assertSame( array( 2, 'dia' ), array( $r['datos']['usos_familia'], $r['datos']['usos_periodo'] ) );
+		$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => 0, 'usos_periodo' => 'total' ) );
+		$this->assertSame( array( 0, 'total' ), array( $r['datos']['usos_familia'], $r['datos']['usos_periodo'] ), 'total with 0 is still no limit' );
+		foreach ( array( 'semana', 'mes', array( 'dia' ) ) as $malo ) {
+			$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => '1', 'usos_periodo' => $malo ) );
+			$this->assertSame( array( 'usos_periodo' ), array_keys( $r['erros'] ), var_export( $malo, true ) );
+			$this->assertSame( 'O período do límite non é válido.', $r['erros']['usos_periodo'] );
+			$this->assertSame( 'total', $r['datos']['usos_periodo'] );
+		}
+		$r = ANPA_Socios_Colab::limpar_oferta( $this->base() + array( 'valor' => '10', 'usos_familia' => 'moitos', 'usos_periodo' => 'dia' ) );
+		$this->assertSame( array( 'usos_familia' ), array_keys( $r['erros'] ) );
+		$this->assertSame( array( 0, 'total' ), array( $r['datos']['usos_familia'], $r['datos']['usos_periodo'] ), 'a bad number is never stored as a limit' );
+		$this->assertSame( array( 'total', 'dia' ), ANPA_Socios_Colab::PERIODOS );
+	}
+
+	/** The limit in words, period-aware, everywhere it is shown. */
+	public function test_uses_text(): void {
+		$this->assertSame( 'Sen límite de usos', ANPA_Socios_Colab::texto_usos( 0 ) );
+		$this->assertSame( 'Sen límite de usos', ANPA_Socios_Colab::texto_usos( 0, 'dia' ) );
+		$this->assertSame( 'Un uso por familia', ANPA_Socios_Colab::texto_usos( 1 ) );
+		$this->assertSame( '3 usos por familia', ANPA_Socios_Colab::texto_usos( 3, 'total' ) );
+		$this->assertSame( 'Un uso ao día por familia', ANPA_Socios_Colab::texto_usos( 1, 'dia' ) );
+		$this->assertSame( '2 usos ao día por familia', ANPA_Socios_Colab::texto_usos( 2, 'dia' ) );
+		$this->assertSame( 'Un uso por familia', ANPA_Socios_Colab::texto_usos( 1, 'semana' ), 'unknown = total' );
+		require_once dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-colab-calendario.php';
+		$this->assertSame( 'Un uso ao día por familia', ANPA_Socios_Colab_Calendario::usos_texto( 1, 'dia' ) );
+		$this->assertSame( '4 usos ao día por familia', ANPA_Socios_Colab_Calendario::usos_texto( 4, 'dia' ) );
+		$this->assertSame( 'Un uso por familia', ANPA_Socios_Colab_Calendario::usos_texto( 1 ) );
+		$page = $this->tramo( $this->src( 'includes/class-anpa-socios-colab-page.php' ), 'public static function texto_usos', "\n\t}\n" );
+		$this->assertStringContainsString( "string \$periodo = 'total'", $page );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab::texto_usos( $usos, $periodo )', $page );
+		$this->assertStringContainsString( "self::texto_usos( (int) \$o['usos_familia'], (string) ( \$o['usos_periodo'] ?? 'total' ) )", $this->src( 'includes/class-anpa-socios-colab-page.php' ), 'the public directory' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Calendario::usos_texto( $usos, $per )', $this->src( 'includes/class-anpa-socios-colab-publicacion.php' ), 'the weekly post and email' );
+		$this->assertSame( 3, substr_count( $this->src( 'includes/class-anpa-socios-colab-admin.php' ), "ANPA_Socios_Colab_Page::texto_usos( (int) \$o['usos_familia'], (string) ( \$o['usos_periodo'] ?? 'total' ) )" ), 'pending, all offers and renew' );
+	}
+
+	/** Local midnight, also on the days the clocks change in Europe/Madrid. */
+	public function test_start_of_day(): void {
+		$tz = new DateTimeZone( 'Europe/Madrid' );
+		$en = static function ( string $local ) use ( $tz ): int {
+			return ( new DateTimeImmutable( $local, $tz ) )->getTimestamp();
+		};
+		$this->assertSame( $en( '2026-11-30 00:00:00' ), ANPA_Socios_Colab::inicio_dia( $en( '2026-11-30 15:20:00' ), $tz ) );
+		$this->assertSame( $en( '2026-11-30 00:00:00' ), ANPA_Socios_Colab::inicio_dia( $en( '2026-11-30 00:00:00' ), $tz ), 'midnight is its own day' );
+		$this->assertSame( $en( '2026-11-29 00:00:00' ), ANPA_Socios_Colab::inicio_dia( $en( '2026-11-29 23:59:59' ), $tz ) );
+		// 29 March 2026: 02:00 → 03:00 (a 23-hour day).
+		$this->assertSame( $en( '2026-03-29 00:00:00' ), ANPA_Socios_Colab::inicio_dia( $en( '2026-03-29 22:00:00' ), $tz ) );
+		$this->assertSame( 23 * 3600, $en( '2026-03-30 00:00:00' ) - ANPA_Socios_Colab::inicio_dia( $en( '2026-03-29 12:00:00' ), $tz ) );
+		// 25 October 2026: 03:00 → 02:00 (a 25-hour day).
+		$this->assertSame( $en( '2026-10-25 00:00:00' ), ANPA_Socios_Colab::inicio_dia( $en( '2026-10-25 23:30:00' ), $tz ) );
+		$this->assertSame( 25 * 3600, $en( '2026-10-26 00:00:00' ) - ANPA_Socios_Colab::inicio_dia( $en( '2026-10-25 12:00:00' ), $tz ) );
+		$this->assertSame( gmmktime( 0, 0, 0, 3, 29, 2026 ) - 3600, ANPA_Socios_Colab::inicio_dia( gmmktime( 12, 0, 0, 3, 29, 2026 ), $tz ), 'CET before the change' );
+		$this->assertSame( gmmktime( 0, 0, 0, 10, 25, 2026 ) - 7200, ANPA_Socios_Colab::inicio_dia( gmmktime( 12, 0, 0, 10, 25, 2026 ), $tz ), 'CEST before the change' );
+	}
+
+	/** The three counting places count only today for a per-day offer. */
+	public function test_per_day_limit_is_counted_in_the_three_places(): void {
+		$s   = $this->src( 'includes/class-anpa-socios-colab-service.php' );
+		$per = "x.creado_ts > GREATEST( o.usos_dende_ts, IF( o.usos_periodo = 'dia', %d, 0 ) )";
+		$this->assertStringContainsString( $per, $this->tramo( $s, 'public static function ofertas_familia', "\n\t}\n" ) );
+		$this->assertStringContainsString( ', $familia_id, self::dia_dende() ), ARRAY_A );', $this->tramo( $s, 'public static function ofertas_familia', "\n\t}\n" ) );
+		$caixa = $this->tramo( $s, 'public static function ofertas_caixa', "\n\t}\n" );
+		$this->assertStringContainsString( $per, $caixa );
+		$this->assertStringContainsString( '$familia_id, self::dia_dende(), $comercio_id,', $caixa );
+		$ap = $this->tramo( $s, 'public static function aplicar_uso', "\n\t}\n" );
+		$this->assertStringContainsString( "x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) )", $ap );
+		$this->assertStringContainsString( '$oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id,', $ap );
+		$this->assertSame( 1, substr_count( $ap, 'INSERT INTO {$u}' ), 'still one statement' );
+		$this->assertLessThan( strpos( $ap, 'INSERT INTO {$u}' ), strpos( $ap, 'GET_LOCK' ) );
+		$this->assertStringContainsString( "'Esta familia xa usou hoxe esta vantaxe. Poderá usala de novo mañá.'", $ap );
+		$this->assertStringContainsString( "'anpa_colab_sen_usos', \$mensaxe, array( 'status' => 409 )", $ap );
+		$this->assertStringContainsString( 'SELECT valida_dende, valida_ata, usos_familia, usos_periodo FROM', $ap );
+		$dia = $this->tramo( $s, 'private static function dia_dende', "\n\t}\n" );
+		$this->assertStringContainsString( 'return ANPA_Socios_Colab::inicio_dia( time(), wp_timezone() ) - 1;', $dia, 'a use at exactly midnight counts for the new day' );
+		$this->assertStringContainsString( "'usos_periodo' => \$periodo", $this->tramo( $s, 'private static function vantaxe', "\n\t}\n" ), 'stored by the shop and the junta' );
+
+		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
+		$this->assertStringContainsString( "usos_periodo varchar(6) not null default 'total',", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.3.0';", $db );
+
+		foreach ( array( 'public static function ofertas_familia', 'public static function ofertas_caixa' ) as $f ) {
+			$this->assertStringContainsString( "'usos_periodo' =>", $this->tramo( $s, $f, "\n\t}\n" ), $f );
+		}
+		$this->assertStringContainsString( "\$r['usos_periodo'] =", $this->tramo( $s, 'public static function publicas', "\n\t}\n" ) );
+		$r = $this->src( 'includes/class-anpa-socios-colab-rest.php' );
+		$this->assertStringContainsString( "'usos_periodo' => (string) \$o['usos_periodo'],", $this->tramo( $r, 'public static function handle_publicas', "\n\t}\n" ) );
+		$this->assertStringContainsString( "'usos_periodo' =>", $this->tramo( $r, 'private static function panel', "\n\t}\n" ) );
 	}
 }

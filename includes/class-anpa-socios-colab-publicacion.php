@@ -420,6 +420,7 @@ final class ANPA_Socios_Colab_Publicacion {
 				$desc   = trim( (string) ( $o['descricion'] ?? '' ) );
 				$cond   = trim( (string) ( $o['condicions'] ?? '' ) );
 				$usos   = isset( $o['usos_familia'] ) ? (int) $o['usos_familia'] : 1;
+				$per    = 'dia' === (string) ( $o['usos_periodo'] ?? 'total' ) ? 'dia' : 'total';
 
 				$h .= '<div class="anpa-colab-pub-oferta" style="margin:12px 0;padding:12px;border:1px solid #e5e5e5;border-radius:8px">';
 				if ( '' !== $imaxe ) {
@@ -436,7 +437,7 @@ final class ANPA_Socios_Colab_Publicacion {
 				$h .= '<ul style="margin:0;padding-left:20px">';
 				$h .= '<li>' . esc_html( ANPA_Socios_Colab_Calendario::vixencia( (string) ( $o['valida_ata'] ?? '' ), $ano ) ) . '</li>';
 				$h .= '<li>' . ( ! empty( $o['acumulable'] ) ? esc_html__( 'Acumulable con outras ofertas', 'anpa-socios' ) : esc_html__( 'Non acumulable con outras ofertas', 'anpa-socios' ) ) . '</li>';
-				$h .= '<li>' . esc_html( ANPA_Socios_Colab_Calendario::usos_texto( $usos ) ) . '</li>';
+				$h .= '<li>' . esc_html( ANPA_Socios_Colab_Calendario::usos_texto( $usos, $per ) ) . '</li>';
 				$h .= '</ul></div>';
 			}
 			$h .= '</div>';

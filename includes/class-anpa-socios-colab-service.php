@@ -1017,19 +1017,32 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
-	 * The advantage columns of an offer (1.106.0).
+	 * The advantage columns of an offer (1.106.0), and what its uses limit
+	 * counts (`usos_periodo`: 'dia' only for an offer with a limit).
 	 *
 	 * @param  array<string,mixed> $d Clean fields (ANPA_Socios_Colab::limpar_oferta).
-	 * @return array{tipo:string,valor:float}
+	 * @return array{tipo:string,valor:float,usos_periodo:string}
 	 */
 	private static function vantaxe( array $d ): array {
 		$tipo = (string) ( $d['tipo'] ?? 'outra' );
 		if ( ! in_array( $tipo, ANPA_Socios_Colab::TIPOS, true ) ) {
 			$tipo = 'outra';
 		}
-		$valor = in_array( $tipo, array( 'porcentaxe', 'euros', 'prezo' ), true ) ? round( max( 0.0, min( ANPA_Socios_Colab::MAX_EUROS, (float) ( $d['valor'] ?? 0 ) ) ), 2 ) : 0.0;
+		$valor   = in_array( $tipo, array( 'porcentaxe', 'euros', 'prezo' ), true ) ? round( max( 0.0, min( ANPA_Socios_Colab::MAX_EUROS, (float) ( $d['valor'] ?? 0 ) ) ), 2 ) : 0.0;
+		$periodo = ( 'dia' === (string) ( $d['usos_periodo'] ?? 'total' ) && (int) ( $d['usos_familia'] ?? 0 ) > 0 ) ? 'dia' : 'total';
 
-		return array( 'tipo' => $tipo, 'valor' => $valor );
+		return array( 'tipo' => $tipo, 'valor' => $valor, 'usos_periodo' => $periodo );
+	}
+
+	/**
+	 * Unix time after which a family's uses count today for a per-day offer
+	 * (1.106.0): one second before local midnight, so a use at exactly 00:00
+	 * belongs to the new day (uses are compared with a strict «>»).
+	 *
+	 * @return int
+	 */
+	private static function dia_dende(): int {
+		return ANPA_Socios_Colab::inicio_dia( time(), wp_timezone() ) - 1;
 	}
 
 	/**
@@ -1089,7 +1102,8 @@ final class ANPA_Socios_Colab_Service {
 	 * once, announced or not (`publicada_ts` only says it was announced).
 	 *
 	 * 1.106.0 added keys: comercio categoria / categoria_texto; offer tipo,
-	 * valor (float), permanente (bool) and ilimitada (bool).
+	 * valor (float), permanente (bool), ilimitada (bool) and usos_periodo
+	 * ('total' or 'dia').
 	 *
 	 * @return array<int,array{comercio:array<string,mixed>,ofertas:array<int,array<string,mixed>>}>
 	 */
@@ -1099,7 +1113,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$c = ANPA_Socios_Colab_DB::comercios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.enderezo, c.telefono, c.descricion AS comercio_descricion, c.logo_id FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.enderezo, c.telefono, c.descricion AS comercio_descricion, c.logo_id FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$cats = ANPA_Socios_Colab::categorias();
 		$out  = array();
@@ -1131,6 +1145,7 @@ final class ANPA_Socios_Colab_Service {
 			$r['ilimitada']    = (int) $r['usos_familia'] <= 0;
 			$r['acumulable']   = 1 === (int) $r['acumulable'];
 			$r['usos_familia'] = (int) $r['usos_familia'];
+			$r['usos_periodo'] = ( 'dia' === (string) $r['usos_periodo'] && $r['usos_familia'] > 0 ) ? 'dia' : 'total';
 			$r['imaxe_id']     = (int) $r['imaxe_id'];
 			$r['publicada_ts'] = (int) $r['publicada_ts'];
 			$r['imaxe_url']    = self::imaxe_url( (int) $r['imaxe_id'] );
@@ -1143,7 +1158,9 @@ final class ANPA_Socios_Colab_Service {
 
 	/**
 	 * Every offer in force with the family's remaining uses (member area).
-	 * 1.106.0: only the uses since the junta last renewed them count.
+	 * 1.106.0: only the uses since the junta last renewed them count; for a
+	 * per-day offer (`usos_periodo` 'dia') only today's, so `usados`,
+	 * `restan` and `disponible` refer to today.
 	 *
 	 * @param  int $familia_id Family id.
 	 * @return array<int,array<string,mixed>>
@@ -1153,7 +1170,7 @@ final class ANPA_Socios_Colab_Service {
 		$u = ANPA_Socios_Colab_DB::usos();
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables, family-scoped counts.
-		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT x.oferta_id, COUNT(*) AS n FROM {$u} x JOIN {$o} o ON o.id = x.oferta_id WHERE x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > o.usos_dende_ts GROUP BY x.oferta_id", $familia_id ), ARRAY_A );
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT x.oferta_id, COUNT(*) AS n FROM {$u} x JOIN {$o} o ON o.id = x.oferta_id WHERE x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( o.usos_dende_ts, IF( o.usos_periodo = 'dia', %d, 0 ) ) GROUP BY x.oferta_id", $familia_id, self::dia_dende() ), ARRAY_A );
 		$usados = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
 			$usados[ (int) $r['oferta_id'] ] = (int) $r['n'];
@@ -1175,6 +1192,7 @@ final class ANPA_Socios_Colab_Service {
 					'valida_ata'   => (string) $o['valida_ata'],
 					'acumulable'   => (bool) $o['acumulable'],
 					'usos_familia' => (int) $o['usos_familia'],
+					'usos_periodo' => (string) $o['usos_periodo'],
 					'usados'       => $u,
 					'restan'       => $resta,
 					'disponible'   => null === $resta || $resta > 0,
@@ -1194,7 +1212,7 @@ final class ANPA_Socios_Colab_Service {
 	 * This shop's approved offers in force today with the family's uses.
 	 * Nothing about the family but how many uses it has left. 1.106.0: in
 	 * force without waiting for the announcement; only the uses since the
-	 * junta last renewed them count.
+	 * junta last renewed them count (for a per-day offer, only today's).
 	 *
 	 * @param  int $comercio_id Shop id (from the till key).
 	 * @param  int $familia_id  Family id (from the card code, already checked).
@@ -1205,7 +1223,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$u = ANPA_Socios_Colab_DB::usos();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, ( SELECT COUNT(*) FROM {$u} x WHERE x.oferta_id = o.id AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > o.usos_dende_ts ) AS usados FROM {$o} o WHERE o.comercio_id = %d AND o.estado = %s ORDER BY o.id DESC", $familia_id, $comercio_id, ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, ( SELECT COUNT(*) FROM {$u} x WHERE x.oferta_id = o.id AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( o.usos_dende_ts, IF( o.usos_periodo = 'dia', %d, 0 ) ) ) AS usados FROM {$o} o WHERE o.comercio_id = %d AND o.estado = %s ORDER BY o.id DESC", $familia_id, self::dia_dende(), $comercio_id, ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$out  = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
@@ -1224,6 +1242,7 @@ final class ANPA_Socios_Colab_Service {
 				'condicions'   => (string) $r['condicions'],
 				'acumulable'   => 1 === (int) $r['acumulable'],
 				'usos_familia' => (int) $r['usos_familia'],
+				'usos_periodo' => ( 'dia' === (string) $r['usos_periodo'] && (int) $r['usos_familia'] > 0 ) ? 'dia' : 'total',
 				'usados'       => (int) $r['usados'],
 				'restan'       => $resta,
 				'disponible'   => null === $resta || $resta > 0,
@@ -1240,7 +1259,8 @@ final class ANPA_Socios_Colab_Service {
 	 *
 	 * 1.106.0: in force without waiting for the announcement; an unlimited
 	 * offer is not registered (409 anpa_colab_ilimitada); only the uses
-	 * since the junta last renewed them count.
+	 * since the junta last renewed them count. A per-day offer counts only
+	 * today's uses, still in the same single statement.
 	 *
 	 * @param  int $comercio_id Shop id (from the till key).
 	 * @param  int $familia_id  Family id (already checked as a member).
@@ -1252,7 +1272,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$u = ANPA_Socios_Colab_DB::usos();
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$fila = $wpdb->get_row( $wpdb->prepare( "SELECT valida_dende, valida_ata, usos_familia FROM {$o} WHERE id = %d AND comercio_id = %d AND estado = %s", $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$fila = $wpdb->get_row( $wpdb->prepare( "SELECT valida_dende, valida_ata, usos_familia, usos_periodo FROM {$o} WHERE id = %d AND comercio_id = %d AND estado = %s", $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		if ( $familia_id <= 0 || ! is_array( $fila ) || ! ANPA_Socios_Colab::vixente( (string) $fila['valida_dende'], (string) $fila['valida_ata'], current_time( 'Y-m-d' ) ) ) {
 			return new WP_Error( 'anpa_colab_oferta_non_disponible', __( 'Esa oferta non está dispoñible neste comercio.', 'anpa-socios' ), array( 'status' => 404 ) );
 		}
@@ -1262,12 +1282,15 @@ final class ANPA_Socios_Colab_Service {
 		$lock = 'anpa_colab_uso_' . $oferta_id . '_' . $familia_id;
 		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 5 )', $lock ) );
 		// The count stays a derived table, so MySQL reads the uses before inserting into them.
-		$n  = $wpdb->query( $wpdb->prepare( "INSERT INTO {$u} ( oferta_id, comercio_id, familia_id, creado_ts, desfeito_ts ) SELECT o.id, o.comercio_id, %d, %d, 0 FROM {$o} o, ( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > y.usos_dende_ts ) k WHERE o.id = %d AND o.comercio_id = %d AND o.estado = %s AND o.usos_familia > 0 AND k.usados < o.usos_familia", $familia_id, time(), $oferta_id, $familia_id, $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ) );
+		$n  = $wpdb->query( $wpdb->prepare( "INSERT INTO {$u} ( oferta_id, comercio_id, familia_id, creado_ts, desfeito_ts ) SELECT o.id, o.comercio_id, %d, %d, 0 FROM {$o} o, ( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) ) ) k WHERE o.id = %d AND o.comercio_id = %d AND o.estado = %s AND o.usos_familia > 0 AND k.usados < o.usos_familia", $familia_id, time(), $oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ) );
 		$id = (int) $wpdb->insert_id;
 		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
 		// phpcs:enable
 		if ( 1 !== (int) $n || $id <= 0 ) {
-			return new WP_Error( 'anpa_colab_sen_usos', __( 'Esta familia xa non ten usos desta oferta.', 'anpa-socios' ), array( 'status' => 409 ) );
+			$mensaxe = 'dia' === (string) $fila['usos_periodo']
+				? __( 'Esta familia xa usou hoxe esta vantaxe. Poderá usala de novo mañá.', 'anpa-socios' )
+				: __( 'Esta familia xa non ten usos desta oferta.', 'anpa-socios' );
+			return new WP_Error( 'anpa_colab_sen_usos', $mensaxe, array( 'status' => 409 ) );
 		}
 
 		return $id;

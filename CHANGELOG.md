@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   período, filtros e descarga en CSV. Unha consulta consta como «posible uso de desconto», nunca como uso seguro. Non
   se garda a dirección IP; as consultas bórranse soas aos meses configurados (24 por defecto) e quedan anónimas cando
   a familia se elimina definitivamente. A pantalla do carné informa disto ás familias.
+- **Un uso ao día por familia.** O límite de usos dunha vantaxe pode ser agora diario, ademais de total: «Sen límite»,
+  «Un uso ao día por familia» ou un número de usos en total. O día cambia á medianoite da hora da web.
 - **«Renovar usos».** A xunta pode devolver ás familias os usos dunha vantaxe con límite sen borrar o historial.
 - **Axustes novos** en *ANPA → Colaboradores*: horas que a caixa queda aberta nun dispositivo (12 por defecto) e meses
   que se conservan as consultas.
@@ -46,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Notes
 
 - Esquema do módulo 1.3.0: táboa nova `anpa_colab_consultas` e columnas novas en comercios (`categoria`) e ofertas
-  (`tipo`, `valor`, `usos_dende_ts`). Actualízase só ao instalar a versión, sen perder datos.
+  (`tipo`, `valor`, `usos_dende_ts`, `usos_periodo`). Actualízase só ao instalar a versión, sen perder datos.
 - O correo ás familias coas ofertas segue apagado ata que a xunta o active.
 
 ## [1.105.1] - 2026-11-27

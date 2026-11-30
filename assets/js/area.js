@@ -1403,6 +1403,8 @@
 			if (o.ilimitada) { return __( 'Sen límite: non hai que rexistrala', 'anpa-socios' ); }
 			if (o.restan === null || o.restan === undefined) { return __( 'Usos ilimitados', 'anpa-socios' ); }
 			var n = parseInt(o.restan, 10) || 0;
+			// 1.106.0: a per-day offer; `restan` is today's.
+			if (o.usos_periodo === 'dia') { return n > 0 ? __( 'Dispoñible hoxe', 'anpa-socios' ) : __( 'Xa a usaches hoxe', 'anpa-socios' ); }
 			if (n <= 0) { return __( 'Xa usada', 'anpa-socios' ); }
 			if (n === 1) { return __( 'Queda 1 uso', 'anpa-socios' ); }
 			/* translators: %d: remaining uses */
@@ -1475,6 +1477,15 @@
 					+ (o.disponible === false && !o.ilimitada ? ' anpa-carne-etiqueta--usada' : '');
 				resta.textContent = textoRestanCarne(o);
 				et.appendChild(resta);
+				if (o.usos_periodo === 'dia' && !o.ilimitada) {
+					et.appendChild(document.createTextNode(' '));
+					var dia = document.createElement('span');
+					dia.className = 'anpa-carne-etiqueta';
+					var nd = parseInt(o.usos_familia, 10) || 1;
+					/* translators: %d: uses per family each day */
+					dia.textContent = nd === 1 ? __( 'Un uso ao día', 'anpa-socios' ) : sprintf( __( '%d usos ao día', 'anpa-socios' ), nd );
+					et.appendChild(dia);
+				}
 				et.appendChild(document.createTextNode(' '));
 				var acu = document.createElement('span');
 				acu.className = 'anpa-carne-etiqueta';

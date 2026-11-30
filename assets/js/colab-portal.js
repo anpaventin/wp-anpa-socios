@@ -24,7 +24,7 @@
 	var LIMITES = { titulo: 80, desconto: 60, descricion: 300, condicions: 400 };
 	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, enderezo: 200, descricion: 400 };
 	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion'];
-	var USOS_OPCIONS = [0, 1, 2, 3, 5, 10]; // 0 = no limit (the default since 1.106.0).
+	var USOS_MODOS = ['sen', 'dia', 'total']; // No limit (the default since 1.106.0), one a day, a number in total.
 	var TIPOS = ['porcentaxe', 'euros', 'prezo', 'agasallo', 'outra'];
 	var TIPOS_VALOR = ['porcentaxe', 'euros', 'prezo']; // Types with a number; the server words their label.
 	var IMAXE_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
@@ -251,9 +251,14 @@
 		return m ? sprintf( __( 'Anunciarase o %s', 'anpa-socios' ), m[1] ) : t;
 	}
 
-	function textoUsosFamilia(n) {
+	function textoUsosFamilia(n, periodo) {
 		n = parseInt(n, 10) || 0;
 		if (n <= 0) { return __( 'Sen límite', 'anpa-socios' ); }
+		if (periodo === 'dia') {
+			if (n === 1) { return __( 'Un uso ao día por familia', 'anpa-socios' ); }
+			/* translators: %d: uses per family each day */
+			return sprintf( __( '%d usos ao día por familia', 'anpa-socios' ), n );
+		}
 		if (n === 1) { return __( '1 uso por familia', 'anpa-socios' ); }
 		/* translators: %d: uses per family */
 		return sprintf( __( '%d usos por familia', 'anpa-socios' ), n );
@@ -1252,7 +1257,7 @@
 		li.appendChild(el('p', { class: 'anpa-colab-etiquetas' }, [
 			el('span', { class: 'anpa-colab-etiqueta' + (o.acumulable ? ' anpa-colab-etiqueta--si' : ''), text: textoAcumulable(!!o.acumulable) }),
 			' ',
-			el('span', { class: 'anpa-colab-etiqueta', text: textoUsosFamilia(o.usos_familia) }),
+			el('span', { class: 'anpa-colab-etiqueta', text: textoUsosFamilia(o.usos_familia, o.usos_periodo) }),
 			!o.imaxe_url ? ' ' : null,
 			!o.imaxe_url ? el('span', { class: 'anpa-colab-etiqueta anpa-colab-etiqueta--suave', text: __( 'Sen imaxe: amósase o logo', 'anpa-socios' ) }) : null,
 		]));
@@ -1389,13 +1394,15 @@
 	/* ── d. Offer form (one screen: type, value, title, description) ─ */
 
 	/** The order fields are checked and focused in (server keys included). */
-	var CAMPOS_OFERTA = ['tipo', 'valor', 'desconto', 'titulo', 'descricion', 'valida_dende', 'valida_ata', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
+	var CAMPOS_OFERTA = ['tipo', 'valor', 'desconto', 'titulo', 'descricion', 'valida_dende', 'valida_ata', 'usos_periodo', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
 	/** Fields inside «Máis opcións». */
-	var CAMPOS_MAIS = ['valida_dende', 'valida_ata', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
+	var CAMPOS_MAIS = ['valida_dende', 'valida_ata', 'usos_periodo', 'usos_familia', 'acumulable', 'condicions', 'imaxe'];
 
 	function abrirAsistente(o) {
 		showMessage('', 'info');
 		var usos = o ? parseInt(o.usos_familia, 10) : 0;
+		usos = isNaN(usos) || usos < 0 ? 0 : usos;
+		var modo = usos <= 0 ? 'sen' : (o.usos_periodo === 'dia' ? 'dia' : 'total');
 		var tipo = o && TIPOS.indexOf(o.tipo) >= 0 ? o.tipo : (o ? 'outra' : 'porcentaxe');
 		var n = o ? parseFloat(o.valor) : NaN;
 		var v = {
@@ -1408,7 +1415,9 @@
 			valida_dende: o && !dataBaleira(o.valida_dende) ? o.valida_dende : '',
 			valida_ata: o && !dataBaleira(o.valida_ata) ? o.valida_ata : '',
 			acumulable: !!(o && o.acumulable),
-			usos_familia: isNaN(usos) || usos < 0 ? 0 : usos,
+			usos_modo: modo,
+			// The number of the «in total» choice (1 until one is typed).
+			usos_familia: modo === 'total' ? usos : 1,
 		};
 		asistente = {
 			id: o ? parseInt(o.id, 10) : 0,
@@ -1418,7 +1427,7 @@
 			imaxeNova: null,
 			quitarImaxe: false,
 			// An offer that already uses the advanced fields opens with them shown.
-			mais: !!(v.valida_dende || v.valida_ata || v.usos_familia !== 0 || v.acumulable || v.condicions || (o && o.imaxe_url)),
+			mais: !!(v.valida_dende || v.valida_ata || v.usos_modo !== 'sen' || v.acumulable || v.condicions || (o && o.imaxe_url)),
 			v: v,
 		};
 		renderAsistente();
@@ -1439,7 +1448,8 @@
 			valida_dende: String(v.valida_dende || '').trim(),
 			valida_ata: String(v.valida_ata || '').trim(),
 			acumulable: !!v.acumulable,
-			usos_familia: parseInt(v.usos_familia, 10) || 0,
+			usos_familia: v.usos_modo === 'sen' ? 0 : (v.usos_modo === 'dia' ? 1 : (parseInt(v.usos_familia, 10) || 0)),
+			usos_periodo: v.usos_modo === 'dia' ? 'dia' : 'total',
 		};
 	}
 
@@ -1492,8 +1502,10 @@
 		if (!e.valida_dende && !e.valida_ata && d.valida_dende && d.valida_ata && d.valida_ata < d.valida_dende) {
 			e.valida_ata = __( 'A data final non pode ser anterior á inicial.', 'anpa-socios' );
 		}
-		if (d.usos_familia < 0 || d.usos_familia > 99) {
-			e.usos_familia = __( 'Os usos por familia van de 1 a 99 (ou sen límite).', 'anpa-socios' );
+		if (USOS_MODOS.indexOf(asistente.v.usos_modo) < 0) {
+			e.usos_periodo = __( 'Escolle o límite de usos.', 'anpa-socios' );
+		} else if (asistente.v.usos_modo === 'total' && (!/^\s*\d{1,2}\s*$/.test(String(asistente.v.usos_familia)) || d.usos_familia < 1 || d.usos_familia > 99)) {
+			e.usos_familia = __( 'Escribe un número de usos de 1 a 99.', 'anpa-socios' );
 		}
 		return e;
 	}
@@ -1652,39 +1664,48 @@
 		cDende.input.addEventListener('change', porMin);
 		porMin();
 
-		var opcions = USOS_OPCIONS.slice();
-		if (opcions.indexOf(a.v.usos_familia) < 0) { opcions.push(a.v.usos_familia); }
+		// 1.106.0: no limit (the default), one use a day, or a number in total.
 		var notaUsos = el('p', {
 			class: 'anpa-colab-aviso anpa-colab-aviso--info',
 			text: __( 'Con límite, cada uso rexístrase na caixa: abres a caixa co QR do comercio, escaneas o carné da familia e premes «Aplicar». Sen límite non hai que rexistrar nada.', 'anpa-socios' ),
 		});
-		notaUsos.hidden = !(a.v.usos_familia > 0);
+		var notaDia = el('p', {
+			class: 'anpa-colab-aviso anpa-colab-aviso--info',
+			text: __( 'Cada familia pode usala unha vez ao día. Cada uso rexístrase na caixa.', 'anpa-socios' ),
+		});
 		var cUsos = radios({
-			name: 'usos_familia',
+			name: 'usos_periodo',
 			label: __( 'Cantas veces pode usala cada familia?', 'anpa-socios' ),
-			value: String(a.v.usos_familia),
-			opcions: opcions.map(function (n) {
-				var texto;
-				if (n === 0) {
-					texto = __( 'Sen límite', 'anpa-socios' );
-				} else if (n === 1) {
-					texto = __( '1 vez', 'anpa-socios' );
-				} else {
-					/* translators: %d: number of uses */
-					texto = sprintf( __( '%d veces', 'anpa-socios' ), n );
-				}
-				return { valor: String(n), texto: texto };
-			}),
+			value: a.v.usos_modo,
+			opcions: [
+				{ valor: 'sen', texto: __( 'Sen límite', 'anpa-socios' ) },
+				{ valor: 'dia', texto: __( 'Un uso ao día por familia', 'anpa-socios' ) },
+				{ valor: 'total', texto: __( 'Un número de usos en total', 'anpa-socios' ) },
+			],
 			onChange: function (v) {
-				a.v.usos_familia = parseInt(v, 10) || 0;
-				notaUsos.hidden = !(a.v.usos_familia > 0);
-				limparErro('usos_familia', cUsos);
+				a.v.usos_modo = v;
+				amosarUsos();
+				limparErro('usos_periodo', cUsos);
 			},
 		});
-		if (a.erros.usos_familia) { marcarErro(cUsos, a.erros.usos_familia); }
-		campos.usos_familia = cUsos;
+		if (a.erros.usos_periodo) { marcarErro(cUsos, a.erros.usos_periodo); }
+		campos.usos_periodo = cUsos;
 		mais.appendChild(cUsos.wrap);
+		var cNumero = engadirCampo({
+			name: 'usos_familia',
+			type: 'number',
+			label: __( 'Cantos usos en total por familia', 'anpa-socios' ),
+			hint: __( 'De 1 a 99.', 'anpa-socios' ),
+			attrs: { min: '1', max: '99', step: '1', inputmode: 'numeric' },
+		}, mais);
+		mais.appendChild(notaDia);
 		mais.appendChild(notaUsos);
+		function amosarUsos() {
+			cNumero.wrap.hidden = a.v.usos_modo !== 'total';
+			notaDia.hidden = a.v.usos_modo !== 'dia';
+			notaUsos.hidden = a.v.usos_modo !== 'total';
+		}
+		amosarUsos();
 
 		var cAcum = radios({
 			name: 'acumulable',

@@ -246,6 +246,7 @@ final class ANPA_Socios_Colab_DB {
 			tipo varchar(12) not null default 'outra',
 			valor decimal(8,2) not null default 0.00,
 			usos_dende_ts int(10) unsigned not null default 0,
+			usos_periodo varchar(6) not null default 'total',
 			creado_en datetime not null,
 			actualizado_en datetime not null,
 			key comercio_id (comercio_id),
@@ -352,10 +353,11 @@ final class ANPA_Socios_Colab_DB {
 		// instead of leaving every query on the new columns failing for good.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own tables, fixed names.
 		$col_oferta   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::ofertas() . " LIKE 'usos_dende_ts'" );
+		$col_periodo  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::ofertas() . " LIKE 'usos_periodo'" );
 		$col_comercio = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'categoria'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		// phpcs:enable
-		if ( null === $col_oferta || null === $col_comercio || self::consultas() !== (string) $consultas ) {
+		if ( null === $col_oferta || null === $col_periodo || null === $col_comercio || self::consultas() !== (string) $consultas ) {
 			return;
 		}
 

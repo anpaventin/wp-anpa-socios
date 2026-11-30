@@ -215,12 +215,12 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$s    = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$from = (int) strpos( $s, 'public static function ofertas_caixa' );
 		$fn   = substr( $s, $from, (int) strpos( $s, 'public static function aplicar_uso' ) - $from );
-		$this->assertSame( 13, substr_count( $fn, "\t\t\t\t'" ), 'thirteen keys per offer (1.106.0: tipo, ilimitada, permanente)' );
+		$this->assertSame( 14, substr_count( $fn, "\t\t\t\t'" ), 'fourteen keys per offer (1.106.0: tipo, ilimitada, permanente, usos_periodo)' );
 		foreach ( array( 'familia_id', 'nome', 'email' ) as $k ) {
 			$this->assertStringNotContainsString( "'" . $k . "'", $fn, $k );
 		}
 		$this->assertStringContainsString( 'WHERE o.comercio_id = %d AND o.estado = %s ORDER BY', $fn, 'only this shop and approved (1.106.0: in force without waiting for the announcement)' );
-		$this->assertStringContainsString( 'AND x.creado_ts > o.usos_dende_ts', $fn, 'only the uses since they were renewed' );
+		$this->assertStringContainsString( "AND x.creado_ts > GREATEST( o.usos_dende_ts, IF( o.usos_periodo = 'dia', %d, 0 ) )", $fn, 'only the uses since they were renewed (only today for a per-day offer)' );
 
 		// Till auth: the key in a header, the same 401 for any bad key, limits.
 		$this->assertStringContainsString( "const CAIXA_HEADER = 'X-Anpa-Colab-Caixa';", $r );
@@ -240,7 +240,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$from = (int) strpos( $s, 'public static function aplicar_uso' );
 		$fn   = substr( $s, $from, (int) strpos( $s, 'public static function desfacer_uso' ) - $from );
 		$this->assertSame( 1, substr_count( $fn, 'INSERT INTO {$u}' ) );
-		$this->assertStringContainsString( '( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > y.usos_dende_ts ) k', $fn, 'only the uses since they were renewed' );
+		$this->assertStringContainsString( '( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = \'dia\', %d, 0 ) ) ) k', $fn, 'only the uses since they were renewed (only today for a per-day offer)' );
 		$this->assertStringContainsString( 'AND o.usos_familia > 0 AND k.usados < o.usos_familia', $fn );
 		$this->assertStringNotContainsString( 'publicada_ts', $fn, '1.106.0: in force without waiting for the announcement' );
 		$this->assertStringContainsString( "'anpa_colab_ilimitada'", $fn, 'an unlimited offer is not registered' );

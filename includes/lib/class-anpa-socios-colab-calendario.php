@@ -282,14 +282,19 @@ final class ANPA_Socios_Colab_Calendario {
 	}
 
 	/**
-	 * Uses per family in words (0 = unlimited).
+	 * Uses per family in words (0 = unlimited). 1.106.0: the limit may be
+	 * per day ('dia').
 	 *
-	 * @param  int $usos Uses per family.
+	 * @param  int    $usos    Uses per family.
+	 * @param  string $periodo 'total' or 'dia'.
 	 * @return string
 	 */
-	public static function usos_texto( int $usos ): string {
+	public static function usos_texto( int $usos, string $periodo = 'total' ): string {
 		if ( $usos <= 0 ) {
 			return 'Sen límite de usos por familia';
+		}
+		if ( 'dia' === $periodo ) {
+			return 1 === $usos ? 'Un uso ao día por familia' : $usos . ' usos ao día por familia';
 		}
 		return 1 === $usos ? 'Un uso por familia' : $usos . ' usos por familia';
 	}

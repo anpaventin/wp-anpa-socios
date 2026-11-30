@@ -57,8 +57,12 @@ final class Test_ANPA_Socios_Colab_Revision_1106 extends TestCase {
 		$this->assertStringContainsString( 'if ( 1 !== (int) $n ) {', $ren );
 		$this->assertSame( 0, substr_count( $s, 'creado_ts >= o.usos_dende_ts' ) );
 		$this->assertSame( 0, substr_count( $s, 'creado_ts >= y.usos_dende_ts' ) );
-		$this->assertSame( 2, substr_count( $s, 'x.creado_ts > o.usos_dende_ts' ) );
-		$this->assertSame( 1, substr_count( $s, 'x.creado_ts > y.usos_dende_ts' ) );
+		$this->assertSame( 0, substr_count( $s, 'creado_ts >= GREATEST(' ) );
+		// 1.106.0: the same strict «>», now after the later of the renewal and
+		// (for a per-day offer) the start of today, in the three counting places.
+		$this->assertSame( 2, substr_count( $s, "x.creado_ts > GREATEST( o.usos_dende_ts, IF( o.usos_periodo = 'dia', %d, 0 ) )" ) );
+		$this->assertSame( 1, substr_count( $s, "x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) )" ) );
+		$this->assertSame( 3, substr_count( $s, 'x.creado_ts > GREATEST(' ), 'no other counting place' );
 	}
 
 	/**
@@ -82,6 +86,8 @@ final class Test_ANPA_Socios_Colab_Revision_1106 extends TestCase {
 	public function test_schema_version_is_recorded_only_when_the_schema_is_there(): void {
 		$db = $this->tramo( $this->src( 'includes/class-anpa-socios-colab-db.php' ), 'public static function instalar' );
 		$this->assertStringContainsString( "LIKE 'usos_dende_ts'", $db );
+		$this->assertStringContainsString( "LIKE 'usos_periodo'", $db );
+		$this->assertStringContainsString( 'null === $col_periodo', $db );
 		$this->assertStringContainsString( "LIKE 'categoria'", $db );
 		$this->assertStringContainsString( "'SHOW TABLES LIKE %s'", $db );
 		$this->assertLessThan(

@@ -115,7 +115,7 @@ final class ANPA_Socios_Colab_Page {
 		}
 		$grupos = ANPA_Socios_Colab_Service::publicas();
 		if ( array() === $grupos ) {
-			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai establecementos colaboradores con vantaxes en vigor.', 'anpa-socios' ) . '</p>';
+			return '<p class="anpa-colab-baleiro">' . esc_html__( 'Aínda non hai establecementos colaboradores con vantaxes en vigor.', 'anpa-socios' ) . '</p>' . self::ligazon_panel();
 		}
 		$categorias = self::categorias();
 		$usadas     = array();
@@ -181,7 +181,7 @@ final class ANPA_Socios_Colab_Page {
 				}
 				$lista .= '<p class="anpa-colab-etiquetas">' . $vixencia
 					. '<span class="anpa-colab-etiqueta">' . esc_html( $o['acumulable'] ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</span> '
-					. '<span class="anpa-colab-etiqueta">' . esc_html( self::texto_usos( (int) $o['usos_familia'] ) ) . '</span></p>';
+					. '<span class="anpa-colab-etiqueta">' . esc_html( self::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '</span></p>';
 				$lista .= '</li>';
 			}
 			$lista .= '</ul></article>';
@@ -208,7 +208,24 @@ final class ANPA_Socios_Colab_Page {
 		return '<div class="anpa-colab-directorio">' . $filtros
 			. '<div class="anpa-colab-lista">' . $lista . '</div>'
 			. '<p class="anpa-colab-sen-resultados" hidden>' . esc_html__( 'Ningún establecemento coincide coa busca.', 'anpa-socios' ) . '</p>'
-			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>';
+			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>' . self::ligazon_panel();
+	}
+
+	/**
+	 * A discreet line under the public list for the shops themselves: the way
+	 * into their panel (1.106.0). The panel is used by a few shops, so it has
+	 * no entry in the site menu. Nothing when there is no panel page.
+	 *
+	 * @return string
+	 */
+	private static function ligazon_panel(): string {
+		$url = self::url_acceso();
+		if ( '' === $url ) {
+			return '';
+		}
+
+		return '<p class="anpa-colab-nota anpa-colab-nota-comercio">' . esc_html__( 'Es un establecemento colaborador?', 'anpa-socios' )
+			. ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Entra no teu panel', 'anpa-socios' ) . '</a></p>';
 	}
 
 	/**
@@ -253,20 +270,15 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
-	 * Uses per family in words.
+	 * Uses per family in words. 1.106.0: the limit may be per day
+	 * (ANPA_Socios_Colab::texto_usos() has the wording).
 	 *
-	 * @param  int $usos Uses per family (0 = unlimited).
+	 * @param  int    $usos    Uses per family (0 = unlimited).
+	 * @param  string $periodo 'total' or 'dia'.
 	 * @return string
 	 */
-	public static function texto_usos( int $usos ): string {
-		if ( $usos <= 0 ) {
-			return __( 'Sen límite de usos', 'anpa-socios' );
-		}
-		if ( 1 === $usos ) {
-			return __( 'Un uso por familia', 'anpa-socios' );
-		}
-		/* translators: %d: uses per family */
-		return sprintf( __( '%d usos por familia', 'anpa-socios' ), $usos );
+	public static function texto_usos( int $usos, string $periodo = 'total' ): string {
+		return ANPA_Socios_Colab::texto_usos( $usos, $periodo );
 	}
 
 	/**

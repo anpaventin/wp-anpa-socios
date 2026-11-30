@@ -231,9 +231,10 @@ final class ANPA_Socios_Colab_Admin {
 		self::gardar( 'anpa_colab_oferta_editar' );
 		$id = isset( $_POST['id'] ) ? (int) wp_unslash( $_POST['id'] ) : 0;
 		$in = isset( $_POST['oferta'] ) && is_array( $_POST['oferta'] ) ? wp_unslash( $_POST['oferta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cleaned by limpar_oferta().
-		$r  = ANPA_Socios_Colab::limpar_oferta( array_map( static function ( $v ) {
+		$in = self::limite_usos( array_map( static function ( $v ) {
 			return is_scalar( $v ) ? (string) $v : '';
 		}, (array) $in ) );
+		$r  = ANPA_Socios_Colab::limpar_oferta( $in );
 		if ( array() !== $r['erros'] ) {
 			// 1.106.0: the form comes back with what was typed and each error.
 			set_transient( 'anpa_colab_oferta_form_' . get_current_user_id(), array( 'id' => $id, 'datos' => $r['datos'], 'erros' => $r['erros'] ), 5 * MINUTE_IN_SECONDS );
@@ -243,6 +244,33 @@ final class ANPA_Socios_Colab_Admin {
 			self::volver( 'oferta_xa' );
 		}
 		self::volver( 'oferta_editada' );
+	}
+
+	/**
+	 * 1.106.0: the «Límite de usos» choice of the junta's form (`usos_modo`:
+	 * 'sen', 'dia' or 'total') as usos_familia / usos_periodo. Without the
+	 * choice the fields are left as they came.
+	 *
+	 * @param  array<string,string> $in Form fields.
+	 * @return array<string,string>
+	 */
+	private static function limite_usos( array $in ): array {
+		$modo = (string) ( $in['usos_modo'] ?? '' );
+		unset( $in['usos_modo'] );
+		if ( 'sen' === $modo ) {
+			$in['usos_familia'] = '0';
+			$in['usos_periodo'] = 'total';
+		} elseif ( 'dia' === $modo ) {
+			$in['usos_familia'] = '1';
+			$in['usos_periodo'] = 'dia';
+		} elseif ( 'total' === $modo ) {
+			$in['usos_periodo'] = 'total';
+			if ( (int) ( $in['usos_familia'] ?? 0 ) <= 0 ) {
+				$in['usos_familia'] = '1';
+			}
+		}
+
+		return $in;
 	}
 
 	/**
@@ -548,7 +576,7 @@ final class ANPA_Socios_Colab_Admin {
 			if ( '' !== (string) $o['condicions'] ) {
 				echo '<p><em>' . nl2br( esc_html( (string) $o['condicions'] ) ) . '</em></p>';
 			}
-			echo '<p>' . esc_html( self::vixencia( $o ) ) . ' · ' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . ' · ' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'] ) ) . ( '' === $imaxe ? ' · ' . esc_html__( 'Sen imaxe (usarase o logo do comercio)', 'anpa-socios' ) : '' ) . '</p>';
+			echo '<p>' . esc_html( self::vixencia( $o ) ) . ' · ' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable con outras ofertas', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . ' · ' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . ( '' === $imaxe ? ' · ' . esc_html__( 'Sen imaxe (usarase o logo do comercio)', 'anpa-socios' ) : '' ) . '</p>';
 			echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_oferta"><input type="hidden" name="id" value="' . (int) $o['id'] . '"><input type="hidden" name="enviada" value="' . (int) $o['enviada_ts'] . '">';
 			wp_nonce_field( 'anpa_colab_oferta' );
 			echo '<p><label>' . esc_html__( 'Motivo (se non se aproba; envíaselle ao comercio)', 'anpa-socios' ) . '<br><input type="text" name="motivo" class="large-text" maxlength="300"></label></p>';
@@ -687,14 +715,21 @@ final class ANPA_Socios_Colab_Admin {
 		};
 		echo '<tr><th scope="row">' . esc_html__( 'Vixencia', 'anpa-socios' ) . '</th><td><label>' . esc_html__( 'Dende', 'anpa-socios' ) . ' <input type="date" name="oferta[valida_dende]" value="' . esc_attr( $data( $o['valida_dende'] ) ) . '"></label> <label>' . esc_html__( 'ata', 'anpa-socios' ) . ' <input type="date" name="oferta[valida_ata]" value="' . esc_attr( $data( $o['valida_ata'] ) ) . '"></label><p class="description">' . esc_html__( 'Sen datas, a oferta non ten fin ata que se retire.', 'anpa-socios' ) . '</p>' . $erro( 'valida_dende' ) . $erro( 'valida_ata' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
 		echo '<tr><th scope="row"><label for="colab-of-acumulable">' . esc_html__( 'Acumulable con outras ofertas', 'anpa-socios' ) . '</label></th><td><select id="colab-of-acumulable" name="oferta[acumulable]"><option value="0"' . selected( (int) $o['acumulable'], 0, false ) . '>' . esc_html__( 'Non', 'anpa-socios' ) . '</option><option value="1"' . selected( (int) $o['acumulable'], 1, false ) . '>' . esc_html__( 'Si', 'anpa-socios' ) . '</option></select></td></tr>';
-		// 1.106.0: «Sen límite» first and by default; a limit is chosen on purpose.
+		// 1.106.0: «Sen límite» first and by default; a limit is chosen on
+		// purpose, one a day or a number in total (see limite_usos()).
 		$usos = max( 0, min( ANPA_Socios_Colab::MAX_USOS_FAMILIA, (int) ( $o['usos_familia'] ?? 0 ) ) );
-		echo '<tr><th scope="row"><label for="colab-of-usos">' . esc_html__( 'Usos por familia', 'anpa-socios' ) . '</label></th><td><select id="colab-of-usos" name="oferta[usos_familia]"><option value="0"' . selected( $usos, 0, false ) . '>' . esc_html__( 'Sen límite', 'anpa-socios' ) . '</option>';
+		$modo = $usos <= 0 ? 'sen' : ( 'dia' === (string) ( $o['usos_periodo'] ?? 'total' ) ? 'dia' : 'total' );
+		echo '<tr><th scope="row">' . esc_html__( 'Límite de usos', 'anpa-socios' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Límite de usos', 'anpa-socios' ) . '</legend>';
+		echo '<label><input type="radio" name="oferta[usos_modo]" value="sen"' . checked( $modo, 'sen', false ) . '> ' . esc_html__( 'Sen límite', 'anpa-socios' ) . '</label><br>';
+		echo '<label><input type="radio" name="oferta[usos_modo]" value="dia"' . checked( $modo, 'dia', false ) . '> ' . esc_html__( 'Un uso ao día por familia', 'anpa-socios' ) . '</label><br>';
+		echo '<label><input type="radio" name="oferta[usos_modo]" value="total"' . checked( $modo, 'total', false ) . '> ' . esc_html__( 'Un número en total', 'anpa-socios' ) . '</label> ';
+		echo '<label for="colab-of-usos" class="screen-reader-text">' . esc_html__( 'Usos por familia en total', 'anpa-socios' ) . '</label><select id="colab-of-usos" name="oferta[usos_familia]">';
+		$numero = 'total' === $modo ? $usos : 1;
 		for ( $n = 1; $n <= ANPA_Socios_Colab::MAX_USOS_FAMILIA; $n++ ) {
 			/* translators: %d: uses per family */
-			echo '<option value="' . (int) $n . '"' . selected( $usos, $n, false ) . '>' . esc_html( sprintf( _n( '%d uso por familia', '%d usos por familia', $n, 'anpa-socios' ), $n ) ) . '</option>';
+			echo '<option value="' . (int) $n . '"' . selected( $numero, $n, false ) . '>' . esc_html( sprintf( _n( '%d uso por familia', '%d usos por familia', $n, 'anpa-socios' ), $n ) ) . '</option>';
 		}
-		echo '</select><p class="description">' . esc_html__( 'Sen límite: a familia pode usala cantas veces queira e non se rexistran usos. Cun límite, o comercio aplica a vantaxe na caixa e cóntanse os usos de cada familia.', 'anpa-socios' ) . '</p>' . $erro( 'usos_familia' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
+		echo '</select></fieldset><p class="description">' . esc_html__( 'Sen límite: a familia pode usala cantas veces queira e non se rexistran usos. Cun límite (un uso ao día ou un número en total), o comercio aplica a vantaxe na caixa e cóntanse os usos de cada familia.', 'anpa-socios' ) . '</p>' . $erro( 'usos_familia' ) . $erro( 'usos_periodo' ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $erro() escapes.
 		echo '</tbody></table>';
 		submit_button( $viva ? __( 'Gardar a oferta', 'anpa-socios' ) : __( 'Gardar e recuperar a oferta', 'anpa-socios' ), 'primary', 'submit', false );
 		echo ' <a class="button" href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></form>';
@@ -739,7 +774,7 @@ final class ANPA_Socios_Colab_Admin {
 			if ( '' === $imaxe ) {
 				$imaxe = ANPA_Socios_Colab_Service::imaxe_url( (int) ( $o['comercio_logo_id'] ?? 0 ), 'thumbnail' );
 			}
-			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td>' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'] ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td>' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
+			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td>' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td>' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
 			if ( ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ) {
 				echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_oferta"><input type="hidden" name="id" value="' . (int) $o['id'] . '">';
 				wp_nonce_field( 'anpa_colab_oferta' );
@@ -778,7 +813,7 @@ final class ANPA_Socios_Colab_Admin {
 			echo '<div id="colab-renovar" class="notice notice-warning inline" style="max-width:860px"><p><strong>';
 			/* translators: 1: offer title, 2: shop name */
 			echo esc_html( sprintf( __( 'Renovar os usos de «%1$s» (%2$s)?', 'anpa-socios' ), (string) $o['titulo'], (string) $o['comercio_nome'] ) );
-			echo '</strong></p><p>' . esc_html__( 'As familias que xa a usaron poderán usala de novo. Non se borra o historial.', 'anpa-socios' ) . ' ' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'] ) ) . '</p>';
+			echo '</strong></p><p>' . esc_html__( 'As familias que xa a usaron poderán usala de novo. Non se borra o historial.', 'anpa-socios' ) . ' ' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '</p>';
 			echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_renovar_usos"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 			wp_nonce_field( 'anpa_colab_renovar_usos' );
 			echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Si, renovar os usos', 'anpa-socios' ) . '</button> <a class="button" href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></p></form></div>';
