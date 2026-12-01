@@ -21,8 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Un módulo apagado non se ve.** Desaparece do menú; se alguén abre unha ligazón vella das súas pantallas, ve
   «Este módulo está apagado. Pódese activar en Axustes xerais → Módulos.» cunha ligazón á pestana, en lugar dun
   erro de permisos. As súas páxinas públicas din «Esta sección non está dispoñible agora.» (o directorio de
-  comercios e «Quero colaborar») ou non amosan nada (o panel dos comercios e a caixa). Os seus avisos á xunta, as
-  súas accións na Auditoría, a súa sección da Axuda e o carné da área de socios tampouco aparecen.
+  comercios e «Quero colaborar») ou non amosan nada (o panel dos comercios e a caixa). Os seus avisos á xunta, a súa
+  sección da Axuda e o carné da área de socios tampouco aparecen. O historial da Auditoría segue lexible.
 - **Colaboradores funciona como un módulo independente:** ten a súa propia tarefa de cada hora (aprobacións
   automáticas, fin das colaboracións, correo de comezo de curso e difusión das vantaxes), que antes ía colgada da
   tarefa das extraescolares. Só está programada mentres o módulo está activo. A conservación dos datos dos
