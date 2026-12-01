@@ -70,10 +70,29 @@ final class Test_ANPA_Socios_Admin_URL_Correctness extends TestCase {
         ANPA_Socios_Email_Templates_Page::render_page();
         $output = ob_get_clean();
 
-        $this->assertStringContainsString(
-            'admin-post.php?action=anpa_restore_template_verification_code',
+        // 1.114.0: a POST form with the nonce to the real handler, not a GET link
+        // to «anpa_restore_template_<id>» (a handler that never existed).
+        $this->assertStringNotContainsString( 'anpa_restore_template_verification_code', $output );
+        $this->assertMatchesRegularExpression(
+            '#<form method="post" action="[^"]*admin-post\.php\?action=anpa_restore_template"[^>]*>'
+            . '<input type="hidden" name="anpa_template_nonce" value="x" />'
+            . '<input type="hidden" name="template_id" value="verification_code" />#',
             $output,
-            'Restore link must use admin-post.php?action=anpa_restore_template_<id>'
+            'Restore must be a POST form to admin-post.php?action=anpa_restore_template with the nonce and the id'
         );
+        $this->assertStringContainsString( '>Editada<', $output );
+    }
+
+    public function test_untouched_template_has_no_restore_form_and_says_orixinal(): void {
+        ob_start();
+        ANPA_Socios_Email_Templates_Page::render_page();
+        $output = ob_get_clean();
+
+        $this->assertStringNotContainsString( 'action=anpa_restore_template', $output );
+        $this->assertStringContainsString( '>Orixinal<', $output );
+        $this->assertStringNotContainsString( '>Personalizada<', $output );
+        $this->assertStringNotContainsString( '{{', $output, 'no invented {{variables}}' );
+        $this->assertStringNotContainsString( '<code>verification_code</code>', $output, 'no internal code on the list' );
+        $this->assertStringNotContainsString( 'Correo de texto libre', $output, 'send_from_master is hidden' );
     }
 }

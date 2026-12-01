@@ -113,13 +113,13 @@ final class Test_ANPA_Socios_Email_Templates_Galego extends TestCase {
 	public function test_baixa_socio_galego(): void {
 		$tpl = ANPA_Socios_Email_Template_Store::get_default( 'baixa_socio' );
 		$this->assertStringContainsString( 'baixa', $tpl['subject'] );
-		$this->assertStringContainsString( 'socio', $tpl['html'] );
+		$this->assertStringContainsString( 'socia', $tpl['html'] );
 	}
 
 	public function test_aprobacion_galego(): void {
 		$tpl = ANPA_Socios_Email_Template_Store::get_default( 'aprobacion' );
 		$this->assertStringContainsString( 'aprobada', $tpl['subject'] );
-		$this->assertStringContainsString( 'Parabéns', $tpl['html'] );
+		$this->assertStringContainsString( 'xa es socio/a', $tpl['html'] );
 	}
 
 	public function test_benvida_galego(): void {
@@ -131,7 +131,7 @@ final class Test_ANPA_Socios_Email_Templates_Galego extends TestCase {
 	public function test_rexeitamento_galego(): void {
 		$tpl = ANPA_Socios_Email_Template_Store::get_default( 'rexeitamento' );
 		$this->assertStringContainsString( 'solicitude', $tpl['subject'] );
-		$this->assertStringContainsString( 'Sentimos', $tpl['html'] );
+		$this->assertStringContainsString( 'non puido aceptala', $tpl['html'] );
 	}
 
 	public function test_oferta_extraescolar_galego(): void {
@@ -143,6 +143,6 @@ final class Test_ANPA_Socios_Email_Templates_Galego extends TestCase {
 	public function test_pendente_aprobacion_galego(): void {
 		$tpl = ANPA_Socios_Email_Template_Store::get_default( 'pendente_aprobacion' );
 		$this->assertStringContainsString( 'aprobación', $tpl['subject'] );
-		$this->assertStringContainsString( 'panel de administración', $tpl['html'] );
+		$this->assertStringContainsString( 'Revisar en Aprobacións', $tpl['html'] );
 	}
 }

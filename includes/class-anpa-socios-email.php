@@ -612,11 +612,116 @@ class ANPA_Socios_Email {
 		$headers = array_merge( self::notice_headers(), $extra_headers );
 
 		add_filter( 'wp_mail_content_type', array( __CLASS__, 'content_type_html' ) );
+		// 1.114.0: plain-text part (AltBody) for this send only: the flag and the
+		// hook live just around this wp_mail(), so other plugins' mail is untouched.
+		self::$texto_alternativo = true;
+		add_action( 'phpmailer_init', array( __CLASS__, 'engadir_texto_alternativo' ) );
 		try {
 			return wp_mail( $to, wp_specialchars_decode( $subject, ENT_QUOTES ), $body, $headers );
 		} finally {
+			remove_action( 'phpmailer_init', array( __CLASS__, 'engadir_texto_alternativo' ) );
+			self::$texto_alternativo = false;
 			remove_filter( 'wp_mail_content_type', array( __CLASS__, 'content_type_html' ) );
 		}
+	}
+
+	/**
+	 * 1.114.0: true only while send_from_master() is inside its wp_mail().
+	 *
+	 * @var bool
+	 */
+	private static $texto_alternativo = false;
+
+	/**
+	 * 1.114.0 `phpmailer_init`: the plain-text alternative of the plugin's own
+	 * HTML emails, generated from the final HTML (signature included). Does
+	 * nothing outside send_from_master() or for a message that is not HTML.
+	 *
+	 * @since  1.114.0
+	 * @param  object $phpmailer PHPMailer instance.
+	 * @return void
+	 */
+	public static function engadir_texto_alternativo( $phpmailer ): void {
+		if ( ! self::$texto_alternativo || ! is_object( $phpmailer ) || ! class_exists( 'ANPA_Socios_Correo_Texto' ) ) {
+			return;
+		}
+		$tipo = isset( $phpmailer->ContentType ) ? (string) $phpmailer->ContentType : '';
+		$html = isset( $phpmailer->Body ) ? (string) $phpmailer->Body : '';
+		if ( false === stripos( $tipo, 'html' ) || '' === trim( $html ) ) {
+			return;
+		}
+		try {
+			$texto = ANPA_Socios_Correo_Texto::desde_html( $html );
+		} catch ( \Throwable $e ) {
+			return;
+		}
+		if ( '' !== $texto ) {
+			$phpmailer->AltBody = $texto;
+		}
+	}
+
+	/**
+	 * 1.114.0 «Envíame unha proba» (Plantillas dos correos): the STORED template
+	 * rendered with sample values (ANPA_Socios_Plantillas_Mostras) and the real
+	 * association name, contact and links, sent through the real path
+	 * (send_from_master: signature and plain-text part). The caller passes the
+	 * signed-in admin's own address. Never throws.
+	 *
+	 * @since  1.114.0
+	 * @param  string $to          Admin address.
+	 * @param  string $template_id Template id.
+	 * @return bool
+	 */
+	public static function enviar_proba_plantilla( string $to, string $template_id ): bool {
+		$to = trim( $to );
+		if ( '' === $to || false === filter_var( $to, FILTER_VALIDATE_EMAIL ) ) {
+			return false;
+		}
+		try {
+			$vars = ANPA_Socios_Email_Template_Store::get_variables( $template_id );
+			if ( array() === $vars ) {
+				return false;
+			}
+			$reais = array_merge( self::family_context(), self::links_context() );
+			$reais['xestion_url'] = self::aprobacions_url();
+			if ( 'pendente_aprobacion' === $template_id ) {
+				// The real notice links to Aprobacións, not to the members' area.
+				$reais['login_url'] = $reais['xestion_url'];
+			}
+			$context = ANPA_Socios_Plantillas_Mostras::contexto( $template_id, $vars, $reais );
+			$content = ANPA_Socios_Email_Template_Renderer::render( $template_id, $context );
+			if ( '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
+				return false;
+			}
+			$html = (string) preg_replace( '#<p>\s*</p>#', '', (string) $content['html'] );
+
+			return self::send_from_master( $to, self::asunto_proba( (string) $content['subject'] ), $html );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * 1.114.0: subject of a test send.
+	 *
+	 * @param  string $asunto Rendered subject.
+	 * @return string
+	 */
+	public static function asunto_proba( string $asunto ): string {
+		return '[PROBA] ' . $asunto;
+	}
+
+	/**
+	 * 1.114.0: Xestión → Operacións → Aprobacións, where the junta reviews a new alta.
+	 *
+	 * @return string
+	 */
+	public static function aprobacions_url(): string {
+		$url = self::xestion_url( 'aprobacions' );
+		if ( '' === $url && function_exists( 'admin_url' ) ) {
+			$url = admin_url( 'admin.php?page=anpa-socios-management&section=aprobacions' );
+		}
+		return $url;
 	}
 
 	/**
@@ -1239,7 +1344,8 @@ class ANPA_Socios_Email {
 	 */
 	public static function enviar_aviso_pendente_aprobacion( string $email_socio, string $nome ): bool {
 		$assoc        = ANPA_Socios_Config::association_name();
-		$settings_url = admin_url( 'admin.php?page=anpa-socios-settings' );
+		// 1.114.0: the link opens Xestión → Operacións → Aprobacións (it used to open Axustes).
+		$settings_url = self::aprobacions_url();
 
 		$content = self::render_with_template(
 			'pendente_aprobacion',

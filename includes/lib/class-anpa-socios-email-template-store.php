@@ -38,37 +38,43 @@ final class ANPA_Socios_Email_Template_Store {
 					array( 'nome', 'codigo' ),
 				),
 			),
+			// 1.114.0: plain wording for the junta (same variables, same order).
 			'baixa_socio' => array(
 				'subject' => array(
-					__( 'Solicitude de baixa de socio — %s', 'anpa-socios' ),
+					__( 'Solicitude de baixa de socio/a — %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . __( 'Un socio solicitou a baixa:', 'anpa-socios' ) . '</p>' .
-					'<ul>' .
-					'<li><strong>' . __( 'Nome:', 'anpa-socios' ) . '</strong> %s %s</li>' .
-					'<li><strong>' . __( 'Email:', 'anpa-socios' ) . '</strong> %s</li>' .
-					'</ul>',
+					'<p>' . __( 'Unha familia pediu a baixa como socia e agarda a vosa confirmación:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Nome:', 'anpa-socios' ) . ' %s %s<br>' .
+					__( 'Correo:', 'anpa-socios' ) . ' %s</p>' .
+					'<p>' . __( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
 					array( 'nome', 'apelidos', 'email_socio' ),
 				),
 				'text' => array(
-					__( 'Un socio solicitou a baixa:', 'anpa-socios' ) . "\n\n" .
+					__( 'Unha familia pediu a baixa como socia e agarda a vosa confirmación:', 'anpa-socios' ) . "\n\n" .
 					__( 'Nome:', 'anpa-socios' ) . ' %s %s' . "\n" .
-					__( 'Email:', 'anpa-socios' ) . ' %s',
+					__( 'Correo:', 'anpa-socios' ) . ' %s' . "\n\n" .
+					__( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ),
 					array( 'nome', 'apelidos', 'email_socio' ),
 				),
 			),
+			// 1.114.0: plain wording for the junta (same variable).
 			'reactivacion' => array(
 				'subject' => array(
-					__( 'Solicitude de reactivación — %s', 'anpa-socios' ),
+					__( 'Solicitude de reactivación de socio/a — %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . sprintf( __( 'Un socio (%%s) solicitou a reactivación.', 'anpa-socios' ), '%s' ) . '</p>',
+					'<p>' . __( 'Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Correo:', 'anpa-socios' ) . ' %s</p>' .
+					'<p>' . __( 'Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
 					array( 'email_socio' ),
 				),
 				'text' => array(
-					__( 'Un socio (%s) solicitou a reactivación.', 'anpa-socios' ),
+					__( 'Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:', 'anpa-socios' ) . "\n\n" .
+					__( 'Correo:', 'anpa-socios' ) . ' %s' . "\n\n" .
+					__( 'Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ),
 					array( 'email_socio' ),
 				),
 			),
@@ -120,69 +126,85 @@ final class ANPA_Socios_Email_Template_Store {
 				),
 			),
 			'pendente_aprobacion' => array(
+				// 1.114.0: plain wording; login_url is Xestión → Operacións → Aprobacións.
 				'subject' => array(
-					__( 'Pendente de aprobación — %s', 'anpa-socios' ),
+					__( 'Nova alta pendente de aprobación — %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . __( 'Un novo socio está pendente de aprobación:', 'anpa-socios' ) . '</p>' .
-					'<ul>' .
-					'<li><strong>' . __( 'Nome:', 'anpa-socios' ) . '</strong> %s</li>' .
-					'<li><strong>' . __( 'Email:', 'anpa-socios' ) . '</strong> %s</li>' .
-					'</ul>' .
-					'<p><a href="%s">' . __( 'Revisar no panel de administración', 'anpa-socios' ) . '</a></p>',
+					'<p>' . __( 'Unha familia pediu a alta como socia e agarda a vosa aprobación:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Nome:', 'anpa-socios' ) . ' %s<br>' .
+					__( 'Correo:', 'anpa-socios' ) . ' %s</p>' .
+					'<p><a href="%s">' . __( 'Revisar en Aprobacións', 'anpa-socios' ) . '</a></p>',
 					array( 'nome', 'email_socio', 'login_url' ),
 				),
 				'text' => array(
-					__( 'Un novo socio está pendente de aprobación:', 'anpa-socios' ) . "\n\n" .
-					'%s (%s)' . "\n\n" .
-					__( 'Revisar no panel de administración:', 'anpa-socios' ) . "\n%s",
+					__( 'Unha familia pediu a alta como socia e agarda a vosa aprobación:', 'anpa-socios' ) . "\n\n" .
+					__( 'Nome:', 'anpa-socios' ) . ' %s' . "\n" .
+					__( 'Correo:', 'anpa-socios' ) . ' %s' . "\n\n" .
+					__( 'Revisar en Aprobacións:', 'anpa-socios' ) . "\n%s",
 					array( 'nome', 'email_socio', 'login_url' ),
 				),
 			),
+			// 1.114.0: plain wording for the family. Until 1.114.0 the link was
+			// written as «%%s» inside sprintf(), so only one placeholder survived.
 			'aprobacion' => array(
 				'subject' => array(
-					__( 'Solicitude aprobada — %s', 'anpa-socios' ),
+					__( 'A túa alta foi aprobada — %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . __( 'Parabéns! A túa solicitude de socio foi aprobada.', 'anpa-socios' ) . '</p>' .
-					'<p>' . sprintf( __( 'Podes acceder á túa área aquí: %%s', 'anpa-socios' ), '<a href="%s">%s</a>' ) . '</p>',
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'A directiva aprobou a túa solicitude: xa es socio/a da asociación. Benvido/a!', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Na área de socios/as podes revisar os teus datos, engadir os teus fillos e fillas e inscribilos nas actividades extraescolares:', 'anpa-socios' ) . ' <a href="%s">%s</a>. ' .
+					__( 'Para entrar non hai contrasinal: cada vez enviámosche un código ao teu correo.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Para calquera dúbida, responde a este correo.', 'anpa-socios' ) . '</p>',
 					array( 'login_url', 'login_url' ),
 				),
 				'text' => array(
-					__( 'Parabéns! A túa solicitude de socio foi aprobada.', 'anpa-socios' ) . "\n\n" .
-					__( 'Podes acceder á tua área aquí:', 'anpa-socios' ) . "\n%s",
+					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
+					__( 'A directiva aprobou a túa solicitude: xa es socio/a da asociación. Benvido/a!', 'anpa-socios' ) . "\n\n" .
+					__( 'Na área de socios/as podes revisar os teus datos, engadir os teus fillos e fillas e inscribilos nas actividades extraescolares:', 'anpa-socios' ) . ' %s. ' .
+					__( 'Para entrar non hai contrasinal: cada vez enviámosche un código ao teu correo.', 'anpa-socios' ) . "\n\n" .
+					__( 'Para calquera dúbida, responde a este correo.', 'anpa-socios' ),
 					array( 'login_url' ),
 				),
 			),
+			// 1.114.0: plain wording for the family (subject unchanged).
 			'benvida_alta' => array(
 				'subject' => array(
 					__( 'Benvido/a a %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . sprintf( __( 'Benvido/a a %%s! O teu rexistro está completo.', 'anpa-socios' ), '<strong>%s</strong>' ) . '</p>' .
-					'<p>' . sprintf( __( 'Accede á túa área de socio: %%s', 'anpa-socios' ), '<a href="%s">%s</a>' ) . '</p>',
+					'<p>' . __( 'O teu rexistro en %s está completo: xa es socio/a. Benvido/a!', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Na área de socios/as podes revisar os teus datos, engadir os teus fillos e fillas e inscribilos nas actividades extraescolares:', 'anpa-socios' ) . ' <a href="%s">%s</a>. ' .
+					__( 'Para entrar non hai contrasinal: cada vez enviámosche un código ao teu correo.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Para calquera dúbida, responde a este correo.', 'anpa-socios' ) . '</p>',
 					array( 'association_name', 'login_url', 'login_url' ),
 				),
 				'text' => array(
-					__( 'Benvido/a a %s! O teu rexistro está completo.', 'anpa-socios' ) . "\n\n" .
-					__( 'Accede á túa área de socio:', 'anpa-socios' ) . "\n%s",
+					__( 'O teu rexistro en %s está completo: xa es socio/a. Benvido/a!', 'anpa-socios' ) . "\n\n" .
+					__( 'Na área de socios/as podes revisar os teus datos, engadir os teus fillos e fillas e inscribilos nas actividades extraescolares:', 'anpa-socios' ) . ' %s. ' .
+					__( 'Para entrar non hai contrasinal: cada vez enviámosche un código ao teu correo.', 'anpa-socios' ) . "\n\n" .
+					__( 'Para calquera dúbida, responde a este correo.', 'anpa-socios' ),
 					array( 'association_name', 'login_url' ),
 				),
 			),
+			// 1.114.0: plain wording for the family (same variable).
 			'rexeitamento' => array(
 				'subject' => array(
-					__( 'Actualización da solicitude de socio — %s', 'anpa-socios' ),
+					__( 'A túa solicitude de alta — %s', 'anpa-socios' ),
 					array( 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . sprintf( __( 'Sentimos informar que a túa solicitude de socio non foi aceptada neste momento. Por favor, contacta con %%s se tes preguntas.', 'anpa-socios' ), '%s' ) . '</p>',
+					'<p>' . __( 'A directiva revisou a túa solicitude de alta como socio/a e, polo de agora, non puido aceptala.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se cres que é un erro ou queres coñecer o motivo, escribe a %s e miramos o teu caso.', 'anpa-socios' ) . '</p>',
 					array( 'contact_email' ),
 				),
 				'text' => array(
-					__( 'Sentimos informar que a túa solicitude de socio non foi aceptada neste momento. Por favor, contacta con %s se tes preguntas.', 'anpa-socios' ),
+					__( 'A directiva revisou a túa solicitude de alta como socio/a e, polo de agora, non puido aceptala.', 'anpa-socios' ) . "\n\n" .
+					__( 'Se cres que é un erro ou queres coñecer o motivo, escribe a %s e miramos o teu caso.', 'anpa-socios' ),
 					array( 'contact_email' ),
 				),
 			),
@@ -951,14 +973,100 @@ final class ANPA_Socios_Email_Template_Store {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return false;
 		}
+		$subject = sanitize_text_field( $subject );
+		$html    = wp_kses_post( $html );
+		$text    = sanitize_textarea_field( $text );
+		// 1.114.0: saving the same text is not an edit (it keeps `modified` as it was,
+		// so an untouched template keeps following the new defaults).
+		if ( self::sen_cambios( self::get( $id ), $subject, $html, $text ) ) {
+			return true;
+		}
 		$templates = get_option( self::OPTION, array() );
+		if ( ! is_array( $templates ) ) {
+			$templates = array();
+		}
 		$templates[ $id ] = array(
-			'subject'  => sanitize_text_field( $subject ),
-			'html'     => wp_kses_post( $html ),
-			'text'     => sanitize_textarea_field( $text ),
+			'subject'  => $subject,
+			'html'     => $html,
+			'text'     => $text,
 			'modified' => current_time( 'mysql', true ),
 		);
 		return (bool) update_option( self::OPTION, $templates );
+	}
+
+	/**
+	 * 1.114.0: whether the given texts are the ones the template already has.
+	 * Line endings do not count (a browser sends a textarea with CRLF).
+	 *
+	 * @param  array<string,mixed> $actual  Current template (subject, html, text).
+	 * @param  string              $subject Subject.
+	 * @param  string              $html    HTML body.
+	 * @param  string              $text    Plain text.
+	 * @return bool
+	 */
+	public static function sen_cambios( array $actual, string $subject, string $html, string $text ): bool {
+		$n = static function ( $s ): string {
+			return str_replace( array( "\r\n", "\r" ), "\n", (string) $s );
+		};
+		return $n( $actual['subject'] ?? '' ) === $n( $subject )
+			&& $n( $actual['html'] ?? '' ) === $n( $html )
+			&& $n( $actual['text'] ?? '' ) === $n( $text );
+	}
+
+	/**
+	 * 1.114.0: back to the built-in text, stored as untouched (modified = ''),
+	 * so it keeps following the defaults of later versions. The entry is kept
+	 * (not removed): the legacy senders only use the store when the entry exists.
+	 *
+	 * @param  string $id Template id.
+	 * @return bool False for an unknown template or without permission.
+	 */
+	public static function restore( string $id ): bool {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+		$definitions = self::get_definitions();
+		if ( ! isset( $definitions[ $id ] ) ) {
+			return false;
+		}
+		$default   = self::get_default( $id );
+		$templates = get_option( self::OPTION, array() );
+		if ( ! is_array( $templates ) ) {
+			$templates = array();
+		}
+		$novo = array(
+			'subject'  => $default['subject'],
+			'html'     => $default['html'],
+			'text'     => $default['text'],
+			'modified' => '',
+		);
+		if ( isset( $templates[ $id ] ) && $templates[ $id ] === $novo ) {
+			return true;
+		}
+		$templates[ $id ] = $novo;
+		return (bool) update_option( self::OPTION, $templates );
+	}
+
+	/**
+	 * 1.114.0: whether the junta edited the template (stored with a `modified` date).
+	 *
+	 * @param  string $id Template id.
+	 * @return bool
+	 */
+	public static function editada( string $id ): bool {
+		$templates = get_option( self::OPTION, array() );
+		return is_array( $templates ) && isset( $templates[ $id ] ) && is_array( $templates[ $id ] )
+			&& '' !== (string) ( $templates[ $id ]['modified'] ?? '' );
+	}
+
+	/**
+	 * 1.114.0: whether the id is one of the built-in templates.
+	 *
+	 * @param  string $id Template id.
+	 * @return bool
+	 */
+	public static function existe( string $id ): bool {
+		return isset( self::get_definitions()[ $id ] );
 	}
 
 	public static function delete( string $id ): bool {

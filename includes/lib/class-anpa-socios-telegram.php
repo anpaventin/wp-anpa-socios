@@ -117,24 +117,12 @@ final class ANPA_Socios_Telegram {
 	 * @return string
 	 */
 	public static function titulo_masivo( string $template_id ): string {
-		$t = array(
-			'inicio_curso'                     => __( 'Comezo do curso', 'anpa-socios' ),
-			'prazo_matriculas'                 => __( 'Prazo de matrículas', 'anpa-socios' ),
-			'matriculas_abertas'               => __( 'Matrículas abertas', 'anpa-socios' ),
-			'matriculas_pechadas'              => __( 'Matrículas pechadas', 'anpa-socios' ),
-			'fin_curso'                        => __( 'Fin de curso', 'anpa-socios' ),
-			'grupo_comezo_trimestre'           => __( 'Grupo creado: inscritos/as', 'anpa-socios' ),
-			'grupo_comezo_espera'              => __( 'Grupo creado: lista de espera', 'anpa-socios' ),
-			'grupo_pechado_minimo'             => __( 'Grupo pechado por non acadar o mínimo', 'anpa-socios' ),
-			'grupo_sen_minimo'                 => __( 'Grupo sen mínimo', 'anpa-socios' ),
-			'grupo_sen_minimo_espera'          => __( 'Grupo sen mínimo: lista de espera', 'anpa-socios' ),
-			'matricula_alta_aviso'             => __( 'Aviso á empresa/comedor: alta nun grupo', 'anpa-socios' ),
-			'matricula_baixa_aviso'            => __( 'Aviso á empresa/comedor: baixa nun grupo', 'anpa-socios' ),
-			'matricula_cambio_grupo_aviso'     => __( 'Aviso á empresa/comedor: cambio de grupo', 'anpa-socios' ),
-			'matricula_baixa_programada_aviso' => __( 'Aviso á empresa: baixa rexistrada', 'anpa-socios' ),
-			'matricula_baixa_anulada_aviso'    => __( 'Aviso á empresa: baixa anulada', 'anpa-socios' ),
-		);
-		return $t[ $template_id ] ?? $template_id;
+		// 1.114.0: one title per template, from ANPA_Socios_Plantillas_Catalogo;
+		// only a tag that is not a template keeps its own name here.
+		if ( 'prazo_matriculas' === $template_id ) {
+			return __( 'Prazo de matrículas', 'anpa-socios' );
+		}
+		return class_exists( 'ANPA_Socios_Plantillas_Catalogo' ) ? ANPA_Socios_Plantillas_Catalogo::titulo( $template_id ) : $template_id;
 	}
 
 	/**

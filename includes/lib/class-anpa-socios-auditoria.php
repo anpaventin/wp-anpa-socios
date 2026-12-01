@@ -37,6 +37,8 @@ final class ANPA_Socios_Auditoria {
 		'email'             => 'Correo',
 		// 1.112.0: Axustes xerais → Módulos.
 		'modulo'            => 'Módulo',
+		// 1.114.0: Plantillas dos correos.
+		'plantilla'         => 'Plantilla de correo',
 	);
 
 	/** Columns of the log download. */
@@ -165,6 +167,10 @@ final class ANPA_Socios_Auditoria {
 		'ventanas_pechadas'          => 'Ventás de matrícula pechadas',
 		'trimestres_seed'            => 'Trimestres inicializados',
 		'fin_curso_peche'            => 'Peche de fin de curso',
+		// 1.114.0: Plantillas dos correos.
+		'plantilla_gardada'          => 'Plantilla de correo gardada',
+		'plantilla_restaurada'       => 'Plantilla de correo restaurada ao texto orixinal',
+		'plantilla_proba'            => 'Proba dunha plantilla de correo enviada ao propio correo',
 	);
 
 	/**

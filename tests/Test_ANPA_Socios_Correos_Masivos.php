@@ -30,7 +30,7 @@ final class Test_ANPA_Socios_Correos_Masivos extends TestCase {
 		$this->assertSame( 'Prazo de matrículas', $r['titulo'] );
 		$this->assertSame( array( 3, 120, 2 ), array( $r['lotes'], $r['enviados'], $r['fallidos'] ) );
 		$this->assertSame( 'xunta@example.com', $r['por'] );
-		$this->assertSame( 'Grupo creado: lista de espera', $f( array( 'accion' => 'masivo', 'target_id' => 'grupo_espera:1/4/0' ) )['titulo'] );
+		$this->assertSame( 'O grupo comeza: aviso á lista de espera', $f( array( 'accion' => 'masivo', 'target_id' => 'grupo_espera:1/4/0' ) )['titulo'] );
 		$this->assertSame( 'Inicio de curso (á conta da xunta)', $f( array( 'accion' => 'inicio_curso_enviado', 'target_id' => 'inicio_curso' ) )['titulo'] );
 		$this->assertSame( 1, $f( array( 'accion' => 'inicio_curso_erro', 'target_id' => 'inicio_curso' ) )['fallidos'] );
 		$this->assertNull( $f( array( 'accion' => 'masivo', 'target_id' => 'sen formato' ) ) );

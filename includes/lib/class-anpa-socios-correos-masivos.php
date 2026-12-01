@@ -104,22 +104,31 @@ final class ANPA_Socios_Correos_Masivos {
 	 * @return string
 	 */
 	public static function titulo_tag( string $tag ): string {
+		// 1.114.0: tags that are not a template keep their own name; the rest
+		// take the template's title from ANPA_Socios_Plantillas_Catalogo (one
+		// title per template). Old rows keep reading: same tags, readable names.
 		$t = array(
-			'inicio_curso'         => 'Comezo do curso',
 			'inicio_curso_xunta'   => 'Inicio de curso (á conta da xunta)',
 			'prazo_matriculas'     => 'Prazo de matrículas',
-			'matriculas_abertas'   => 'Matrículas abertas',
-			'matriculas_pechadas'  => 'Matrículas pechadas',
-			'fin_curso'            => 'Fin de curso',
-			'grupo_comezo'         => 'Grupo creado: inscritos/as',
-			'grupo_espera'         => 'Grupo creado: lista de espera',
-			'grupo_minimo'         => 'Grupo pechado por non acadar o mínimo',
-			'grupo_sen_minimo'     => 'Grupo sen mínimo (segue admitindo inscricións)',
-			'grupo_sen_minimo_espera' => 'Grupo sen mínimo: lista de espera',
 			'colab_semanal'        => 'Ofertas dos colaboradores',
 		);
-		return $t[ $tag ] ?? $tag;
+		if ( isset( $t[ $tag ] ) ) {
+			return $t[ $tag ];
+		}
+		$id = self::ALIAS_PLANTILLA[ $tag ] ?? $tag;
+		return class_exists( 'ANPA_Socios_Plantillas_Catalogo' ) ? ANPA_Socios_Plantillas_Catalogo::titulo( $id ) : $tag;
 	}
+
+	/**
+	 * 1.114.0: audit tags of the group sends => the template they send.
+	 *
+	 * @var array<string,string>
+	 */
+	const ALIAS_PLANTILLA = array(
+		'grupo_comezo' => 'grupo_comezo_trimestre',
+		'grupo_espera' => 'grupo_comezo_espera',
+		'grupo_minimo' => 'grupo_pechado_minimo',
+	);
 
 	/**
 	 * One log row from an audit row, or null when it is not a mass send.

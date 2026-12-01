@@ -3,6 +3,12 @@
  * 1.111.0 (menu phase 1): the email templates grouped by module, with a title
  * a person understands instead of the internal code.
  *
+ * 1.114.0: each template also says WHEN it is sent («cando»), TO WHOM
+ * («destinatarios») and what it says in one line («descricion»), so the
+ * templates screen never shows the internal code. Inside each group the
+ * order is the moment in the process. One title per template: the mass-email
+ * log and the Telegram summaries take their titles from here.
+ *
  * Pure: no WordPress. A template the map does not know yet goes to «Outros»
  * with its code as the title, so a new template is never hidden.
  *
@@ -28,53 +34,305 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	);
 
 	/**
-	 * Template id => array( group, title ).
+	 * 1.114.0: templates kept in the store but never shown on the screen
+	 * (`send_from_master` is never sent: it is the internal base of the notices).
+	 */
+	const OCULTAS = array( 'send_from_master' );
+
+	/**
+	 * Template id => array( 0 => group, 1 => title, 'cando' => when it is sent,
+	 * 'destinatarios' => who receives it, 'descricion' => one line ).
+	 * Positions 0 and 1 stay as in 1.111.0. Inside each group, in the order of
+	 * the process.
 	 *
-	 * @var array<string,array{0:string,1:string}>
+	 * @var array<string,array{0:string,1:string,cando:string,destinatarios:string,descricion:string}>
 	 */
 	const PLANTILLAS = array(
-		'verification_code'                => array( 'xeral', 'Código para entrar na web' ),
-		'send_from_master'                 => array( 'xeral', 'Correo de texto libre (base dos avisos da web)' ),
-		'aprobacions_pendentes_semanal'    => array( 'xeral', 'Resumo semanal de aprobacións pendentes (á xunta)' ),
-		'inicio_curso'                     => array( 'xeral', 'Comezo do curso (a todas as familias)' ),
-		'fin_curso'                        => array( 'xeral', 'Fin do curso (a todas as familias)' ),
+		// ── Xerais ──────────────────────────────────────────────────────
+		'verification_code'                => array(
+			'xeral',
+			'Código para entrar na web',
+			'cando'         => 'Cada vez que alguén pide un código para entrar: na área de socios/as, ao darse de alta, no panel das empresas, como establecemento colaborador ou ao cambiar o correo.',
+			'destinatarios' => 'A persoa que pide o código, no correo que escribiu.',
+			'descricion'    => 'O código de seis cifras para entrar, que caduca aos 15 minutos.',
+		),
+		'inicio_curso'                     => array(
+			'xeral',
+			'Comezo do curso',
+			'cando'         => 'Ao premer «Notificar comezo do curso» en Extraescolares → Curso e prazos, ou «Enviar o correo de inicio de curso á conta da xunta» en Xestión → Operacións → Lista Gmail.',
+			'destinatarios' => 'Todas as familias socias (en copia oculta), ou só a conta da xunta para reenvialo dende Gmail.',
+			'descricion'    => 'Abre a inscrición: prazo inicial, día de comezo das actividades e ligazóns á información e á área de socios/as.',
+		),
+		'aprobacions_pendentes_semanal'    => array(
+			'xeral',
+			'Resumo semanal de aprobacións pendentes',
+			'cando'         => 'Os luns ás 10:00, só se hai algo pendente en Aprobacións ou a revisión atopa un problema cos correos.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Cantas altas, inscricións e baixas agardan en Xestión → Operacións → Aprobacións.',
+		),
+		'fin_curso'                        => array(
+			'xeral',
+			'Fin do curso',
+			'cando'         => 'Ao premer «Notificar fin de curso» en Extraescolares → Curso e prazos.',
+			'destinatarios' => 'Todas as familias socias (en copia oculta).',
+			'descricion'    => 'Agradece a participación e avisa de que a inscrición do curso seguinte abre en setembro.',
+		),
+		'send_from_master'                 => array(
+			'xeral',
+			'Correo de texto libre',
+			'cando'         => 'Nunca: é a base interna dos avisos da web.',
+			'destinatarios' => 'Ninguén.',
+			'descricion'    => 'Non se amosa na pantalla das plantillas.',
+		),
 
-		'pendente_aprobacion'              => array( 'socios', 'Alta recibida, pendente de aprobar' ),
-		'aprobacion'                       => array( 'socios', 'Alta aprobada' ),
-		'benvida_alta'                     => array( 'socios', 'Benvida á asociación' ),
-		'rexeitamento'                     => array( 'socios', 'Alta non aprobada' ),
-		'reactivacion'                     => array( 'socios', 'Solicitude de reactivación (á xunta)' ),
-		'baixa_socio'                      => array( 'socios', 'Solicitude de baixa (á xunta)' ),
-		'baixa_socio_solicitada'           => array( 'socios', 'Baixa solicitada (á familia)' ),
-		'baixa_socio_solicitada_curso'     => array( 'socios', 'Baixa solicitada, efectiva ao remate do curso (á familia)' ),
-		'baixa_socio_confirmada'           => array( 'socios', 'Baixa confirmada' ),
-		'baixa_socio_rexeitada'            => array( 'socios', 'Baixa non aceptada' ),
+		// ── Socios/as ───────────────────────────────────────────────────
+		'pendente_aprobacion'              => array(
+			'socios',
+			'Nova alta pendente de aprobación',
+			'cando'         => 'Cando unha familia pide a alta como socia e a alta ten que aprobala a directiva.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Nome e correo de quen pediu a alta e a ligazón a Aprobacións.',
+		),
+		'benvida_alta'                     => array(
+			'socios',
+			'Benvida á asociación',
+			'cando'         => 'Cando unha familia completa a alta e non fai falta que a aprobe a directiva.',
+			'destinatarios' => 'Os dous proxenitores da familia.',
+			'descricion'    => 'Confirma a alta e explica como entrar na área de socios/as.',
+		),
+		'aprobacion'                       => array(
+			'socios',
+			'Alta aprobada',
+			'cando'         => 'Cando a directiva aproba unha alta en Xestión → Operacións → Aprobacións.',
+			'destinatarios' => 'Os dous proxenitores da familia.',
+			'descricion'    => 'Di que a alta está aprobada e explica como entrar na área de socios/as.',
+		),
+		'rexeitamento'                     => array(
+			'socios',
+			'Alta non aprobada',
+			'cando'         => 'Cando a directiva rexeita unha alta en Xestión → Operacións → Aprobacións.',
+			'destinatarios' => 'A persoa que pediu a alta.',
+			'descricion'    => 'Di que a solicitude non se aceptou e a quen escribir para saber máis.',
+		),
+		'reactivacion'                     => array(
+			'socios',
+			'Volta dunha antiga familia socia',
+			'cando'         => 'Cando unha familia que estaba de baixa pide volver dende a área de socios/as.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'O correo da familia que quere volver, para revisala en Aprobacións.',
+		),
+		'baixa_socio'                      => array(
+			'socios',
+			'Solicitude de baixa de socio/a',
+			'cando'         => 'Cando unha familia pide a baixa como socia dende a área de socios/as.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Nome e correo da familia, para confirmar ou rexeitar a baixa en Aprobacións.',
+		),
+		'baixa_socio_solicitada'           => array(
+			'socios',
+			'Baixa de socio/a recibida',
+			'cando'         => 'Cando unha familia pide a baixa como socia e o curso aínda non comezou.',
+			'destinatarios' => 'A persoa que pediu a baixa.',
+			'descricion'    => 'Confirma que se recibiu a solicitude e que a directiva a revisará en poucos días.',
+		),
+		'baixa_socio_solicitada_curso'     => array(
+			'socios',
+			'Baixa de socio/a recibida co curso en marcha',
+			'cando'         => 'Cando unha familia pide a baixa como socia co curso xa comezado.',
+			'destinatarios' => 'A persoa que pediu a baixa.',
+			'descricion'    => 'Explica que a baixa será efectiva ao remate do curso e como anulala.',
+		),
+		'baixa_socio_confirmada'           => array(
+			'socios',
+			'Baixa de socio/a confirmada',
+			'cando'         => 'Cando a directiva confirma a baixa da familia (en Aprobacións, dende a ficha do socio/a ou no peche do curso).',
+			'destinatarios' => 'Cada proxenitor da familia.',
+			'descricion'    => 'Confirma a baixa, lista os correos dados de baixa e di ata cando se gardan os datos.',
+		),
+		'baixa_socio_rexeitada'            => array(
+			'socios',
+			'Baixa de socio/a non aceptada',
+			'cando'         => 'Cando a directiva rexeita unha solicitude de baixa en Aprobacións.',
+			'destinatarios' => 'A persoa que pediu a baixa.',
+			'descricion'    => 'Di que segue sendo socia e a quen escribir se é un erro.',
+		),
 
-		'matricula_pendente'               => array( 'extraescolares', 'Inscrición recibida, pendente de aprobar' ),
-		'matricula_pendente_xunta'         => array( 'extraescolares', 'Inscrición nova pendente (á xunta)' ),
-		'matricula_aprobada_praza'         => array( 'extraescolares', 'Inscrición confirmada, con praza' ),
-		'matricula_aprobada_espera'        => array( 'extraescolares', 'Inscrición en lista de espera' ),
-		'matricula_rexeitada'              => array( 'extraescolares', 'Inscrición non aceptada' ),
-		'oferta_extraescolar'              => array( 'extraescolares', 'Oferta dunha praza da lista de espera' ),
-		'oferta_aceptada_xunta'            => array( 'extraescolares', 'Oferta de praza aceptada (á xunta)' ),
-		'oferta_final_lista'               => array( 'extraescolares', 'Fin da lista de espera' ),
-		'matriculas_abertas'               => array( 'extraescolares', 'Prazo de inscrición aberto' ),
-		'matriculas_pechadas'              => array( 'extraescolares', 'Prazo de inscrición pechado' ),
-		'baixa_extraescolar'               => array( 'extraescolares', 'Solicitude de baixa dunha actividade (á xunta)' ),
-		'baixa_extraescolar_solicitada'    => array( 'extraescolares', 'Baixa dunha actividade solicitada (á familia)' ),
-		'baixa_extraescolar_confirmada'    => array( 'extraescolares', 'Baixa dunha actividade confirmada' ),
-		'baixa_extraescolar_rexeitada'     => array( 'extraescolares', 'Baixa dunha actividade non aceptada' ),
-		'baixa_extraescolar_programada'    => array( 'extraescolares', 'Baixa comunicada pola empresa (á familia)' ),
-		'matricula_alta_aviso'             => array( 'extraescolares', 'Alta nun grupo (á empresa e ao comedor)' ),
-		'matricula_baixa_aviso'            => array( 'extraescolares', 'Baixa nun grupo (á empresa e ao comedor)' ),
-		'matricula_baixa_programada_aviso' => array( 'extraescolares', 'Baixa rexistrada (á empresa)' ),
-		'matricula_baixa_anulada_aviso'    => array( 'extraescolares', 'Baixa anulada (á empresa)' ),
-		'matricula_cambio_grupo_aviso'     => array( 'extraescolares', 'Cambio de grupo (á empresa e ao comedor)' ),
-		'grupo_comezo_trimestre'           => array( 'extraescolares', 'Comezo do trimestre nun grupo' ),
-		'grupo_comezo_espera'              => array( 'extraescolares', 'Comezo do trimestre en lista de espera' ),
-		'grupo_pechado_minimo'             => array( 'extraescolares', 'Non se forma un grupo' ),
-		'grupo_sen_minimo'                 => array( 'extraescolares', 'O grupo aínda non se forma (seguen as inscricións)' ),
-		'grupo_sen_minimo_espera'          => array( 'extraescolares', 'O grupo aínda non se forma (lista de espera)' ),
+		// ── Extraescolares ──────────────────────────────────────────────
+		'matriculas_abertas'               => array(
+			'extraescolares',
+			'Prazo de inscrición aberto',
+			'cando'         => 'No modo por trimestres, ao abrir o prazo dun trimestre coa opción «Avisar por correo a todas as familias» (Extraescolares → Curso e prazos).',
+			'destinatarios' => 'Todas as familias socias (en copia oculta).',
+			'descricion'    => 'Avisa de que xa se pode inscribir ou dar de baixa nas actividades.',
+		),
+		'matricula_pendente'               => array(
+			'extraescolares',
+			'Inscrición recibida',
+			'cando'         => 'Cando unha familia inscribe a un fillo/a nunha actividade e a inscrición queda pendente de aprobar.',
+			'destinatarios' => 'Cada proxenitor do alumno/a.',
+			'descricion'    => 'Confirma que se recibiu a inscrición, o estado do grupo e como retirala.',
+		),
+		'matricula_pendente_xunta'         => array(
+			'extraescolares',
+			'Nova inscrición pendente de aprobación',
+			'cando'         => 'Cando unha familia inscribe a un fillo/a e a inscrición agarda a aprobación da directiva.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Alumno/a, actividade, grupo, estado do grupo e se se aprobará soa.',
+		),
+		'matricula_aprobada_praza'         => array(
+			'extraescolares',
+			'Inscrición confirmada con praza',
+			'cando'         => 'Cando se aproba unha inscrición e hai praza no grupo (a directiva, a aprobación automática ou unha inscrición directa).',
+			'destinatarios' => 'Cada proxenitor do alumno/a.',
+			'descricion'    => 'Confirma a praza, o estado do grupo e lembra que cobra a empresa.',
+		),
+		'matricula_aprobada_espera'        => array(
+			'extraescolares',
+			'Inscrición en lista de espera',
+			'cando'         => 'Cando se aproba unha inscrición pero o grupo está completo.',
+			'destinatarios' => 'Cada proxenitor do alumno/a.',
+			'descricion'    => 'Di o posto na lista de espera e que haberá unha oferta se queda unha praza libre.',
+		),
+		'matricula_rexeitada'              => array(
+			'extraescolares',
+			'Inscrición non aceptada',
+			'cando'         => 'Cando a directiva rexeita unha inscrición en Aprobacións.',
+			'destinatarios' => 'Cada proxenitor do alumno/a.',
+			'descricion'    => 'Di que a inscrición non se aceptou e a quen escribir.',
+		),
+		'matriculas_pechadas'              => array(
+			'extraescolares',
+			'Prazo de inscrición pechado',
+			'cando'         => 'Ao pechar o prazo inicial (ou, no modo por trimestres, o dun trimestre) coa opción «Avisar por correo a todas as familias».',
+			'destinatarios' => 'Todas as familias socias (en copia oculta).',
+			'descricion'    => 'Avisa de que se están a formar os grupos e de que se pode seguir inscribindo con aprobación.',
+		),
+		'grupo_comezo_trimestre'           => array(
+			'extraescolares',
+			'O grupo comeza',
+			'cando'         => 'Ao premer «Notificar grupo creado (comezo do trimestre)» nun grupo de Extraescolares → Grupos e horarios.',
+			'destinatarios' => 'As familias con praza no grupo e a empresa (en copia oculta).',
+			'descricion'    => 'Confirma o grupo, o trimestre e o horario.',
+		),
+		'grupo_comezo_espera'              => array(
+			'extraescolares',
+			'O grupo comeza: aviso á lista de espera',
+			'cando'         => 'Ao premer «Notificar grupo creado (comezo do trimestre)» nun grupo con lista de espera.',
+			'destinatarios' => 'As familias en lista de espera do grupo (en copia oculta).',
+			'descricion'    => 'Di que o grupo comeza completo e que seguen en lista de espera.',
+		),
+		'grupo_sen_minimo'                 => array(
+			'extraescolares',
+			'O grupo aínda non se forma',
+			'cando'         => 'Ao marcar un grupo como «sen mínimo» en Extraescolares → Grupos e horarios.',
+			'destinatarios' => 'As familias con praza no grupo e a empresa (en copia oculta).',
+			'descricion'    => 'Di que de momento o grupo non comeza, que segue admitindo inscricións e que non se cobra nada.',
+		),
+		'grupo_sen_minimo_espera'          => array(
+			'extraescolares',
+			'O grupo aínda non se forma: aviso á lista de espera',
+			'cando'         => 'Ao marcar como «sen mínimo» un grupo con lista de espera.',
+			'destinatarios' => 'As familias en lista de espera do grupo (en copia oculta).',
+			'descricion'    => 'Di que o grupo aínda non comeza e que conservan o posto na lista.',
+		),
+		'grupo_pechado_minimo'             => array(
+			'extraescolares',
+			'Non se forma o grupo',
+			'cando'         => 'Ao premer «Pechar por non acadar o mínimo» nun grupo de Extraescolares → Grupos e horarios.',
+			'destinatarios' => 'As familias con praza, en lista de espera ou pendentes do grupo e a empresa (en copia oculta).',
+			'descricion'    => 'Di que o grupo non se forma e que as inscricións quedan anuladas sen cobro.',
+		),
+		'matricula_alta_aviso'             => array(
+			'extraescolares',
+			'Aviso á empresa e ao comedor: alta nun grupo',
+			'cando'         => 'Cando un alumno/a entra nun grupo que xa comezou.',
+			'destinatarios' => 'A empresa da actividade e o comedor, en copia oculta (o correo vai dirixido á xunta).',
+			'descricion'    => 'Datos do alumno/a, dos proxenitores e das opcións e autorizacións.',
+		),
+		'matricula_cambio_grupo_aviso'     => array(
+			'extraescolares',
+			'Aviso á empresa e ao comedor: cambio de grupo',
+			'cando'         => 'Cando a directiva move a un alumno/a doutro grupo da mesma actividade.',
+			'destinatarios' => 'A empresa da actividade e o comedor, en copia oculta (o correo vai dirixido á xunta).',
+			'descricion'    => 'O grupo que deixa, o novo e os datos do alumno/a e dos proxenitores.',
+		),
+		'oferta_extraescolar'              => array(
+			'extraescolares',
+			'Oferta de praza da lista de espera',
+			'cando'         => 'Cando queda libre unha praza e lle toca á seguinte familia da lista de espera.',
+			'destinatarios' => 'Cada proxenitor do alumno/a (e a xunta en copia, se a praza a deixou unha baixa comunicada pola empresa).',
+			'descricion'    => 'Ofrece a praza e di os días que hai para aceptala ou rexeitala na área de socios/as.',
+		),
+		'oferta_aceptada_xunta'            => array(
+			'extraescolares',
+			'Oferta de praza aceptada',
+			'cando'         => 'Cando unha familia acepta a praza que se lle ofreceu dende a lista de espera.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Alumno/a, actividade e grupo, para confirmar a praza en Aprobacións.',
+		),
+		'oferta_final_lista'               => array(
+			'extraescolares',
+			'Oferta non aceptada: volta á lista de espera',
+			'cando'         => 'Cando unha familia rexeita a praza ofrecida ou non responde a tempo.',
+			'destinatarios' => 'Cada proxenitor do alumno/a.',
+			'descricion'    => 'Di que a praza pasa á seguinte familia e o novo posto na lista de espera.',
+		),
+		'baixa_extraescolar'               => array(
+			'extraescolares',
+			'Solicitude de baixa dunha actividade',
+			'cando'         => 'Cando unha familia pide a baixa dunha actividade dende a área de socios/as.',
+			'destinatarios' => 'A xunta.',
+			'descricion'    => 'Alumno/a, actividade e quen a pediu, para confirmala ou rexeitala.',
+		),
+		'baixa_extraescolar_solicitada'    => array(
+			'extraescolares',
+			'Baixa dunha actividade recibida',
+			'cando'         => 'Cando unha familia pide a baixa dunha actividade dende a área de socios/as.',
+			'destinatarios' => 'A persoa que pediu a baixa.',
+			'descricion'    => 'Confirma que se recibiu a solicitude e que a directiva a revisará en poucos días.',
+		),
+		'baixa_extraescolar_confirmada'    => array(
+			'extraescolares',
+			'Baixa dunha actividade confirmada',
+			'cando'         => 'Cando a directiva confirma a baixa dunha actividade, ou cando se fai efectiva unha baixa comunicada pola empresa.',
+			'destinatarios' => 'A familia (cada proxenitor e a xunta en copia, se a baixa a comunicou a empresa).',
+			'descricion'    => 'Confirma a baixa e di desde cando é efectiva e se hai algún cobro.',
+		),
+		'baixa_extraescolar_rexeitada'     => array(
+			'extraescolares',
+			'Baixa dunha actividade non aceptada',
+			'cando'         => 'Cando a directiva rexeita unha solicitude de baixa dunha actividade.',
+			'destinatarios' => 'A persoa que pediu a baixa.',
+			'descricion'    => 'Di que a matrícula segue activa e a quen escribir se é un erro.',
+		),
+		'baixa_extraescolar_programada'    => array(
+			'extraescolares',
+			'Baixa comunicada pola empresa: aviso á familia',
+			'cando'         => 'Cando a directiva rexistra unha baixa que comunicou a empresa (Extraescolares → Matrículas).',
+			'destinatarios' => 'Cada proxenitor do alumno/a (e a xunta en copia).',
+			'descricion'    => 'Di cando se fai efectiva a baixa e como avisar se é un erro.',
+		),
+		'matricula_baixa_programada_aviso' => array(
+			'extraescolares',
+			'Aviso á empresa: baixa rexistrada',
+			'cando'         => 'Cando a directiva rexistra unha baixa que comunicou a empresa.',
+			'destinatarios' => 'A empresa da actividade, en copia oculta (o correo vai dirixido á xunta).',
+			'descricion'    => 'Confirma que se rexistrou a baixa e ata cando pode a familia dicir que é un erro.',
+		),
+		'matricula_baixa_anulada_aviso'    => array(
+			'extraescolares',
+			'Aviso á empresa: baixa anulada',
+			'cando'         => 'Cando se anula unha baixa comunicada pola empresa porque a familia di que é un erro.',
+			'destinatarios' => 'A empresa da actividade, en copia oculta (o correo vai dirixido á xunta).',
+			'descricion'    => 'Di que a baixa quedou anulada e que a matrícula segue activa.',
+		),
+		'matricula_baixa_aviso'            => array(
+			'extraescolares',
+			'Aviso á empresa e ao comedor: baixa nun grupo',
+			'cando'         => 'Cando se confirma a baixa dun alumno/a dun grupo que xa comezou.',
+			'destinatarios' => 'A empresa da actividade e o comedor, en copia oculta (o correo vai dirixido á xunta).',
+			'descricion'    => 'Datos do alumno/a e dos proxenitores e desde cando é efectiva a baixa.',
+		),
 	);
 
 	/**
@@ -116,5 +374,84 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	 */
 	public static function titulo( string $id ): string {
 		return self::PLANTILLAS[ $id ][1] ?? $id;
+	}
+
+	/**
+	 * 1.114.0: everything the screen says about a template. An unknown one gets
+	 * its code as the title and empty texts.
+	 *
+	 * @param  string $id Template id.
+	 * @return array{grupo:string,titulo:string,cando:string,destinatarios:string,descricion:string}
+	 */
+	public static function ficha( string $id ): array {
+		$def = self::PLANTILLAS[ $id ] ?? null;
+		if ( null === $def ) {
+			return array( 'grupo' => 'outros', 'titulo' => $id, 'cando' => '', 'destinatarios' => '', 'descricion' => '' );
+		}
+
+		return array(
+			'grupo'         => $def[0],
+			'titulo'        => $def[1],
+			'cando'         => $def['cando'],
+			'destinatarios' => $def['destinatarios'],
+			'descricion'    => $def['descricion'],
+		);
+	}
+
+	/**
+	 * 1.114.0: whether the template appears on the screen.
+	 *
+	 * @param  string $id Template id.
+	 * @return bool
+	 */
+	public static function visible( string $id ): bool {
+		return ! in_array( $id, self::OCULTAS, true );
+	}
+
+	/**
+	 * 1.114.0: the ids whose title, description, recipients or moment contain every
+	 * word searched (case and accents do not matter). An empty search keeps
+	 * them all. The order is kept.
+	 *
+	 * @param  array<int|string,mixed> $ids    Template ids.
+	 * @param  string                  $buscar Text typed in the search box.
+	 * @return array<int,string>
+	 */
+	public static function filtrar( array $ids, string $buscar ): array {
+		$ids      = array_values( array_map( 'strval', $ids ) );
+		$palabras = array_values( array_filter( preg_split( '/\s+/u', self::normalizar( $buscar ) ) ?: array(), static function ( string $p ): bool {
+			return '' !== $p;
+		} ) );
+		if ( array() === $palabras ) {
+			return $ids;
+		}
+
+		return array_values(
+			array_filter(
+				$ids,
+				static function ( string $id ) use ( $palabras ): bool {
+					$f     = self::ficha( $id );
+					$texto = self::normalizar( $f['titulo'] . ' ' . $f['descricion'] . ' ' . $f['destinatarios'] . ' ' . $f['cando'] );
+					foreach ( $palabras as $p ) {
+						if ( false === strpos( $texto, $p ) ) {
+							return false;
+						}
+					}
+					return true;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Lower case without the Galician/Spanish accents, for the search.
+	 *
+	 * @param  string $s Text.
+	 * @return string
+	 */
+	public static function normalizar( string $s ): string {
+		$s = function_exists( 'mb_strtolower' ) ? mb_strtolower( $s, 'UTF-8' ) : strtolower( $s );
+
+		return trim( strtr( $s, array( 'á' => 'a', 'à' => 'a', 'é' => 'e', 'è' => 'e', 'í' => 'i', 'ì' => 'i', 'ó' => 'o', 'ò' => 'o', 'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'ñ' => 'n', 'ç' => 'c' ) ) );
 	}
 }

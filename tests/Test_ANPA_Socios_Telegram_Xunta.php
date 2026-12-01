@@ -56,7 +56,7 @@ final class Test_ANPA_Socios_Telegram_Xunta extends TestCase {
 
 	public function test_mass_summary_names_the_template_never_the_subject_or_addresses(): void {
 		$linea = ANPA_Socios_Telegram::resumo_masivo( 'matricula_alta_aviso', array( 'lotes' => 1, 'enviados' => 1, 'fallidos' => 0 ) );
-		$this->assertSame( '«Aviso á empresa/comedor: alta nun grupo» enviado en copia oculta a 1 enderezos.', $linea );
+		$this->assertSame( '«Aviso á empresa e ao comedor: alta nun grupo» enviado en copia oculta a 1 enderezos.', $linea );
 		$linea = ANPA_Socios_Telegram::resumo_masivo( 'prazo_matriculas', array( 'lotes' => 3, 'enviados' => 100, 'fallidos' => 20 ) );
 		$this->assertSame( '«Prazo de matrículas» enviado en copia oculta a 100 enderezos. Non se puido enviar a 20.', $linea );
 		$this->assertSame( 'plantilla_nova', ANPA_Socios_Telegram::titulo_masivo( 'plantilla_nova' ) );

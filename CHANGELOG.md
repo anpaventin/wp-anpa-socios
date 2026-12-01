@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.114.0] - 2026-12-01
+
+### Added
+
+- **«Envíame unha proba» nas plantillas dos correos.** Dende a pantalla de editar un correo, manda ese correo,
+  tal como está gardado, **só ao teu propio correo**, co asunto empezando por «[PROBA]». Sae igual ca un envío de
+  verdade (coa sinatura), co nome, o contacto e as ligazóns reais da asociación e con datos de exemplo inventados
+  para as persoas, as actividades e as datas. Ao volver, a pantalla di se se enviou. Queda apuntado na Auditoría.
+- **Cada correo leva tamén unha versión en texto sen formato**, que se xera soa a partir do texto do correo. Así
+  o len ben os programas de correo que non amosan formato e os filtros de spam trátano mellor. Só se fai nos
+  correos que envía este plugin.
+- **Auditoría:** queda apuntado quen garda, restaura ou proba unha plantilla.
+
+### Changed
+
+- **A lista de plantillas explícase soa.** Cada correo di **cando se envía**, **a quen** e **que conta** nunha
+  liña, agrupado por módulo; xa non se ven os códigos internos. Hai un **buscador** (por exemplo, «baixa» ou
+  «empresa»). O correo interno que só serve de base dos avisos xa non aparece.
+- **O estado di a verdade:** «Editada» se alguén cambiou o correo e «Orixinal» se non (antes dicía sempre
+  «Personalizada»). Gardar sen cambiar nada xa non o marca como editado.
+- **Na pantalla de editar** amósanse os datos variables reais de cada campo, na orde na que se usan e cun
+  exemplo de cada un (antes amosaba uns `{{nome}}` que non existían e unha vista previa con `%s` sen encher). O
+  campo «Texto plano» desaparece: o texto sen formato xa se fai só e o que había gardado non se toca.
+- **Un só nome para cada correo:** o rexistro de envíos masivos e os resumos de Telegram usan o mesmo título ca
+  a lista de plantillas (por exemplo, «O grupo comeza: aviso á lista de espera» en vez de «Grupo creado: lista de
+  espera»). Os envíos xa rexistrados seguen lendo ben.
+- **Textos novos, máis claros, en seis correos:** nova alta pendente de aprobación e solicitudes de reactivación
+  e de baixa (á xunta), alta aprobada, benvida e alta non aprobada (á familia). Os correos á familia explican
+  que fai na área de socios/as e que para entrar non hai contrasinal. **Se a vosa xunta xa cambiara algún destes
+  correos, o voso texto mantense**; os que nunca se tocaron pasan sós ao texto novo.
+- O correo de **nova alta pendente** leva agora a ligazón a *Xestión → Operacións → Aprobacións* (antes abría os
+  Axustes).
+- A **Axuda** xa non promete unha vista previa que non había e explica a proba.
+
+### Fixed
+
+- **«Restaurar» funciona.** Antes era unha ligazón a unha acción que non existía e non facía nada; agora volve
+  ao texto orixinal (pide confirmación) e o correo segue recibindo os textos novos das próximas versións.
+- Os correos de **alta aprobada** e de **benvida** levan a área de socios/as como ligazón que se pode premer (o
+  texto orixinal só deixaba o enderezo escrito).
+
 ## [1.113.0] - 2026-12-01
 
 ### Added
