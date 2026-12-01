@@ -201,6 +201,7 @@
       <file>tests/Test_ANPA_Socios_Plantillas_Paso1.php</file>
       <file>tests/Test_ANPA_Socios_Plantillas_Paso2.php</file>
       <file>tests/Test_ANPA_Socios_Plantillas_Paso3.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Materiais.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

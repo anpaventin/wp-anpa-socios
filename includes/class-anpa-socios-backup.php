@@ -944,6 +944,19 @@ final class ANPA_Socios_Backup {
 			self::marcar_curso_avisado();
 		}
 
+		/**
+		 * 1.115.0: a restore was committed (also one that comes back as
+		 * «partial»: its rows and options are stored all the same). The modules
+		 * bring their own state in line with the restored options in this same
+		 * request, e.g. the collaborators' hourly event (the full wipe removed
+		 * it and the restored settings may turn the module back on). The core
+		 * never calls a module directly; it only announces this.
+		 *
+		 * @since 1.115.0
+		 * @param int $backup_version Format version of the restored backup.
+		 */
+		do_action( 'anpa_socios_copia_restaurada', $backup_version );
+
 		if ( ! empty( $ambiguous ) ) {
 			return new WP_Error( 'anpa_bak_ambiguous', implode( '; ', $ambiguous ), array( 'status' => 200, 'partial' => true ) );
 		}

@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.115.0] - 2026-12-01
+
+### Added
+
+- **Distintivo «Establecemento colaborador» (ANPA → Colaboradores → «Materiais»).** Unha pestana nova, entre
+  «Usos e consultas» e «Axustes», co cartel para entregar a cada establecemento cando entra na Rede e que o poña
+  á vista. **É igual para todos:** leva o logo e o nome da ANPA, «Establecemento colaborador», «Vantaxes para as
+  familias socias da ANPA», «Amosa o teu carné de socio/a» e un QR á páxina pública de establecementos
+  colaboradores, co enderezo da web debaixo. Non leva datos de ningún establecemento nin de ningunha familia,
+  así que se pode imprimir en lote e non caduca. Ten as cores do carné e lese ben tamén impreso en branco e
+  negro.
+  - Dous formatos: **folla A5 vertical** (148 × 210 mm) e **adhesivo cadrado de 12 × 12 cm**, cada un con vista
+    previa e cos botóns «Descargar PNG» (300 ppp, para a imprenta), «Descargar SVG» (vectorial) e «Imprimir»
+    (sae á medida exacta; no diálogo escollede ese tamaño de papel e o 100 %).
+  - **Só os QR:** na mesma pestana están o QR da páxina de establecementos colaboradores e o de «Quero
+    colaborar», en PNG e SVG e co seu enderezo, para facer carteis propios. Se falta algunha desas páxinas, a
+    pestana avisa e di onde se crea.
+  - **Cada establecemento ten o distintivo tamén no seu panel** («O teu distintivo»), cos mesmos formatos e
+    botóns.
+  - A Axuda do módulo explica a pestana nova.
+
+### Fixed
+
+- **Ao recuperar unha copia de seguranza coa Rede de colaboradores acendida, a tarefa horaria do módulo volve
+  programarse no momento.** Antes quedaba parada ata que alguén abría unha páxina do administrador, e mentres
+  tanto non se aprobaban soas as vantaxes nin saían as publicacións programadas. Se a copia deixa o módulo
+  apagado, non queda ningunha tarefa.
+
 ## [1.114.0] - 2026-12-01
 
 ### Added

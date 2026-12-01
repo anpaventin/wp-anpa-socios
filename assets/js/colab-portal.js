@@ -4,7 +4,8 @@
  * Sign in with email + code, propose the shop's own data and logo, create or
  * edit offers in a one-screen form (type, value, title; the rest folded in
  * «Máis opcións», since 1.106.0), and show / print /
- * renew the shop's till QR. The shop session token travels only in the
+ * renew the shop's till QR (1.115.0: and download or print the generic
+ * window badge, drawn by colab-distintivo.js). The shop session token travels only in the
  * X-Anpa-Colab-Token header and is kept in sessionStorage.
  *
  * Every text written by a shop is put on the page with textContent: this file
@@ -66,6 +67,13 @@
 		return { accion: m[1] === 'volver' ? 'volver' : 'sen_correo', token: /^[^\s#&<>"']{1,512}$/.test(token) ? token : '' };
 	}
 	var ligazonInicial = tomarLigazon();
+	/*
+	 * 1.115.0: the generic window badge (colab-distintivo.js). The same for
+	 * every shop; its texts come translated in data-distintivo. Shown only in
+	 * the panel, that is, to an active shop that is signed in.
+	 */
+	var distintivo = null;
+	try { distintivo = JSON.parse(root.dataset.distintivo || 'null'); } catch (_) { distintivo = null; }
 	var contacto = root.dataset.contacto || '';
 	var memToken = null; // Fallback when sessionStorage is not available.
 	var panel = null;    // Last panel answer (every panel route returns it whole).
@@ -892,7 +900,7 @@
 		});
 		var topo = el('div', { class: 'anpa-colab-panel-topo' }, [h, sair]);
 
-		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, seccionDatos(), seccionOfertas(), seccionColaboracion(), seccionQr()]));
+		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, seccionDatos(), seccionOfertas(), seccionColaboracion(), seccionQr(), seccionDistintivo()]));
 		if (focus) { enfocar(h); }
 	}
 
@@ -1528,6 +1536,30 @@
 			/* translators: %s: ANPA contact email */
 			? sprintf( __( 'Déchete de baixa da Rede de colaboradores: as túas vantaxes xa non están dispoñibles. Grazas por colaborar! Se queres volver, escribe a %s.', 'anpa-socios' ), contacto )
 			: __( 'Déchete de baixa da Rede de colaboradores: as túas vantaxes xa non están dispoñibles. Grazas por colaborar! Se queres volver, escribe á ANPA.', 'anpa-socios' ), 'success');
+	}
+
+	/* ── c4. «O teu distintivo» (1.115.0) ────────────────────────────── */
+
+	/**
+	 * The «Establecemento colaborador» badge to print and show in the shop
+	 * (A5 and 12 × 12 cm sticker: PNG, SVG, print), drawn by the shared
+	 * engine. Nothing without the engine or its configuration.
+	 */
+	function seccionDistintivo() {
+		var motor = window.AnpaColabDistintivo;
+		var t = distintivo && distintivo.textos;
+		if (!motor || typeof motor.montar !== 'function' || !t || !urlSegura(distintivo.url)) { return null; }
+		var sec = el('section', { class: 'anpa-colab-seccion anpa-colab-distintivo' });
+		sec.appendChild(el('h3', { text: String(t.bloque_titulo || '') }));
+		if (t.bloque_axuda) { sec.appendChild(el('p', { class: 'anpa-colab-axuda', text: String(t.bloque_axuda) })); }
+		var host = el('div', { class: 'anpa-colab-distintivo-formatos' });
+		sec.appendChild(host);
+		try {
+			if (!motor.montar(host, distintivo)) { return null; }
+		} catch (_) {
+			return null;
+		}
+		return sec;
 	}
 
 	/* ── c3. The shop's till QR ────────────────────────────────────── */

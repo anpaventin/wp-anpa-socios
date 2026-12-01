@@ -346,8 +346,30 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-caixa-paxina="' . esc_attr( self::url_caixa() ) . '"'
 			. ' data-asociacion="' . esc_attr( ANPA_Socios_Config::association_name() ) . '"'
 			. ' data-ts="' . esc_attr( (string) time() ) . '"'
+			// 1.115.0: the generic window badge («O teu distintivo», drawn only for a signed-in shop).
+			. self::atributo_distintivo()
 			. ' data-contacto="' . esc_attr( ANPA_Socios_Config::contact_email() ) . '">'
 			. '<noscript>' . esc_html__( 'Esta páxina precisa JavaScript.', 'anpa-socios' ) . '</noscript></div>';
+	}
+
+	/**
+	 * 1.115.0: the configuration of the window badge for the shop panel, as a
+	 * ` data-distintivo="…"` attribute ('' without the badge engine or the
+	 * public directory page, whose address the badge QR opens). It carries no
+	 * data of any shop: the same badge for all of them.
+	 *
+	 * @return string Escaped attribute with its leading space, or ''.
+	 */
+	private static function atributo_distintivo(): string {
+		if ( ! class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
+			return '';
+		}
+		$config = ANPA_Socios_Colab_Materiais::config_actual( 'panel' );
+		if ( '' === $config['url'] ) {
+			return '';
+		}
+
+		return ' data-distintivo="' . ANPA_Socios_Colab_Materiais::atributo( $config ) . '"';
 	}
 
 	/**
@@ -443,7 +465,12 @@ final class ANPA_Socios_Colab_Page {
 			self::enqueue_script( 'anpa-colab-directorio', 'assets/js/colab-directorio.js' );
 		}
 		if ( $acceso ) {
-			self::enqueue_script( 'anpa-colab-portal', 'assets/js/colab-portal.js', array( self::registrar_qr() ) );
+			$deps = array( self::registrar_qr() );
+			// 1.115.0: the badge engine for «O teu distintivo».
+			if ( class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
+				$deps[] = ANPA_Socios_Colab_Materiais::rexistrar_script();
+			}
+			self::enqueue_script( 'anpa-colab-portal', 'assets/js/colab-portal.js', $deps );
 		}
 		if ( $caixa ) {
 			$deps   = array( self::registrar_qr() );

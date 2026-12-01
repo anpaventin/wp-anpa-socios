@@ -152,6 +152,10 @@ final class ANPA_Socios_Colab_Modulo {
 			ANPA_Socios_Colab_Captacion_Admin::register();
 		}
 		ANPA_Socios_Colab_Publicacion::register();
+		// 1.115.0: «Materiais» (the window badge), a tab of its own.
+		if ( class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
+			ANPA_Socios_Colab_Materiais::register();
+		}
 		// 1.109.0: the cached directory shows «Quero colaborar» only while the form is open.
 		add_action( 'add_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
 		add_action( 'update_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
@@ -164,6 +168,8 @@ final class ANPA_Socios_Colab_Modulo {
 		add_action( 'anpa_socios_activar_plugin', array( __CLASS__, 'asegurar_cron' ) );
 		add_action( 'anpa_socios_desactivar_plugin', array( __CLASS__, 'desprogramar' ) );
 		add_action( 'anpa_socios_modulo_cambiado', array( __CLASS__, 'ao_cambiar' ), 10, 2 );
+		// 1.115.0: after a restored backup the event follows the restored switch at once.
+		add_action( 'anpa_socios_copia_restaurada', array( __CLASS__, 'copia_restaurada' ), 10, 0 );
 		// Data protection and retention: on or off.
 		add_action( 'anpa_socios_antes_eliminar_familia', array( __CLASS__, 'esquecer_familia' ) );
 		add_action( ANPA_Socios_Retencion_Service::CRON_HOOK, array( __CLASS__, 'retencion_diaria' ), 20 );
@@ -225,6 +231,31 @@ final class ANPA_Socios_Colab_Modulo {
 			self::asegurar_cron();
 			ANPA_Socios_Colab_Service::limpar_cache();
 		}
+	}
+
+	/**
+	 * `anpa_socios_copia_restaurada` (1.115.0): a backup was restored. The
+	 * full wipe before it removed the hourly event and the restored settings
+	 * may have turned the module back on; actualizar() does nothing (same
+	 * wiring version) and admin_init only runs on the next admin page, so the
+	 * event is put right here, in the same request: exactly one while the
+	 * module is on, none while it is off.
+	 *
+	 * The restore writes the switch with plain SQL inside its transaction and
+	 * drops the cached copies itself; the cached copy of the switch is dropped
+	 * again here so activo() reads the restored value whatever ran in between.
+	 *
+	 * @return void
+	 */
+	public static function copia_restaurada(): void {
+		if ( function_exists( 'wp_cache_delete' ) ) {
+			wp_cache_delete( ANPA_Socios_Colab_DB::OPTION_ACTIVO, 'options' );
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+		self::asegurar_cron();
+		// The public directory page may be cached with the state before the restore.
+		ANPA_Socios_Colab_Service::limpar_cache();
 	}
 
 	/**
@@ -579,7 +610,7 @@ final class ANPA_Socios_Colab_Modulo {
 		$li = static function ( string $text ): void { echo '<li>' . esc_html( $text ) . '</li>'; };
 		$p  = static function ( string $text ): void { echo '<p>' . esc_html( $text ) . '</p>'; };
 		$h3 = static function ( string $text ): void { echo '<h3>' . esc_html( $text ) . '</h3>'; };
-		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Captación, Establecementos, Vantaxes, Difusión, Usos e consultas e Axustes), e acéndese ou apágase en Axustes xerais → Módulos (os datos consérvanse mentres está apagado). A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
+		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Captación, Establecementos, Vantaxes, Difusión, Usos e consultas, Materiais e Axustes), e acéndese ou apágase en Axustes xerais → Módulos (os datos consérvanse mentres está apagado). A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
 		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
@@ -615,6 +646,12 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'Vantaxes sen límite: o comercio escanea o carné coa cámara do móbil, sen aplicación nin identificarse; a web amosa «Familia socia válida» ou «Carné non válido» e as vantaxes en vigor. Aplica o desconto e non hai nada que rexistrar.', 'anpa-socios' ) );
 		$li( __( 'Vantaxes con límite de usos (diario ou total): o comercio abre a caixa unha vez co seu QR privado (queda aberta nese dispositivo as horas configuradas), escanea o carné e preme «Aplicar» para restar un uso; pode desfacelo durante 10 minutos. Co límite diario, a familia pode usala de novo ao día seguinte. O QR do comercio é privado: non debe estar á vista do público.', 'anpa-socios' ) );
 		$li( __( 'O comercio nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas propias vantaxes. Un carné pode ensinarse dende outro móbil ou nunha foto: acredita que a familia é socia, non a identidade de quen o leva.', 'anpa-socios' ) );
+		echo '</ul>';
+		// 1.115.0: the window badge.
+		$h3( __( 'Materiais: o distintivo «Establecemento colaborador»', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'En ANPA → Colaboradores → «Materiais» está o distintivo que se entrega a cada establecemento cando entra na Rede, para que o poña á vista. É igual para todos (non leva datos de ningún establecemento nin de ningunha familia) e o seu QR leva á páxina pública de establecementos colaboradores.', 'anpa-socios' ) );
+		$li( __( 'Hai dous formatos, A5 vertical e adhesivo cadrado de 12 × 12 cm, que se poden descargar en PNG (300 ppp) ou SVG para a imprenta, ou imprimir dende o navegador. O establecemento tamén o pode descargar dende o seu panel («O teu distintivo»). Na mesma pestana están os QR soltos da páxina de establecementos e de «Quero colaborar», para carteis propios.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Difusión das vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
