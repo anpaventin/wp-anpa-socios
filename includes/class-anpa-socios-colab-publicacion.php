@@ -494,7 +494,7 @@ final class ANPA_Socios_Colab_Publicacion {
 			if ( array() !== $dest ) {
 				// Recorded before sending: a crash never sends a second email this month.
 				update_option( self::OPT_CORREO_MES, (string) wp_date( 'Y-m', $ref ), false );
-				$resumo          = self::enviar_correos( $cal['titulo'], self::correo_html( $grupos, $cal, $ano, $tele ), $manual, $dest );
+				$resumo          = self::enviar_correos( self::correo( $grupos, $cal, $ano, $tele ), $manual, $dest );
 				$res['correo']   = true;
 				$res['enviados'] = (int) $resumo['enviados'];
 				$res['fallidos'] = (int) $resumo['fallidos'];
@@ -505,18 +505,19 @@ final class ANPA_Socios_Colab_Publicacion {
 	}
 
 	/**
-	 * Email body: the title as heading plus the post content with the
-	 * opt-out line.
+	 * The families' email: the title as heading plus the post content with the
+	 * opt-out line. 1.114.0 (paso 3): the template colab_difusion (Plantillas
+	 * dos correos), whose default is the email sent until 1.113.0.
 	 *
 	 * @param  array<int,array<string,mixed>> $grupos ANPA_Socios_Colab_Service::publicas().
 	 * @param  array<string,string>           $cal    Title, intro and key.
 	 * @param  int                            $ano    Year of the post.
 	 * @param  string                         $tele   Telegram channel URL.
-	 * @return string Escaped HTML.
+	 * @return array{subject:string,html:string}
 	 */
-	private static function correo_html( array $grupos, array $cal, int $ano, string $tele ): string {
+	private static function correo( array $grupos, array $cal, int $ano, string $tele ): array {
 		$area = class_exists( 'ANPA_Socios_Admin_Settings' ) ? (string) ANPA_Socios_Admin_Settings::landing_page_url() : '';
-		return '<h1 style="font-size:22px">' . esc_html( (string) $cal['titulo'] ) . '</h1>' . self::contido_html( $grupos, $cal, $ano, $tele, true, $area );
+		return ANPA_Socios_Colab_Plantillas::render( ANPA_Socios_Colab_Plantillas::difusion( self::ofertas_html( $grupos, $ano ), $cal, $tele, self::url_segura( $area ) ) );
 	}
 
 	/**
@@ -577,6 +578,34 @@ final class ANPA_Socios_Colab_Publicacion {
 	 */
 	public static function contido_html( array $grupos, array $cal, int $ano, string $telegram, bool $correo, string $area_url ): string {
 		$h = '<p>' . esc_html( (string) ( $cal['intro'] ?? '' ) ) . '</p>';
+		$h .= self::ofertas_html( $grupos, $ano );
+		$peche = esc_html__( 'Estas ofertas son exclusivas para as familias socias da ANPA: para usalas, amosa o carné de socio/a no establecemento.', 'anpa-socios' );
+		if ( '' !== $telegram ) {
+			$peche .= ' ' . esc_html__( 'Únete á canle de Telegram da ANPA para non perder ningunha oferta:', 'anpa-socios' ) . ' <a href="' . esc_url( $telegram ) . '" rel="noopener">' . esc_html( $telegram ) . '</a>';
+		}
+		$h .= '<p style="margin-top:24px">' . $peche . '</p>';
+
+		if ( $correo ) {
+			$baixa = esc_html__( 'Se non queres recibir este correo coas vantaxes dos colaboradores, podes desactivalo na área de socios, en «O meu carné de socio/a».', 'anpa-socios' );
+			$area  = self::url_segura( $area_url );
+			if ( '' !== $area ) {
+				$baixa .= ' <a href="' . esc_url( $area ) . '">' . esc_html__( 'Ir á área de socios', 'anpa-socios' ) . '</a>';
+			}
+			$h .= '<p style="font-size:13px;color:#666">' . $baixa . '</p>';
+		}
+		return $h;
+	}
+
+	/**
+	 * 1.114.0 (paso 3): the advantages of each shop (escaped HTML), as in the
+	 * post and the families' email.
+	 *
+	 * @param  array<int,array<string,mixed>> $grupos ANPA_Socios_Colab_Service::publicas().
+	 * @param  int                            $ano    Year of the post (validity dates in another year show it).
+	 * @return string
+	 */
+	public static function ofertas_html( array $grupos, int $ano ): string {
+		$h = '';
 		foreach ( $grupos as $g ) {
 			$c       = (array) ( $g['comercio'] ?? array() );
 			$nome    = (string) ( $c['nome'] ?? '' );
@@ -632,20 +661,6 @@ final class ANPA_Socios_Colab_Publicacion {
 			$h .= '</div>';
 		}
 
-		$peche = esc_html__( 'Estas ofertas son exclusivas para as familias socias da ANPA: para usalas, amosa o carné de socio/a no establecemento.', 'anpa-socios' );
-		if ( '' !== $telegram ) {
-			$peche .= ' ' . esc_html__( 'Únete á canle de Telegram da ANPA para non perder ningunha oferta:', 'anpa-socios' ) . ' <a href="' . esc_url( $telegram ) . '" rel="noopener">' . esc_html( $telegram ) . '</a>';
-		}
-		$h .= '<p style="margin-top:24px">' . $peche . '</p>';
-
-		if ( $correo ) {
-			$baixa = esc_html__( 'Se non queres recibir este correo coas vantaxes dos colaboradores, podes desactivalo na área de socios, en «O meu carné de socio/a».', 'anpa-socios' );
-			$area  = self::url_segura( $area_url );
-			if ( '' !== $area ) {
-				$baixa .= ' <a href="' . esc_url( $area ) . '">' . esc_html__( 'Ir á área de socios', 'anpa-socios' ) . '</a>';
-			}
-			$h .= '<p style="font-size:13px;color:#666">' . $baixa . '</p>';
-		}
 		return $h;
 	}
 
@@ -710,50 +725,28 @@ final class ANPA_Socios_Colab_Publicacion {
 	 * the association identity with the signature; one audit row in the
 	 * mass-mail log («Correos masivos»).
 	 *
-	 * @param  string            $asunto Subject.
-	 * @param  string            $html   Escaped HTML body.
+	 * @param  array{subject:string,html:string} $correo 1.114.0: the rendered template colab_difusion.
 	 * @param  bool              $manual From a junta's button.
 	 * @param  array<int,string> $dest   1.107.0: recipients (destinatarios()).
 	 * @return array{lotes:int,enviados:int,fallidos:int,lotes_fallidos:int}
 	 */
-	private static function enviar_correos( string $asunto, string $html, bool $manual, array $dest ): array {
+	private static function enviar_correos( array $correo, bool $manual, array $dest ): array {
 		$lotes = ANPA_Socios_Envio_Masivo::lotes( $dest );
 		if ( array() === $lotes ) {
 			return ANPA_Socios_Envio_Masivo::resumo( array() );
 		}
-		$to      = ANPA_Socios_Config::master_email();
-		$headers = self::cabeceiras();
-		$body    = ANPA_Socios_Email::wrap_html( $html );
-		$subject = wp_specialchars_decode( $asunto, ENT_QUOTES );
-		$out     = array();
-		add_filter( 'wp_mail_content_type', array( 'ANPA_Socios_Email', 'content_type_html' ) );
-		try {
-			foreach ( $lotes as $lote ) {
-				$ok = false;
-				try {
-					$ok = (bool) wp_mail( $to, $subject, $body, array_merge( $headers, array( ANPA_Socios_Envio_Masivo::cabeceira_bcc( $lote ) ) ) );
-				} catch ( \Throwable $e ) {
-					$ok = false;
-				}
-				$out[] = array( 'ok' => $ok, 'n' => count( $lote ) );
-			}
-		} finally {
-			remove_filter( 'wp_mail_content_type', array( 'ANPA_Socios_Email', 'content_type_html' ) );
+		$to  = ANPA_Socios_Config::master_email();
+		$out = array();
+		$vai = '' !== trim( (string) ( $correo['subject'] ?? '' ) ) && '' !== trim( (string) ( $correo['html'] ?? '' ) );
+		// 1.114.0 (paso 3): each batch through the plugin's send path (same
+		// identity, wrapper and signature as before, plus the plain-text part).
+		foreach ( $lotes as $lote ) {
+			$ok = $vai && ANPA_Socios_Email::enviar_simple( $to, (string) $correo['subject'], (string) $correo['html'], array( ANPA_Socios_Envio_Masivo::cabeceira_bcc( $lote ) ) );
+			$out[] = array( 'ok' => $ok, 'n' => count( $lote ) );
 		}
 		$resumo = ANPA_Socios_Envio_Masivo::resumo( $out );
 		ANPA_Socios_Admin_Shared::write_audit_actor( $manual ? self::actor() : 'system', $manual ? 'admin' : 'system', 'email', ANPA_Socios_Envio_Masivo::etiqueta_auditoria( self::TAG_CORREO, $resumo ), 'masivo' );
 		return $resumo;
-	}
-
-	/**
-	 * From and Reply-To: the association identity.
-	 *
-	 * @return array<int,string>
-	 */
-	private static function cabeceiras(): array {
-		$to    = ANPA_Socios_Config::master_email();
-		$assoc = ANPA_Socios_Config::association_name();
-		return array( 'From: ' . $assoc . ' <' . $to . '>', 'Reply-To: ' . $assoc . ' <' . $to . '>' );
 	}
 
 	/**
@@ -767,16 +760,8 @@ final class ANPA_Socios_Colab_Publicacion {
 	 * @return bool
 	 */
 	private static function enviar_proba( string $email, string $asunto, string $html ): bool {
-		$ok = false;
-		add_filter( 'wp_mail_content_type', array( 'ANPA_Socios_Email', 'content_type_html' ) );
-		try {
-			$ok = (bool) wp_mail( $email, wp_specialchars_decode( $asunto, ENT_QUOTES ), ANPA_Socios_Email::wrap_html( $html ), self::cabeceiras() );
-		} catch ( \Throwable $e ) {
-			$ok = false;
-		} finally {
-			remove_filter( 'wp_mail_content_type', array( 'ANPA_Socios_Email', 'content_type_html' ) );
-		}
-		return $ok;
+		// 1.114.0 (paso 3): the plugin's send path (plain-text part included).
+		return ANPA_Socios_Email::enviar_simple( $email, $asunto, $html );
 	}
 
 	// ── Seasonal image ─────────────────────────────────────────────────
@@ -1550,9 +1535,10 @@ final class ANPA_Socios_Colab_Publicacion {
 		if ( $b['ofertas'] <= 0 ) {
 			self::volver( 'proba_sen' );
 		}
-		/* translators: %s: post title */
-		$asunto = sprintf( __( '[Proba] %s', 'anpa-socios' ), (string) $b['cal']['titulo'] );
-		$ok     = self::enviar_proba( $email, $asunto, self::correo_html( $b['grupos'], $b['cal'], (int) $b['ano'], self::telegram_url() ) );
+		$m = self::correo( $b['grupos'], $b['cal'], (int) $b['ano'], self::telegram_url() );
+		/* translators: %s: email subject (the post title) */
+		$asunto = sprintf( __( '[Proba] %s', 'anpa-socios' ), $m['subject'] );
+		$ok     = '' !== trim( $m['html'] ) && self::enviar_proba( $email, $asunto, $m['html'] );
 		self::volver( $ok ? 'proba_ok' : 'proba_erro' );
 	}
 

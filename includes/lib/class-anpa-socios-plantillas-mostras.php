@@ -161,7 +161,24 @@ final class ANPA_Socios_Plantillas_Mostras {
 	 * @return string
 	 */
 	public static function etiqueta( string $nome, string $template_id = '' ): string {
-		return self::ETIQUETAS_POR_PLANTILLA[ $template_id ][ $nome ] ?? ( self::ETIQUETAS[ $nome ] ?? $nome );
+		return self::ETIQUETAS_POR_PLANTILLA[ $template_id ][ $nome ]
+			?? ( self::dos_modulos( 'etiquetas', $template_id )[ $nome ] ?? ( self::ETIQUETAS[ $nome ] ?? $nome ) );
+	}
+
+	/**
+	 * 1.114.0 (paso 3): the samples or labels a module gives for one of its
+	 * templates (ANPA_Socios_Plantillas_Modulos; only while it is on).
+	 *
+	 * @param  string $clave       'mostras' or 'etiquetas'.
+	 * @param  string $template_id Template id.
+	 * @return array<string,string>
+	 */
+	private static function dos_modulos( string $clave, string $template_id ): array {
+		if ( '' === $template_id || ! class_exists( 'ANPA_Socios_Plantillas_Modulos' ) ) {
+			return array();
+		}
+		$m = ANPA_Socios_Plantillas_Modulos::mapa( $clave );
+		return isset( $m[ $template_id ] ) && is_array( $m[ $template_id ] ) ? $m[ $template_id ] : array();
 	}
 
 	/**
@@ -172,7 +189,8 @@ final class ANPA_Socios_Plantillas_Mostras {
 	 * @return string
 	 */
 	public static function mostra( string $nome, string $template_id = '' ): string {
-		return self::POR_PLANTILLA[ $template_id ][ $nome ] ?? ( self::MOSTRAS[ $nome ] ?? '' );
+		return self::POR_PLANTILLA[ $template_id ][ $nome ]
+			?? ( self::dos_modulos( 'mostras', $template_id )[ $nome ] ?? ( self::MOSTRAS[ $nome ] ?? '' ) );
 	}
 
 	/**
@@ -186,14 +204,15 @@ final class ANPA_Socios_Plantillas_Mostras {
 	 * @return array<string,string>
 	 */
 	public static function contexto( string $template_id, array $variables, array $reais = array() ): array {
-		$out = array();
+		$out    = array();
+		$modulo = self::dos_modulos( 'mostras', $template_id );
 		foreach ( $variables as $lista ) {
 			foreach ( is_array( $lista ) ? $lista : array() as $nome ) {
 				$nome = (string) $nome;
 				if ( isset( $reais[ $nome ] ) && '' !== trim( (string) $reais[ $nome ] ) ) {
 					$out[ $nome ] = (string) $reais[ $nome ];
 				} else {
-					$out[ $nome ] = self::POR_PLANTILLA[ $template_id ][ $nome ] ?? ( self::MOSTRAS[ $nome ] ?? '' );
+					$out[ $nome ] = self::POR_PLANTILLA[ $template_id ][ $nome ] ?? ( $modulo[ $nome ] ?? ( self::MOSTRAS[ $nome ] ?? '' ) );
 				}
 			}
 		}
@@ -202,14 +221,16 @@ final class ANPA_Socios_Plantillas_Mostras {
 	}
 
 	/**
-	 * The variable names that have no sample value.
+	 * The variable names that have no sample value (paso 3: also counting the
+	 * samples a module gives for that template).
 	 *
-	 * @param  array<int,string> $nomes Variable names.
+	 * @param  array<int,string> $nomes       Variable names.
+	 * @param  string            $template_id Template id ('' = general samples only).
 	 * @return array<int,string>
 	 */
-	public static function sen_mostra( array $nomes ): array {
-		return array_values( array_unique( array_filter( array_map( 'strval', $nomes ), static function ( string $n ): bool {
-			return '' === trim( self::MOSTRAS[ $n ] ?? '' );
+	public static function sen_mostra( array $nomes, string $template_id = '' ): array {
+		return array_values( array_unique( array_filter( array_map( 'strval', $nomes ), static function ( string $n ) use ( $template_id ): bool {
+			return '' === trim( self::mostra( $n, $template_id ) );
 		} ) ) );
 	}
 }

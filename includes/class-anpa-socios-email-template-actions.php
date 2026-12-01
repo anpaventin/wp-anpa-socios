@@ -326,7 +326,7 @@ final class ANPA_Socios_Email_Template_Actions {
 		if ( ! $nonce_ok ) {
 			return array( 'ok' => false, 'status' => 403, 'datos' => array( 'erro' => __( 'Erro de seguridade: recarga a páxina.', 'anpa-socios' ) ) );
 		}
-		if ( '' === $template_id || ! ANPA_Socios_Email_Template_Store::existe( $template_id ) || ! ANPA_Socios_Plantillas_Catalogo::visible( $template_id ) ) {
+		if ( '' === $template_id || ! ANPA_Socios_Email_Template_Store::na_lista( $template_id ) ) {
 			return array( 'ok' => false, 'status' => 400, 'datos' => array( 'erro' => __( 'Plantilla non válida.', 'anpa-socios' ) ) );
 		}
 
@@ -398,7 +398,7 @@ final class ANPA_Socios_Email_Template_Actions {
 		$template_id = self::authorize( self::ACTION_PROBA );
 
 		$email = self::destinatario_proba( self::actor() );
-		if ( '' === $email || ! ANPA_Socios_Plantillas_Catalogo::visible( $template_id ) ) {
+		if ( '' === $email || ! ANPA_Socios_Email_Template_Store::na_lista( $template_id ) ) {
 			self::redirect_back( 'proba_erro', 'error', $template_id );
 		}
 
@@ -448,8 +448,10 @@ final class ANPA_Socios_Email_Template_Actions {
 		$template_id = isset( $_POST['template_id'] ) ? sanitize_key( wp_unslash( $_POST['template_id'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		// 1.114.0: only the built-in templates (no new keys in the option).
-		if ( '' === $template_id || ! ANPA_Socios_Email_Template_Store::existe( $template_id ) ) {
+		// 1.114.0: only the templates the screen lists (no new keys in the option;
+		// nothing hidden, such as an untouched old `verification_code` or a
+		// template of a module that is off, changes through a crafted POST).
+		if ( '' === $template_id || ! ANPA_Socios_Email_Template_Store::na_lista( $template_id ) ) {
 			wp_die( esc_html__( 'Plantilla non válida.', 'anpa-socios' ) );
 		}
 

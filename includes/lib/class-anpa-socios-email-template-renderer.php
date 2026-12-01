@@ -19,9 +19,11 @@ final class ANPA_Socios_Email_Template_Renderer {
 	 * @param string $template_id Template identifier.
 	 * @param array  $context     Variable replacements.
 	 * @param array  $template    Optional template override (uses store if omitted).
+	 * @param array|null $variables 1.114.0 (paso 3): variable lists override
+	 *                              (subject/html/text; null = the store's).
 	 * @return array              Array with subject, html, text keys.
 	 */
-	public static function render( string $template_id, array $context = array(), array $template = array() ): array {
+	public static function render( string $template_id, array $context = array(), array $template = array(), ?array $variables = null ): array {
 		if ( empty( $template ) ) {
 			$template = ANPA_Socios_Email_Template_Store::get( $template_id );
 		}
@@ -32,7 +34,7 @@ final class ANPA_Socios_Email_Template_Renderer {
 			'text'    => '',
 		) );
 
-		$vars = ANPA_Socios_Email_Template_Store::get_variables( $template_id );
+		$vars = null !== $variables ? $variables : ANPA_Socios_Email_Template_Store::get_variables( $template_id );
 
 		return array(
 			'subject' => self::render_field( $template['subject'], $vars['subject'] ?? array(), $context, 'subject', $template_id ),
@@ -49,8 +51,39 @@ final class ANPA_Socios_Email_Template_Renderer {
 			return $content;
 		}
 		$values = self::prepare_values( $var_keys, $context, $type );
+		// 1.114.0 (paso 3): a variable named «…_html» is a block of HTML the
+		// plugin's code builds and escapes (a list of offers, a button). It
+		// goes in after the template's text has been filtered, untouched, so
+		// its styles survive; the text around it is filtered as always.
+		$bloques = array();
+		if ( 'html' === $type ) {
+			foreach ( $var_keys as $i => $key ) {
+				if ( self::e_bloque( (string) $key ) ) {
+					$marca              = 'ANPABLOQUE' . $i . 'X' . substr( md5( (string) $key . '|' . $template_id ), 0, 12 ) . 'Z';
+					$bloques[ $marca ]  = (string) ( $context[ $key ] ?? '' );
+					$values[ $i ]       = $marca;
+				}
+			}
+		}
 		$result = self::formatar( $content, $values, $template_id, $type );
-		return false !== $result ? ( 'html' === $type ? wp_kses_post( $result ) : $result ) : $content;
+		if ( false === $result ) {
+			return $content;
+		}
+		if ( 'html' !== $type ) {
+			return $result;
+		}
+		$result = wp_kses_post( $result );
+		return array() === $bloques ? $result : strtr( $result, $bloques );
+	}
+
+	/**
+	 * 1.114.0 (paso 3): whether a variable is a block of HTML built by code.
+	 *
+	 * @param  string $key Variable name.
+	 * @return bool
+	 */
+	public static function e_bloque( string $key ): bool {
+		return '_html' === substr( $key, -5 );
 	}
 
 	/**
@@ -105,7 +138,10 @@ final class ANPA_Socios_Email_Template_Renderer {
 		$values = array();
 		foreach ( $var_keys as $key ) {
 			$value = $context[ $key ] ?? '';
-			if ( 'subject' === $type || 'text' === $type ) {
+			if ( self::e_bloque( (string) $key ) && ( 'subject' === $type || 'text' === $type ) ) {
+				// A code-built HTML block in a plain field: its text only.
+				$values[] = sanitize_text_field( wp_strip_all_tags( (string) $value ) );
+			} elseif ( 'subject' === $type || 'text' === $type ) {
 				$values[] = sanitize_text_field( (string) $value );
 			} elseif ( 'login_url' === $key || '_url' === substr( $key, -4 ) ) {
 				$values[] = esc_url( (string) $value );

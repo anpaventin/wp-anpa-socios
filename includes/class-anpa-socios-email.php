@@ -136,15 +136,50 @@ class ANPA_Socios_Email {
 	/**
 	 * Sends a verification code email to the given address.
 	 *
+	 * 1.114.0 (paso 3): each audience has its own template
+	 * (`verification_code_<audiencia>`, ANPA_Socios_Plantillas_Codigo). The
+	 * old shared `verification_code` is still used for an audience while the
+	 * junta's customised copy of it exists and the audience's own template is
+	 * untouched (ANPA_Socios_Email_Template_Store::plantilla_codigo()).
+	 *
 	 * @param  string $email Recipient email address.
 	 * @param  string $codigo Plain-text 6-digit code to embed in the email.
-	 * @param  string $context Optional context: 'alta' (default) or 'verificacion'.
+	 * @param  string $context Audience: 'area', 'alta' (default), 'empresa',
+	 *                         'colab' or 'cambio_correo' ('verificacion' = 'area').
 	 * @return bool          True if wp_mail() accepted the message.
 	 */
 	public static function enviar_codigo( string $email, string $codigo, string $context = 'alta' ): bool {
-		$assoc = ANPA_Socios_Config::association_name();
+		$assoc     = ANPA_Socios_Config::association_name();
+		$audiencia = ANPA_Socios_Plantillas_Codigo::audiencia( $context );
+		$id        = ANPA_Socios_Email_Template_Store::plantilla_codigo( $audiencia );
 
-		$content = self::render_with_template(
+		$content = array( 'subject' => '', 'html' => '' );
+		if ( ANPA_Socios_Plantillas_Codigo::VELLA !== $id ) {
+			$content = self::render_plantilla( $id, array( 'codigo' => $codigo ) );
+		}
+		if ( '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
+			$content = self::contido_codigo_vello( $email, $codigo, $assoc, 'alta' === $audiencia ? 'alta' : 'verificacion' );
+		}
+
+		// 1.65.1: one exit point for every email. The store template (seeded since
+		// fase36) is a fragment without </body>, so the old str_replace never added
+		// the signature to the code emails — the most frequent email of all.
+		return self::send_from_master( $email, (string) $content['subject'], (string) $content['html'] );
+	}
+
+	/**
+	 * The code email as before 1.114.0 paso 3: the shared `verification_code`
+	 * (greeting with the address), or the built-in bodies when the store has no
+	 * copy of it.
+	 *
+	 * @param  string $email   Recipient (the old template greets with it).
+	 * @param  string $codigo  Code.
+	 * @param  string $assoc   Association name.
+	 * @param  string $context 'alta' or 'verificacion' (built-in bodies).
+	 * @return array{subject:string,html:string,text:string}
+	 */
+	private static function contido_codigo_vello( string $email, string $codigo, string $assoc, string $context ): array {
+		return self::render_with_template(
 			'verification_code',
 			array(
 				'association_name' => $assoc,
@@ -166,11 +201,6 @@ class ANPA_Socios_Email {
 				);
 			}
 		);
-
-		// 1.65.1: one exit point for every email. The store template (seeded since
-		// fase36) is a fragment without </body>, so the old str_replace never added
-		// the signature to the code emails — the most frequent email of all.
-		return self::send_from_master( $email, (string) $content['subject'], (string) $content['html'] );
 	}
 
 	/**
@@ -252,16 +282,18 @@ class ANPA_Socios_Email {
 	 * @since  1.104.0
 	 * @param  string $to     Recipient.
 	 * @param  string $asunto Subject.
-	 * @param  string $html   Escaped HTML fragment.
+	 * @param  string   $html          Escaped HTML fragment.
+	 * @param  string[] $extra_headers 1.114.0: extra headers (e.g. a Bcc batch).
 	 * @return bool
 	 */
-	public static function enviar_simple( string $to, string $asunto, string $html ): bool {
+	public static function enviar_simple( string $to, string $asunto, string $html, array $extra_headers = array() ): bool {
 		$to = trim( $to );
 		if ( '' === $to || false === filter_var( $to, FILTER_VALIDATE_EMAIL ) ) {
 			return false;
 		}
 		try {
-			return self::send_from_master( $to, $asunto, $html );
+			// 1.114.0 (paso 3): extra headers (the Bcc batches of the collaborators' email).
+			return self::send_from_master( $to, $asunto, $html, $extra_headers );
 		} catch ( \Throwable $e ) {
 			return false;
 		}
@@ -826,14 +858,35 @@ class ANPA_Socios_Email {
 		if ( '' === $to ) {
 			return false;
 		}
-		$content = ANPA_Socios_Email_Template_Renderer::render( $template_id, array_merge( self::family_context(), $context ) );
+		$content = self::render_plantilla( $template_id, $context );
 		if ( '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
 			return false;
 		}
-		// 1.93.0: an optional sentence (e.g. the group's state) left empty leaves no blank paragraph.
-		$content['html'] = (string) preg_replace( '#<p>\s*</p>#', '', (string) $content['html'] );
 
 		return self::send_from_master( $to, (string) $content['subject'], (string) $content['html'], $extra_headers );
+	}
+
+	/**
+	 * 1.114.0 (paso 3): a store template (custom or default) rendered as
+	 * send_template() sends it: the association name and contact added, and
+	 * the empty paragraphs of optional sentences dropped. The modules send it
+	 * with enviar_simple() (signature and plain-text part). An unknown
+	 * template renders empty.
+	 *
+	 * @since  1.114.0
+	 * @param  string               $template_id Template id.
+	 * @param  array<string,string> $context     Variables.
+	 * @param  array<string,string> $template    Texts instead of the store's (subject, html, text).
+	 * @param  array|null           $variables   Variable lists instead of the store's.
+	 * @return array{subject:string,html:string}
+	 */
+	public static function render_plantilla( string $template_id, array $context, array $template = array(), ?array $variables = null ): array {
+		$content = ANPA_Socios_Email_Template_Renderer::render( $template_id, array_merge( self::family_context(), $context ), $template, $variables );
+		// 1.93.0: an optional sentence (e.g. the group's state) left empty leaves no blank paragraph.
+		return array(
+			'subject' => (string) $content['subject'],
+			'html'    => (string) preg_replace( '#<p>\s*</p>#', '', (string) $content['html'] ),
+		);
 	}
 
 	/**

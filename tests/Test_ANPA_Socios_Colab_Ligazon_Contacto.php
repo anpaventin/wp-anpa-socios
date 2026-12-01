@@ -160,8 +160,11 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 		$this->assertStringContainsString( "if ( \$benvida ) {\n\t\t\tself::avisar_benvida(", $p, 'the welcome email only when asked' );
 		$this->assertStringContainsString( "'contacto_colaborador'           => 'Contacto da captación pasado a establecemento colaborador',", $this->src( 'includes/class-anpa-socios-colab-modulo.php' ), '1.112.0: the label is in the module' );
 		// The welcome email does not speak of an application when there was none.
-		$this->assertStringContainsString( "! empty( \$s['id'] ) ? __( 'A xunta directiva aprobou a solicitude de %s.", $this->fn( 'avisar_benvida' ) );
-		$this->assertStringContainsString( 'A xunta directiva deu de alta a %s na rede.', $this->fn( 'avisar_benvida' ) );
+		// 1.114.0 paso 3: two templates (colab_benvida / colab_benvida_xunta).
+		$pl = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-plantillas.php' );
+		$this->assertStringContainsString( "! empty( \$s['id'] ) ? 'colab_benvida' : 'colab_benvida_xunta',", $pl );
+		$this->assertStringContainsString( 'A xunta directiva aprobou a solicitude de %s.', $pl );
+		$this->assertStringContainsString( 'A xunta directiva deu de alta a %s na rede.', $pl );
 	}
 
 	public function test_the_handler_is_gated_and_lands_on_the_new_shop(): void {

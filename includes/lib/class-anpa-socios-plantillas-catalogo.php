@@ -40,6 +40,12 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	const OCULTAS = array( 'send_from_master' );
 
 	/**
+	 * 1.114.0 (paso 3): templates shown only while they keep a customised
+	 * text (the old shared code email: untouched, nothing sends it).
+	 */
+	const OCULTAS_SE_ORIXINAL = array( 'verification_code' );
+
+	/**
 	 * Template id => array( 0 => group, 1 => title, 'cando' => when it is sent,
 	 * 'destinatarios' => who receives it, 'descricion' => one line ).
 	 * Positions 0 and 1 stay as in 1.111.0. Inside each group, in the order of
@@ -49,12 +55,43 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	 */
 	const PLANTILLAS = array(
 		// ── Xerais ──────────────────────────────────────────────────────
+		// 1.114.0 (paso 3): one code email per audience (the collaborators' one
+		// comes from that module). The old shared one is listed only while it
+		// keeps a customised text (OCULTAS_SE_ORIXINAL).
+		'verification_code_area'           => array(
+			'xeral',
+			'Código para entrar na área de socios/as',
+			'cando'         => 'Cada vez que unha familia pide un código para entrar na área de socios/as.',
+			'destinatarios' => 'A persoa que pide o código, no correo que escribiu.',
+			'descricion'    => 'O código de seis cifras para entrar na área, que caduca aos 15 minutos.',
+		),
+		'verification_code_alta'           => array(
+			'xeral',
+			'Código para facerse socio/a',
+			'cando'         => 'Cando alguén empeza a alta como socio/a no formulario da web.',
+			'destinatarios' => 'A persoa que fai a alta, no correo que escribiu.',
+			'descricion'    => 'O código de seis cifras para seguir coa alta, que caduca aos 15 minutos.',
+		),
+		'verification_code_empresa'        => array(
+			'xeral',
+			'Código para entrar no panel das empresas',
+			'cando'         => 'Cada vez que unha empresa de actividades ou o comedor pide un código para entrar no seu panel.',
+			'destinatarios' => 'A empresa ou o comedor, no correo que ten rexistrado.',
+			'descricion'    => 'O código de seis cifras para ver as listas do alumnado, que caduca aos 15 minutos.',
+		),
+		'verification_code_cambio_correo'  => array(
+			'xeral',
+			'Código para confirmar un correo novo',
+			'cando'         => 'Cando na área de socios/as alguén cambia o correo de acceso (o seu ou o do outro proxenitor/titor).',
+			'destinatarios' => 'O correo NOVO, para comprobar que é de quen o escribiu.',
+			'descricion'    => 'O código de seis cifras que confirma o correo novo; ata entón segue valendo o de antes.',
+		),
 		'verification_code'                => array(
 			'xeral',
-			'Código para entrar na web',
-			'cando'         => 'Cada vez que alguén pide un código para entrar: na área de socios/as, ao darse de alta, no panel das empresas, como establecemento colaborador ou ao cambiar o correo.',
+			'Código para entrar na web (texto antigo)',
+			'cando'         => 'Só se usa onde o correo novo do código para ese caso (área de socios/as, alta, empresas, colaboradores ou cambio de correo) segue sen editar.',
 			'destinatarios' => 'A persoa que pide o código, no correo que escribiu.',
-			'descricion'    => 'O código de seis cifras para entrar, que caduca aos 15 minutos.',
+			'descricion'    => 'O texto que a vosa xunta cambiara antes de que houbese un correo do código para cada caso. Para deixar de usalo, edita os correos novos ou restaura este.',
 		),
 		'inicio_curso'                     => array(
 			'xeral',
@@ -342,18 +379,25 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	 * @return array<string,array{titulo:string,plantillas:array<string,string>}> group => title + (id => title)
 	 */
 	public static function agrupar( array $ids ): array {
-		$ids = array_map( 'strval', $ids );
-		$out = array();
-		foreach ( self::GRUPOS as $g => $titulo ) {
+		$ids    = array_map( 'strval', $ids );
+		$todas  = self::todas();
+		$out    = array();
+		$grupos = self::GRUPOS;
+		// 1.114.0 (paso 3): the groups of the modules that are on, before «Outros».
+		$outros = array( 'outros' => $grupos['outros'] );
+		unset( $grupos['outros'] );
+		$grupos = $grupos + self::grupos_modulos() + $outros;
+		foreach ( $grupos as $g => $titulo ) {
 			$out[ $g ] = array( 'titulo' => $titulo, 'plantillas' => array() );
 		}
-		foreach ( self::PLANTILLAS as $id => $def ) {
+		foreach ( $todas as $id => $def ) {
 			if ( in_array( $id, $ids, true ) ) {
-				$out[ $def[0] ]['plantillas'][ $id ] = $def[1];
+				$g = isset( $out[ $def[0] ] ) ? $def[0] : 'outros';
+				$out[ $g ]['plantillas'][ $id ] = $def[1];
 			}
 		}
 		foreach ( $ids as $id ) {
-			if ( ! isset( self::PLANTILLAS[ $id ] ) ) {
+			if ( ! isset( $todas[ $id ] ) ) {
 				$out['outros']['plantillas'][ $id ] = $id;
 			}
 		}
@@ -373,7 +417,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	 * @return string
 	 */
 	public static function titulo( string $id ): string {
-		return self::PLANTILLAS[ $id ][1] ?? $id;
+		return self::todas()[ $id ][1] ?? $id;
 	}
 
 	/**
@@ -384,7 +428,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	 * @return array{grupo:string,titulo:string,cando:string,destinatarios:string,descricion:string}
 	 */
 	public static function ficha( string $id ): array {
-		$def = self::PLANTILLAS[ $id ] ?? null;
+		$def = self::todas()[ $id ] ?? null;
 		if ( null === $def ) {
 			return array( 'grupo' => 'outros', 'titulo' => $id, 'cando' => '', 'destinatarios' => '', 'descricion' => '' );
 		}
@@ -399,13 +443,45 @@ final class ANPA_Socios_Plantillas_Catalogo {
 	}
 
 	/**
-	 * 1.114.0: whether the template appears on the screen.
+	 * 1.114.0: whether the template appears on the screen. Paso 3: the ones in
+	 * OCULTAS_SE_ORIXINAL only when customised (the WordPress layer passes it:
+	 * ANPA_Socios_Email_Template_Store::na_lista()).
 	 *
-	 * @param  string $id Template id.
+	 * @param  string $id      Template id.
+	 * @param  bool   $editada The template keeps a customised text.
 	 * @return bool
 	 */
-	public static function visible( string $id ): bool {
-		return ! in_array( $id, self::OCULTAS, true );
+	public static function visible( string $id, bool $editada = false ): bool {
+		if ( in_array( $id, self::OCULTAS, true ) ) {
+			return false;
+		}
+		return ! in_array( $id, self::OCULTAS_SE_ORIXINAL, true ) || $editada;
+	}
+
+	/**
+	 * 1.114.0 (paso 3): the core catalogue plus the templates of the modules
+	 * that are on (ANPA_Socios_Plantillas_Modulos; group = module id). A core
+	 * id always keeps its own entry.
+	 *
+	 * @return array<string,array<int|string,string>>
+	 */
+	public static function todas(): array {
+		if ( ! class_exists( 'ANPA_Socios_Plantillas_Modulos' ) ) {
+			return self::PLANTILLAS;
+		}
+		return self::PLANTILLAS + ANPA_Socios_Plantillas_Modulos::catalogo();
+	}
+
+	/**
+	 * Group headings of the modules that are on (module id => title).
+	 *
+	 * @return array<string,string>
+	 */
+	private static function grupos_modulos(): array {
+		if ( ! class_exists( 'ANPA_Socios_Plantillas_Modulos' ) ) {
+			return array();
+		}
+		return array_diff_key( ANPA_Socios_Plantillas_Modulos::grupos(), self::GRUPOS );
 	}
 
 	/**

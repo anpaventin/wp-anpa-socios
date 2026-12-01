@@ -1520,16 +1520,8 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return void
 	 */
 	private static function avisar_xa_colaborador( string $email ): void {
-		$url  = ANPA_Socios_Colab_Page::url_acceso();
-		$html = '<h2>' . esc_html__( 'Xa es establecemento colaborador', 'anpa-socios' ) . '</h2>'
-			. '<p>' . esc_html__( 'Alguén enviou unha solicitude para ser establecemento colaborador con este correo, pero este correo xa é dun establecemento colaborador. Non fai falta facer nada máis.', 'anpa-socios' ) . '</p>';
-		if ( '' !== $url ) {
-			$html .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Entrar no panel do teu establecemento', 'anpa-socios' ) . '</a></p>';
-		}
-		/* translators: %s: contact email */
-		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		/* translators: %s: association name */
-		ANPA_Socios_Email::enviar_simple( $email, sprintf( __( 'Xa es establecemento colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html );
+		// 1.114.0 (paso 3): template colab_xa_colaborador (same text as before by default).
+		ANPA_Socios_Colab_Plantillas::enviar( $email, ANPA_Socios_Colab_Plantillas::xa_colaborador( ANPA_Socios_Colab_Page::url_acceso() ) );
 	}
 
 	/**
@@ -1554,15 +1546,8 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return void
 	 */
 	private static function avisar_solicitante_recibida( array $s ): void {
-		$titulo = __( 'Recibimos a túa solicitude', 'anpa-socios' );
-		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
-			/* translators: %s: business name */
-			. '<p>' . esc_html( sprintf( __( 'Grazas! A solicitude de %s para ser establecemento colaborador xa está na xunta directiva. Revisarémola e responderémosche por correo.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
-			/* translators: %d: agreement version */
-			. '<p>' . esc_html( sprintf( __( 'Aceptaches a versión %d do acordo de colaboración.', 'anpa-socios' ), (int) $s['acordo_version'] ) ) . '</p>'
-			/* translators: %s: contact email */
-			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): template colab_solicitude_recibida.
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::solicitude_recibida( $s ) );
 	}
 
 	/**
@@ -1574,30 +1559,9 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return void
 	 */
 	private static function avisar_resolucion( array $s, bool $correccions, string $motivo ): void {
-		if ( $correccions ) {
-			$titulo = __( 'A túa solicitude precisa algunha corrección', 'anpa-socios' );
-			$texto  = __( 'A xunta directiva revisou a túa solicitude para ser establecemento colaborador e precisa que corrixas ou completes algún dato. Responde a este correo coas correccións e actualizarémola.', 'anpa-socios' );
-		} else {
-			$titulo = __( 'A túa solicitude non se aprobou', 'anpa-socios' );
-			$texto  = __( 'A xunta directiva revisou a túa solicitude para ser establecemento colaborador e, polo momento, non a aprobou.', 'anpa-socios' );
-		}
-		$html = '<h2>' . esc_html( $titulo ) . '</h2>';
-		if ( ! $correccions && '' !== $motivo ) {
-			// 1.109.0: the junta's message (the standard one, edited) is the whole body.
-			foreach ( preg_split( '/\n{2,}/', $motivo ) as $p ) {
-				$html .= '<p>' . nl2br( esc_html( $p ) ) . '</p>';
-			}
-			ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
-			return;
-		}
-		$html .= '<p>' . esc_html( $texto ) . '</p>';
-		if ( '' !== $motivo ) {
-			/* translators: %s: reason */
-			$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $motivo ) ) . '</p>';
-		}
-		/* translators: %s: contact email */
-		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): templates colab_solicitude_correccions, _rexeitada and
+		// _rexeitada_mensaxe (the junta's message, as written, is the whole body).
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::resolucion_solicitude( $correccions, $motivo ) );
 	}
 
 	/**
@@ -1609,28 +1573,8 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return void
 	 */
 	private static function avisar_benvida( array $s ): void {
-		$url    = ANPA_Socios_Colab_Page::url_acceso();
-		$titulo = __( 'Benvida á rede de establecementos colaboradores', 'anpa-socios' );
-		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
-			/* translators: %s: business name */
-			. '<p>' . esc_html( sprintf( ! empty( $s['id'] ) ? __( 'A xunta directiva aprobou a solicitude de %s. Xa es establecemento colaborador.', 'anpa-socios' ) : __( 'A xunta directiva deu de alta a %s na rede. Xa es establecemento colaborador.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
-			. '<h3>' . esc_html__( '1. Entra no teu panel', 'anpa-socios' ) . '</h3>'
-			/* translators: %s: shop email */
-			. '<p>' . esc_html( sprintf( __( 'Entra co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ), (string) $s['email'] ) ) . '</p>';
-		if ( '' !== $url ) {
-			$html .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Entrar no panel do establecemento', 'anpa-socios' ) . '</a></p>';
-		}
-		$html .= '<h3>' . esc_html__( '2. Crea a túa vantaxe', 'anpa-socios' ) . '</h3>'
-			. '<p>' . esc_html__( 'O primeiro paso é crear no panel a vantaxe que ofreces ás familias socias. A xunta revisaraa e, cando estea aprobada, aparecerá na web. No panel tamén podes engadir o logo do teu establecemento.', 'anpa-socios' ) . '</p>';
-		if ( '' !== (string) $s['vantaxe'] ) {
-			/* translators: %s: what the shop proposed to offer */
-			$html .= '<p>' . esc_html( sprintf( __( 'Na solicitude propuxeches: «%s».', 'anpa-socios' ), (string) $s['vantaxe'] ) ) . '</p>';
-		}
-		$html .= '<h3>' . esc_html__( '3. Como se comproba o carné', 'anpa-socios' ) . '</h3>'
-			. '<p>' . esc_html__( 'Cada familia socia ten un carné cun QR. Escanéao co teu móbil: a web dirache se é dunha familia socia e que vantaxes lle quedan no teu establecemento.', 'anpa-socios' ) . '</p>'
-			. '<p>' . esc_html__( 'O QR de caixa que tes no panel é privado: é a clave do teu establecemento. Non o publiques nin o compartas fóra do teu persoal.', 'anpa-socios' ) . '</p>'
-			/* translators: %s: contact email */
-			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $s['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): templates colab_benvida (application approved) and
+		// colab_benvida_xunta (added by the junta).
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::benvida( $s, ANPA_Socios_Colab_Page::url_acceso() ) );
 	}
 }

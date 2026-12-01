@@ -175,6 +175,9 @@ final class ANPA_Socios_Colab_Modulo {
 		add_filter( 'anpa_socios_axuda_seccions', array( __CLASS__, 'axuda_seccions' ) );
 		add_filter( 'anpa_socios_paxinas_sen_cache', array( __CLASS__, 'paxinas_sen_cache' ) );
 		add_filter( 'anpa_socios_area_seccions', array( __CLASS__, 'area_seccions' ) );
+		// 1.114.0 (paso 3): the network's emails as templates (the seam lists
+		// and sends them only while the module is on).
+		add_filter( ANPA_Socios_Plantillas_Modulos::FILTRO, array( 'ANPA_Socios_Colab_Plantillas', 'engadir' ) );
 	}
 
 	/**

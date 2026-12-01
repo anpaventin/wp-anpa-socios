@@ -45,7 +45,7 @@ final class Test_ANPA_Socios_Admin_URL_Correctness extends TestCase {
     }
 
     public function test_edit_form_uses_admin_post_php(): void {
-        $_GET['edit'] = 'verification_code';
+        $_GET['edit'] = 'verification_code_area'; // 1.114.0 paso 3: the old one is listed only while customised.
 
         ob_start();
         ANPA_Socios_Email_Templates_Page::render_page();

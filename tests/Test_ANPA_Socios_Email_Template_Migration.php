@@ -34,7 +34,7 @@ final class Test_ANPA_Socios_Email_Template_Migration extends TestCase {
 
 		$stored = get_option( 'anpa_socios_email_templates' );
 		$this->assertIsArray( $stored );
-		$this->assertCount( 40, $stored );
+		$this->assertCount( 44, $stored, '1.114.0 paso 3: + 4 code emails per audience' );
 		$this->assertArrayHasKey( 'verification_code', $stored );
 	}
 

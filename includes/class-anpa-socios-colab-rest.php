@@ -382,7 +382,7 @@ final class ANPA_Socios_Colab_REST {
 			array( '%s', '%s', '%d', '%d', '%d', '%s', '%d' )
 		);
 		if ( false !== $ok ) {
-			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'verificacion' );
+			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'colab' );
 		}
 
 		return $xenerica;

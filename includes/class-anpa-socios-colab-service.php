@@ -395,15 +395,8 @@ final class ANPA_Socios_Colab_Service {
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $id, 'comercio_reactivado' );
 		}
 		self::limpar_cache();
-		$titulo = $ligazon ? __( 'Grazas por volver á Rede de Colaboradores', 'anpa-socios' ) : __( 'O teu comercio volve estar na Rede de Colaboradores', 'anpa-socios' );
-		$texto  = $ligazon
-			? __( 'O teu comercio volve estar na Rede de Colaboradores. Podes entrar no teu panel coma sempre para revisar os teus datos e publicar as vantaxes para as familias socias.', 'anpa-socios' )
-			: __( 'A xunta directiva activou de novo o teu comercio. Podes entrar no teu panel coma sempre e as túas vantaxes volven estar dispoñibles para as familias socias.', 'anpa-socios' );
-		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
-			. '<p>' . esc_html( $texto ) . '</p>'
-			/* translators: %s: contact email */
-			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): templates colab_reactivado_ligazon / colab_reactivado_xunta.
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $c['email'], ANPA_Socios_Colab_Plantillas::reactivado( $ligazon ) );
 		if ( ! $ligazon ) {
 			self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'A xunta reactivou un establecemento colaborador', 'anpa-socios' ), __( 'Volve estar na Rede coas vantaxes que tiña.', 'anpa-socios' ), 'establecementos' );
 		}
@@ -1464,12 +1457,8 @@ final class ANPA_Socios_Colab_Service {
 		if ( ! is_array( $r ) || 'activo' !== (string) $r['estado'] ) {
 			return;
 		}
-		$titulo = __( 'A xunta actualizou unha oferta túa', 'anpa-socios' );
-		/* translators: %s: offer title */
-		$html = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( sprintf( __( 'A xunta directiva revisou e actualizou a oferta «%s», que queda aprobada. Podes ver como quedou no teu panel; se algo non é correcto, cámbiaa alí ou retíraa.', 'anpa-socios' ), (string) $r['titulo'] ) ) . '</p>';
-		/* translators: %s: contact email */
-		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $r['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): template colab_oferta_editada.
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $r['email'], ANPA_Socios_Colab_Plantillas::oferta_editada( (string) $r['titulo'] ) );
 	}
 
 	/**
@@ -2375,18 +2364,8 @@ final class ANPA_Socios_Colab_Service {
 		if ( 'activo' !== (string) $c['estado'] ) {
 			return;
 		}
-		$titulo = $aprobar ? __( 'Os datos do teu comercio están aprobados', 'anpa-socios' ) : __( 'Os datos do teu comercio non se aprobaron', 'anpa-socios' );
-		$texto  = $aprobar
-			? __( 'A xunta directiva aprobou os datos e o logo que enviaches. Xa son os que ven as familias.', 'anpa-socios' )
-			: __( 'A xunta directiva revisou os datos que enviaches e non os aprobou. Podes corrixilos e envialos de novo desde o teu panel.', 'anpa-socios' );
-		$html   = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $texto ) . '</p>';
-		if ( '' !== $motivo ) {
-			/* translators: %s: reason */
-			$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $motivo ) ) . '</p>';
-		}
-		/* translators: %s: contact email */
-		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): templates colab_datos_aprobados / colab_datos_rexeitados.
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $c['email'], ANPA_Socios_Colab_Plantillas::datos( $aprobar, $motivo ) );
 	}
 
 	/**
@@ -2430,28 +2409,11 @@ final class ANPA_Socios_Colab_Service {
 		if ( ! is_array( $r ) || 'activo' !== (string) $r['estado'] ) {
 			return;
 		}
-		if ( ANPA_Socios_Colab::APROBADA === $estado ) {
-			$titulo = __( 'A túa oferta está aprobada', 'anpa-socios' );
-			/* translators: 1: offer title, 2: when it is announced («Anunciarase na web o xoves 3 ás 16:00») */
-			$texto = sprintf( __( 'A oferta «%1$s» está aprobada e xa está en vigor para as familias socias. %2$s.', 'anpa-socios' ), (string) $r['titulo'], self::texto_lote( self::seguinte_lote( time() ) ) );
-		} elseif ( ANPA_Socios_Colab::REXEITADA === $estado ) {
-			$titulo = __( 'A túa oferta non se publicou', 'anpa-socios' );
-			/* translators: %s: offer title */
-			$texto = sprintf( __( 'A xunta directiva revisou a oferta «%s» e non a aprobou. Podes corrixila e enviala de novo desde o teu panel.', 'anpa-socios' ), (string) $r['titulo'] );
-		} else {
-			$titulo = __( 'A túa oferta foi retirada', 'anpa-socios' );
-			/* translators: %s: offer title */
-			$texto = sprintf( __( 'A xunta directiva retirou a oferta «%s» da web.', 'anpa-socios' ), (string) $r['titulo'] );
-		}
-		$html = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $texto ) . '</p>';
-		if ( '' !== $motivo ) {
-			/* translators: %s: reason */
-			$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $motivo ) ) . '</p>';
-		}
-		/* translators: %s: contact email */
-		$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		// 1.114.0 (paso 3): templates colab_oferta_aprobada / _rexeitada / _retirada.
+		$anuncio = ANPA_Socios_Colab::APROBADA === $estado ? self::texto_lote( self::seguinte_lote( time() ) ) : '';
+		$tipo    = ANPA_Socios_Colab::APROBADA === $estado ? 'aprobada' : ( ANPA_Socios_Colab::REXEITADA === $estado ? 'rexeitada' : 'retirada' );
 		unset( $auto );
-		ANPA_Socios_Email::enviar_simple( (string) $r['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $r['email'], ANPA_Socios_Colab_Plantillas::oferta( $tipo, (string) $r['titulo'], $anuncio, $motivo ) );
 	}
 
 	/**
@@ -2465,37 +2427,10 @@ final class ANPA_Socios_Colab_Service {
 	 * @return void
 	 */
 	private static function avisar_comercio_baixa( array $c, string $tipo, string $motivo, string $texto ): void {
-		/* translators: %s: contact email */
-		$volver = sprintf( __( 'Se queres volver á Rede de Colaboradores, escribe á ANPA a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() );
-		if ( 'xunta' === $tipo ) {
-			$titulo = __( 'A ANPA rematou a colaboración co teu comercio', 'anpa-socios' );
-			$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
-				. '<p>' . esc_html__( 'A xunta directiva da ANPA decidiu rematar a colaboración co teu comercio na Rede de Colaboradores. Desde agora as túas vantaxes xa non están dispoñibles para as familias socias e o panel do comercio queda pechado.', 'anpa-socios' ) . '</p>';
-			$label  = (string) ( ANPA_Socios_Colab::motivos_baixa()[ $motivo ] ?? '' );
-			if ( '' !== $label ) {
-				/* translators: %s: reason */
-				$html .= '<p>' . esc_html( sprintf( __( 'Motivo: %s', 'anpa-socios' ), $label ) ) . '</p>';
-			}
-			if ( '' !== $texto ) {
-				$html .= '<p>' . esc_html( $texto ) . '</p>';
-			}
-			/* translators: %s: contact email */
-			$html .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		} elseif ( 'propia' === $tipo ) {
-			$titulo = __( 'O teu comercio deixou a Rede de Colaboradores', 'anpa-socios' );
-			$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
-				. '<p>' . esc_html__( 'Confirmamos que o teu comercio xa non está na Rede de Colaboradores: as túas vantaxes deixaron de estar dispoñibles para as familias socias e o panel do comercio queda pechado. Grazas pola túa colaboración.', 'anpa-socios' ) . '</p>'
-				. '<p>' . esc_html( $volver ) . '</p>';
-		} else {
-			$titulo = __( 'Rematou a colaboración do teu comercio', 'anpa-socios' );
-			$ata    = ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) );
-			$texto  = '' !== $ata
-				/* translators: %s: last day of the collaboration (d/m/Y) */
-				? sprintf( __( 'A colaboración do teu comercio coa Rede de Colaboradores tiña como último día o %s e xa rematou. As túas vantaxes deixaron de estar dispoñibles para as familias socias. Grazas pola túa colaboración.', 'anpa-socios' ), substr( $ata, 8, 2 ) . '/' . substr( $ata, 5, 2 ) . '/' . substr( $ata, 0, 4 ) )
-				: __( 'A colaboración do teu comercio coa Rede de Colaboradores rematou. As túas vantaxes deixaron de estar dispoñibles para as familias socias. Grazas pola túa colaboración.', 'anpa-socios' );
-			$html   = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $texto ) . '</p><p>' . esc_html( $volver ) . '</p>';
-		}
-		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+		// 1.114.0 (paso 3): templates colab_baixa_xunta, _propia, _remate and _remate_sen_data.
+		$label = 'xunta' === $tipo ? (string) ( ANPA_Socios_Colab::motivos_baixa()[ $motivo ] ?? '' ) : '';
+		$ata   = in_array( $tipo, array( 'xunta', 'propia' ), true ) ? '' : ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) );
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $c['email'], ANPA_Socios_Colab_Plantillas::baixa( in_array( $tipo, array( 'xunta', 'propia' ), true ) ? $tipo : 'remate', $label, $texto, $ata ) );
 	}
 
 	/**

@@ -85,7 +85,7 @@ final class ANPA_Socios_Email_Templates_Page {
 
 		self::render_flash();
 
-		if ( '' !== $edit_id && ANPA_Socios_Email_Template_Store::existe( $edit_id ) && ANPA_Socios_Plantillas_Catalogo::visible( $edit_id ) ) {
+		if ( '' !== $edit_id && ANPA_Socios_Email_Template_Store::na_lista( $edit_id ) ) {
 			self::render_edit_form( $edit_id );
 		} else {
 			self::render_list();
@@ -164,8 +164,8 @@ final class ANPA_Socios_Email_Templates_Page {
 		}
 		echo '</form>';
 
-		// 1.114.0: hidden ones out (OCULTAS), then the search, then grouped by module.
-		$ids = array_values( array_filter( array_map( 'strval', array_keys( $templates ) ), array( 'ANPA_Socios_Plantillas_Catalogo', 'visible' ) ) );
+		// 1.114.0: hidden ones out (OCULTAS; paso 3: modules that are off, the old code email while untouched), then the search, then grouped by module.
+		$ids = array_values( array_filter( array_map( 'strval', array_keys( $templates ) ), array( 'ANPA_Socios_Email_Template_Store', 'na_lista' ) ) );
 		$ids = ANPA_Socios_Plantillas_Catalogo::filtrar( $ids, $buscar );
 
 		if ( array() === $ids ) {

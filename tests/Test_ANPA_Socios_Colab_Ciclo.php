@@ -249,14 +249,18 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 		$this->assertStringContainsString( 'ANPA_Socios_Colab::texto( $texto, ANPA_Socios_Colab::BAIXA_TEXTO_MAX )', $fn );
 
 		$m = $this->svc( 'avisar_comercio_baixa' );
-		$this->assertStringContainsString( "if ( 'xunta' === \$tipo ) {", $m );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab::motivos_baixa()[ $motivo ]', $m, 'the reason label' );
-		$this->assertStringContainsString( "esc_html( \$texto )", $m, 'and the written text' );
-		$this->assertStringContainsString( 'xa non están dispoñibles', $m );
-		$this->assertStringContainsString( "} elseif ( 'propia' === \$tipo ) {", $m );
-		$this->assertStringContainsString( 'ANPA_Socios_Config::contact_email()', $m, 'how to come back' );
-		$this->assertStringContainsString( 'ANPA_Socios_Email::enviar_simple(', $m );
-		$this->assertStringNotContainsString( 'clave', $m, 'no secret in the email' );
+		// 1.114.0 paso 3: templates colab_baixa_* (sent with the signature and the plain-text part).
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Plantillas::enviar( (string) $c[\'email\'], ANPA_Socios_Colab_Plantillas::baixa(', $m );
+		$pl = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-plantillas.php' );
+		$b  = substr( $pl, (int) strpos( $pl, 'public static function baixa(' ) );
+		$b  = substr( $b, 0, (int) strpos( $b, "\n\t}\n" ) );
+		$this->assertStringContainsString( "if ( 'xunta' === \$tipo ) {", $b );
+		$this->assertStringContainsString( "'texto_xunta' => \$texto", $b, 'and the written text' );
+		$this->assertStringContainsString( "if ( 'propia' === \$tipo ) {", $b );
+		$this->assertStringContainsString( 'xa non están dispoñibles', $pl );
+		$this->assertStringContainsString( 'Se queres volver á Rede de Colaboradores, escribe á ANPA a %s.', $pl, 'how to come back' );
+		$this->assertStringNotContainsString( 'clave', $m . $b, 'no secret in the email' );
 	}
 
 	public function test_reactivation_and_legacy_state(): void {
@@ -266,7 +270,7 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 		$this->assertStringContainsString( "array( 'id' => \$id, 'estado' => 'inactivo' )", $fn );
 		$this->assertStringContainsString( "'comercio_reactivado' );", $fn );
 		$this->assertStringContainsString( 'self::limpar_cache();', $fn );
-		$this->assertStringContainsString( 'ANPA_Socios_Email::enviar_simple(', $fn );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Plantillas::enviar( (string) $c[\'email\'], ANPA_Socios_Colab_Plantillas::reactivado( $ligazon ) );', $fn, '1.114.0 paso 3: template' );
 		$sb = $this->svc( 'sen_baixa' );
 		$this->assertStringContainsString( "array( 'baixa_tipo' => '', 'baixa_motivo' => '', 'baixa_texto' => '', 'baixa_ts' => 0, 'baixa_por' => '' )", $sb );
 		$this->assertStringContainsString( "\$datos['colabora_ata'] = '';", $sb, 'a past end date is dropped' );

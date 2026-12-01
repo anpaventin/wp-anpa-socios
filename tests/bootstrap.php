@@ -261,6 +261,9 @@ require_once __DIR__ . '/../includes/lib/class-anpa-socios-correo-texto.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-conversor.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-obrigatorias.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-diferenzas.php';
+// 1.114.0 (paso 3): templates contributed by the modules (one seam) and the code email per audience.
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-modulos.php';
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-codigo.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-email-template-renderer.php';
 require_once __DIR__ . '/../includes/class-anpa-socios-email-templates-page.php';
 require_once __DIR__ . '/../includes/class-anpa-socios-email-template-actions.php';

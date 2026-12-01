@@ -32,6 +32,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **«Desfacer ata o gardado»** volve ao último texto gardado. **«Ver o texto orixinal»** amosa o texto de
     fábrica e, liña a liña, o que cambiou.
   - Todo funciona co teclado. Sen JavaScript o formulario segue funcionando (sen vista previa).
+- **Os correos da Rede de colaboradores pódense cambiar** dende as plantillas dos correos, nun grupo novo
+  «Colaboradores» que só aparece co módulo Colaboradores activado: os correos aos establecementos (solicitude
+  recibida, faltan datos, non aprobada, benvida, vantaxe aprobada, non aprobada, corrixida ou retirada, datos do
+  establecemento, baixas, volta á Rede e os dous correos de comezo de curso) e o correo coas vantaxes ás
+  familias. **Por defecto saen exactamente igual ca ata agora.** Algúns datos destes correos son **bloques que fai
+  a web** (a lista das vantaxes, un botón, a ligazón ao panel cando existe): móvense ou quítanse enteiros. Co
+  módulo apagado estes correos non se ven nin se poden cambiar nin probar, pero **o que editastes queda gardado**
+  para cando o volvades acender.
+- **Un correo do código para cada caso**, que di para que é e saúda con «Ola:» (antes saudaba co enderezo de
+  correo): entrar na área de socios/as, facer a alta, entrar no panel das empresas e do comedor, entrar no panel
+  dun establecemento colaborador (no grupo «Colaboradores») e confirmar un correo novo. **Se a vosa xunta cambiara
+  o correo antigo do código, ese texto segue saíndo** en cada caso ata que editedes o correo novo dese caso; o
+  antigo vese na lista, cunha nota, só mentres teña texto voso.
 
 ### Changed
 
@@ -55,7 +68,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   correos, o voso texto mantense**; os que nunca se tocaron pasan sós ao texto novo.
 - O correo de **nova alta pendente** leva agora a ligazón a *Xestión → Operacións → Aprobacións* (antes abría os
   Axustes).
-- A **Axuda** explica a proba e o editor novo (datos entre chaves, obrigatorios, vista previa).
+- A **Axuda** explica a proba e o editor novo (datos entre chaves, obrigatorios, vista previa), os correos da
+  Rede de colaboradores e os correos do código para cada caso.
+- O **correo coas vantaxes ás familias** e a súa proba saen agora polo mesmo camiño ca os demais correos do
+  plugin, así que levan tamén a versión en texto sen formato. Segue indo á conta da xunta coas familias en copia
+  oculta, en grupos de 50 coma antes.
+- **Quedan sen plantilla, a propósito:** os avisos á xunta da Rede de colaboradores (tamén van por Telegram, que
+  só leva un título fixo e unha liña sen nomes) e o código para confirmar unha solicitude de «Quero colaborar»
+  (é unha clave, coma o QR de caixa dun establecemento).
 
 ### Fixed
 

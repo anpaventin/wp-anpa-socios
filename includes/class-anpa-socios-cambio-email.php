@@ -92,7 +92,7 @@ final class ANPA_Socios_Cambio_Email {
 			),
 			self::CODIGO_TTL
 		);
-		if ( ! ANPA_Socios_Email::enviar_codigo( $novo, $codigo, 'verificacion' ) ) {
+		if ( ! ANPA_Socios_Email::enviar_codigo( $novo, $codigo, 'cambio_correo' ) ) {
 			delete_transient( 'anpa_cambio_email_' . $ambito . $socio_id );
 			return new WP_Error( 'anpa_area_email_send_failed', __( 'Non se puido enviar o código ao novo correo. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 500 ) );
 		}

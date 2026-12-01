@@ -347,7 +347,8 @@ final class Test_ANPA_Socios_Colab_Difusion extends TestCase {
 		}
 		$ini  = strpos( $s, 'private static function enviar_proba' );
 		$body = substr( $s, $ini, strpos( $s, 'public static function imaxe_id' ) - $ini );
-		$this->assertStringContainsString( 'wp_mail( $email,', $body );
+		// 1.114.0 paso 3: through the plugin's send path (signature and plain-text part).
+		$this->assertStringContainsString( 'ANPA_Socios_Email::enviar_simple( $email, $asunto, $html );', $body );
 		$this->assertStringNotContainsString( 'Bcc', $body );
 		$this->assertStringNotContainsString( 'update_option', $body );
 		// The preview is read-only and filtered.

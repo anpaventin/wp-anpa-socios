@@ -35,6 +35,10 @@ final class ANPA_Socios_Plantillas_Obrigatorias {
 	const MAPA = array(
 		// The code is the whole point of the email.
 		'verification_code'                => array( 'html' => array( 'codigo' ) ),
+		'verification_code_area'           => array( 'html' => array( 'codigo' ) ),
+		'verification_code_alta'           => array( 'html' => array( 'codigo' ) ),
+		'verification_code_empresa'        => array( 'html' => array( 'codigo' ) ),
+		'verification_code_cambio_correo'  => array( 'html' => array( 'codigo' ) ),
 		// Notices to the junta: who asks.
 		'baixa_socio'                      => array( 'html' => array( 'email_socio' ) ),
 		'reactivacion'                     => array( 'html' => array( 'email_socio' ) ),
@@ -86,7 +90,15 @@ final class ANPA_Socios_Plantillas_Obrigatorias {
 	 * @return array<int,string>
 	 */
 	public static function de( string $id, string $campo ): array {
-		return self::MAPA[ $id ][ $campo ] ?? array();
+		if ( isset( self::MAPA[ $id ] ) ) {
+			return self::MAPA[ $id ][ $campo ] ?? array();
+		}
+		// 1.114.0 (paso 3): the required data a module gives for its templates.
+		if ( class_exists( 'ANPA_Socios_Plantillas_Modulos' ) ) {
+			$m = ANPA_Socios_Plantillas_Modulos::mapa( 'obrigatorias' );
+			return isset( $m[ $id ][ $campo ] ) && is_array( $m[ $id ][ $campo ] ) ? $m[ $id ][ $campo ] : array();
+		}
+		return array();
 	}
 
 	/**

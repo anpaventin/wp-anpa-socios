@@ -278,13 +278,17 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 		$this->assertStringContainsString( 'time() + self::DIAS_LIGAZON * DAY_IN_SECONDS', $c );
 		$this->assertStringContainsString( 'bin2hex( random_bytes( 16 ) )', $this->curso( 'novo_nonce' ) );
 
-		$a = $this->curso( 'html_activo' );
+		// 1.114.0 paso 3: the bodies are the templates colab_curso_activo / colab_curso_volver.
+		$pl = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-plantillas.php' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Plantillas::curso_activo(', $c );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Plantillas::curso_volver(', $c );
+		$a = $this->tramo( $pl, "\$d['colab_curso_activo'] = array(", "\$d['colab_curso_volver']" ) . $this->tramo( $pl, 'public static function curso_activo(', "\n\t}\n" );
 		$this->assertStringContainsString( 'Se non queres seguir recibindo estes correos ou queres deixar de colaborar, podes facelo na área de colaboradores.', $a );
 		$this->assertStringContainsString( 'Establecemento colaborador', $a );
 		$this->assertStringContainsString( 'podes cambiar esta data no teu panel', $a );
 		$this->assertStringNotContainsString( 'volver', $a, 'no activation link for a shop in the network' );
 
-		$v = $this->curso( 'html_volver' );
+		$v = $this->tramo( $pl, "\$d['colab_curso_volver'] = array(", '// ── Families' ) . $this->tramo( $pl, 'public static function curso_volver(', "\n\t}\n" );
 		$this->assertStringContainsString( 'Quero volver colaborar', $v );
 		$this->assertStringContainsString( 'Non quero recibir máis este correo', $v );
 		foreach ( array( $a, $v ) as $h ) {
@@ -292,7 +296,7 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 			$this->assertDoesNotMatchRegularExpression( '/\. \$c\[\'nome\'\]/', $h, 'everything interpolated is escaped' );
 		}
 		$this->assertStringContainsString( 'esc_html( (string) ( $v[\'titulo\'] ?? \'\' ) )', $a );
-		$this->assertStringContainsString( "esc_url( \$url )", $this->curso( 'boton' ) );
+		$this->assertStringContainsString( "esc_url( \$url )", $this->tramo( $pl, 'public static function boton(', "\n\t}\n" ) );
 
 		$m = $this->curso( 'mostra' );
 		$this->assertStringContainsString( "'#'", $m, 'links that do not work' );

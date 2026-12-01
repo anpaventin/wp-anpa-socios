@@ -344,8 +344,11 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$this->assertStringContainsString( 'self::avisar_benvida( $s );', $fn );
 		$b = $this->fn( 'avisar_benvida' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Page::url_acceso()', $b );
-		$this->assertStringContainsString( "(string) \$s['vantaxe']", $b, 'quotes what it proposed' );
-		$this->assertStringContainsString( 'é privado', $b, 'the till QR is private' );
+		// 1.114.0 paso 3: the text is the template colab_benvida (ANPA_Socios_Colab_Plantillas).
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Plantillas::benvida( $s, ', $b );
+		$pl = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-plantillas.php' );
+		$this->assertStringContainsString( "(string) ( \$s['vantaxe'] ?? '' )", $pl, 'quotes what it proposed' );
+		$this->assertStringContainsString( 'é privado', $pl, 'the till QR is private' );
 
 		$this->assertStringContainsString( "' (' . \$cargo . ')'", $this->fn( 'texto_persoa' ) );
 		foreach ( array( 'rexeitar_solicitude' => 'solicitude_rexeitada', 'pedir_correccions' => 'solicitude_correccions' ) as $f => $accion ) {

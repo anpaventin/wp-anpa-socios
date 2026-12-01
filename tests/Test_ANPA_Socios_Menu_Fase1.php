@@ -38,10 +38,10 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 	public function test_every_template_has_a_group_and_a_title(): void {
 		preg_match_all( "/^\t\t\t'([a-z_0-9]+)' => array\\($/m", $this->src( 'includes/lib/class-anpa-socios-email-template-store.php' ), $m );
 		$ids = $m[1];
-		$this->assertCount( 40, $ids );
+		$this->assertCount( 44, $ids );
 		$g = ANPA_Socios_Plantillas_Catalogo::agrupar( $ids );
 		$this->assertSame( array( 'xeral', 'socios', 'extraescolares' ), array_keys( $g ), 'none left in «Outros»' );
-		$this->assertSame( 40, array_sum( array_map( static function ( array $x ): int {
+		$this->assertSame( 44, array_sum( array_map( static function ( array $x ): int {
 			return count( $x['plantillas'] );
 		}, $g ) ) );
 		$this->assertSame( array(), array_diff( array_keys( ANPA_Socios_Plantillas_Catalogo::PLANTILLAS ), $ids ), 'no title for a template that does not exist' );

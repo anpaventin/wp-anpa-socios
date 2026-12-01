@@ -15,9 +15,22 @@ final class ANPA_Socios_Email_Template_Store {
 	const OPTION = 'anpa_socios_email_templates';
 
 	/**
-	 * Template definitions with variables in order.
+	 * Template definitions with variables in order: the core ones, then (1.114.0
+	 * paso 3) those of the modules that are on (ANPA_Socios_Plantillas_Modulos,
+	 * the one seam). A core id always wins.
 	 */
 	private static function get_definitions(): array {
+		$nucleo = self::definicions_nucleo();
+		if ( ! class_exists( 'ANPA_Socios_Plantillas_Modulos' ) ) {
+			return $nucleo;
+		}
+		return $nucleo + ANPA_Socios_Plantillas_Modulos::definicions();
+	}
+
+	/**
+	 * 1.114.0 (paso 3): the core templates only.
+	 */
+	private static function definicions_nucleo(): array {
 		return array(
 			'verification_code' => array(
 				'subject' => array(
@@ -36,6 +49,89 @@ final class ANPA_Socios_Email_Template_Store {
 					__( 'O teu código de verificación é: %s', 'anpa-socios' ) . "\n\n" .
 					__( 'Este código caduca en 15 minutos.', 'anpa-socios' ),
 					array( 'nome', 'codigo' ),
+				),
+			),
+			// 1.114.0 (paso 3): one code email per audience, each saying what the
+			// code is for, without the address as the greeting. The collaborators'
+			// one comes from that module (through the anpa_socios_plantillas filter).
+			'verification_code_area' => array(
+				'subject' => array(
+					__( 'O teu código para entrar na área de socios/as — %s', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+				'html' => array(
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Pediches entrar na área de socios/as de %s. Este é o teu código:', 'anpa-socios' ) . '</p>' .
+					'<p><strong>%s</strong></p>' .
+					'<p>' . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se non fuches ti, ignora este correo: sen o código ninguén pode entrar.', 'anpa-socios' ) . '</p>',
+					array( 'association_name', 'codigo' ),
+				),
+				'text' => array(
+					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
+					__( 'Pediches entrar na área de socios/as de %s. Este é o teu código: %s', 'anpa-socios' ) . "\n\n" .
+					__( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ),
+					array( 'association_name', 'codigo' ),
+				),
+			),
+			'verification_code_alta' => array(
+				'subject' => array(
+					__( 'O teu código para facerte socio/a — %s', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+				'html' => array(
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Estás a facer a alta como socio/a de %s. Para seguir, escribe este código no formulario:', 'anpa-socios' ) . '</p>' .
+					'<p><strong>%s</strong></p>' .
+					'<p>' . __( 'Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se non pediches a alta, ignora este correo.', 'anpa-socios' ) . '</p>',
+					array( 'association_name', 'codigo' ),
+				),
+				'text' => array(
+					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
+					__( 'Estás a facer a alta como socio/a de %s. Para seguir, escribe este código no formulario: %s', 'anpa-socios' ) . "\n\n" .
+					__( 'Caduca en 15 minutos.', 'anpa-socios' ),
+					array( 'association_name', 'codigo' ),
+				),
+			),
+			'verification_code_empresa' => array(
+				'subject' => array(
+					__( 'O código para entrar no panel das empresas — %s', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+				'html' => array(
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Pediches entrar no panel das empresas e do comedor de %s, onde están as listas do alumnado das actividades. Este é o código:', 'anpa-socios' ) . '</p>' .
+					'<p><strong>%s</strong></p>' .
+					'<p>' . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se non o pediches, ignora este correo: sen o código ninguén pode entrar.', 'anpa-socios' ) . '</p>',
+					array( 'association_name', 'codigo' ),
+				),
+				'text' => array(
+					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
+					__( 'Pediches entrar no panel das empresas e do comedor de %s. Este é o código: %s', 'anpa-socios' ) . "\n\n" .
+					__( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ),
+					array( 'association_name', 'codigo' ),
+				),
+			),
+			'verification_code_cambio_correo' => array(
+				'subject' => array(
+					__( 'Confirma o novo correo da túa conta — %s', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+				'html' => array(
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Na área de socios/as de %s pediuse que este enderezo sexa o novo correo de acceso dunha conta. Para confirmalo, escribe este código:', 'anpa-socios' ) . '</p>' .
+					'<p><strong>%s</strong></p>' .
+					'<p>' . __( 'Caduca en 15 minutos. Mentres non se escriba, o correo de acceso segue sendo o de antes.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se non sabes nada deste cambio, ignora este correo.', 'anpa-socios' ) . '</p>',
+					array( 'association_name', 'codigo' ),
+				),
+				'text' => array(
+					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
+					__( 'Na área de socios/as de %s pediuse que este enderezo sexa o novo correo de acceso dunha conta. Para confirmalo, escribe este código: %s', 'anpa-socios' ) . "\n\n" .
+					__( 'Caduca en 15 minutos. Mentres non se escriba, o correo de acceso segue sendo o de antes.', 'anpa-socios' ),
+					array( 'association_name', 'codigo' ),
 				),
 			),
 			// 1.114.0: plain wording for the junta (same variables, same order).
@@ -944,6 +1040,13 @@ final class ANPA_Socios_Email_Template_Store {
 
 	public static function get( string $id ): array {
 		$custom = get_option( self::OPTION, array() );
+		// 1.114.0 (paso 3): an untouched copy of a module's template always
+		// follows the current default (the refresh of new versions may have
+		// run while the module was off).
+		if ( isset( $custom[ $id ] ) && is_array( $custom[ $id ] ) && '' === (string) ( $custom[ $id ]['modified'] ?? '' )
+			&& class_exists( 'ANPA_Socios_Plantillas_Modulos' ) && '' !== ANPA_Socios_Plantillas_Modulos::modulo( $id ) && self::existe( $id ) ) {
+			return self::get_default( $id ) + array( 'modified' => '' );
+		}
 		if ( isset( $custom[ $id ] ) && is_array( $custom[ $id ] ) ) {
 			return wp_parse_args( $custom[ $id ], array(
 				'subject'  => '',
@@ -971,6 +1074,11 @@ final class ANPA_Socios_Email_Template_Store {
 
 	public static function save( string $id, string $subject, string $html, string $text ): bool {
 		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+		// 1.114.0 (paso 3): a template of a module that is off is not saved
+		// (what is stored for it stays as it is).
+		if ( class_exists( 'ANPA_Socios_Plantillas_Modulos' ) && ANPA_Socios_Plantillas_Modulos::apagada( $id ) ) {
 			return false;
 		}
 		$subject = sanitize_text_field( $subject );
@@ -1067,6 +1175,37 @@ final class ANPA_Socios_Email_Template_Store {
 	 */
 	public static function existe( string $id ): bool {
 		return isset( self::get_definitions()[ $id ] );
+	}
+
+	/**
+	 * 1.114.0 (paso 3): whether the template appears on the templates screen
+	 * (and can be edited, tested and previewed there): it exists (a module's
+	 * one only while the module is on) and the catalogue shows it. The old
+	 * code email shows only while it keeps a customised text.
+	 *
+	 * @param  string $id Template id.
+	 * @return bool
+	 */
+	public static function na_lista( string $id ): bool {
+		return self::existe( $id ) && ANPA_Socios_Plantillas_Catalogo::visible( $id, self::editada( $id ) );
+	}
+
+	/**
+	 * 1.114.0 (paso 3): the template a code email of an audience is sent with:
+	 * its own one, or the old shared `verification_code` when that one was
+	 * customised and the audience's own is still untouched (so a text the
+	 * junta wrote never silently disappears). The old one too when the
+	 * audience's template does not exist (e.g. its module is off).
+	 *
+	 * @param  string $audiencia One of ANPA_Socios_Plantillas_Codigo::AUDIENCIAS.
+	 * @return string Template id.
+	 */
+	public static function plantilla_codigo( string $audiencia ): string {
+		$id = ANPA_Socios_Plantillas_Codigo::id( $audiencia );
+		if ( ! self::existe( $id ) ) {
+			return ANPA_Socios_Plantillas_Codigo::VELLA;
+		}
+		return ANPA_Socios_Plantillas_Codigo::escoller( $audiencia, self::editada( ANPA_Socios_Plantillas_Codigo::VELLA ), self::editada( $id ) );
 	}
 
 	public static function delete( string $id ): bool {

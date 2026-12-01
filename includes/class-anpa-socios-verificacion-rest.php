@@ -163,7 +163,7 @@ final class ANPA_Socios_Verificacion_REST {
 			);
 
 			if ( false !== $inserted ) {
-				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'verificacion' );
+				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'area' );
 			}
 		} else {
 			// Timing equalisation: exactly one bcrypt on the non-socio path too.

@@ -281,7 +281,7 @@ class ANPA_Socios_REST {
 			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
 
-		$enviado = ANPA_Socios_Email::enviar_codigo( $email, $codigo );
+		$enviado = ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'alta' );
 		if ( ! $enviado ) {
 			error_log( 'wp_mail failed for solicitar-codigo-alta from ip=' . $ip ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational SMTP failure signal; no email/code is logged.
 			return new WP_Error( 'anpa_socios_mail_error', __( 'Erro ao enviar, téntao de novo', 'anpa-socios' ), array( 'status' => 500 ) );

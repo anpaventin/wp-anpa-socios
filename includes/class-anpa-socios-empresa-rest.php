@@ -396,7 +396,7 @@ class ANPA_Socios_Empresa_REST {
 			);
 
 			if ( false !== $inserted ) {
-				ANPA_Socios_Email::enviar_codigo( $email, $codigo );
+				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'empresa' );
 			}
 		} else {
 			// Step 5: dummy path — one bcrypt to match timing.

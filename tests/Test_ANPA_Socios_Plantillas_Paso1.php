@@ -97,7 +97,7 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 	// ── Plantillas_Mostras ───────────────────────────────────────────
 
 	public function test_every_variable_of_every_template_has_a_sample(): void {
-		$this->assertCount( 40, $this->ids() );
+		$this->assertCount( 44, $this->ids(), '1.114.0 paso 3: + 4 code emails per audience' );
 		$nomes = array();
 		foreach ( $this->ids() as $id ) {
 			foreach ( ANPA_Socios_Email_Template_Store::get_variables( $id ) as $lista ) {
@@ -149,7 +149,8 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 		$this->assertContains( 'rexeitamento', ANPA_Socios_Plantillas_Catalogo::filtrar( $this->ids(), 'alta non aprobada' ) );
 		$this->assertContains( 'aprobacion', ANPA_Socios_Plantillas_Catalogo::filtrar( $this->ids(), 'aprobacions alta' ), 'accents do not matter' );
 		$this->assertSame( array(), ANPA_Socios_Plantillas_Catalogo::filtrar( $this->ids(), 'zzzz' ) );
-		$this->assertStringContainsString( 'array( \'ANPA_Socios_Plantillas_Catalogo\', \'visible\' )', $this->src( 'includes/class-anpa-socios-email-templates-page.php' ), 'the list hides OCULTAS' );
+		// 1.114.0 paso 3: through the store (modules that are off, the old code email while untouched).
+		$this->assertStringContainsString( 'array( \'ANPA_Socios_Email_Template_Store\', \'na_lista\' )', $this->src( 'includes/class-anpa-socios-email-templates-page.php' ), 'the list hides OCULTAS' );
 	}
 
 	public function test_one_title_per_template_in_the_log_and_telegram(): void {
@@ -230,7 +231,7 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 		$au = $this->fn( $a, 'authorize' );
 		$this->assertStringContainsString( 'current_user_can( self::CAP )', $au );
 		$this->assertStringContainsString( 'wp_verify_nonce( $nonce, self::NONCE_ACTION )', $au );
-		$this->assertStringContainsString( 'ANPA_Socios_Email_Template_Store::existe( $template_id )', $au );
+		$this->assertStringContainsString( 'ANPA_Socios_Email_Template_Store::na_lista( $template_id )', $au );
 		$this->assertSame( 'manage_options', ANPA_Socios_Email_Template_Actions::CAP );
 
 		$h = $this->fn( $a, 'handle_proba' );

@@ -194,11 +194,8 @@ final class ANPA_Socios_Colab_Curso {
 		$inicio = self::inicio_actividades( $curso );
 		$panel  = ANPA_Socios_Colab_Page::url_acceso();
 		if ( 'activo' === $tipo ) {
-			return array(
-				'tipo'   => 'activo',
-				'asunto' => self::asunto( 'activo', $curso ),
-				'html'   => self::html_activo( $comercio, self::vantaxes( (int) $comercio['id'] ), $curso, $inicio, $panel ),
-			);
+			// 1.114.0 (paso 3): template colab_curso_activo.
+			return array( 'tipo' => 'activo' ) + ANPA_Socios_Colab_Plantillas::asunto_html( ANPA_Socios_Colab_Plantillas::curso_activo( $comercio, self::vantaxes( (int) $comercio['id'] ), $curso, $inicio, $panel ) );
 		}
 		if ( 'volver' !== $tipo ) {
 			return array( 'tipo' => '', 'asunto' => '', 'html' => '' );
@@ -215,11 +212,8 @@ final class ANPA_Socios_Colab_Curso {
 			$sen    = $panel . '#sen-correo=' . ANPA_Socios_Colab::token_volver( (int) $comercio['id'], 'sen_correo', $caduca, $nonce, self::segredo() );
 		}
 
-		return array(
-			'tipo'   => 'volver',
-			'asunto' => self::asunto( 'volver', $curso ),
-			'html'   => self::html_volver( $comercio, $curso, $inicio, $volver, $sen, null !== ANPA_Socios_Colab_Captacion::acordo_vixente() ),
-		);
+		// 1.114.0 (paso 3): template colab_curso_volver.
+		return array( 'tipo' => 'volver' ) + ANPA_Socios_Colab_Plantillas::asunto_html( ANPA_Socios_Colab_Plantillas::curso_volver( $comercio, $curso, $inicio, $volver, $sen, null !== ANPA_Socios_Colab_Captacion::acordo_vixente(), self::DIAS_LIGAZON ) );
 	}
 
 	/**
@@ -246,10 +240,10 @@ final class ANPA_Socios_Colab_Curso {
 				array( 'titulo' => __( 'Agasallo coa primeira compra do curso', 'anpa-socios' ), 'desconto' => __( 'Un marcapáxinas', 'anpa-socios' ) ),
 			);
 
-			return array( 'tipo' => 'activo', 'asunto' => self::asunto( 'activo', $curso ), 'html' => self::html_activo( $c, $vantaxes, $curso, $ano . '-10-01', '#' ) );
+			return array( 'tipo' => 'activo' ) + ANPA_Socios_Colab_Plantillas::asunto_html( ANPA_Socios_Colab_Plantillas::curso_activo( $c, $vantaxes, $curso, $ano . '-10-01', '#' ) );
 		}
 
-		return array( 'tipo' => 'volver', 'asunto' => self::asunto( 'volver', $curso ), 'html' => self::html_volver( $c, $curso, $ano . '-10-01', '#', '#', true ) );
+		return array( 'tipo' => 'volver' ) + ANPA_Socios_Colab_Plantillas::asunto_html( ANPA_Socios_Colab_Plantillas::curso_volver( $c, $curso, $ano . '-10-01', '#', '#', true, self::DIAS_LIGAZON ) );
 	}
 
 	/**
@@ -577,129 +571,6 @@ final class ANPA_Socios_Colab_Curso {
 		$p = ANPA_Socios_Admin_Trimestres_Handler::prazo_inicial( $curso );
 
 		return ANPA_Socios_Colab::data( (string) $p['inicio_actividades'] );
-	}
-
-	/**
-	 * @param  string $tipo  'activo' or 'volver'.
-	 * @param  string $curso Course.
-	 * @return string Subject.
-	 */
-	private static function asunto( string $tipo, string $curso ): string {
-		return 'volver' === $tipo
-			/* translators: 1: school year, 2: association name */
-			? sprintf( __( 'Novo curso %1$s: volve á Rede de Colaboradores — %2$s', 'anpa-socios' ), $curso, ANPA_Socios_Config::association_name() )
-			/* translators: 1: school year, 2: association name */
-			: sprintf( __( 'Comeza o curso escolar %1$s — %2$s', 'anpa-socios' ), $curso, ANPA_Socios_Config::association_name() );
-	}
-
-	/**
-	 * «Xa comezou o curso…» with the first day of the activities when known.
-	 *
-	 * @param  string $curso  Course.
-	 * @param  string $inicio YYYY-MM-DD or ''.
-	 * @return string Escaped paragraph.
-	 */
-	private static function parrafo_curso( string $curso, string $inicio ): string {
-		/* translators: %s: school year */
-		$t  = sprintf( __( 'Xa comezou o curso escolar %s na ANPA.', 'anpa-socios' ), $curso );
-		$dm = ANPA_Socios_Colab::dia_mes( $inicio );
-		if ( '' !== $dm ) {
-			/* translators: %s: day and month («1 de outubro») */
-			$t .= ' ' . sprintf( __( 'As actividades extraescolares comezan o %s.', 'anpa-socios' ), $dm );
-		}
-
-		return '<p>' . esc_html( $t ) . '</p>';
-	}
-
-	/**
-	 * A link drawn as a button.
-	 *
-	 * @param  string $url   URL.
-	 * @param  string $texto Label.
-	 * @return string Escaped HTML.
-	 */
-	private static function boton( string $url, string $texto ): string {
-		return '<p style="margin:24px 0"><a href="' . esc_url( $url ) . '" style="display:inline-block;padding:12px 22px;background:#1d6b3a;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold">' . esc_html( $texto ) . '</a></p>';
-	}
-
-	/**
-	 * The email to a shop in the network.
-	 *
-	 * @param  array<string,mixed>                            $c        Shop (nome, colabora_ata).
-	 * @param  array<int,array{titulo:string,desconto:string}> $vantaxes Advantages in force.
-	 * @param  string                                         $curso    Course.
-	 * @param  string                                         $inicio   First day of the activities or ''.
-	 * @param  string                                         $panel    Access page ('' = none).
-	 * @return string Escaped HTML.
-	 */
-	private static function html_activo( array $c, array $vantaxes, string $curso, string $inicio, string $panel ): string {
-		/* translators: %s: school year */
-		$h  = '<h2>' . esc_html( sprintf( __( 'Comeza o curso escolar %s', 'anpa-socios' ), $curso ) ) . '</h2>';
-		/* translators: %s: shop name */
-		$h .= '<p>' . esc_html( sprintf( __( 'Ola, %s:', 'anpa-socios' ), (string) ( $c['nome'] ?? '' ) ) ) . '</p>';
-		$h .= self::parrafo_curso( $curso, $inicio );
-		$h .= '<p>' . esc_html__( 'O teu establecemento segue na Rede de Colaboradores da ANPA. Grazas por seguir connosco!', 'anpa-socios' ) . '</p>';
-		if ( array() !== $vantaxes ) {
-			$h .= '<p>' . esc_html__( 'Estas son as vantaxes que tes en vigor para as familias socias:', 'anpa-socios' ) . '</p><ul>';
-			foreach ( $vantaxes as $v ) {
-				$etq = (string) ( $v['desconto'] ?? '' );
-				$h  .= '<li><strong>' . esc_html( (string) ( $v['titulo'] ?? '' ) ) . '</strong>' . ( '' !== $etq ? ' — ' . esc_html( $etq ) : '' ) . '</li>';
-			}
-			$h .= '</ul>';
-		} else {
-			$h .= '<p>' . esc_html__( 'Agora mesmo non tes ningunha vantaxe en vigor.', 'anpa-socios' ) . '</p>';
-		}
-		$h .= '<p>' . esc_html__( 'Podes crear vantaxes novas agora ou preparalas para as próximas campañas (Nadal, Entroido, final de curso…) desde o teu panel.', 'anpa-socios' ) . '</p>';
-		$h .= '<p>' . esc_html__( 'Lembra amosar no teu establecemento que es colaborador da ANPA co distintivo ou o cartel «Establecemento colaborador»: así as familias saben que poden aproveitar as túas vantaxes e anímanse a participar.', 'anpa-socios' ) . '</p>';
-		$ata = ANPA_Socios_Colab::data( (string) ( $c['colabora_ata'] ?? '' ) );
-		if ( '' !== $ata ) {
-			/* translators: %s: last day of the collaboration (d/m/Y) */
-			$h .= '<p>' . esc_html( sprintf( __( 'Colaboras coa Rede ata o %s. Se queres, podes cambiar esta data no teu panel.', 'anpa-socios' ), substr( $ata, 8, 2 ) . '/' . substr( $ata, 5, 2 ) . '/' . substr( $ata, 0, 4 ) ) ) . '</p>';
-		}
-		if ( '' !== $panel ) {
-			$h .= self::boton( $panel, __( 'Ir ao meu panel', 'anpa-socios' ) );
-		}
-		$h .= '<p style="font-size:12px;color:#646970">' . esc_html__( 'Se non queres seguir recibindo estes correos ou queres deixar de colaborar, podes facelo na área de colaboradores.', 'anpa-socios' );
-		if ( '' !== $panel ) {
-			$h .= ' <a href="' . esc_url( $panel ) . '">' . esc_html__( 'Área de colaboradores', 'anpa-socios' ) . '</a>';
-		}
-
-		return $h . '</p>';
-	}
-
-	/**
-	 * The email that invites a shop back.
-	 *
-	 * @param  array<string,mixed> $c      Shop (nome).
-	 * @param  string              $curso  Course.
-	 * @param  string              $inicio First day of the activities or ''.
-	 * @param  string              $volver Signed «come back» link ('' = none).
-	 * @param  string              $sen    Signed «no more emails» link ('' = none).
-	 * @param  bool                $acordo An agreement is in force.
-	 * @return string Escaped HTML.
-	 */
-	private static function html_volver( array $c, string $curso, string $inicio, string $volver, string $sen, bool $acordo ): string {
-		$h  = '<h2>' . esc_html__( 'Comeza un novo curso escolar', 'anpa-socios' ) . '</h2>';
-		/* translators: %s: shop name */
-		$h .= '<p>' . esc_html( sprintf( __( 'Ola, %s:', 'anpa-socios' ), (string) ( $c['nome'] ?? '' ) ) ) . '</p>';
-		$h .= self::parrafo_curso( $curso, $inicio );
-		$h .= '<p>' . esc_html__( 'O teu establecemento formou parte da Rede de Colaboradores da ANPA e gustaríanos contar de novo contigo: as familias socias aproveitan as vantaxes dos establecementos colaboradores, e o teu volvería aparecer no directorio da web.', 'anpa-socios' ) . '</p>';
-		$h .= '<p>' . esc_html__( 'Se queres volver colaborar, só tes que premer o botón. O teu panel volverá estar aberto para que revises os teus datos e publiques as túas vantaxes.', 'anpa-socios' ) . '</p>';
-		if ( $acordo ) {
-			$h .= '<p>' . esc_html__( 'Ao volver, aceptas o acordo de colaboración vixente da Rede de Colaboradores.', 'anpa-socios' ) . '</p>';
-		}
-		if ( '' !== $volver ) {
-			$h .= self::boton( $volver, __( 'Quero volver colaborar', 'anpa-socios' ) );
-			/* translators: %d: days */
-			$h .= '<p>' . esc_html( sprintf( __( 'A ligazón vale durante %d días e só se pode usar unha vez.', 'anpa-socios' ), self::DIAS_LIGAZON ) ) . '</p>';
-		}
-		/* translators: %s: contact email */
-		$h .= '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
-		if ( '' !== $sen ) {
-			$h .= '<p style="font-size:12px;color:#646970"><a href="' . esc_url( $sen ) . '">' . esc_html__( 'Non quero recibir máis este correo', 'anpa-socios' ) . '</a></p>';
-		}
-
-		return $h;
 	}
 
 	/**
