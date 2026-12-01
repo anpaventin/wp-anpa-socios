@@ -121,8 +121,14 @@ final class Test_ANPA_Socios_Colab_Admin_1106 extends TestCase {
 
 	public function test_settings_are_clamped(): void {
 		$fn = $this->fn( 'handle_axustes' );
-		$this->assertStringContainsString( "max( 1, min( 720, (int) wp_unslash( \$_POST['caixa_horas'] ) ) )", $fn );
-		$this->assertStringContainsString( "max( 0, min( 120, (int) wp_unslash( \$_POST['consultas_meses'] ) ) )", $fn );
+		// 1.113.0: the clamps live in numero_axuste(), shared with the setup wizard.
+		$this->assertStringContainsString( "self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, wp_unslash( \$_POST['caixa_horas'] ) )", $fn );
+		$this->assertStringContainsString( "self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, wp_unslash( \$_POST['consultas_meses'] ) )", $fn );
+		$this->assertStringContainsString( "self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_HORAS, wp_unslash( \$_POST['horas'] ) )", $fn );
+		$n = $this->fn( 'numero_axuste' );
+		$this->assertStringContainsString( 'return max( 1, min( 720, $n ) );', $n );
+		$this->assertStringContainsString( 'return max( 0, min( 120, $n ) );', $n );
+		$this->assertStringContainsString( 'return max( 0, min( 720, $n ) );', $n );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, $caixa, false', $fn );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, $meses, false', $fn );
 	}

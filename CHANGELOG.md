@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.113.0] - 2026-12-01
+
+### Added
+
+- **Asistente de configuración.** Repasa a configuración do plugin nun paso por tema, nesta orde: Asociación,
+  Socios, Correos e avisos, Seguridade e copias, Módulos (que módulos usar) e un paso por cada módulo activo
+  (Extraescolares e, se está activado, Colaboradores). Arriba indica en que paso se está («Paso 3 de 7») e, en
+  cada paso, hai «Volver», «Gardar e seguir» e «Saltar este paso».
+  - En cada opción di **que fai**, o **valor que ten agora** e o **valor recomendado co porqué**. Vén sempre
+    marcado «Deixar como está»: **non se cambia nada que non se escolla**. Onde se pode, ofrece «Aplicar o
+    recomendado»; en Módulos, ademais, activar ou apagar cada módulo.
+  - **Cámbiase dende o propio asistente** só o sinxelo: a aprobación de socios novos, as versións de proba, os
+    meses de conservación dos datos das baixas e da auditoría, a aprobación automática das inscricións e as súas
+    horas, o interruptor de Colaboradores e as tres cifras de *Colaboradores → Axustes* (horas da aprobación
+    automática, da caixa aberta e meses das consultas). Gárdase exactamente igual ca dende a súa pantalla.
+  - **O resto ábrese na súa pantalla, nunha pestana nova**, co seu estado á vista: o que leva un segredo, un
+    ficheiro ou varios datos á vez, ou unha decisión con consecuencias (a clave bancaria, as copias, os avisos á
+    xunta, Telegram, o acordo de colaboración, o modo das inscricións, as páxinas e os textos). O asistente nunca
+    le nin amosa a clave bancaria nin o token de Telegram: só di se están configurados.
+  - Ao final, un **resumo** co que se cambiou, os pasos saltados e o obrigatorio que aínda falta (cunha ligazón
+    a onde se configura cada cousa), e o botón «Rematar».
+- **Onde se lanza:** botón «Lanzar o asistente» en *Axustes xerais → Estado e actualizacións* e en *Axustes
+  xerais → Módulos*, e unha ligazón na Axuda (*Posta en marcha*). Lanzado a man, empeza sempre no paso 1 cos
+  valores de agora.
+
+### Changed
+
+- **Nunha instalación nova**, o asistente ábrese só unha vez, xusto despois de crear a clave bancaria (a
+  pantalla da frase segue sendo a mesma e ten agora o botón «Seguir co asistente de configuración»). Que un sitio
+  é novo apúntase ao activar o plugin por primeira vez, antes de crear as táboas: un sitio que xa tiña o plugin
+  nunca se toma por novo, aínda que lle falte a clave bancaria.
+- **Nun sitio que se actualiza non se abre nada só.** Nas pantallas do plugin (e só nelas) aparece un aviso
+  discreto que ofrece o asistente; «Non amosar máis este aviso» lémbrase. Despois dunha actualización que traia
+  opcións novas, outro aviso ofrece repasar só esas.
+- A Axuda explica o asistente.
+
+### Notes
+
+- **Se nunca se abre o asistente, non cambia nada:** os axustes, os formularios e o seu xeito de gardar son os
+  mesmos. Só se ve o aviso nas pantallas do plugin ata descartalo.
+- O estado do asistente (se se rematou e con que versión, os pasos saltados e o aviso descartado) gárdase na
+  opción `anpa_socios_asistente`, que o borrado completo e a desinstalación eliminan. Cada opción do catálogo leva
+  a versión que a trouxo (as de hoxe, a 1.113.0), para saber cales son novas despois de cada actualización.
+
 ## [1.112.0] - 2026-12-01
 
 ### Changed

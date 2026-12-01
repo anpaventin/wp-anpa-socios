@@ -697,7 +697,9 @@ final class ANPA_Socios_Admin_Settings {
 			'</a>'
 		);
 		echo '</ol>';
-		printf( '<p><a class="button button-primary" href="%s">%s</a> <a class="button" href="%s">%s</a></p>', esc_url( $settings_url ), esc_html__( 'Ir a Axustes', 'anpa-socios' ), esc_url( $area_url ), esc_html__( 'Abrir a páxina de socios', 'anpa-socios' ) );
+		// 1.113.0: once the phrase is kept, the next step is the setup wizard.
+		echo '<p>' . esc_html__( 'Cando gardes a frase e a clave, o asistente de configuración repasa contigo o resto dos axustes, paso a paso.', 'anpa-socios' ) . '</p>';
+		printf( '<p><a class="button button-primary" href="%s">%s</a> <a class="button" href="%s">%s</a> <a class="button" href="%s">%s</a></p>', esc_url( ANPA_Socios_Asistente_Page::url() ), esc_html__( 'Seguir co asistente de configuración', 'anpa-socios' ), esc_url( $settings_url ), esc_html__( 'Ir a Axustes', 'anpa-socios' ), esc_url( $area_url ), esc_html__( 'Abrir a páxina de socios', 'anpa-socios' ) );
 	}
 
 	/**
@@ -1090,6 +1092,8 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function render_estado_actualizacions(): void {
 		self::render_tab_xeral( 'estado' );
+		// 1.113.0: the setup wizard is launched from here (and from Módulos and Axuda).
+		ANPA_Socios_Asistente_Page::render_bloque();
 		self::render_subsection_actualizacions( esc_url( admin_url( 'admin-post.php' ) ) );
 	}
 
@@ -2010,9 +2014,106 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	public static function handle_save_retencion(): void {
 		self::guard( 'anpa_socios_save_retencion' );
-		update_option( ANPA_Socios_Config::OPTION_MESES_BAIXA, (string) ANPA_Socios_Retencion::meses( sanitize_text_field( (string) wp_unslash( $_POST['meses_baixa'] ?? '' ) ), ANPA_Socios_Retencion::MESES_BAIXA ) );
-		update_option( ANPA_Socios_Config::OPTION_MESES_AUDITORIA, (string) ANPA_Socios_Retencion::meses( sanitize_text_field( (string) wp_unslash( $_POST['meses_auditoria'] ?? '' ) ), ANPA_Socios_Retencion::MESES_AUDITORIA ) );
+		self::gardar_meses_retencion( ANPA_Socios_Config::OPTION_MESES_BAIXA, sanitize_text_field( (string) wp_unslash( $_POST['meses_baixa'] ?? '' ) ) );
+		self::gardar_meses_retencion( ANPA_Socios_Config::OPTION_MESES_AUDITORIA, sanitize_text_field( (string) wp_unslash( $_POST['meses_auditoria'] ?? '' ) ) );
 		self::redirect_msg( 'settings_saved' );
+	}
+
+	// ── 1.113.0: the writers shared by the forms and the setup wizard ──
+
+	/**
+	 * Approval of new members (Axustes xerais → Socios).
+	 *
+	 * @param  bool $on On.
+	 * @return void
+	 */
+	public static function gardar_aprobacion_socios( bool $on ): void {
+		update_option( ANPA_Socios_Config::OPTION_APPROVAL, $on ? '1' : '0' );
+	}
+
+	/**
+	 * Prerelease channel (Axustes xerais → Estado e actualizacións).
+	 *
+	 * @param  bool $on On.
+	 * @return void
+	 */
+	public static function gardar_prereleases( bool $on ): void {
+		update_option( ANPA_Socios_Config::OPTION_USE_PRERELEASES, $on ? '1' : '0' );
+	}
+
+	/**
+	 * Automatic approval of the enrolments (Extraescolares → Axustes).
+	 *
+	 * @param  bool $on On.
+	 * @return void
+	 */
+	public static function gardar_matricula_auto( bool $on ): void {
+		update_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO, $on ? '1' : '0' );
+	}
+
+	/**
+	 * Hours before the automatic approval (Extraescolares → Axustes).
+	 *
+	 * @param  mixed $raw Posted or recommended value.
+	 * @return void
+	 */
+	public static function gardar_matricula_horas( $raw ): void {
+		update_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO_HORAS, (string) ANPA_Socios_Config::sanitize_horas( $raw ) );
+	}
+
+	/**
+	 * One of the two retention settings (Axustes xerais → Seguridade e copias).
+	 *
+	 * @param  string $opcion OPTION_MESES_BAIXA or OPTION_MESES_AUDITORIA.
+	 * @param  mixed  $raw    Posted or recommended value.
+	 * @return void
+	 */
+	public static function gardar_meses_retencion( string $opcion, $raw ): void {
+		$defectos = array(
+			ANPA_Socios_Config::OPTION_MESES_BAIXA     => ANPA_Socios_Retencion::MESES_BAIXA,
+			ANPA_Socios_Config::OPTION_MESES_AUDITORIA => ANPA_Socios_Retencion::MESES_AUDITORIA,
+		);
+		if ( ! isset( $defectos[ $opcion ] ) ) {
+			return;
+		}
+		update_option( $opcion, (string) ANPA_Socios_Retencion::meses( is_int( $raw ) ? $raw : (string) $raw, $defectos[ $opcion ] ) );
+	}
+
+	/**
+	 * The setup wizard applies one of these settings in place, through the
+	 * same writer as its form (the caller checked the capability and its own
+	 * nonce). Every other setting is changed on its own screen.
+	 *
+	 * @param  mixed  $valor Recommended value (from the catalogue).
+	 * @param  string $clave Option name.
+	 * @return true|string True, or why it was not applied.
+	 */
+	public static function aplicar_axuste( $valor, string $clave ) {
+		if ( ! current_user_can( self::CAP ) ) {
+			return __( 'Acceso non permitido.', 'anpa-socios' );
+		}
+		switch ( $clave ) {
+			case ANPA_Socios_Config::OPTION_APPROVAL:
+				self::gardar_aprobacion_socios( (bool) $valor );
+				break;
+			case ANPA_Socios_Config::OPTION_USE_PRERELEASES:
+				self::gardar_prereleases( (bool) $valor );
+				break;
+			case ANPA_Socios_Config::OPTION_MATRICULA_AUTO:
+				self::gardar_matricula_auto( (bool) $valor );
+				break;
+			case ANPA_Socios_Config::OPTION_MATRICULA_AUTO_HORAS:
+				self::gardar_matricula_horas( $valor );
+				break;
+			case ANPA_Socios_Config::OPTION_MESES_BAIXA:
+			case ANPA_Socios_Config::OPTION_MESES_AUDITORIA:
+				self::gardar_meses_retencion( $clave, $valor );
+				break;
+			default:
+				return __( 'Este axuste non se pode cambiar dende o asistente.', 'anpa-socios' );
+		}
+
+		return true;
 	}
 
 	/**
@@ -2415,18 +2516,18 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.111.0: only from its own form (Axustes xerais → Socios), whose marker
 		// says the box was on the page (an unticked box is not posted).
 		if ( array_key_exists( 'require_approval_form', $_POST ) ) {
-			update_option( ANPA_Socios_Config::OPTION_APPROVAL, ! empty( $_POST['require_approval'] ) ? '1' : '0' );
+			self::gardar_aprobacion_socios( ! empty( $_POST['require_approval'] ) );
 		}
 		// 1.93.0: automatic approval of extraescolar enrolments (same form as the member approval).
 		if ( array_key_exists( 'matricula_aprobacion_horas', $_POST ) ) {
-			update_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO, ! empty( $_POST['matricula_aprobacion_auto'] ) ? '1' : '0' );
-			update_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO_HORAS, (string) ANPA_Socios_Config::sanitize_horas( wp_unslash( $_POST['matricula_aprobacion_horas'] ) ) );
+			self::gardar_matricula_auto( ! empty( $_POST['matricula_aprobacion_auto'] ) );
+			self::gardar_matricula_horas( wp_unslash( $_POST['matricula_aprobacion_horas'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_horas() reduces it to an int.
 		}
 
 		// Prerelease channel opt-in (isolated form marker so the checkbox is
 		// only processed when its own form was submitted).
 		if ( array_key_exists( 'anpa_prerelease_form', $_POST ) ) {
-			update_option( ANPA_Socios_Config::OPTION_USE_PRERELEASES, ! empty( $_POST['use_prereleases'] ) ? '1' : '0' );
+			self::gardar_prereleases( ! empty( $_POST['use_prereleases'] ) );
 		}
 
 		self::redirect_msg( $msg );
@@ -3225,6 +3326,8 @@ final class ANPA_Socios_Admin_Settings {
 		);
 		// 1.112.0: Axustes xerais → Módulos.
 		$map += ANPA_Socios_Modulos::avisos();
+		// 1.113.0: the setup wizard.
+		$map += ANPA_Socios_Asistente_Page::avisos();
 		if ( ! isset( $map[ $key ] ) ) {
 			return;
 		}
@@ -3277,6 +3380,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<section id="posta-en-marcha" class="card"><h2>' . esc_html( $sections['posta-en-marcha'] ) . '</h2>';
 		// 1.111.0: where everything is, one entry per module.
 		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores (só se está activado), Contidos da web, Axustes xerais (o que serve para todo o plugin) e Axuda.', 'anpa-socios' ) . '</p>';
+		// 1.113.0: the setup wizard.
+		echo '<p id="asistente">' . esc_html__( 'Asistente de configuración: repasa a configuración nun paso por tema (Asociación, Socios, Correos e avisos, Seguridade e copias, Módulos e un paso por cada módulo activo). En cada opción di que fai, o valor que ten agora e o recomendado co porqué; vén marcado «Deixar como está» e só cambia o que se escolla con «Aplicar o recomendado». O que leva un segredo, un ficheiro ou unha decisión importante (a clave bancaria, o acordo de colaboración, as copias) non se cambia no asistente: un botón abre a súa pantalla nunha pestana nova. Pódese saltar calquera paso, e ao final un resumo di que se cambiou e que falta do obrigatorio. Nunha instalación nova ábrese só despois de crear a clave bancaria; nun sitio que se actualiza só aparece nas pantallas do plugin un aviso discreto, que se pode descartar, e despois dunha actualización que traia opcións novas, outro que ofrece repasar só esas. Lánzase a man en Axustes xerais → Estado e actualizacións ou → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
 		// 1.112.0: the one place of the module switches.
 		echo '<p>' . esc_html__( 'Axustes xerais → Módulos: os socios e socias son a base do plugin e o resto son módulos que a asociación usa ou non. Cada módulo ten unha tarxeta co que fai, se está activo, a recomendación e o porqué e, se se pode apagar, un botón para activalo ou apagalo. Un módulo apagado desaparece do menú, as súas páxinas públicas din «Esta sección non está dispoñible agora.» e os seus avisos non chegan, pero os seus datos consérvanse: ao activalo de novo está todo como estaba. Colaboradores vén apagado; Extraescolares está sempre activo (o seu interruptor chega nunha versión seguinte).', 'anpa-socios' ) . '</p><ol>';
 		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú e correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións). Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );

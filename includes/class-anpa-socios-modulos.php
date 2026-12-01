@@ -15,8 +15,9 @@
  *   shows a neutral message (paxinas_apagadas()), and its public shortcodes
  *   use aviso_publico(). Its data are kept.
  * - The settings catalogue (catalogo_xeral() plus each module's `axustes`)
- *   and the wizard state are the ground for a future setup wizard; nothing
- *   is shown yet (pasos_asistente(), estado_asistente(), debe_amosarse_asistente()).
+ *   and the wizard state feed the setup wizard (1.113.0,
+ *   ANPA_Socios_Asistente_Page): pasos_asistente(), estado_asistente(),
+ *   debe_amosarse_asistente() and aplicar_entrada().
  *
  * The pure rules are in ANPA_Socios_Modulos_Regras and ANPA_Socios_Asistente.
  *
@@ -421,6 +422,8 @@ final class ANPA_Socios_Modulos {
 		$post = admin_url( 'admin-post.php' );
 		echo '<h2>' . esc_html__( 'Módulos', 'anpa-socios' ) . '</h2>';
 		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Os socios e socias son a base do plugin. Cada módulo engade unha parte que a asociación pode usar ou non. Un módulo apagado desaparece do menú e das páxinas da web, pero os seus datos consérvanse: se se activa de novo, está todo como estaba.', 'anpa-socios' ) . '</p>';
+		// 1.113.0: the setup wizard goes through the modules too.
+		echo '<p>' . esc_html__( 'O asistente de configuración repasa os módulos e os axustes de cada un, paso a paso.', 'anpa-socios' ) . ' <a class="button" href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
 		echo '<style>.anpa-modulos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;max-width:1100px}.anpa-modulos .card{margin:0;max-width:none}.anpa-modulo-estado{display:inline-block;margin-left:.5em;padding:.1em .6em;border-radius:3px;font-size:.85em;font-weight:600;vertical-align:middle}.anpa-modulo-estado-activo{background:#edfaef;color:#00591a}.anpa-modulo-estado-apagado{background:#f0f0f1;color:#50575e}.anpa-modulo-estado-sempre{background:#f0f6fc;color:#0a4b78}</style>';
 		echo '<div class="anpa-modulos">';
 		foreach ( self::todos() as $id => $def ) {
@@ -520,7 +523,8 @@ final class ANPA_Socios_Modulos {
 			'instrucions_url'                   => ANPA_Socios_Config::instrucions_url(),
 			'email_signature'                   => ANPA_Socios_Config::email_signature(),
 			'avisos_xunta_gardados'             => is_array( get_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, null ) ),
-			'telegram_chat_id'                  => ANPA_Socios_Config::telegram_chat_id(),
+			// 1.113.0: only whether Telegram works, never the token nor the chat.
+			'telegram_configurado'              => ANPA_Socios_Telegram_Xunta::configurado(),
 			'clave_bancaria'                    => ANPA_Socios_Banking_Key::is_configured(),
 			'meses_retencion_baixa'             => ANPA_Socios_Config::meses_retencion_baixa(),
 			'meses_retencion_baixa_defecto'     => ANPA_Socios_Retencion::MESES_BAIXA,
@@ -564,48 +568,47 @@ final class ANPA_Socios_Modulos {
 	}
 
 	/**
-	 * The grouped catalogue ready for a wizard screen: the core steps first,
-	 * then «Módulos» (the switch of every module, on or off), then the steps
-	 * of each module that is on, in the modules' order. Each step carries the
-	 * count of its mandatory entries still unset. Filtered through
-	 * `anpa_socios_asistente_pasos` (the result is validated again).
+	 * The steps of the setup wizard (1.113.0: ANPA_Socios_Asistente::pasos()):
+	 * the core steps first (Asociación, Socios, Correos e avisos, Seguridade e
+	 * copias), then «Módulos» (the switch of every module, on or off), then
+	 * one step per module that is on, in the modules' order. Each step carries
+	 * its id and the count of its mandatory entries still unset. Filtered
+	 * through `anpa_socios_asistente_pasos` (the result is validated again).
 	 *
-	 * @return array<int,array{grupo:string,modulo:string,entradas:array,pendentes:int}>
+	 * @return array<int,array{id:string,grupo:string,modulo:string,entradas:array,pendentes:int}>
 	 */
 	public static function pasos_asistente(): array {
-		$pasos     = ANPA_Socios_Asistente::agrupar( self::catalogo_xeral() );
-		$switches  = array();
-		$dos_modul = array();
+		$modulos = array();
 		foreach ( self::todos() as $id => $def ) {
-			$propias = array();
-			foreach ( self::catalogo_modulo( (string) $id ) as $e ) {
-				if ( '' !== $def['opcion_activo'] && $e['clave'] === $def['opcion_activo'] ) {
-					$e['grupo'] = ANPA_Socios_Asistente::GRUPO_MODULOS;
-					$switches[] = $e;
-				} else {
-					$propias[] = $e;
-				}
+			$activo = self::activo( (string) $id );
+			// Whether a module that is on can be turned off now (true or the reason, as its card).
+			$pode = true;
+			if ( $activo && is_callable( $def['pode_apagarse'] ) ) {
+				$pode = call_user_func( $def['pode_apagarse'] );
 			}
-			if ( self::activo( (string) $id ) ) {
-				$dos_modul = array_merge( $dos_modul, ANPA_Socios_Asistente::agrupar( $propias, (string) $id ) );
-			}
+			$modulos[] = array(
+				'id'            => (string) $id,
+				'nome'          => (string) $def['nome'],
+				'activo'        => $activo,
+				'opcion_activo' => (string) $def['opcion_activo'],
+				'entradas'      => self::catalogo_modulo( (string) $id ),
+				'pode_apagarse' => true === $pode ? true : ( is_string( $pode ) ? $pode : '' ),
+			);
 		}
-		if ( array() !== $switches ) {
-			$pasos = array_merge( $pasos, ANPA_Socios_Asistente::agrupar( $switches ) );
-		}
-		$pasos = array_merge( $pasos, $dos_modul );
+		$pasos = ANPA_Socios_Asistente::pasos( self::catalogo_xeral(), $modulos );
 
 		/**
-		 * The steps of the future setup wizard.
+		 * The steps of the setup wizard.
 		 *
-		 * @param array $pasos Steps: grupo, modulo, entradas, pendentes.
+		 * @param array $pasos Steps: id, grupo, modulo, entradas, pendentes.
 		 */
 		$filtrados = apply_filters( 'anpa_socios_asistente_pasos', $pasos );
 		if ( ! is_array( $filtrados ) ) {
 			return $pasos;
 		}
-		$out = array();
-		foreach ( $filtrados as $p ) {
+		$out  = array();
+		$ids  = array();
+		foreach ( $filtrados as $n => $p ) {
 			if ( ! is_array( $p ) || ! isset( $p['grupo'] ) || ! is_string( $p['grupo'] ) || '' === trim( $p['grupo'] ) ) {
 				continue;
 			}
@@ -613,7 +616,13 @@ final class ANPA_Socios_Modulos {
 			if ( array() === $entradas ) {
 				continue;
 			}
-			$out[] = array(
+			$id = isset( $p['id'] ) && is_string( $p['id'] ) && 1 === preg_match( ANPA_Socios_Asistente::PATRON_ID, $p['id'] ) ? $p['id'] : 'paso_' . (int) $n;
+			if ( isset( $ids[ $id ] ) || ANPA_Socios_Asistente::PASO_FIN === $id ) {
+				continue;
+			}
+			$ids[ $id ] = true;
+			$out[]      = array(
+				'id'        => $id,
 				'grupo'     => $p['grupo'],
 				'modulo'    => isset( $p['modulo'] ) && is_string( $p['modulo'] ) ? $p['modulo'] : '',
 				'entradas'  => $entradas,
@@ -622,6 +631,41 @@ final class ANPA_Socios_Modulos {
 		}
 
 		return $out;
+	}
+
+	/**
+	 * 1.113.0: applies a value chosen in the setup wizard, through the same
+	 * code as the settings screens: a module switch through cambiar(), any
+	 * other entry through the setter its catalogue names (`aplicar`). The
+	 * caller checked the capability and its nonce.
+	 *
+	 * @param  array<string,mixed> $e     Valid entry (from pasos_asistente()).
+	 * @param  mixed               $valor Value to store (ANPA_Socios_Asistente::valor_escollido()).
+	 * @param  string              $por   Admin email (audit actor).
+	 * @return true|string|WP_Error True, or why it was not applied (WP_Error without the capability).
+	 */
+	public static function aplicar_entrada( array $e, $valor, string $por ) {
+		if ( ! current_user_can( self::CAP ) ) {
+			return new WP_Error( 'anpa_asistente_permiso', __( 'Acceso non permitido.', 'anpa-socios' ) );
+		}
+		if ( 'aplicar' !== ANPA_Socios_Asistente::modo( $e ) ) {
+			return __( 'Este axuste non se pode cambiar dende o asistente.', 'anpa-socios' );
+		}
+		if ( ANPA_Socios_Asistente::APLICAR_MODULO === $e['aplicar'] ) {
+			foreach ( self::todos() as $id => $def ) {
+				if ( '' !== $def['opcion_activo'] && $def['opcion_activo'] === $e['clave'] ) {
+					$r = self::cambiar( (string) $id, (bool) $valor, $por );
+					return is_wp_error( $r ) ? $r->get_error_message() : true;
+				}
+			}
+			return __( 'Ese módulo non existe.', 'anpa-socios' );
+		}
+		if ( ! is_callable( $e['aplicar'] ) ) {
+			return __( 'Este axuste non se pode cambiar dende o asistente.', 'anpa-socios' );
+		}
+		$r = call_user_func( $e['aplicar'], $valor, (string) $e['clave'] );
+
+		return true === $r ? true : ( is_string( $r ) && '' !== $r ? $r : __( 'Non se puido gardar.', 'anpa-socios' ) );
 	}
 
 	/**
@@ -641,18 +685,20 @@ final class ANPA_Socios_Modulos {
 	/**
 	 * The stored wizard state (option `anpa_socios_asistente`).
 	 *
-	 * @return array{feito:bool,version:string,saltados:array<int,string>}
+	 * @return array{feito:bool,version:string,saltados:array<int,string>,nova:bool,aberto:bool,descartado:string}
 	 */
 	public static function estado_asistente(): array {
 		return ANPA_Socios_Asistente::estado( get_option( ANPA_Socios_Asistente::OPCION, array() ) );
 	}
 
 	/**
-	 * Whether the future wizard should be offered now (nothing uses it yet).
+	 * Whether the wizard opens by itself now (1.113.0: only on a site recorded
+	 * as brand new at activation, once the banking key setup is done, until
+	 * it is opened once; «no banking key» alone never counts as new).
 	 *
 	 * @return bool
 	 */
 	public static function debe_amosarse_asistente(): bool {
-		return ANPA_Socios_Asistente::debe_amosarse( self::estado_asistente(), ! ANPA_Socios_Banking_Key::is_configured(), self::pendentes_obrigatorios() );
+		return ANPA_Socios_Asistente::debe_amosarse( self::estado_asistente(), ANPA_Socios_Banking_Key::is_configured() );
 	}
 }

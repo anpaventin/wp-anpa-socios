@@ -173,7 +173,12 @@ final class Test_ANPA_Socios_Retencion extends TestCase {
 		$this->assertStringContainsString( "add_action( 'admin_post_anpa_socios_save_retencion', array( __CLASS__, 'handle_save_retencion' ) );", $s );
 		$h = $this->body( $s, 'handle_save_retencion' );
 		$this->assertStringContainsString( "self::guard( 'anpa_socios_save_retencion' );", $h );
-		$this->assertSame( 2, substr_count( $h, 'update_option(' ), 'saves only the two retention settings' );
+		// 1.113.0: through the writer the setup wizard also uses.
+		$this->assertSame( 2, substr_count( $h, 'self::gardar_meses_retencion(' ), 'saves only the two retention settings' );
+		$this->assertSame( 0, substr_count( $h, 'update_option(' ) );
+		$g = $this->body( $s, 'gardar_meses_retencion' );
+		$this->assertSame( 1, substr_count( $g, 'update_option(' ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Retencion::meses(', $g );
 		$this->assertSame( 'Borrado automático por prazo de conservación', ANPA_Socios_Auditoria::etiqueta( 'retencion_purga', 'retencion' ) );
 	}
 }

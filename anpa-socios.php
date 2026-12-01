@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ANPA Socios
  * Description: Xestión de socios para asociacións de nais e pais (ANPA/AMPA): área de socios sen contrasinal, fillos e actividades extraescolares, domiciliación SEPA cifrada, ciclo de curso, panel de administración e actualizacións self-hosted. Configurable para calquera asociación.
- * Version: 1.112.0
+ * Version: 1.113.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: ANPA Socios
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ANPA_SOCIOS_VERSION', '1.112.0' );
+define( 'ANPA_SOCIOS_VERSION', '1.113.0' );
 define( 'ANPA_SOCIOS_DB_VERSION', '1.51.0' );
 define( 'ANPA_SOCIOS_PLUGIN_FILE', __FILE__ );
 define( 'ANPA_SOCIOS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -194,6 +194,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-admin-nav.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-verificacion-guard.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-verificacion-rest.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-settings.php';
+// 1.113.0: the setup wizard (Axustes xerais → «Lanzar o asistente»).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-asistente-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-management-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-estrutura-escolar-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-estrutura-handler.php';
@@ -201,6 +203,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-estrutur
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-backup.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-updater.php';
 
+// 1.113.0: first of all, before the tables exist: whether this is a brand-new site (setup wizard).
+register_activation_hook( __FILE__, array( 'ANPA_Socios_Asistente_Page', 'ao_activar' ) );
 register_activation_hook( __FILE__, array( 'ANPA_Socios_DB', 'crear_tabelas' ) );
 register_activation_hook( __FILE__, array( 'ANPA_Socios_Extraescolar_Offers', 'programar' ) );
 register_activation_hook( __FILE__, array( 'ANPA_Socios_Season_Service', 'programar' ) );
@@ -300,6 +304,7 @@ ANPA_Socios_Non_Cachear::register();
 add_action( 'wp_enqueue_scripts', array( 'ANPA_Socios_Cifras_Page', 'enqueue_assets' ) );
 ANPA_Socios_Preseason_Guard::register();
 ANPA_Socios_Admin_Settings::register();
+ANPA_Socios_Asistente_Page::register();
 ANPA_Socios_Admin_Management_Page::register();
 // 1.112.0: the modules register themselves (anpa_socios_modulos_rexistrar) and hook their
 // own code; the switches live in Axustes xerais → Módulos.

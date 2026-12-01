@@ -196,6 +196,7 @@
       <file>tests/Test_ANPA_Socios_Modulos.php</file>
       <file>tests/Test_ANPA_Socios_Modulos_Textos.php</file>
       <file>tests/Test_ANPA_Socios_Asistente.php</file>
+      <file>tests/Test_ANPA_Socios_Asistente_Page.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

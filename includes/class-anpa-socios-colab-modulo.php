@@ -629,7 +629,7 @@ final class ANPA_Socios_Colab_Modulo {
 		echo '</ul>';
 	}
 
-	// ── Settings catalogue (future wizard) ─────────────────────────────
+	// ── Settings catalogue (setup wizard) ──────────────────────────────
 
 	/**
 	 * The module's settings catalogue with the current values.
@@ -668,6 +668,10 @@ final class ANPA_Socios_Colab_Modulo {
 			return (string) call_user_func( $url, 'admin.php?page=anpa-socios-colab&vista=' . $vista );
 		};
 		$grupo  = __( 'Colaboradores', 'anpa-socios' );
+		// 1.113.0: the three numbers are saved by the setter of Colaboradores →
+		// Axustes (same clamps, audit line and cache refresh as that form); the
+		// module switch goes through ANPA_Socios_Modulos::cambiar().
+		$setter = array( 'aplicar' => array( 'ANPA_Socios_Colab_Admin', 'aplicar_axuste' ) );
 		$capt   = __( 'Colaboradores: captación', 'anpa-socios' );
 		$dif    = __( 'Colaboradores: difusión e correos', 'anpa-socios' );
 		$difusion = ANPA_Socios_Asistente::entrada( 'anpa_colab_pub_modo', $dif, __( 'Difusión das vantaxes', 'anpa-socios' ), __( 'Se as vantaxes se anuncian soas na web (cada semana ou cada mes) ou só a man.', 'anpa-socios' ), 'seleccion', $g( 'difusion' ), null, __( 'Depende de cantas vantaxes haxa: con poucas, a man abonda; con moitas, o modo mensual avisa as familias sen cansalas.', 'anpa-socios' ), $vista( 'difusion' ) );
@@ -678,10 +682,10 @@ final class ANPA_Socios_Colab_Modulo {
 		);
 
 		return array(
-			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_ACTIVO, ANPA_Socios_Asistente::GRUPO_MODULOS, __( 'Rede de colaboradores', 'anpa-socios' ), __( 'Acende o módulo de comercios colaboradores e o carné das familias.', 'anpa-socios' ), 'interruptor', $g( 'activo' ), false, __( 'Actívao cando a xunta teña algúns establecementos dispostos a colaborar e o acordo redactado; antes non achega nada.', 'anpa-socios' ), (string) call_user_func( $url, 'admin.php?page=anpa-socios-settings&tab=modulos' ) ),
-			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_HORAS, $grupo, __( 'Aprobación automática', 'anpa-socios' ), __( 'Horas que espera unha vantaxe ou un cambio de datos dun comercio antes de aprobarse só.', 'anpa-socios' ), 'numero', $g( 'horas' ), ANPA_Socios_Colab::HORAS_APROBACION, __( 'Un día dá tempo á xunta a revisar; con 0 todo espera por unha persoa, e se a xunta tarda os comercios quedan sen resposta.', 'anpa-socios' ), $vista( 'axustes' ) ),
-			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, $grupo, __( 'Horas da caixa aberta', 'anpa-socios' ), __( 'Canto tempo queda aberta a caixa dun comercio nun dispositivo despois de escanear o seu QR.', 'anpa-socios' ), 'numero', $g( 'caixa_horas' ), 12, __( 'Unha xornada de traballo: o comercio abre a caixa pola mañá e non ten que repetilo ata o día seguinte.', 'anpa-socios' ), $vista( 'axustes' ) ),
-			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, $grupo, __( 'Meses que se gardan as consultas e os usos', 'anpa-socios' ), __( 'Despois deste tempo bórrase o rexistro de cada consulta do carné.', 'anpa-socios' ), 'numero', $g( 'consultas_meses' ), 24, __( 'Dous cursos chegan para resolver dúbidas; gardalo para sempre (0) é gardar datos máis do necesario.', 'anpa-socios' ), $vista( 'axustes' ) ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_ACTIVO, ANPA_Socios_Asistente::GRUPO_MODULOS, __( 'Rede de colaboradores', 'anpa-socios' ), __( 'Acende o módulo de comercios colaboradores e o carné das familias.', 'anpa-socios' ), 'interruptor', $g( 'activo' ), false, __( 'Actívao cando a xunta teña algúns establecementos dispostos a colaborar e o acordo redactado; antes non achega nada.', 'anpa-socios' ), (string) call_user_func( $url, 'admin.php?page=anpa-socios-settings&tab=modulos' ) ), array( 'aplicar' => ANPA_Socios_Asistente::APLICAR_MODULO ) ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_HORAS, $grupo, __( 'Aprobación automática', 'anpa-socios' ), __( 'Horas que espera unha vantaxe ou un cambio de datos dun comercio antes de aprobarse só.', 'anpa-socios' ), 'numero', $g( 'horas' ), ANPA_Socios_Colab::HORAS_APROBACION, __( 'Un día dá tempo á xunta a revisar; con 0 todo espera por unha persoa, e se a xunta tarda os comercios quedan sen resposta.', 'anpa-socios' ), $vista( 'axustes' ) ), $setter ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, $grupo, __( 'Horas da caixa aberta', 'anpa-socios' ), __( 'Canto tempo queda aberta a caixa dun comercio nun dispositivo despois de escanear o seu QR.', 'anpa-socios' ), 'numero', $g( 'caixa_horas' ), 12, __( 'Unha xornada de traballo: o comercio abre a caixa pola mañá e non ten que repetilo ata o día seguinte.', 'anpa-socios' ), $vista( 'axustes' ) ), $setter ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, $grupo, __( 'Meses que se gardan as consultas e os usos', 'anpa-socios' ), __( 'Despois deste tempo bórrase o rexistro de cada consulta do carné.', 'anpa-socios' ), 'numero', $g( 'consultas_meses' ), 24, __( 'Dous cursos chegan para resolver dúbidas; gardalo para sempre (0) é gardar datos máis do necesario.', 'anpa-socios' ), $vista( 'axustes' ) ), $setter ),
 			ANPA_Socios_Asistente::entrada( 'colab_acordo', $capt, __( 'Acordo de colaboración', 'anpa-socios' ), __( 'O texto que acepta cada establecemento ao unirse á Rede.', 'anpa-socios' ), 'accion', $g( 'acordo' ), true, __( 'Sen acordo publicado o formulario «Quero colaborar» non se pode abrir, e o acordo deixa claro o que se compromete cada parte.', 'anpa-socios' ), $vista( 'axustes' ) ),
 			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_Captacion::OPTION_ABERTO, $capt, __( 'Admitir solicitudes pola web', 'anpa-socios' ), __( 'Abre o formulario público «Quero colaborar».', 'anpa-socios' ), 'interruptor', $g( 'adhesion' ), null, __( 'Ábreo se a xunta pode revisar as solicitudes en poucos días; se a captación se fai só en persoa, pódese deixar pechado.', 'anpa-socios' ), $vista( 'axustes' ) ),
 			ANPA_Socios_Asistente::entrada( ANPA_Socios_Colab_Captacion::OPTION_REXEITAMENTO, $capt, __( 'Mensaxe estándar de rexeitamento', 'anpa-socios' ), __( 'O texto que recibe un establecemento cando non se acepta a súa solicitude.', 'anpa-socios' ), 'texto', $g( 'rexeitamento' ), null, __( 'O texto de fábrica é correcto; cámbiao se a xunta quere explicar os seus criterios.', 'anpa-socios' ), $vista( 'axustes' ) ),

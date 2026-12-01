@@ -135,6 +135,9 @@ final class ANPA_Socios_Extraescolares_Modulo {
 		$axustes = (string) call_user_func( $url, 'admin.php?page=' . self::SLUG . '&vista=axustes' );
 		$prazos  = (string) call_user_func( $url, 'admin.php?page=' . self::SLUG . '&section=curso-prazos' );
 		$grupo   = __( 'Extraescolares', 'anpa-socios' );
+		// 1.113.0: the two switches of the automatic approval are saved by the
+		// setters of the Extraescolares → Axustes form (same code as that form).
+		$setter  = array( 'aplicar' => array( 'ANPA_Socios_Admin_Settings', 'aplicar_axuste' ) );
 		$modo    = ANPA_Socios_Asistente::entrada( 'anpa_socios_modo_inscricion', $grupo, __( 'Como funcionan as inscricións', 'anpa-socios' ), __( 'Inscricións abertas todo o curso, ou un prazo libre en cada trimestre.', 'anpa-socios' ), 'seleccion', $g( 'modo' ), 'todo_curso', __( 'Abertas todo o curso é o máis sinxelo para as familias: só hai un prazo libre ao comezo para formar os grupos.', 'anpa-socios' ), $prazos );
 		$modo['opcions'] = array(
 			'todo_curso' => __( 'Inscricións abertas todo o curso', 'anpa-socios' ),
@@ -143,8 +146,8 @@ final class ANPA_Socios_Extraescolares_Modulo {
 
 		return array(
 			$modo,
-			ANPA_Socios_Asistente::entrada( 'anpa_socios_matricula_aprobacion_auto', $grupo, __( 'Aprobación automática das inscricións', 'anpa-socios' ), __( 'Unha inscrición que ninguén revisou apróbase soa pasadas as horas indicadas.', 'anpa-socios' ), 'interruptor', $g( 'auto' ), false, __( 'Mellor que a xunta decida cada inscrición mentres poida; actívaa se a xunta non dá revisado a tempo.', 'anpa-socios' ), $axustes ),
-			ANPA_Socios_Asistente::entrada( 'anpa_socios_matricula_aprobacion_auto_horas', $grupo, __( 'Horas antes da aprobación automática', 'anpa-socios' ), __( 'Canto espera unha inscrición antes de aprobarse soa (só coa aprobación automática activada).', 'anpa-socios' ), 'numero', $g( 'horas' ), $g( 'horas_defecto' ), __( 'Un día dá tempo á xunta a mirala sen que a familia agarde demasiado.', 'anpa-socios' ), $axustes ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( 'anpa_socios_matricula_aprobacion_auto', $grupo, __( 'Aprobación automática das inscricións', 'anpa-socios' ), __( 'Unha inscrición que ninguén revisou apróbase soa pasadas as horas indicadas.', 'anpa-socios' ), 'interruptor', $g( 'auto' ), false, __( 'Mellor que a xunta decida cada inscrición mentres poida; actívaa se a xunta non dá revisado a tempo.', 'anpa-socios' ), $axustes ), $setter ),
+			ANPA_Socios_Asistente::con( ANPA_Socios_Asistente::entrada( 'anpa_socios_matricula_aprobacion_auto_horas', $grupo, __( 'Horas antes da aprobación automática', 'anpa-socios' ), __( 'Canto espera unha inscrición antes de aprobarse soa (só coa aprobación automática activada).', 'anpa-socios' ), 'numero', $g( 'horas' ), $g( 'horas_defecto' ), __( 'Un día dá tempo á xunta a mirala sen que a familia agarde demasiado.', 'anpa-socios' ), $axustes ), $setter ),
 			ANPA_Socios_Asistente::entrada( 'anpa_socios_comedor_email', $grupo, __( 'Correo da persoa responsable do comedor', 'anpa-socios' ), __( 'Con este correo entra a conta do comedor e ve o alumnado inscrito.', 'anpa-socios' ), 'correo', $g( 'comedor' ), null, __( 'Só se o comedor necesita ver as listas; déixao baleiro se non.', 'anpa-socios' ), $axustes ),
 			ANPA_Socios_Asistente::entrada( 'anpa_socios_extraescolares_url', $grupo, __( 'Páxina pública de extraescolares', 'anpa-socios' ), __( 'A páxina coa oferta e o horario, que vai no correo de inicio de curso.', 'anpa-socios' ), 'paxina', $g( 'paxina' ), null, __( 'Se queda baleira búscase a páxina que leva a oferta; pona só se tedes outra.', 'anpa-socios' ), $axustes ),
 			ANPA_Socios_Asistente::entrada( 'anpa_socios_data_inicio_actividades', $grupo, __( 'Comezo das actividades', 'anpa-socios' ), __( 'O primeiro día das actividades (día e mes; o ano é o do curso).', 'anpa-socios' ), 'texto', $g( 'inicio' ), null, __( 'Depende do calendario que acorde a xunta coas empresas cada curso.', 'anpa-socios' ), $axustes ),

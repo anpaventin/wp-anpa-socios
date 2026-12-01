@@ -209,15 +209,16 @@ final class ANPA_Socios_Colab_Admin {
 	 */
 	public static function handle_axustes(): void {
 		self::gardar( 'anpa_colab_axustes' );
-		$horas  = isset( $_POST['horas'] ) ? max( 0, min( 720, (int) wp_unslash( $_POST['horas'] ) ) ) : ANPA_Socios_Colab::HORAS_APROBACION;
+		// 1.113.0: the three numbers go through numero_axuste() (the same clamps the setup wizard uses).
+		$horas  = isset( $_POST['horas'] ) ? self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_HORAS, wp_unslash( $_POST['horas'] ) ) : ANPA_Socios_Colab::HORAS_APROBACION; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to an int.
 		$logo   = isset( $_POST['logo_carne'] ) ? max( 0, (int) wp_unslash( $_POST['logo_carne'] ) ) : 0;
 		if ( $logo > 0 && ! wp_attachment_is_image( $logo ) ) {
 			$logo = 0;
 		}
 		// 1.106.0: how long the till stays open on a device, and how long the
 		// card checks and uses are kept (0 = for ever).
-		$caixa = isset( $_POST['caixa_horas'] ) ? max( 1, min( 720, (int) wp_unslash( $_POST['caixa_horas'] ) ) ) : ANPA_Socios_Colab_DB::caixa_horas();
-		$meses = isset( $_POST['consultas_meses'] ) ? max( 0, min( 120, (int) wp_unslash( $_POST['consultas_meses'] ) ) ) : ANPA_Socios_Colab_DB::consultas_meses();
+		$caixa = isset( $_POST['caixa_horas'] ) ? self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, wp_unslash( $_POST['caixa_horas'] ) ) : ANPA_Socios_Colab_DB::caixa_horas(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to an int.
+		$meses = isset( $_POST['consultas_meses'] ) ? self::numero_axuste( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, wp_unslash( $_POST['consultas_meses'] ) ) : ANPA_Socios_Colab_DB::consultas_meses(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to an int.
 		update_option( ANPA_Socios_Colab_DB::OPTION_HORAS, $horas, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_LOGO_CARNE, $logo, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, $caixa, false );
@@ -225,6 +226,49 @@ final class ANPA_Socios_Colab_Admin {
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'axustes', 'colab_axustes' );
 		ANPA_Socios_Colab_Service::limpar_cache();
 		self::volver( 'axustes', 'axustes' );
+	}
+
+	/**
+	 * 1.113.0: the clamp of each number of Axustes (approval hours 0–720,
+	 * till hours 1–720, months of the card checks 0–120).
+	 *
+	 * @param  string $opcion Option name.
+	 * @param  mixed  $raw    Posted or recommended value.
+	 * @return int
+	 */
+	public static function numero_axuste( string $opcion, $raw ): int {
+		$n = is_scalar( $raw ) ? (int) $raw : 0; // As the form always read it: «12 » and «12abc» give 12.
+		switch ( $opcion ) {
+			case ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS:
+				return max( 1, min( 720, $n ) );
+			case ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES:
+				return max( 0, min( 120, $n ) );
+			default:
+				return max( 0, min( 720, $n ) );
+		}
+	}
+
+	/**
+	 * 1.113.0: the setup wizard applies one number of Axustes in place,
+	 * through the same clamp, with the same audit line and cache refresh as
+	 * the form (the caller checked the capability and its own nonce).
+	 *
+	 * @param  mixed  $valor Recommended value (from the catalogue).
+	 * @param  string $clave Option name.
+	 * @return true|string True, or why it was not applied.
+	 */
+	public static function aplicar_axuste( $valor, string $clave ) {
+		if ( ! in_array( $clave, array( ANPA_Socios_Colab_DB::OPTION_HORAS, ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES ), true ) ) {
+			return __( 'Este axuste non se pode cambiar dende o asistente.', 'anpa-socios' );
+		}
+		if ( ! current_user_can( self::CAP ) ) {
+			return __( 'Non tes permiso para facer isto.', 'anpa-socios' );
+		}
+		update_option( $clave, self::numero_axuste( $clave, $valor ), false );
+		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'axustes', 'colab_axustes' );
+		ANPA_Socios_Colab_Service::limpar_cache();
+
+		return true;
 	}
 
 	/**

@@ -184,6 +184,8 @@ final class ANPA_Socios_Admin_Nav {
 		'settings'       => 'anpa-socios-settings',
 		'plantillas'     => 'anpa-socios-templates',
 		'axuda'          => 'anpa-socios-docs',
+		// 1.113.0: the setup wizard (out of the menu).
+		'asistente'      => 'anpa-socios-asistente',
 	);
 
 	/**
