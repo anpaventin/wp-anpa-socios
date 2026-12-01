@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.116.0] - 2026-12-01
+
+### Changed
+
+- **Axuda ao día.** As rutas do menú son as de agora (por exemplo, *Xestión → Operacións → Auditoría* e
+  *Extraescolares → Matrículas*); as pestanas de Axustes xerais e de Contidos da web; o asistente cos cargos da
+  xunta; unha soa explicación dos correos a moitas familias (os do curso saen da web; os avisos libres, pola Lista
+  Gmail; *Correos masivos* é o catálogo e o rexistro); que leva e que non leva a copia `.anpabak` e que hai que
+  refacer ao recuperala noutro WordPress; e os shortcodes que faltaban na táboa.
+- **Sección da Rede de colaboradores:** o proceso completo paso a paso, que hai en cada pestana, a páxina pública e
+  os seus shortcodes, os estados dos contactos, a difusión (día e hora, regra das 72 horas, meses e correo), o
+  comezo de curso e a privacidade. Co módulo activo, o manual das familias ten un apartado sobre o carné.
+- **Carné de socio/a:** os textos que ven as familias din «vantaxes» en vez de «ofertas», e a casa do correo xa
+  non promete un envío os xoves nin cada semana.
+
 ## [1.115.0] - 2026-12-01
 
 ### Added

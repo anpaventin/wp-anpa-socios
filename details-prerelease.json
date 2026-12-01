@@ -1,17 +1,17 @@
 {
   "name": "ANPA Socios",
   "slug": "anpa-socios",
-  "version": "1.115.0",
-  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.115.0/wp-anpa-socios-1.115.0.zip",
+  "version": "1.116.0",
+  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.116.0/wp-anpa-socios-1.116.0.zip",
   "homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "author": "ANPA Socios",
   "author_homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "requires": "6.0",
   "tested": "6.7",
   "requires_php": "7.4",
-  "last_updated": "2026-12-01T20:00:00+01:00",
+  "last_updated": "2026-12-01T22:00:00+01:00",
   "sections": {
     "description": "Member management for parents associations (ANPA/AMPA) on WordPress: passwordless member area, children and extracurricular enrolment, encrypted SEPA banking, season lifecycle, native WordPress admin screens, and self-hosted updates from GitHub. PRERELEASE (beta) channel: only installs that opted in under Axustes → Actualizacións receive these builds.",
-    "changelog": "<h4>1.115.0</h4><ul><li>Colaboradores → pestana nova «Materiais»: distintivo «Establecemento colaborador» igual para todos, en A5 vertical e adhesivo de 12 × 12 cm, para descargar (PNG a 300 ppp ou SVG) ou imprimir. O seu QR leva á páxina pública de establecementos colaboradores. Tamén os QR soltos desa páxina e de «Quero colaborar», para carteis propios.</li><li>Panel do establecemento: bloque «O teu distintivo», para que o descargue ou imprima el mesmo.</li><li>Tras restaurar unha copia de seguridade, a tarefa horaria de Colaboradores vólvese programar ao momento.</li><li>Inclúe o das versións 1.110.0 a 1.114.0, que non saíran como proba: copias de seguridade completas (tamén Colaboradores), menú novo cunha entrada por módulo, Axustes xerais → Módulos, asistente de configuración sen saír del (co paso «Plugins de WordPress» e os cargos da xunta), e plantillas dos correos con editor novo, vista previa e «Envíame unha proba». O detalle está no rexistro de cambios.</li></ul>"
+    "changelog": "<h4>1.116.0</h4><ul><li>Axuda ao día: o proceso completo da Rede de colaboradores paso a paso, que hai en cada pestana, a páxina pública e os shortcodes, a Difusión completa, as copias de seguridade (que levan e que non), os correos a moitas familias e as rutas do menú novo.</li><li>Sección nova na Axuda, «Manual das familias: o carné de socio/a» (só coa Rede activada).</li><li>Carné da área de socios: os textos falan de «vantaxes» dos «establecementos colaboradores» e xa non din «os xoves» nin «cada semana».</li><li>Sen cambios de funcionamento. Inclúe o da 1.115.0: pestana «Materiais» co distintivo «Establecemento colaborador» e os QR soltos.</li></ul>"
   }
 }

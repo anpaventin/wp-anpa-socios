@@ -96,7 +96,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 		'inicio_curso'                     => array(
 			'xeral',
 			'Comezo do curso',
-			'cando'         => 'Ao premer «Notificar comezo do curso» en Extraescolares → Curso e prazos, ou «Enviar o correo de inicio de curso á conta da xunta» en Xestión → Operacións → Lista Gmail.',
+			'cando'         => 'Ao premer «Notificar comezo do curso» en Extraescolares → Curso e prazos, ou «Enviar o correo de inicio de curso á conta da xunta» en Xestión → Operacións → Correos masivos.',
 			'destinatarios' => 'Todas as familias socias (en copia oculta), ou só a conta da xunta para reenvialo dende Gmail.',
 			'descricion'    => 'Abre a inscrición: prazo inicial, día de comezo das actividades e ligazóns á información e á área de socios/as.',
 		),

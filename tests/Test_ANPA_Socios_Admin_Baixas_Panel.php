@@ -111,7 +111,8 @@ final class Test_ANPA_Socios_Admin_Baixas_Panel extends TestCase {
 		$this->assertSame( 0, substr_count( $docs, 'Baixas solicitadas' ) );
 		// 1.73.0: the panel moved to Operacións → Aprobacións.
 		$this->assertSame( 0, substr_count( $docs, 'Socios → Baixas de socios' ) );
-		$this->assertSame( 3, substr_count( $docs, 'Xestión → Operacións → Aprobacións' ) );
+		// 1.116.0: the «Aprobación de altas» line also names the full route (was «Xestión → Aprobacións»).
+		$this->assertSame( 4, substr_count( $docs, 'Xestión → Operacións → Aprobacións' ) );
 		// 1.111.0: Extraescolares has its own entry in the menu.
 		$this->assertStringContainsString( 'Extraescolares → Matrículas (baixas de actividades)', $docs );
 		$this->assertStringNotContainsString( 'A xunta confírmaa en Xestión → Socios/as;', $docs );

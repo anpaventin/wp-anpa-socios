@@ -542,6 +542,12 @@ final class ANPA_Socios_Colab_Modulo {
 			'despois' => 'extraescolares',
 			'render'  => array( __CLASS__, 'render_axuda' ),
 		);
+		// 1.116.0: the families' part of the manual, right after «Manual das familias».
+		$seccions[ self::ID . '-carne' ] = array(
+			'titulo'  => __( 'Manual das familias: o carné de socio/a', 'anpa-socios' ),
+			'despois' => 'manual-familias',
+			'render'  => array( __CLASS__, 'render_axuda_familias' ),
+		);
 
 		return $seccions;
 	}
@@ -582,7 +588,7 @@ final class ANPA_Socios_Colab_Modulo {
 		return '<!-- 1.105.0: the family\'s permanent member card for the partner shops (drawn by area.js). -->'
 			. '<section class="anpa-area-panel-carne" data-panel-carne-section>'
 			. '<h3>' . esc_html__( 'O meu carné de socio/a', 'anpa-socios' ) . '</h3>'
-			. '<p class="anpa-area-muted">' . esc_html__( 'Ensínao nos comercios colaboradores (no móbil ou impreso) para gozar das ofertas. O comercio só ve que sodes unha familia socia e as ofertas que vos quedan: non recibe o voso nome nin ningún outro dato.', 'anpa-socios' ) . '</p>'
+			. '<p class="anpa-area-muted">' . esc_html__( 'Ensínao nos establecementos colaboradores (no móbil ou impreso) para gozar das vantaxes. O establecemento só ve que sodes unha familia socia e as vantaxes que vos quedan: non recibe o voso nome nin ningún outro dato.', 'anpa-socios' ) . '</p>'
 			. '<div class="anpa-carne" data-panel-carne aria-live="polite"></div>'
 			. '<div class="anpa-area-actions" data-carne-accions hidden>'
 			. '<button type="button" class="anpa-area-secondary" data-action="carne-descargar">' . esc_html__( 'Descargar carné', 'anpa-socios' ) . '</button>'
@@ -594,7 +600,7 @@ final class ANPA_Socios_Colab_Modulo {
 			. '</div>'
 			. '<p class="anpa-carne-correo" data-carne-correo-campo hidden>'
 			. '<input type="checkbox" id="anpa-carne-correo" data-carne-correo>'
-			. '<label for="anpa-carne-correo">' . esc_html__( 'Recibir por correo as ofertas dos xoves', 'anpa-socios' ) . '</label>'
+			. '<label for="anpa-carne-correo">' . esc_html__( 'Recibir por correo as vantaxes dos establecementos colaboradores', 'anpa-socios' ) . '</label>'
 			. '</p>'
 			. '<div class="anpa-carne-ofertas" data-carne-ofertas hidden></div>'
 			. '</section>';
@@ -611,6 +617,24 @@ final class ANPA_Socios_Colab_Modulo {
 		$p  = static function ( string $text ): void { echo '<p>' . esc_html( $text ) . '</p>'; };
 		$h3 = static function ( string $text ): void { echo '<h3>' . esc_html( $text ) . '</h3>'; };
 		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Captación, Establecementos, Vantaxes, Difusión, Usos e consultas, Materiais e Axustes), e acéndese ou apágase en Axustes xerais → Módulos (os datos consérvanse mentres está apagado). A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
+		// 1.116.0: the whole process, one line per step with its tab.
+		$h3( __( 'O proceso completo, paso a paso', 'anpa-socios' ) );
+		echo '<ol>';
+		$li( __( 'Contacto: a xunta fala co establecemento e anótao en Captación → Contactos.', 'anpa-socios' ) );
+		$li( __( 'Alta e acordo: o establecemento envía o formulario «Quero colaborar» (chega a Captación → Solicitudes) ou a xunta dáo de alta en Establecementos («Engadir comercio», ou «Pasar a establecemento colaborador» dende Contactos). O acordo acéptase na web ou en papel (columna «Acordo» de Establecementos).', 'anpa-socios' ) );
+		$li( __( 'Datos e vantaxes: o establecemento completa os seus datos e crea as vantaxes no seu panel; a xunta apróbaos en Establecementos e en Vantaxes.', 'anpa-socios' ) );
+		$li( __( 'Distintivo: a xunta entrégalle o distintivo «Establecemento colaborador» (Materiais).', 'anpa-socios' ) );
+		$li( __( 'Difusión: as vantaxes anúncianse na web e, se toca, por correo ás familias (Difusión).', 'anpa-socios' ) );
+		$li( __( 'Uso: a familia ensina o carné e o establecemento escanéao co móbil (ver «Carné e comprobación no comercio»).', 'anpa-socios' ) );
+		$li( __( 'Seguimento: consultas e usos en Usos e consultas, correo de comezo de curso en Axustes, e datas «Colabora ata» e baixas en Establecementos.', 'anpa-socios' ) );
+		echo '</ol>';
+		$h3( __( 'Que hai en cada pestana', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Resumo: o que agarda pola xunta (solicitudes, vantaxes e datos por aprobar, vantaxes sen anunciar e a próxima publicación), cada cousa coa ligazón á pestana onde se resolve, e catro cifras: establecementos activos, vantaxes en vigor e consultas e usos dos últimos 30 días.', 'anpa-socios' ) );
+		$li( __( 'Establecementos: os datos que enviaron os establecementos pendentes de aprobar, a lista cos seus acordos, a baixa e a reactivación, e o formulario para engadir ou editar un establecemento.', 'anpa-socios' ) );
+		$li( __( 'Vantaxes: as pendentes de aprobar, o formulario para corrixir ou recuperar unha, a lista de todas e «Renovar usos».', 'anpa-socios' ) );
+		$li( __( 'Axustes: aprobación automática (24 horas por defecto; 0 = só a man), horas que dura a caixa aberta nun dispositivo (12 por defecto), meses que se conservan as consultas do carné (24 por defecto; 0 = sempre), logo do carné (0 = o logo do sitio), acordo de colaboración e «Admitir solicitudes pola web», mensaxe estándar de rexeitamento, correo de comezo de curso aos establecementos e as páxinas que precisa o módulo.', 'anpa-socios' ) );
+		echo '</ul>';
 		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
@@ -618,12 +642,19 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente: depende da difusión (ver máis abaixo).', 'anpa-socios' ) );
 		$li( __( 'A xunta pode corrixir, retirar ou recuperar calquera vantaxe. «Renovar usos» devolve ás familias os usos dunha vantaxe con límite sen borrar o historial; editar unha vantaxe nunca reinicia os usos.', 'anpa-socios' ) );
 		echo '</ul>';
+		// 1.116.0: the public page and the module's shortcodes.
+		$h3( __( 'Páxina pública e shortcodes', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'A páxina de establecementos colaboradores amosa cada establecemento coas súas vantaxes en vigor, cun buscador e botóns por categoría. Cada vantaxe di se é «Vantaxe permanente» ou unha promoción con data de fin. Mentres o formulario «Quero colaborar» está aberto, debaixo aparece «Tes un negocio? Quero colaborar».', 'anpa-socios' ) );
+		$li( __( 'Shortcodes: [anpa_colaboradores] (a páxina de establecementos colaboradores), [anpa_colaboradores_acceso] (o panel de cada establecemento), [anpa_colaboradores_caixa] (a caixa, onde se comproba o carné; [anpa_colaboradores_verificar] é o nome antigo e amosa o mesmo) e [anpa_colaboradores_adhesion] (o formulario «Quero colaborar»). Axustes → «Páxinas» avisa se falta a páxina de establecementos, a do panel ou a da caixa.', 'anpa-socios' ) );
+		echo '</ul>';
 		$h3( __( 'Captación: «Quero colaborar», acordo e contactos', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'O acordo de colaboración publícase en Axustes → «Acordo de colaboración». Cada vez que se cambia créase unha versión nova; os establecementos que xa aceptaron seguen coa súa e non teñen que aceptar de novo. En «Establecementos» vese que versión aceptou cada un.', 'anpa-socios' ) );
 		$li( __( 'O formulario público «Quero colaborar» (shortcode [anpa_colaboradores_adhesion]) está pechado ata que hai un acordo publicado e a xunta marca «Admitir solicitudes pola web». O establecemento cobre os seus datos, di que vantaxe ofrecería, acepta o acordo e confirma o seu correo cun código.', 'anpa-socios' ) );
-		$li( __( 'As solicitudes confirmadas chegan a Captación → Solicitudes. A xunta pode corrixir un dato, aprobala (créase o establecemento e recibe o correo de benvida co acceso ao seu panel), pedir correccións ou rexeitala. Ao rexeitar envíase a mensaxe estándar, que se pode cambiar antes de enviala; o texto estándar edítase en Axustes → «Mensaxe estándar de rexeitamento». Unha solicitude sen confirmar bórrase ás 48 horas e unha rexeitada aos 90 días.', 'anpa-socios' ) );
+		$li( __( 'As solicitudes confirmadas chegan a Captación → Solicitudes. A xunta pode corrixir un dato, aprobala (créase o establecemento e recibe o correo de benvida co acceso ao seu panel), pedir correccións ou rexeitala. Ao rexeitar envíase a mensaxe estándar, que se pode cambiar antes de enviala; o texto estándar edítase en Axustes → «Mensaxe estándar de rexeitamento». Unha solicitude sen confirmar bórrase ás 48 horas e unha rexeitada aos 90 días. Debaixo, «Solicitudes resoltas» amosa as 50 máis recentes co estado, a data, quen a resolveu e o motivo.', 'anpa-socios' ) );
 		$li( __( 'Captación → Contactos é o rexistro dos negocios cos que se falou: quen contactou, cando, en que estado está e as observacións, para non insistirlle a quen xa dixo que non. Avisa cando xa hai un contacto, solicitude ou establecemento co mesmo nome ou correo, e enlázase só coa solicitude e co establecemento cando chegan. Cando un contacto acepta colaborar, «Pasar a establecemento colaborador» crea o establecemento cos seus datos (e, se se quere, envíalle o correo de benvida); o contacto queda co estado «Colaborador» e marcado en verde.', 'anpa-socios' ) );
+		$li( __( 'Os estados dun contacto son: Pendente de contactar, Contactado, Interesado, Non interesado, Solicitou a alta e Colaborador. A lista fíltrase por estado e busca por nome, persoa ou correo.', 'anpa-socios' ) );
 		$li( __( 'O acordo pódese aceptar na web (no formulario) ou en papel. Para os establecementos que dá de alta a xunta a man, na ficha márcase «Asinou o acordo en papel» coa persoa e a data, e pódese subir o documento asinado (PDF, JPG ou PNG) ou, se está gardado noutro sitio como Google Drive, pegar a ligazón; tamén se pode facer despois con «Rexistrar aceptación» na columna «Acordo». O ficheiro subido gárdase de forma privada e só a administración pode velo ou substituílo; se se usa unha ligazón, hai que comprobar que só a xunta poida abrila. As copias de seguranza non levan os ficheiros, só a ligazón e os datos da sinatura.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Duración da colaboración e baixas', 'anpa-socios' ) );
@@ -633,12 +664,17 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'O establecemento pode darse de baixa el mesmo dende o seu panel en calquera momento.', 'anpa-socios' ) );
 		$li( __( 'Gárdase quen deu a baixa: a xunta, o establecemento ou o remate da data. «Reactivar» devolve o establecemento á Rede coas vantaxes que tiña.', 'anpa-socios' ) );
 		echo '</ul>';
-		$h3( __( 'Correo de comezo de curso, avisos á xunta e conservación', 'anpa-socios' ) );
+		$h3( __( 'Correo de comezo de curso e avisos á xunta', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'Correo de comezo de curso aos establecementos (Axustes → «Correo de comezo de curso aos establecementos»): cando a xunta fai «Notificar comezo do curso» en Extraescolares, cada establecemento activo recibe un correo co comezo do curso, as vantaxes que ten en vigor, a invitación a crear outras novas e a anuncialo no establecemento. Os que se deron de baixa ou remataron pola data de fin reciben unha invitación con «Quero volver colaborar» (ligazón dun só uso, 30 días). Os dados de baixa pola xunta non reciben nada. Vén desactivado: ao activalo non se envía nada do curso que xa está en marcha; hai vista previa, correo de proba e «Enviar agora».', 'anpa-socios' ) );
 		$li( __( 'O establecemento pode deixar de recibir ese correo dende o seu panel («A túa colaboración») e, se xa non colabora, dende a ligazón do propio correo.', 'anpa-socios' ) );
 		$li( __( 'Avisos á xunta: as solicitudes novas, as vantaxes e os datos pendentes de aprobar, as baixas e voltas de establecementos e o resumo das publicacións e correos da Rede escóllense en Axustes xerais → Correos e avisos, por correo, por Telegram ou polos dous. En Telegram só vai o tipo de aviso e unha liña sen nomes, coa ligazón á pestana.', 'anpa-socios' ) );
-		$li( __( 'Conservación: os datos dun establecemento bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
+		echo '</ul>';
+		// 1.116.0: the network's part of the September checklist.
+		$h3( __( 'Comezo de curso', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Se o correo de comezo de curso aos establecementos está activado, «Notificar comezo do curso» (Extraescolares → Curso e prazos) tamén o envía. Comproba en Axustes, antes de premelo, que está como queirades.', 'anpa-socios' ) );
+		$li( __( 'Ao comezo de cada curso, repasa en Vantaxes as que seguen en vigor e en Establecementos as datas «Colabora ata», e comproba en Difusión o modo e os meses marcados.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
 		echo '<ul>';
@@ -652,21 +688,47 @@ final class ANPA_Socios_Colab_Modulo {
 		echo '<ul>';
 		$li( __( 'En ANPA → Colaboradores → «Materiais» está o distintivo que se entrega a cada establecemento cando entra na Rede, para que o poña á vista. É igual para todos (non leva datos de ningún establecemento nin de ningunha familia) e o seu QR leva á páxina pública de establecementos colaboradores.', 'anpa-socios' ) );
 		$li( __( 'Hai dous formatos, A5 vertical e adhesivo cadrado de 12 × 12 cm, que se poden descargar en PNG (300 ppp) ou SVG para a imprenta, ou imprimir dende o navegador. O establecemento tamén o pode descargar dende o seu panel («O teu distintivo»). Na mesma pestana están os QR soltos da páxina de establecementos e de «Quero colaborar», para carteis propios.', 'anpa-socios' ) );
+		$li( __( 'Ao imprimir, escolle no diálogo ese tamaño exacto de papel e o 100 % de escala, para que saia á medida. Se falta a páxina de establecementos ou a de «Quero colaborar», a pestana avisa e di onde se crea.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Difusión das vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'En ANPA → Colaboradores → «Difusión das vantaxes» escóllese o modo: Desactivada (só se publica a man), Semanal (o día e a hora fixados, só cando hai vantaxes novas) ou Mensual (o primeiro dese día de cada mes, sempre que haxa vantaxes en vigor). Mentres estea en «Desactivada» non se publica nada só.', 'anpa-socios' ) );
-		$li( __( 'Na táboa dos meses márcase en cales se publica e en cales a publicación leva correo ás familias. O correo sae como máximo unha vez ao mes, coa primeira publicación dese mes; non o reciben as familias que o desactivaron no seu carné.', 'anpa-socios' ) );
-		$li( __( 'Cada publicación leva a imaxe e o texto do seu tema. En modo mensual o tema é o asignado a cada mes na táboa. En modo semanal é a campaña cuxas datas inclúen ese día, se está marcada como automática; se non, o tema do mes. As campañas sen marca quedan para escollelas a man en «Publicación especial».', 'anpa-socios' ) );
+		$li( __( 'Vén en «Desactivada» e queda así tamén despois de recuperar unha copia de seguridade. O día da semana e a hora (a do sitio) escóllense en «Día e hora»; a publicación faise na primeira revisión automática despois desa hora (cada hora) e, se a web estivo parada máis de 72 horas, esa publicación xa non se fai. Cambiar o modo, o día ou a hora nunca publica nada no momento.', 'anpa-socios' ) );
+		$li( __( 'Na táboa dos meses márcase en cales se publica e en cales a publicación leva correo ás familias. Un mes sen marcar en «Publicar» non publica nada só: as vantaxes aprobadas agardan á seguinte publicación. O correo sae como máximo unha vez ao mes, coa primeira publicación dese mes, e vai á conta da xunta coas familias en copia oculta, en lotes de 50; non o reciben as familias que o desactivaron no seu carné.', 'anpa-socios' ) );
+		$li( __( 'Cada publicación leva a imaxe e o texto do seu tema. En modo mensual o tema é o asignado a cada mes na táboa. En modo semanal é a campaña cuxas datas inclúen ese día, se está marcada como automática; se non, o tema do mes. As campañas e as súas datas están en «Campañas e datas (modo semanal)»; as campañas sen marca quedan para escollelas a man en «Publicación especial».', 'anpa-socios' ) );
 		$li( __( 'Os títulos, os textos e as imaxes de cada tema pódense cambiar. Co interruptor «Usar a imaxe e o texto de cada época» apagado, todo sae co tema xeral.', 'anpa-socios' ) );
-		$li( __( '«Próximas publicacións» amosa as seguintes datas previstas. «Ver como quedaría» ensina a entrada antes de publicala e «Enviarme unha proba» manda o correo só a quen o pide. «Publicar agora» e «Publicación especial» seguen dispoñibles en calquera modo.', 'anpa-socios' ) );
+		$li( __( '«Próximas publicacións» amosa as seguintes datas previstas. «Ver como quedaría» ensina a entrada antes de publicala e «Enviarme unha proba» manda o correo só a quen o pide. «Publicar agora» (as vantaxes aprobadas que aínda non saíron) e «Publicación especial» (todas as vantaxes en vigor, co título, o texto e a imaxe que se escollan) seguen dispoñibles en calquera modo; nelas escóllese se van tamén por correo, sempre dentro do límite dun correo ao mes.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Usos e consultas (só a xunta)', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'ANPA → Colaboradores → «Usos e consultas» garda cada consulta dun carné (día, hora, familia, comercio cando a caixa está aberta e resultado) e cada uso aplicado ou desfeito. Hai resumo por período, filtros por familia, comercio, tipo e resultado, e descarga en CSV.', 'anpa-socios' ) );
 		$li( __( 'Unha consulta é un posible uso de desconto, non un uso seguro: por iso consta como «Consulta do carné (posible uso)». Dúas consultas do mesmo carné no mesmo dispositivo en dez minutos contan como unha. Se o comercio non abriu a caixa, a consulta queda sen comercio.', 'anpa-socios' ) );
-		$li( __( 'Só as persoas administradoras ven este rexistro; os comercios e as demais familias non. Non se garda a dirección IP. As consultas bórranse soas pasados os meses configurados (0 = non se borran) e, cando unha familia se elimina definitivamente, as súas quedan anónimas. As familias son informadas na pantalla do carné; a política de privacidade da web debe mencionalo.', 'anpa-socios' ) );
 		echo '</ul>';
+		// 1.116.0: what the network keeps and for how long (the core's privacy section points here).
+		$h3( __( 'Privacidade e conservación', 'anpa-socios' ) );
+		echo '<ul>';
+		$li( __( 'Rexistro das consultas do carné: só o ven as persoas administradoras; os comercios e as demais familias non. Non se garda a dirección IP. As consultas bórranse soas pasados os meses de Axustes (24 por defecto; 0 = non se borran) e, cando unha familia se elimina definitivamente, as súas quedan anónimas. As familias son informadas na pantalla do carné; a política de privacidade da web debe mencionalo.', 'anpa-socios' ) );
+		$li( __( 'Establecementos: os seus datos bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
+		$li( __( 'O documento do acordo asinado en papel gárdase nunha carpeta privada do servidor e só a administración pode abrilo; non vai nas copias de seguridade.', 'anpa-socios' ) );
+		echo '</ul>';
+	}
+
+	/**
+	 * 1.116.0: the families' part of the manual (the card), shown right after
+	 * «Manual das familias» while the module is on.
+	 *
+	 * @return void
+	 */
+	public static function render_axuda_familias(): void {
+		$li = static function ( string $text ): void { echo '<li>' . esc_html( $text ) . '</li>'; };
+		$p  = static function ( string $text ): void { echo '<p>' . esc_html( $text ) . '</p>'; };
+		$p( __( 'Texto para engadir ao manual das familias mentres a asociación teña a Rede de establecementos colaboradores.', 'anpa-socios' ) );
+		echo '<ol>';
+		$li( __( 'O carné está na área de socios: ao entrar, en «O meu carné de socio/a». Podes descargalo, imprimilo ou levalo no móbil.', 'anpa-socios' ) );
+		$li( __( 'O QR é permanente: vale mentres sexades socios. Se o perdes ou cres que alguén o usa, pulsa «Renovar carné»: o anterior deixa de funcionar (tamén o impreso) e tes que descargar ou imprimir o novo.', 'anpa-socios' ) );
+		$li( __( 'Ensínao no establecemento colaborador: escanéao co seu móbil e só ve que sodes familia socia e as vantaxes que vos quedan, nunca os vosos nomes nin outros datos.', 'anpa-socios' ) );
+		$li( __( 'Debaixo do carné vense as vantaxes en vigor e os usos que vos quedan, e unha casa para recibir ou non por correo as vantaxes dos establecementos colaboradores.', 'anpa-socios' ) );
+		echo '</ol>';
 	}
 
 	// ── Settings catalogue (setup wizard) ──────────────────────────────

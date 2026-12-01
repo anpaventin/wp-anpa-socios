@@ -1415,12 +1415,12 @@
 			if (!host) { return; }
 			host.textContent = '';
 			var h = document.createElement('h4');
-			h.textContent = __( 'Ofertas para familias socias', 'anpa-socios' );
+			h.textContent = __( 'Vantaxes para familias socias', 'anpa-socios' );
 			host.appendChild(h);
 			if (!ofertas.length) {
 				var nada = document.createElement('p');
 				nada.className = 'anpa-area-muted';
-				nada.textContent = __( 'Agora mesmo non hai ofertas publicadas.', 'anpa-socios' );
+				nada.textContent = __( 'Agora mesmo non hai vantaxes publicadas.', 'anpa-socios' );
 				host.appendChild(nada);
 				host.hidden = false;
 				return;
@@ -1618,8 +1618,8 @@
 			caixa.checked = !!res.recibir_correo;
 			if (carneDatos) { carneDatos.recibir_correo = caixa.checked; }
 			showMessage(root, caixa.checked
-				? __( 'Recibirás as ofertas por correo cada semana.', 'anpa-socios' )
-				: __( 'Xa non recibirás as ofertas por correo.', 'anpa-socios' ), 'success');
+				? __( 'Recibirás por correo as vantaxes cando se anuncien.', 'anpa-socios' )
+				: __( 'Xa non recibirás as vantaxes por correo.', 'anpa-socios' ), 'success');
 		});
 
 		bind('[data-action="logout"]', 'click', async () => {
