@@ -65,8 +65,8 @@ final class ANPA_Socios_Backup {
 	/**
 	 * 1.110.0: settings of the collaborators module carried by a v9 backup.
 	 * Not carried: the card logo and the publication settings (they point to
-	 * media, categories and authors of the source site; publication stays off
-	 * until it is configured again) and the internal markers and caches.
+	 * media, categories and authors of the source site). A v9 restore turns the
+	 * publication off (OPCIONS_DIFUSION_RESET) until it is configured again.
 	 */
 	const OPCIONS_COLAB = array(
 		'anpa_colab_activo',
@@ -77,6 +77,17 @@ final class ANPA_Socios_Backup {
 		'anpa_colab_msg_rexeitamento',
 		'anpa_colab_curso_correo',
 		'anpa_colab_curso_avisado',
+	);
+
+	/**
+	 * 1.110.0: what a v9 restore writes to the publication settings: off, and
+	 * the «last batch» marker cleared (null = deleted).
+	 *
+	 * @var array<string,string|null>
+	 */
+	const OPCIONS_DIFUSION_RESET = array(
+		'anpa_colab_pub_modo'  => 'desactivada',
+		'anpa_colab_pub_feito' => null,
 	);
 
 	/** 1.110.0: longest text of a restored module setting (the rejection message, 600). */
@@ -339,6 +350,15 @@ final class ANPA_Socios_Backup {
 		if ( isset( $options['colab'] ) && is_array( $options['colab'] ) ) {
 			foreach ( self::OPCIONS_COLAB as $key ) {
 				if ( ! self::write_option( $key, $options['colab'][ $key ] ?? null, 'no' ) ) {
+					return false;
+				}
+			}
+			// The publication settings are not carried and the restored offers
+			// may not know they were announced already: the publication stays
+			// off (and its «done» marker is reset) until the junta sets it again,
+			// so nothing is announced twice.
+			foreach ( self::OPCIONS_DIFUSION_RESET as $key => $value ) {
+				if ( ! self::write_option( $key, $value, 'no' ) ) {
 					return false;
 				}
 			}
@@ -639,6 +659,57 @@ final class ANPA_Socios_Backup {
 	}
 
 	/**
+	 * 1.110.0: the image ids of a shop logo and an offer image belong to the
+	 * media library of the site the backup was made on. One that is not an
+	 * image here is dropped (0 = no image) so another site's picture is never
+	 * shown; an id that happens to be an image here cannot be told apart, so
+	 * after moving a backup to another site the images are chosen again.
+	 *
+	 * @param  string              $key Backup table key.
+	 * @param  array<string,mixed> $row Row to insert.
+	 * @return array<string,mixed>
+	 */
+	private static function limpar_imaxes_colab( string $key, array $row ): array {
+		$campo = array( 'colab_comercios' => 'logo_id', 'colab_ofertas' => 'imaxe_id' )[ $key ] ?? '';
+		if ( '' === $campo || ! isset( $row[ $campo ] ) ) {
+			return $row;
+		}
+		$id = (int) $row[ $campo ];
+		if ( $id > 0 && ( ! function_exists( 'wp_attachment_is_image' ) || ! wp_attachment_is_image( $id ) ) ) {
+			$row[ $campo ] = 0;
+		}
+
+		return $row;
+	}
+
+	/**
+	 * 1.110.0: a restore never sends the start-of-course email to the shops
+	 * again. The backup carries which course was already handled
+	 * (anpa_colab_curso_avisado and each shop's curso_avisado) but not the
+	 * active course nor whether its start was notified, which stay as they are
+	 * here: a backup made before the notice, restored after it, would make
+	 * the hourly job write to every shop once more. So the course notified
+	 * here, if any, is marked as handled.
+	 *
+	 * @return void
+	 */
+	private static function marcar_curso_avisado(): void {
+		global $wpdb;
+		if ( ! class_exists( 'ANPA_Socios_Colab_Curso' ) || ! class_exists( 'ANPA_Socios_Colab_DB' ) ) {
+			return;
+		}
+		$curso = ANPA_Socios_Colab_Curso::curso_notificado();
+		if ( '' === $curso || ANPA_Socios_Colab_Curso::avisado() === $curso ) {
+			return;
+		}
+		update_option( ANPA_Socios_Colab_Curso::OPTION_AVISADO, $curso, false );
+		if ( self::table_exists( ANPA_Socios_Colab_DB::comercios() ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, fixed name.
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . ' SET curso_avisado = %s WHERE curso_avisado <> %s', $curso, $curso ) );
+		}
+	}
+
+	/**
 	 * Restores a backup blob into a freshly-initialised install.
 	 *
 	 * @param  string $blob               Encrypted container bytes.
@@ -735,6 +806,7 @@ final class ANPA_Socios_Backup {
 					continue;
 				}
 				$row = self::normalize_restore_row( $key, $row, $backup_version );
+				$row = self::limpar_imaxes_colab( $key, $row );
 				if ( 'domiciliacions' === $key ) {
 					$iban = (string) ( $row['iban_plain'] ?? '' );
 					$nif  = (string) ( $row['nif_plain'] ?? '' );
@@ -866,6 +938,10 @@ final class ANPA_Socios_Backup {
 		// 1.110.0: the public directory of the collaborators is cached.
 		if ( class_exists( 'ANPA_Socios_Colab_Service' ) ) {
 			ANPA_Socios_Colab_Service::limpar_cache();
+		}
+		// 1.110.0: a v9 restore never sends the start-of-course email again.
+		if ( $backup_version >= 9 ) {
+			self::marcar_curso_avisado();
 		}
 
 		if ( ! empty( $ambiguous ) ) {

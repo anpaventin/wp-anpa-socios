@@ -41,6 +41,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   comedor por curso e todas as opcións do plugin (modelos de correo, Telegram, datas, canle de actualizacións…), igual
   ca desinstalar o plugin.
 
+### Fixed
+
+- Crear as táboas dende cero (unha instalación nova, ou despois de «Borrar base de datos») daba un erro fatal dende a
+  1.65.0: faltaba un método que usa unha migración antiga. As actualizacións normais non pasaban por aí.
+- Recuperar unha copia nunca volve enviar o correo de comezo de curso aos establecementos, nin volve anunciar
+  vantaxes que xa se anunciaron: despois de recuperar unha copia nova, a Difusión queda desactivada ata configurala de
+  novo.
+- Ao recuperar unha copia, as imaxes (logo do establecemento e imaxe da vantaxe) que non existen como imaxe no sitio
+  quedan baleiras, para non amosar unha foto que non lle corresponde.
+
 ### Removed
 
 - Código que xa non se usaba: a antiga pestana «Verificación», a antiga pestana «Actualizacións» (substituída pola
@@ -54,7 +64,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tal como estean.
 - Os carnés das familias e os QR dos establecementos van ligados ás chaves do WordPress (`wp-config.php`). Se se
   recupera a copia noutro WordPress con chaves distintas, as familias teñen que descargar o carné de novo e os
-  establecementos recibir un QR novo.
+  establecementos recibir un QR novo (os QR impresos deixan de valer).
+- Se a copia se recupera noutro WordPress, hai que volver escoller os logos dos establecementos e as imaxes das
+  vantaxes: a copia non leva a mediateca.
+- «Borrar base de datos» leva por diante calquera táboa ou opción que empece por `anpa_`, aínda que fose doutro plugin
+  co mesmo prefixo.
 - Esquema do módulo de colaboradores 1.5.0: columna nova `acordo_ligazon` nos establecementos. Actualízase só, sen perder datos.
 
 ## [1.109.0] - 2026-11-30

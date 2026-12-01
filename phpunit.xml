@@ -189,6 +189,7 @@
       <file>tests/Test_ANPA_Socios_Backup_V9.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Modulo_Apagado.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Ligazon_Contacto.php</file>
+      <file>tests/Test_ANPA_Socios_Metodos_Existen.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

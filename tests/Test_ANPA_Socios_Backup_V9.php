@@ -259,6 +259,39 @@ final class Test_ANPA_Socios_Backup_V9 extends TestCase {
 		$this->assertStringNotContainsString( 'anpa_colab_pub_', implode( ',', ANPA_Socios_Backup::OPCIONS_COLAB ) );
 	}
 
+	// ── Review of dc13537: nothing is sent, announced or shown by mistake ─
+
+	public function test_a_restore_never_sends_the_course_email_again(): void {
+		$r = $this->fn( 'restore' );
+		$this->assertLessThan( strpos( $r, 'self::marcar_curso_avisado();' ), strpos( $r, "query( 'COMMIT' )" ), 'after the data is back' );
+		$this->assertStringContainsString( "if ( \$backup_version >= 9 ) {
+			self::marcar_curso_avisado();", $r, 'only a v9 backup touches the module' );
+		$m = $this->fn( 'marcar_curso_avisado' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Curso::curso_notificado()', $m );
+		$this->assertStringContainsString( "'' === \$curso || ANPA_Socios_Colab_Curso::avisado() === \$curso", $m );
+		$this->assertStringContainsString( 'update_option( ANPA_Socios_Colab_Curso::OPTION_AVISADO, $curso, false );', $m );
+		$this->assertStringContainsString( "SET curso_avisado = %s WHERE curso_avisado <> %s", $m, 'every shop counts as written to' );
+	}
+
+	public function test_a_v9_restore_turns_the_publication_off(): void {
+		$this->assertSame( array( 'anpa_colab_pub_modo' => 'desactivada', 'anpa_colab_pub_feito' => null ), ANPA_Socios_Backup::OPCIONS_DIFUSION_RESET );
+		$r = $this->fn( 'restore_options' );
+		$this->assertStringContainsString( 'foreach ( self::OPCIONS_DIFUSION_RESET as $key => $value ) {', $r );
+		$this->assertLessThan( strpos( $r, 'OPCIONS_DIFUSION_RESET' ), strpos( $r, "isset( \$options['colab'] ) && is_array( \$options['colab'] )" ), 'only for v9 (older backups leave it as it is)' );
+		$this->assertStringContainsString( "const MODO_DEFECTO = 'desactivada';", $this->src( 'includes/class-anpa-socios-colab-publicacion.php' ), 'the same value the module uses for «off»' );
+	}
+
+	public function test_image_ids_of_another_site_are_dropped(): void {
+		// No wp_attachment_is_image() here: nothing can be checked, so no image is kept.
+		$this->assertSame( array( 'id' => 1, 'logo_id' => 0 ), $this->call( 'limpar_imaxes_colab', 'colab_comercios', array( 'id' => 1, 'logo_id' => 55 ) ) );
+		$this->assertSame( array( 'id' => 2, 'imaxe_id' => 0 ), $this->call( 'limpar_imaxes_colab', 'colab_ofertas', array( 'id' => 2, 'imaxe_id' => '9' ) ) );
+		$this->assertSame( array( 'id' => 3, 'logo_id' => 0 ), $this->call( 'limpar_imaxes_colab', 'colab_comercios', array( 'id' => 3, 'logo_id' => 0 ) ) );
+		$this->assertSame( array( 'id' => 4, 'logo_id' => 7 ), $this->call( 'limpar_imaxes_colab', 'socios', array( 'id' => 4, 'logo_id' => 7 ) ), 'other tables untouched' );
+		$f = $this->fn( 'limpar_imaxes_colab' );
+		$this->assertStringContainsString( '! wp_attachment_is_image( $id )', $f );
+		$this->assertStringContainsString( '$row = self::limpar_imaxes_colab( $key, $row );', $this->fn( 'restore' ) );
+	}
+
 	// ── The signed paper agreements ───────────────────────────────────
 
 	public function test_agreement_files_are_not_carried_and_the_screen_says_so(): void {

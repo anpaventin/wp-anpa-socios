@@ -3962,6 +3962,31 @@ class ANPA_Socios_DB {
 	 * @return bool
 	 */
 	/**
+	 * Whether `grupos.estado` already lists «deshabilitado» (the 1.40.0 enum).
+	 *
+	 * 1.110.0: this helper was removed by mistake in 1.65.0 together with the
+	 * mail queue code, while migrate_to_1_40_0() kept calling it: creating
+	 * the tables from scratch (a new install, or after «Borrar base de datos»)
+	 * ended in a fatal error. Sites that upgraded step by step never ran it.
+	 *
+	 * @return bool
+	 */
+	private static function grupos_estado_inclue_deshabilitado(): bool {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared -- schema introspection; table name from the DB helper.
+		$column = $wpdb->get_row(
+			$wpdb->prepare( 'SHOW COLUMNS FROM ' . self::tabela_grupos() . ' LIKE %s', 'estado' ),
+			ARRAY_A
+		);
+		if ( ! is_array( $column ) || ! isset( $column['Type'] ) ) {
+			return false;
+		}
+
+		return false !== strpos( (string) $column['Type'], 'deshabilitado' );
+	}
+
+	/**
 	 * 1.40.0 (E5): third group state «deshabilitado». Widens the enum in place
 	 * (online, metadata-only change for MySQL/MariaDB: existing values keep
 	 * their position). Idempotent: skipped when the column already lists it.
