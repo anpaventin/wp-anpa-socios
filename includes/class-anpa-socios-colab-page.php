@@ -457,7 +457,7 @@ final class ANPA_Socios_Colab_Page {
 			return;
 		}
 		if ( $adhesion ) {
-			self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js' );
+			self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js', array( self::registrar_acordo() ) );
 		}
 		self::enqueue_style();
 		if ( $lista ) {
@@ -502,6 +502,20 @@ final class ANPA_Socios_Colab_Page {
 		wp_register_script( 'anpa-qrcode', plugins_url( 'assets/js/vendor/qrcode-generator.js', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $path ) ? (int) filemtime( $path ) : ANPA_SOCIOS_VERSION, true );
 
 		return 'anpa-qrcode';
+	}
+
+	/**
+	 * 1.117.0: registers the agreement renderer (the public form and the
+	 * preview in Colaboradores → Axustes share it).
+	 *
+	 * @return string Script handle.
+	 */
+	public static function registrar_acordo(): string {
+		$rel  = 'assets/js/colab-acordo.js';
+		$path = ANPA_SOCIOS_PLUGIN_DIR . $rel;
+		wp_register_script( 'anpa-colab-acordo', plugins_url( $rel, ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $path ) ? (int) filemtime( $path ) : ANPA_SOCIOS_VERSION, true );
+
+		return 'anpa-colab-acordo';
 	}
 
 	/**

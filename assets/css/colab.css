@@ -1957,19 +1957,60 @@
 	gap: 0.6rem;
 }
 
+/* 1.117.0: the text is drawn by colab-acordo.js (title, clauses, bold);
+   a comfortable measure, more height on wide screens, 16 px body on phones. */
 .anpa-colab-app .anpa-colab-acordo-texto {
-	max-height: 18rem;
+	max-height: 22rem;
 	overflow-y: auto;
-	padding: 0.85rem 1rem;
-	border: 1px solid #8a8a8a;
+	padding: 1rem 1.25rem;
+	border: 1px solid #767676;
 	border-radius: 6px;
 	background: var(--anpa-muted-bg);
 	color: var(--anpa-text);
-	font-size: 0.95rem;
-	line-height: 1.55;
-	white-space: pre-wrap;
+	font-size: 1rem;
+	line-height: 1.6;
 	overflow-wrap: anywhere;
+	overscroll-behavior: contain;
 	-webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 782px) {
+	.anpa-colab-app .anpa-colab-acordo-texto {
+		max-height: min(34rem, 65vh);
+		padding: 1.25rem 1.75rem;
+	}
+}
+
+/* Without colab-acordo.js: the plain text with its line breaks. */
+.anpa-colab-app .anpa-colab-acordo-texto--plano {
+	white-space: pre-wrap;
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto .anpa-acordo {
+	max-width: 68ch;
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto .anpa-acordo-titulo {
+	margin: 0 0 1rem;
+	font-size: 1.15rem;
+	font-weight: 700;
+	line-height: 1.35;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto .anpa-acordo p {
+	margin: 0 0 0.9rem;
+	font-size: inherit;
+	line-height: inherit;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto .anpa-acordo p:last-child {
+	margin-bottom: 0;
+}
+
+.anpa-colab-app .anpa-colab-acordo-texto .anpa-acordo strong {
+	font-weight: 700;
 }
 
 .anpa-colab-app .anpa-colab-acordo-texto:focus-visible {

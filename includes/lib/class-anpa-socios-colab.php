@@ -886,6 +886,146 @@ final class ANPA_Socios_Colab {
 	}
 
 	/**
+	 * 1.117.0: free-text fields of «Quero colaborar» the spam rules read (the
+	 * shop's own «Web» field is not one: it holds its address).
+	 */
+	const SOLICITUDE_CAMPOS_TEXTO = array( 'nome', 'responsable', 'cargo', 'enderezo', 'descricion', 'vantaxe' );
+
+	/** 1.117.0: web addresses allowed in all those fields together. */
+	const SOLICITUDE_URLS_MAX = 2;
+
+	/**
+	 * 1.117.0: new applications the whole site takes per hour and per day
+	 * (any IP, any address). A real ANPA gets a few a year; a botnet with many
+	 * IPs must not be able to mail codes to strangers or fill the table.
+	 */
+	const ADHESION_GLOBAL_HORA = 20;
+	const ADHESION_GLOBAL_DIA  = 60;
+
+	/**
+	 * 1.117.0: content rules against spam in an application, read on the RAW
+	 * fields (before tags are stripped): more than SOLICITUDE_URLS_MAX web
+	 * addresses in the free-text fields, HTML links or BBCode, the same text
+	 * in every filled field, or a name made of digits or mostly symbols. The
+	 * messages are for a real person, like any other validation error.
+	 *
+	 * @param  array<string,mixed> $in Raw fields.
+	 * @return array<string,string> Errors by field ([] = nothing found).
+	 */
+	public static function spam_solicitude( array $in ): array {
+		$campos = array();
+		foreach ( self::SOLICITUDE_CAMPOS_TEXTO as $k ) {
+			$campos[ $k ] = isset( $in[ $k ] ) && is_scalar( $in[ $k ] ) ? (string) $in[ $k ] : '';
+		}
+		$e = array();
+
+		// Markup: an HTML link, BBCode or an href.
+		foreach ( $campos as $k => $v ) {
+			if ( 1 === preg_match( '/<\s*a[\s>]|\[\/?(?:url|link)\b|href\s*=/iu', $v ) ) {
+				$e[ $k ] = 'Escribe só texto, sen ligazóns nin código.';
+			}
+		}
+
+		// Web addresses: a couple are fine (a social profile…), more is spam.
+		$urls = array();
+		foreach ( $campos as $k => $v ) {
+			$n = preg_match_all( '~(?:https?://|www\.)\S+~iu', $v );
+			if ( $n > 0 ) {
+				$urls[ $k ] = (int) $n;
+			}
+		}
+		if ( array_sum( $urls ) > self::SOLICITUDE_URLS_MAX ) {
+			foreach ( array_keys( $urls ) as $k ) {
+				$e[ $k ] = $e[ $k ] ?? 'Hai demasiadas ligazóns. Pon a web do establecemento no campo «Web» e quita as demais.';
+			}
+		}
+
+		// The same text in every filled field (at least three of them).
+		$cheos = array();
+		foreach ( $campos as $k => $v ) {
+			$n = function_exists( 'mb_strtolower' ) ? mb_strtolower( trim( (string) preg_replace( '/\s+/u', ' ', $v ) ) ) : strtolower( trim( (string) preg_replace( '/\s+/u', ' ', $v ) ) );
+			if ( '' !== $n ) {
+				$cheos[ $k ] = $n;
+			}
+		}
+		if ( count( $cheos ) >= 3 && 1 === count( array_unique( $cheos ) ) ) {
+			foreach ( array_keys( $cheos ) as $k ) {
+				$e[ $k ] = $e[ $k ] ?? 'Cada campo leva o seu dato: escribiches o mesmo texto en todos.';
+			}
+		}
+
+		// Names: not only digits, and at least half letters.
+		$nomes = array(
+			'nome'        => 'Escribe o nome do establecemento con letras.',
+			'responsable' => 'Escribe o nome da persoa de contacto con letras.',
+		);
+		foreach ( $nomes as $k => $msx ) {
+			if ( ! isset( $e[ $k ] ) && self::nome_sospeitoso( $campos[ $k ] ) ) {
+				$e[ $k ] = $msx;
+			}
+		}
+
+		return $e;
+	}
+
+	/**
+	 * 1.117.0: whether a name is only digits or has more symbols than letters
+	 * (spaces do not count). An empty name is left to the normal checks.
+	 *
+	 * @param  string $nome Raw name.
+	 * @return bool
+	 */
+	public static function nome_sospeitoso( string $nome ): bool {
+		$s = (string) preg_replace( '/\s+/u', '', strip_tags( $nome ) );
+		if ( '' === $s ) {
+			return false;
+		}
+		if ( 1 === preg_match( '/^\d+$/u', $s ) ) {
+			return true;
+		}
+		$letras = preg_match_all( '/\p{L}/u', $s );
+		$total  = self::lonxitude( $s );
+
+		return ( $total - (int) $letras ) * 2 > $total;
+	}
+
+	/**
+	 * 1.117.0: the site-wide cap of new applications (ADHESION_GLOBAL_HORA in
+	 * the last hour, ADHESION_GLOBAL_DIA in the last 24 hours). Pure: the
+	 * caller keeps the history and holds a lock around read and write.
+	 *
+	 * @param  array<int,mixed> $hist  Times of the applications taken (Unix).
+	 * @param  int              $agora Now.
+	 * @return array{pasa:bool,periodo:string,hist:array<int,int>} `periodo` is
+	 *         'hora' or 'dia' when it does not pass ('' when it does); `hist`
+	 *         is the history to store (with `$agora` when it passes).
+	 */
+	public static function tope_adhesions( array $hist, int $agora ): array {
+		$dia = array();
+		foreach ( $hist as $ts ) {
+			$ts = (int) $ts;
+			if ( $ts > $agora - 86400 && $ts <= $agora ) {
+				$dia[] = $ts;
+			}
+		}
+		$hora = 0;
+		foreach ( $dia as $ts ) {
+			if ( $ts > $agora - 3600 ) {
+				++$hora;
+			}
+		}
+		if ( count( $dia ) >= self::ADHESION_GLOBAL_DIA ) {
+			return array( 'pasa' => false, 'periodo' => 'dia', 'hist' => $dia );
+		}
+		if ( $hora >= self::ADHESION_GLOBAL_HORA ) {
+			return array( 'pasa' => false, 'periodo' => 'hora', 'hist' => $dia );
+		}
+		$dia[] = $agora;
+
+		return array( 'pasa' => true, 'periodo' => '', 'hist' => $dia );
+	}
+
+	/**
 	 * 1.109.0: reasons the junta may give when it removes a shop, in the
 	 * order they are shown.
 	 *
@@ -1139,6 +1279,198 @@ final class ANPA_Socios_Colab {
 			: '';
 
 		return array( 'texto' => $t, 'erro' => $e );
+	}
+
+	/** 1.117.0: longest clause title («7. Sen custo.») recognised as such. */
+	const ACORDO_TITULO_CLAUSULA_MAX = 80;
+
+	/**
+	 * 1.117.0: the structure of the agreement for display. The stored text is
+	 * still plain text; this only reads it:
+	 *  - the first non-empty line is the title (unless it is a clause);
+	 *  - a line «N. Title. rest» is a clause (number and title in bold);
+	 *  - other lines are paragraphs; consecutive lines continue the block
+	 *    above (joined with "\n") and empty lines close it;
+	 *  - «**text**» on one line is bold; an unclosed «**» or an empty pair
+	 *    stays as literal text. No markup is ever read from the text.
+	 *
+	 * Mirrored line by line by bloques() in assets/js/colab-acordo.js: both
+	 * must give the same structure (tests/fixtures/acordo-casos.json).
+	 *
+	 * @param  string $texto Agreement text.
+	 * @return array<int,array{tipo:string,numero?:string,titulo?:string,anacos:array<int,array{texto:string,forte:bool}>}>
+	 */
+	public static function acordo_bloques( string $texto ): array {
+		$linhas   = preg_split( '/\r\n|\r|\n/', $texto );
+		$bloques  = array();
+		$aberto   = false; // Whether the last block takes more lines.
+		$primeira = true;
+		foreach ( is_array( $linhas ) ? $linhas : array() as $linha ) {
+			$linha = (string) preg_replace( '/^[ \t]+|[ \t]+$/', '', (string) $linha );
+			if ( '' === $linha ) {
+				$aberto = false;
+				continue;
+			}
+			$clausula = self::acordo_clausula( $linha );
+			if ( $primeira && null === $clausula ) {
+				$bloques[] = array( 'tipo' => 'titulo', 'anacos' => self::acordo_anacos( $linha ) );
+				$primeira  = false;
+				$aberto    = false;
+				continue;
+			}
+			$primeira = false;
+			if ( null !== $clausula ) {
+				$bloques[] = $clausula;
+				$aberto    = true;
+				continue;
+			}
+			if ( $aberto && array() !== $bloques ) {
+				$i                       = count( $bloques ) - 1;
+				$bloques[ $i ]['anacos'] = self::acordo_xuntar( array_merge( $bloques[ $i ]['anacos'], array( array( 'texto' => "\n", 'forte' => false ) ), self::acordo_anacos( $linha ) ) );
+				continue;
+			}
+			$bloques[] = array( 'tipo' => 'paragrafo', 'anacos' => self::acordo_anacos( $linha ) );
+			$aberto    = true;
+		}
+
+		return $bloques;
+	}
+
+	/**
+	 * 1.117.0: the agreement as HTML (see acordo_bloques()): every piece of
+	 * text escaped; only <h4>, <p>, <strong> and <br> are written here.
+	 *
+	 * @param  string $texto Agreement text.
+	 * @return string HTML.
+	 */
+	public static function acordo_html( string $texto ): string {
+		$esc = static function ( string $s ): string {
+			return function_exists( 'esc_html' ) ? (string) esc_html( $s ) : htmlspecialchars( $s, ENT_QUOTES, 'UTF-8' );
+		};
+		$out = '';
+		foreach ( self::acordo_bloques( $texto ) as $b ) {
+			$corpo = '';
+			foreach ( $b['anacos'] as $a ) {
+				$t      = str_replace( "\n", '<br>', $esc( $a['texto'] ) );
+				$corpo .= $a['forte'] && 'titulo' !== $b['tipo'] ? '<strong>' . $t . '</strong>' : $t;
+			}
+			if ( 'titulo' === $b['tipo'] ) {
+				$out .= '<h4 class="anpa-acordo-titulo">' . $corpo . '</h4>';
+			} elseif ( 'clausula' === $b['tipo'] ) {
+				$out .= '<p class="anpa-acordo-clausula"><strong class="anpa-acordo-clausula-titulo">' . $esc( $b['numero'] . '. ' . $b['titulo'] . '.' ) . '</strong>' . ( '' !== $corpo ? ' ' . $corpo : '' ) . '</p>';
+			} else {
+				$out .= '<p class="anpa-acordo-parrafo">' . $corpo . '</p>';
+			}
+		}
+
+		return '' !== $out ? '<div class="anpa-acordo">' . $out . '</div>' : '';
+	}
+
+	/**
+	 * 1.117.0: the agreement without the bold marks, for places that only
+	 * take plain text (the «**» of a closed pair go; everything else stays).
+	 *
+	 * @param  string $texto Agreement text.
+	 * @return string
+	 */
+	public static function acordo_sen_marcas( string $texto ): string {
+		$linhas = preg_split( '/\r\n|\r|\n/', $texto );
+		$out    = array();
+		foreach ( is_array( $linhas ) ? $linhas : array() as $linha ) {
+			$out[] = implode( '', array_column( self::acordo_anacos( (string) $linha, false ), 'texto' ) );
+		}
+
+		return implode( "\n", $out );
+	}
+
+	/**
+	 * 1.117.0: a clause line «N. Title. rest» as a block, or null.
+	 *
+	 * @param  string $linha Trimmed line.
+	 * @return array{tipo:string,numero:string,titulo:string,anacos:array<int,array{texto:string,forte:bool}>}|null
+	 */
+	private static function acordo_clausula( string $linha ): ?array {
+		if ( 1 !== preg_match( '/^(\d{1,3})\.[ \t]+([^.]+)\.(?:[ \t]+(.*))?$/su', $linha, $m ) ) {
+			return null;
+		}
+		$titulo = implode( '', array_column( self::acordo_anacos( (string) preg_replace( '/^[ \t]+|[ \t]+$/', '', $m[2] ) ), 'texto' ) );
+		if ( '' === $titulo || 1 !== preg_match( '/\p{L}/u', $titulo ) || self::lonxitude( $titulo ) > self::ACORDO_TITULO_CLAUSULA_MAX ) {
+			return null;
+		}
+
+		return array(
+			'tipo'   => 'clausula',
+			'numero' => $m[1],
+			'titulo' => $titulo,
+			'anacos' => self::acordo_anacos( (string) ( $m[3] ?? '' ) ),
+		);
+	}
+
+	/**
+	 * 1.117.0: one line cut into plain and bold pieces («**…**» on that line).
+	 *
+	 * @param  string $s     Line.
+	 * @param  bool   $xunta Merge neighbours of the same kind.
+	 * @return array<int,array{texto:string,forte:bool}>
+	 */
+	private static function acordo_anacos( string $s, bool $xunta = true ): array {
+		$out = array();
+		$buf = '';
+		$i   = 0;
+		$n   = strlen( $s );
+		while ( $i < $n ) {
+			$a = strpos( $s, '**', $i );
+			if ( false === $a ) {
+				break;
+			}
+			$b = strpos( $s, '**', $a + 2 );
+			if ( false === $b ) {
+				break;
+			}
+			$dentro = substr( $s, $a + 2, $b - $a - 2 );
+			if ( '' === trim( $dentro, " \t" ) ) {
+				// An empty pair («****», «** **») stays as plain text.
+				$buf .= substr( $s, $i, $b + 2 - $i );
+				$i    = $b + 2;
+				continue;
+			}
+			$buf .= substr( $s, $i, $a - $i );
+			if ( '' !== $buf ) {
+				$out[] = array( 'texto' => $buf, 'forte' => false );
+				$buf   = '';
+			}
+			$out[] = array( 'texto' => $dentro, 'forte' => true );
+			$i     = $b + 2;
+		}
+		$buf .= (string) substr( $s, $i );
+		if ( '' !== $buf ) {
+			$out[] = array( 'texto' => $buf, 'forte' => false );
+		}
+
+		return $xunta ? self::acordo_xuntar( $out ) : $out;
+	}
+
+	/**
+	 * 1.117.0: merges neighbouring pieces of the same kind and drops empty ones.
+	 *
+	 * @param  array<int,array{texto:string,forte:bool}> $anacos Pieces.
+	 * @return array<int,array{texto:string,forte:bool}>
+	 */
+	private static function acordo_xuntar( array $anacos ): array {
+		$out = array();
+		foreach ( $anacos as $a ) {
+			if ( '' === $a['texto'] ) {
+				continue;
+			}
+			$k = count( $out ) - 1;
+			if ( $k >= 0 && $out[ $k ]['forte'] === $a['forte'] ) {
+				$out[ $k ]['texto'] .= $a['texto'];
+			} else {
+				$out[] = $a;
+			}
+		}
+
+		return $out;
 	}
 
 	/**

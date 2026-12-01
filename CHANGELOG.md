@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.117.0] - 2026-12-01
 
+### Added
+
+- **O acordo de colaboración lese mellor.** Segue gardándose como texto sen formato (coa mesma versión e o mesmo
+  hash), pero agora amósase ordenado: a primeira liña é o título, cada liña «1. Título.» é unha cláusula co número
+  e o título en negra, e o que vaia entre dous asteriscos (`**así**`) sae en negra. Vale no formulario «Quero
+  colaborar» (caixa máis lexible e máis alta en escritorio), en «Ver o texto en vigor» e nas versións anteriores
+  (que agora ensinan tamén o seu texto). Debaixo do texto hai unha axuda e «Ver como quedará» para velo antes de
+  publicar. Non se admite HTML: todo vai escapado.
+
 ### Security
+
+- **«Quero colaborar» resiste mellor os bots e o spam.** Ademais dos límites por conexión e por correo, agora hai
+  un tope para todo o sitio (20 solicitudes novas por hora e 60 ao día): ao pasalo, quen envía ve a resposta de
+  sempre pero non se garda nada nin se manda ningún correo, e a xunta recibe un só aviso por período con como
+  pechar o formulario. Tamén se rexeitan, cunha mensaxe clara, as solicitudes con máis de dúas ligazóns nos
+  textos, código HTML ou BBCode, o mesmo texto en todos os campos ou nomes só con números ou case sen letras (o
+  campo «Web» segue admitindo o enderezo do establecemento). Sen CAPTCHA nin servizos externos.
 
 - **A alta xa non pode borrar datos doutra familia.** O correo do 2º proxenitor que se escribe na alta non se
   comproba con ningún código. Ata agora, se ese correo era dun ex-socio/a doutra familia que estaba toda de baixa,

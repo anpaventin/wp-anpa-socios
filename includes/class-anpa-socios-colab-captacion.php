@@ -1677,6 +1677,29 @@ final class ANPA_Socios_Colab_Captacion {
 	}
 
 	/**
+	 * 1.117.0: tells the junta the public form took too many applications in
+	 * a row (the site-wide cap) and is paused, and how to close it. Sent once
+	 * per period by the caller; no names or addresses.
+	 *
+	 * @param  string $periodo 'hora' or 'dia'.
+	 * @return void
+	 */
+	public static function avisar_xunta_tope( string $periodo ): void {
+		$dia   = 'dia' === $periodo;
+		$pausa = $dia
+			/* translators: %d: applications per day */
+			? sprintf( __( 'O formulario «Quero colaborar» recibiu %d solicitudes nas últimas 24 horas, moitas máis das habituais. Para evitar abusos (por exemplo, que alguén o use para enviar códigos a correos alleos), deixou de admitir solicitudes novas ata que pasen 24 horas: quen o envíe agora ve a resposta de sempre, pero non se garda nada nin se envía ningún correo.', 'anpa-socios' ), ANPA_Socios_Colab::ADHESION_GLOBAL_DIA )
+			/* translators: %d: applications per hour */
+			: sprintf( __( 'O formulario «Quero colaborar» recibiu %d solicitudes na última hora, moitas máis das habituais. Para evitar abusos (por exemplo, que alguén o use para enviar códigos a correos alleos), deixou de admitir solicitudes novas ata a hora seguinte: quen o envíe agora ve a resposta de sempre, pero non se garda nada nin se envía ningún correo.', 'anpa-socios' ), ANPA_Socios_Colab::ADHESION_GLOBAL_HORA );
+		$html  = '<h2>' . esc_html__( 'Moitas solicitudes seguidas en «Quero colaborar»', 'anpa-socios' ) . '</h2>'
+			. '<p>' . esc_html( $pausa ) . '</p>'
+			. '<p>' . esc_html__( 'Se parece spam, pecha o formulario en Colaboradores → Axustes → «Admitir solicitudes pola web» e revisa as solicitudes de Captación. Cando se calme, pódese abrir de novo.', 'anpa-socios' ) . '</p>'
+			. '<p><a href="' . esc_url( add_query_arg( 'vista', 'axustes', ANPA_Socios_Colab_Service::admin_url() ) . '#colab-acordo' ) . '">' . esc_html__( 'Abrir os axustes', 'anpa-socios' ) . '</a></p>';
+		/* translators: %s: association name */
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_SOLICITUDE, sprintf( __( 'Formulario «Quero colaborar» en pausa — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Moitas solicitudes seguidas en «Quero colaborar»', 'anpa-socios' ), $dia ? __( 'O formulario quedou en pausa 24 horas. Se é spam, pechádeo en Axustes → «Admitir solicitudes pola web».', 'anpa-socios' ) : __( 'O formulario quedou en pausa ata a hora seguinte. Se é spam, pechádeo en Axustes → «Admitir solicitudes pola web».', 'anpa-socios' ), 'axustes' );
+	}
+
+	/**
 	 * Tells the applicant the junta received the application.
 	 *
 	 * @param  array<string,mixed> $s Application.

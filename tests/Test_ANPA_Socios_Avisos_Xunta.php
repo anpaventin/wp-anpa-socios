@@ -128,7 +128,8 @@ final class Test_ANPA_Socios_Avisos_Xunta extends TestCase {
 		$todo = $svc . file_get_contents( $dir . 'class-anpa-socios-colab-captacion.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-curso.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-publicacion.php' );
 		// 1.112.0: the notice ids are constants of the module, and its catalogue holds them.
 		$cat = ANPA_Socios_Avisos_Xunta::con_modulos( ANPA_Socios_Avisos_Xunta::catalogo() + ANPA_Socios_Colab_Modulo::avisos_xunta() );
-		foreach ( array( 'AVISO_SOLICITUDE' => 1, 'AVISO_OFERTA' => 1, 'AVISO_DATOS' => 1, 'AVISO_BAIXAS' => 7, 'AVISO_CORREOS' => 2 ) as $c => $n ) {
+		// 1.117.0: AVISO_SOLICITUDE also carries the «form paused» notice (site-wide cap).
+		foreach ( array( 'AVISO_SOLICITUDE' => 2, 'AVISO_OFERTA' => 1, 'AVISO_DATOS' => 1, 'AVISO_BAIXAS' => 7, 'AVISO_CORREOS' => 2 ) as $c => $n ) {
 			$this->assertSame( $n, substr_count( $todo, 'avisar_xunta( ANPA_Socios_Colab_Modulo::' . $c . ',' ), $c );
 			$this->assertTrue( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Colab_Modulo::' . $c ), $cat ), $c );
 			$this->assertFalse( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Colab_Modulo::' . $c ) ), $c . ' is not in the core catalogue' );

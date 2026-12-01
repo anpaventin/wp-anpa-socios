@@ -355,11 +355,19 @@
 		acordo.appendChild(el('h3', { id: acordoId + '-titulo', text: __( 'Acordo de colaboración', 'anpa-socios' ) }));
 		/* translators: %d: agreement version */
 		acordo.appendChild(el('p', { class: 'anpa-colab-axuda', text: sprintf( __( 'Versión %d', 'anpa-socios' ), estado.acordo.version ) }));
-		acordo.appendChild(el('div', {
+		// 1.117.0: drawn with its title, clauses and «**bold**» by colab-acordo.js
+		// (nodes and textContent only); as plain text if that file is missing.
+		var acordoCaixa = el('div', {
 			class: 'anpa-colab-acordo-texto',
-			text: estado.acordo.texto,
 			attrs: { tabindex: '0', role: 'region', 'aria-labelledby': acordoId + '-titulo' },
-		}));
+		});
+		if (window.anpaColabAcordo && typeof window.anpaColabAcordo.pintar === 'function') {
+			acordoCaixa.appendChild(window.anpaColabAcordo.pintar(estado.acordo.texto, document));
+		} else {
+			acordoCaixa.classList.add('anpa-colab-acordo-texto--plano');
+			acordoCaixa.textContent = estado.acordo.texto;
+		}
+		acordo.appendChild(acordoCaixa);
 		var checkId = novoId('acepta');
 		var check = el('input', { type: 'checkbox', id: checkId, name: 'acepta', attrs: { 'aria-required': 'true', 'aria-describedby': checkId + '-erro' } });
 		check.checked = !!d.acepta;

@@ -68,6 +68,9 @@ final class ANPA_Socios_Colab_REST {
 	/** 1.109.0: applications one email address may send per day. */
 	const ADHESION_EMAIL_DIA = 3;
 
+	/** 1.117.0: history of the site-wide cap of new applications. */
+	const TOPE_GLOBAL_TRANSIENT = 'anpa_colab_adh_global';
+
 	/** 1.109.0: email code checks one IP may make in ten minutes. */
 	const ADHESION_VERIFICAR_IP = 20;
 
@@ -939,7 +942,8 @@ final class ANPA_Socios_Colab_REST {
 	 * answer is the same whether or not the address is already a shop or an
 	 * applicant: `{ token }` and nothing else. A filled honeypot gets that
 	 * same answer and nothing happens; a bad or too new / too old stamp gets
-	 * one generic 422.
+	 * one generic 422. 1.117.0: fields that look like spam get the usual field
+	 * errors, and over the site-wide cap the answer is again that same one.
 	 *
 	 * @param  WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -959,7 +963,8 @@ final class ANPA_Socios_Colab_REST {
 			return new WP_Error( 'anpa_colab_adhesion_invalida', __( 'Non se puido enviar a solicitude. Recarga a páxina e téntao de novo.', 'anpa-socios' ), array( 'status' => 422 ) );
 		}
 		$r    = ANPA_Socios_Colab::limpar_solicitude( $body, ANPA_Socios_Colab_Service::hoxe() ); // 1.109.0: optional colabora_ata.
-		$erro = $r['erros'];
+		// 1.117.0: links, markup, repeated text and odd names, read on the raw fields.
+		$erro = $r['erros'] + ANPA_Socios_Colab::spam_solicitude( $body );
 		if ( true !== ( $body['acepta'] ?? null ) && ! ANPA_Socios_Colab::si( $body['acepta'] ?? false ) ) {
 			$erro['acepta'] = __( 'Para enviar a solicitude tes que ler e aceptar o acordo de colaboración.', 'anpa-socios' );
 		}
@@ -977,6 +982,12 @@ final class ANPA_Socios_Colab_REST {
 		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $chave ) );
 		if ( ! $pasa ) {
 			return self::erro_limite();
+		}
+		// 1.117.0: the site-wide cap (many IPs at once). Over it, the usual
+		// answer and nothing else: no row, no email to the address.
+		if ( ! self::tope_global_adhesions() ) {
+			ANPA_Socios_Codigo_Generator::hash_code( ANPA_Socios_Codigo_Generator::generate() ); // Same work as a real one.
+			return new WP_REST_Response( array( 'token' => bin2hex( random_bytes( 32 ) ) ), 200 );
 		}
 		$version = is_numeric( $body['acordo_version'] ?? null ) ? (int) $body['acordo_version'] : 0;
 		$disp    = ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(), (string) $request->get_header( 'user_agent' ) );
@@ -1325,6 +1336,38 @@ final class ANPA_Socios_Colab_REST {
 		}
 
 		return substr( hash_hmac( 'sha256', $ip, wp_salt( 'nonce' ) ), 0, 32 );
+	}
+
+	/**
+	 * 1.117.0: counts one new application against the site-wide cap
+	 * (ANPA_Socios_Colab::tope_adhesions()), read and written under one named
+	 * lock. Over the cap, the junta gets ONE notice per period.
+	 *
+	 * @return bool True when the application may go on.
+	 */
+	private static function tope_global_adhesions(): bool {
+		global $wpdb;
+		$lock = 'anpa_colab_adh_global';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
+		$hist = get_transient( self::TOPE_GLOBAL_TRANSIENT );
+		$r    = ANPA_Socios_Colab::tope_adhesions( is_array( $hist ) ? $hist : array(), time() );
+		set_transient( self::TOPE_GLOBAL_TRANSIENT, $r['hist'], DAY_IN_SECONDS );
+		$avisar = false;
+		if ( ! $r['pasa'] ) {
+			$chave = self::TOPE_GLOBAL_TRANSIENT . '_aviso_' . $r['periodo'];
+			if ( false === get_transient( $chave ) ) {
+				set_transient( $chave, 1, 'dia' === $r['periodo'] ? DAY_IN_SECONDS : HOUR_IN_SECONDS );
+				$avisar = true;
+			}
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+		if ( $avisar ) {
+			ANPA_Socios_Colab_Captacion::avisar_xunta_tope( $r['periodo'] );
+		}
+
+		return $r['pasa'];
 	}
 
 	/**

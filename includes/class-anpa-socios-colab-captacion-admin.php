@@ -1144,8 +1144,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		} else {
 			/* translators: 1: version, 2: date and time, 3: who published it */
 			echo '<p>' . esc_html( sprintf( __( 'En vigor: versión %1$d, publicada o %2$s por %3$s.', 'anpa-socios' ), $actual, self::data_hora( (int) ( $a['creado_ts'] ?? 0 ) ), '' !== (string) ( $a['creado_por'] ?? '' ) ? (string) $a['creado_por'] : '—' ) ) . '</p>';
-			echo '<details style="max-width:860px"><summary>' . esc_html__( 'Ver o texto en vigor', 'anpa-socios' ) . '</summary><div style="background:#fff;border:1px solid #dcdcde;padding:8px 12px">' . self::texto_plano( (string) ( $a['texto'] ?? '' ) ) . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- texto_plano() escapes.
+			// 1.117.0: with its structure (title, clauses) and the «**bold**» marks.
+			echo '<details style="max-width:860px"><summary>' . esc_html__( 'Ver o texto en vigor', 'anpa-socios' ) . '</summary><div class="anpa-acordo-caixa">' . ANPA_Socios_Colab::acordo_html( (string) ( $a['texto'] ?? '' ) ) . '</div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- acordo_html() escapes every piece of text.
 		}
+		self::estilos_acordo();
 
 		// Publish a new version (after an error, what was typed comes back).
 		$chave = 'anpa_colab_acordo_form_' . get_current_user_id();
@@ -1157,8 +1159,14 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		}
 		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_acordo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_acordo' );
-		echo '<p><label for="colab-acordo-texto"><strong>' . esc_html( is_array( $a ) ? __( 'Publicar unha versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ) ) . '</strong></label><br><textarea id="colab-acordo-texto" name="texto" rows="14" class="large-text" style="max-width:860px" required>' . esc_textarea( $texto ) . '</textarea></p>';
-		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Só texto, sen formato; os saltos de liña consérvanse. Ao publicar créase unha versión nova: os comercios que xa aceptaron unha versión anterior consérvana e non se lles pide aceptala de novo; as solicitudes que cheguen dende agora aceptan a nova.', 'anpa-socios' ) . '</p>';
+		echo '<p><label for="colab-acordo-texto"><strong>' . esc_html( is_array( $a ) ? __( 'Publicar unha versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ) ) . '</strong></label><br><textarea id="colab-acordo-texto" name="texto" rows="14" class="large-text" style="max-width:860px" required aria-describedby="colab-acordo-formato">' . esc_textarea( $texto ) . '</textarea></p>';
+		// 1.117.0: the only formatting there is, and a preview drawn by colab-acordo.js.
+		echo '<p class="description" id="colab-acordo-formato" style="max-width:860px">' . esc_html__( 'Para resaltar algo, ponlle dous asteriscos a cada lado: **así**. A primeira liña é o título e cada cláusula empeza por “1. Título.”', 'anpa-socios' ) . '</p>';
+		echo '<details class="anpa-acordo-vista" data-anpa-acordo-vista="colab-acordo-texto" style="max-width:860px;margin:8px 0"><summary>' . esc_html__( 'Ver como quedará', 'anpa-socios' ) . '</summary><div class="anpa-acordo-caixa" data-anpa-acordo-saida aria-live="polite"><p>' . esc_html__( 'A vista previa precisa JavaScript.', 'anpa-socios' ) . '</p></div></details>';
+		if ( class_exists( 'ANPA_Socios_Colab_Page' ) ) {
+			wp_enqueue_script( ANPA_Socios_Colab_Page::registrar_acordo() );
+		}
+		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Os saltos de liña consérvanse e non se admite HTML. Ao publicar créase unha versión nova: os comercios que xa aceptaron unha versión anterior consérvana e non se lles pide aceptala de novo; as solicitudes que cheguen dende agora aceptan a nova.', 'anpa-socios' ) . '</p>';
 		submit_button( is_array( $a ) ? __( 'Publicar a versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
 
@@ -1170,9 +1178,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			}
 		}
 		if ( array() !== $anteriores ) {
-			echo '<details style="max-width:860px;margin:12px 0"><summary>' . esc_html__( 'Versións anteriores', 'anpa-socios' ) . ' (' . count( $anteriores ) . ')</summary><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Versión', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Publicada', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Por', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+			echo '<details style="max-width:860px;margin:12px 0"><summary>' . esc_html__( 'Versións anteriores', 'anpa-socios' ) . ' (' . count( $anteriores ) . ')</summary><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Versión', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Publicada', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Por', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Texto', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 			foreach ( $anteriores as $v ) {
-				echo '<tr><td>' . (int) ( $v['version'] ?? 0 ) . '</td><td>' . esc_html( self::data_hora( (int) ( $v['creado_ts'] ?? 0 ) ) ) . '</td><td>' . esc_html( '' !== (string) ( $v['creado_por'] ?? '' ) ? (string) $v['creado_por'] : '—' ) . '</td></tr>';
+				// 1.117.0: the text each shop accepted, drawn like the one in force.
+				echo '<tr><td>' . (int) ( $v['version'] ?? 0 ) . '</td><td>' . esc_html( self::data_hora( (int) ( $v['creado_ts'] ?? 0 ) ) ) . '</td><td>' . esc_html( '' !== (string) ( $v['creado_por'] ?? '' ) ? (string) $v['creado_por'] : '—' ) . '</td><td><details><summary>' . esc_html__( 'Ver o texto', 'anpa-socios' ) . '</summary><div class="anpa-acordo-caixa">' . ANPA_Socios_Colab::acordo_html( (string) ( $v['texto'] ?? '' ) ) . '</div></details></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- acordo_html() escapes every piece of text.
 			}
 			echo '</tbody></table></details>';
 		}
@@ -1474,6 +1483,24 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		}
 
 		return implode( ', ', $out );
+	}
+
+	/**
+	 * 1.117.0: the look of the agreement in Axustes (in force, older versions
+	 * and the preview): the same structure as the public form, admin-sized.
+	 * Fixed CSS, no input.
+	 *
+	 * @return void
+	 */
+	private static function estilos_acordo(): void {
+		echo '<style>'
+			. '.anpa-acordo-caixa{background:#fff;border:1px solid #dcdcde;padding:12px 16px;max-height:32rem;overflow-y:auto;max-width:72ch}'
+			. '.anpa-acordo-caixa .anpa-acordo{font-size:14px;line-height:1.6;color:#1d2327}'
+			. '.anpa-acordo-caixa .anpa-acordo-titulo{font-size:1.15em;font-weight:700;margin:0 0 .75em;line-height:1.3}'
+			. '.anpa-acordo-caixa .anpa-acordo p{margin:0 0 .85em;font-size:inherit;line-height:inherit;overflow-wrap:anywhere}'
+			. '.anpa-acordo-caixa .anpa-acordo p:last-child{margin-bottom:0}'
+			. '.anpa-acordo-caixa .anpa-acordo-clausula-titulo{color:#000}'
+			. '</style>';
 	}
 
 	/**

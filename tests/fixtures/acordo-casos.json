@@ -1,0 +1,658 @@
+[
+    {
+        "nome": "baleiro",
+        "texto": "",
+        "bloques": [],
+        "sen_marcas": ""
+    },
+    {
+        "nome": "so_espazos",
+        "texto": "  \n\t\n ",
+        "bloques": [],
+        "sen_marcas": "  \n\t\n "
+    },
+    {
+        "nome": "titulo_e_parrafo",
+        "texto": "Acordo de colaboración\n\nEste acordo regula a colaboración.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo de colaboración",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Este acordo regula a colaboración.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo de colaboración\n\nEste acordo regula a colaboración."
+    },
+    {
+        "nome": "clausula_con_negra",
+        "texto": "Acordo\n\n7. Sen custo. **A adhesión é gratuíta.** Non hai cotas.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "7",
+                "titulo": "Sen custo",
+                "anacos": [
+                    {
+                        "texto": "A adhesión é gratuíta.",
+                        "forte": true
+                    },
+                    {
+                        "texto": " Non hai cotas.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n7. Sen custo. A adhesión é gratuíta. Non hai cotas."
+    },
+    {
+        "nome": "sen_pechar",
+        "texto": "Acordo\n\nTexto con **negra sen pechar.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Texto con **negra sen pechar.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\nTexto con **negra sen pechar."
+    },
+    {
+        "nome": "par_baleiro",
+        "texto": "Acordo\n\nUn **** dous ** ** tres **ben** fin",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Un **** dous ** ** tres ",
+                        "forte": false
+                    },
+                    {
+                        "texto": "ben",
+                        "forte": true
+                    },
+                    {
+                        "texto": " fin",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\nUn **** dous ** ** tres ben fin"
+    },
+    {
+        "nome": "tres_asteriscos",
+        "texto": "Acordo\n\n***x***",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "*x",
+                        "forte": true
+                    },
+                    {
+                        "texto": "*",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n*x*"
+    },
+    {
+        "nome": "negra_noutra_linha",
+        "texto": "Acordo\n\nComeza **aquí\ne remata** aquí",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Comeza **aquí\ne remata** aquí",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\nComeza **aquí\ne remata** aquí"
+    },
+    {
+        "nome": "etiquetas_literais",
+        "texto": "<b>Acordo</b>\n\n<script>alert(1)</script> & \"aspas\" 'simples'",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "<b>Acordo</b>",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "<script>alert(1)</script> & \"aspas\" 'simples'",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "<b>Acordo</b>\n\n<script>alert(1)</script> & \"aspas\" 'simples'"
+    },
+    {
+        "nome": "linhas_seguidas",
+        "texto": "Acordo\n\n1. Obxecto. Primeira liña.\nSegunda liña da cláusula.\n\nParágrafo un.\nParágrafo un, segunda liña.\n\n\n\nParágrafo dous.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "1",
+                "titulo": "Obxecto",
+                "anacos": [
+                    {
+                        "texto": "Primeira liña.\nSegunda liña da cláusula.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Parágrafo un.\nParágrafo un, segunda liña.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Parágrafo dous.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n1. Obxecto. Primeira liña.\nSegunda liña da cláusula.\n\nParágrafo un.\nParágrafo un, segunda liña.\n\n\n\nParágrafo dous."
+    },
+    {
+        "nome": "primeira_e_clausula",
+        "texto": "1. Obxecto. Sen título.\n2. Alta. Outra.",
+        "bloques": [
+            {
+                "tipo": "clausula",
+                "numero": "1",
+                "titulo": "Obxecto",
+                "anacos": [
+                    {
+                        "texto": "Sen título.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "2",
+                "titulo": "Alta",
+                "anacos": [
+                    {
+                        "texto": "Outra.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "1. Obxecto. Sen título.\n2. Alta. Outra."
+    },
+    {
+        "nome": "titulo_seguido",
+        "texto": "Acordo\nIsto vai noutro parágrafo.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Isto vai noutro parágrafo.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\nIsto vai noutro parágrafo."
+    },
+    {
+        "nome": "clausula_sen_letras",
+        "texto": "Acordo\n\n1. 2024. Non é unha cláusula.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "1. 2024. Non é unha cláusula.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n1. 2024. Non é unha cláusula."
+    },
+    {
+        "nome": "clausula_sen_espazo",
+        "texto": "Acordo\n\n1.Obxecto. Non é unha cláusula.\n\n2. Obxecto.Tampouco.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "1.Obxecto. Non é unha cláusula.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "2. Obxecto.Tampouco.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n1.Obxecto. Non é unha cláusula.\n\n2. Obxecto.Tampouco."
+    },
+    {
+        "nome": "clausula_titulo_longo",
+        "texto": "Acordo\n\n3. palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra longa. Resto.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "3. palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra longa. Resto.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n3. palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra palabra longa. Resto."
+    },
+    {
+        "nome": "clausula_titulo_negra",
+        "texto": "Acordo\n\n3. **Vantaxes**. O resto.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "3",
+                "titulo": "Vantaxes",
+                "anacos": [
+                    {
+                        "texto": "O resto.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n3. Vantaxes. O resto."
+    },
+    {
+        "nome": "clausula_sen_resto",
+        "texto": "Acordo\n\n5. Datos.\nContinúa aquí.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "5",
+                "titulo": "Datos",
+                "anacos": [
+                    {
+                        "texto": "\nContinúa aquí.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n5. Datos.\nContinúa aquí."
+    },
+    {
+        "nome": "clausula_numero_grande",
+        "texto": "Acordo\n\n1234. Non. Catro díxitos.\n\n12. Doce. Si.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "1234. Non. Catro díxitos.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "12",
+                "titulo": "Doce",
+                "anacos": [
+                    {
+                        "texto": "Si.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n1234. Non. Catro díxitos.\n\n12. Doce. Si."
+    },
+    {
+        "nome": "crlf_e_cr",
+        "texto": "Acordo\r\n\r\n1. Obxecto. Un.\r2. Alta. Dous.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "1",
+                "titulo": "Obxecto",
+                "anacos": [
+                    {
+                        "texto": "Un.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "2",
+                "titulo": "Alta",
+                "anacos": [
+                    {
+                        "texto": "Dous.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n1. Obxecto. Un.\n2. Alta. Dous."
+    },
+    {
+        "nome": "espazos_e_tabs",
+        "texto": "  \tAcordo  \n\n   4. Ofertas.   Texto   \t",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "4",
+                "titulo": "Ofertas",
+                "anacos": [
+                    {
+                        "texto": "Texto",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "  \tAcordo  \n\n   4. Ofertas.   Texto   \t"
+    },
+    {
+        "nome": "titulo_negra",
+        "texto": "**Acordo** de colaboración\n\nTexto.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": true
+                    },
+                    {
+                        "texto": " de colaboración",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Texto.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo de colaboración\n\nTexto."
+    },
+    {
+        "nome": "contacto_peche",
+        "texto": "Acordo\n\n12. Aceptación. Texto.\n\nContacto da ANPA: xunta@example.org",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "12",
+                "titulo": "Aceptación",
+                "anacos": [
+                    {
+                        "texto": "Texto.",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Contacto da ANPA: xunta@example.org",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo\n\n12. Aceptación. Texto.\n\nContacto da ANPA: xunta@example.org"
+    },
+    {
+        "nome": "unicode",
+        "texto": "Acordo ñ\n\nÁ **ñandú** ü — “aspas” …\n\n9. Responsabilidade. **Cada establecemento responde.** A ANPA non.",
+        "bloques": [
+            {
+                "tipo": "titulo",
+                "anacos": [
+                    {
+                        "texto": "Acordo ñ",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "paragrafo",
+                "anacos": [
+                    {
+                        "texto": "Á ",
+                        "forte": false
+                    },
+                    {
+                        "texto": "ñandú",
+                        "forte": true
+                    },
+                    {
+                        "texto": " ü — “aspas” …",
+                        "forte": false
+                    }
+                ]
+            },
+            {
+                "tipo": "clausula",
+                "numero": "9",
+                "titulo": "Responsabilidade",
+                "anacos": [
+                    {
+                        "texto": "Cada establecemento responde.",
+                        "forte": true
+                    },
+                    {
+                        "texto": " A ANPA non.",
+                        "forte": false
+                    }
+                ]
+            }
+        ],
+        "sen_marcas": "Acordo ñ\n\nÁ ñandú ü — “aspas” …\n\n9. Responsabilidade. Cada establecemento responde. A ANPA non."
+    }
+]

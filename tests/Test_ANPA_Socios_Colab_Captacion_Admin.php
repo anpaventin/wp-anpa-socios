@@ -206,7 +206,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertStringContainsString( 'if ( ! current_user_can( self::CAP ) || ! self::disponible() ) {', $this->fn( 'render_acordo' ) );
 		// Plain text with its line breaks, never HTML.
 		$this->assertSame( 'a &lt;b&gt;x&lt;/b&gt;<br />' . "\n" . 'c', $this->cap( 'texto_plano', array( "a <b>x</b>\nc" ) ) );
-		$this->assertStringContainsString( "self::texto_plano( (string) ( \$a['texto'] ?? '' ) )", $this->fn( 'render_acordo' ) );
+		// 1.117.0: the agreement is drawn with its structure, every piece escaped.
+		$this->assertStringContainsString( "ANPA_Socios_Colab::acordo_html( (string) ( \$a['texto'] ?? '' ) )", $this->fn( 'render_acordo' ) );
 		$this->assertStringContainsString( 'esc_textarea( $texto )', $this->fn( 'render_acordo' ) );
 		$this->assertStringNotContainsString( 'wp_kses', $this->src() );
 		// Every echo line is escaped or marked.

@@ -449,7 +449,8 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$this->assertStringContainsString( 'ANPA_Socios_Non_Cachear::marcar();', $ra );
 		$this->assertStringContainsString( 'A adhesión de novos establecementos aínda non está aberta.', $ra );
 		$this->assertLessThan( strpos( $ra, 'id="anpa-colab-adhesion"' ), strpos( $ra, 'ANPA_Socios_Colab_Captacion::solicitudes_abertas()' ), 'no form while closed' );
-		$this->assertStringContainsString( "self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js' );", $p );
+		// 1.117.0: with the agreement renderer (colab-acordo.js) as a dependency.
+		$this->assertStringContainsString( "self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js', array( self::registrar_acordo() ) );", $p );
 		$cta = $this->tramo( $p, 'private static function ligazon_adhesion', "\n\t}\n" );
 		$this->assertStringContainsString( "class_exists( 'ANPA_Socios_Colab_Captacion' )", $cta );
 		$this->assertStringContainsString( 'Tes un negocio?', $cta );
