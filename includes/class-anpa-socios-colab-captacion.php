@@ -486,7 +486,7 @@ final class ANPA_Socios_Colab_Captacion {
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_aprobada' );
 		self::avisar_benvida( $s );
-		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'Novo establecemento colaborador', 'anpa-socios' ), __( 'A xunta aprobou unha solicitude: o establecemento recibiu o correo de benvida.', 'anpa-socios' ), 'establecementos' );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'Novo establecemento colaborador', 'anpa-socios' ), __( 'A xunta aprobou unha solicitude: o establecemento recibiu o correo de benvida.', 'anpa-socios' ), 'establecementos' );
 
 		return $comercio;
 	}
@@ -1544,7 +1544,7 @@ final class ANPA_Socios_Colab_Captacion {
 			. '<p>' . esc_html( sprintf( __( '%s solicitou ser establecemento colaborador e confirmou o seu correo. Non se creará ningún establecemento ata que alguén da xunta aprobe a solicitude.', 'anpa-socios' ), $nome ) ) . '</p>'
 			. '<p><a href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Revisar as solicitudes', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_SOLICITUDE, sprintf( __( 'Nova solicitude de colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Nova solicitude dun establecemento para colaborar', 'anpa-socios' ), __( 'Hai unha solicitude nova para revisar en Captación.', 'anpa-socios' ), 'captacion' );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_SOLICITUDE, sprintf( __( 'Nova solicitude de colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Nova solicitude dun establecemento para colaborar', 'anpa-socios' ), __( 'Hai unha solicitude nova para revisar en Captación.', 'anpa-socios' ), 'captacion' );
 	}
 
 	/**

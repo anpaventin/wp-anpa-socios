@@ -37,6 +37,12 @@ final class ANPA_Socios_Colab_Curso {
 	/** Course (e.g. «2026/2027») whose email is already handled. */
 	const OPTION_AVISADO = 'anpa_colab_curso_avisado';
 
+	/** 1.112.0: last course whose start the junta notified ('' = none). */
+	const OPTION_NOTIFICADO = 'anpa_colab_curso_notificado';
+
+	/** 1.112.0: the Extraescolares option read once for a course notified before the update. */
+	const OPTION_PRAZO_INICIAL_ANTIGA = 'anpa_socios_prazo_inicial';
+
 	/** Emails per hourly run. */
 	const LOTE = 25;
 
@@ -78,6 +84,12 @@ final class ANPA_Socios_Colab_Curso {
 	/**
 	 * The active course when its start has been notified, else ''.
 	 *
+	 * 1.112.0: the module keeps its own record (OPTION_NOTIFICADO), written
+	 * when Extraescolares fires `anpa_socios_curso_notificado`. A site whose
+	 * course was notified before the update has no record yet: the first
+	 * read takes it, once, from the 1.93.0 option of the initial enrolment
+	 * period (by name), so the hourly path goes on for that course.
+	 *
 	 * @return string
 	 */
 	public static function curso_notificado(): string {
@@ -85,10 +97,30 @@ final class ANPA_Socios_Colab_Curso {
 		if ( ! is_string( $curso ) || '' === $curso ) {
 			return '';
 		}
-		$opt = class_exists( 'ANPA_Socios_Admin_Trimestres_Handler' ) ? ANPA_Socios_Admin_Trimestres_Handler::OPTION_PRAZO_INICIAL : 'anpa_socios_prazo_inicial';
-		$all = get_option( $opt, array() );
+		$gardado = get_option( self::OPTION_NOTIFICADO, null );
+		if ( null === $gardado || false === $gardado ) {
+			$all     = get_option( self::OPTION_PRAZO_INICIAL_ANTIGA, array() );
+			$gardado = ( is_array( $all ) && isset( $all[ $curso ] ) && is_array( $all[ $curso ] ) ) ? $curso : '';
+			update_option( self::OPTION_NOTIFICADO, $gardado, false );
+		}
 
-		return ( is_array( $all ) && isset( $all[ $curso ] ) && is_array( $all[ $curso ] ) ) ? $curso : '';
+		return ANPA_Socios_Colab::curso_notificado( (string) $gardado, $curso );
+	}
+
+	/**
+	 * `anpa_socios_curso_notificado`: the junta notified the start of a
+	 * course (Extraescolares). Only recorded here: the hourly job sends the
+	 * emails in batches, and OPTION_AVISADO plus each shop's curso_avisado
+	 * make a second notification of the same course send nothing.
+	 *
+	 * @param  mixed $curso Course («2026/2027»).
+	 * @return void
+	 */
+	public static function rexistrar_notificado( $curso ): void {
+		$curso = is_string( $curso ) ? trim( $curso ) : '';
+		if ( self::curso_valido( $curso ) ) {
+			update_option( self::OPTION_NOTIFICADO, $curso, false );
+		}
 	}
 
 	/**
@@ -283,7 +315,7 @@ final class ANPA_Socios_Colab_Curso {
 			: sprintf( __( 'Curso %s: rematou o envío aos establecementos.', 'anpa-socios' ), $curso );
 		$titulo = __( 'Correo de comezo de curso aos establecementos colaboradores', 'anpa-socios' );
 		$html   = '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $linha ) . '</p>';
-		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_CORREOS, $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html, $titulo, $linha, 'axustes' );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_CORREOS, $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html, $titulo, $linha, 'axustes' );
 	}
 
 	/**
@@ -688,7 +720,7 @@ final class ANPA_Socios_Colab_Curso {
 			. '<p>' . esc_html( $t ) . '</p>'
 			. '<p><a href="' . esc_url( ANPA_Socios_Colab_Service::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Un colaborador volveu — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Un establecemento volveu á Rede de colaboradores', 'anpa-socios' ), __( 'Volveu a través da ligazón do correo de comezo de curso.', 'anpa-socios' ), 'establecementos' );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, sprintf( __( 'Un colaborador volveu — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Un establecemento volveu á Rede de colaboradores', 'anpa-socios' ), __( 'Volveu a través da ligazón do correo de comezo de curso.', 'anpa-socios' ), 'establecementos' );
 	}
 
 	/**

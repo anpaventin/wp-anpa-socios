@@ -184,6 +184,12 @@ final class ANPA_Socios_Admin_Reports_Handler {
 		$consulta( 'matricula', "SELECT m.id AS k, CONCAT(COALESCE(f.nome, ''), ' ', COALESCE(f.apelidos, ''), ' - ', COALESCE(a.nome, ''), IF(g.nome IS NULL, '', CONCAT(' (', g.nome, ')'))) AS d FROM {$p}anpa_matriculas m LEFT JOIN {$p}anpa_fillos f ON f.id = m.fillo_id LEFT JOIN {$p}anpa_grupos g ON g.id = m.grupo_id LEFT JOIN {$p}anpa_actividades a ON a.id = COALESCE(NULLIF(m.activitad_id, 0), g.actividad_id) WHERE m.id IN ({IN})", true );
 
 		$out = array();
+		/**
+		 * 1.112.0: readable audit actions of the modules (only those that are on).
+		 *
+		 * @param array<string,string> $etiquetas Labels by action code.
+		 */
+		$extra = ANPA_Socios_Auditoria::etiquetas_extra( apply_filters( 'anpa_socios_auditoria_etiquetas', array() ) );
 		foreach ( $rows as $r ) {
 			$tipo  = (string) $r['target_tipo'];
 			$id    = (string) $r['target_id'];
@@ -193,7 +199,7 @@ final class ANPA_Socios_Admin_Reports_Handler {
 				'actor_email'  => (string) $r['actor_email'],
 				'actor_tipo'   => (string) $r['actor_tipo'],
 				'accion'       => (string) $r['accion'],
-				'accion_label' => ANPA_Socios_Auditoria::etiqueta( (string) $r['accion'], $tipo ),
+				'accion_label' => ANPA_Socios_Auditoria::etiqueta( (string) $r['accion'], $tipo, $extra ),
 				'target_tipo'  => $tipo,
 				'tipo_label'   => ANPA_Socios_Auditoria::tipo_label( $tipo ),
 				'target_id'    => $id,

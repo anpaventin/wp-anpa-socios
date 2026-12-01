@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ANPA Socios
  * Description: Xestión de socios para asociacións de nais e pais (ANPA/AMPA): área de socios sen contrasinal, fillos e actividades extraescolares, domiciliación SEPA cifrada, ciclo de curso, panel de administración e actualizacións self-hosted. Configurable para calquera asociación.
- * Version: 1.111.0
+ * Version: 1.112.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: ANPA Socios
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ANPA_SOCIOS_VERSION', '1.111.0' );
+define( 'ANPA_SOCIOS_VERSION', '1.112.0' );
 define( 'ANPA_SOCIOS_DB_VERSION', '1.51.0' );
 define( 'ANPA_SOCIOS_PLUGIN_FILE', __FILE__ );
 define( 'ANPA_SOCIOS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -164,6 +164,12 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-xunta-directiv
 // 1.101.0: event date of posts and [anpa_proximos_eventos].
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-eventos.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-eventos-page.php';
+// 1.112.0: the module registry of the core (Axustes xerais → Módulos) and its pure rules.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-modulos-regras.php';
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-asistente.php';
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-modulos.php';
+// 1.112.0: Extraescolares registers itself as a module (always on for now).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-extraescolares-modulo.php';
 // 1.104.0: collaborators network (self-contained module, off until the junta turns it on).
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-colab.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-db.php';
@@ -181,6 +187,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-curso.ph
 // 1.105.0: weekly publication of the partner shops' offers.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-colab-calendario.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-publicacion.php';
+// 1.112.0: the module class registers the network and hooks all of it (the core never calls it).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-modulo.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-preseason-guard.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-admin-nav.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-verificacion-guard.php';
@@ -202,6 +210,8 @@ register_activation_hook( __FILE__, array( 'ANPA_Socios_Aprobacions_Semanal', 'p
 register_activation_hook( __FILE__, array( 'ANPA_Socios_Retencion_Service', 'programar' ) );
 // fase36: seed email template defaults on activation.
 register_activation_hook( __FILE__, array( 'ANPA_Socios_Email_Template_Migration', 'migrate' ) );
+// 1.112.0: the modules set themselves up (e.g. their own scheduled events).
+register_activation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_activar_plugin' ) );
 
 // 1.64.0/1.65.0: the fase35 email queue was retired (never used) and its code
 // removed; migration 1.42.0 drops its tables and clears its cron events.
@@ -216,10 +226,7 @@ add_action( 'admin_init', static function () {
 		ANPA_Socios_DB::crear_tabelas();
 	}
 
-	// 1.104.0: the collaborators module keeps its own tables (only once it is on).
-	if ( ANPA_Socios_Colab_DB::activo() ) {
-		ANPA_Socios_Colab_DB::instalar();
-	}
+	// 1.112.0: each module installs its own tables from its own admin_init hook.
 
 	// fase36: seed/add templates on upgrade.
 	ANPA_Socios_Email_Template_Migration::migrate();
@@ -235,6 +242,8 @@ register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Extraescolar_Offers', 
 register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Season_Service', 'desprogramar' ) );
 register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Aprobacions_Semanal', 'desprogramar' ) );
 register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Retencion_Service', 'desprogramar' ) );
+// 1.112.0: the modules remove their own scheduled events.
+register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_desactivar_plugin' ) );
 
 add_action( 'rest_api_init', array( 'ANPA_Socios_REST', 'register_routes' ) );
 // fase13b: serve the anpa/v1 verification routes ourselves, but only when the
@@ -250,7 +259,6 @@ add_action( 'rest_api_init', array( 'ANPA_Socios_Fillo_Cursos_REST', 'register_r
 add_action( 'rest_api_init', array( 'ANPA_Socios_Extraescolares_REST', 'register_routes' ) );
 add_action( 'rest_api_init', array( 'ANPA_Socios_Empresa_REST', 'register_routes' ) );
 add_action( 'rest_api_init', array( 'ANPA_Socios_Admin_Estrutura_Handler', 'register_routes' ) );
-add_action( 'rest_api_init', array( 'ANPA_Socios_Colab_REST', 'register_routes' ) );
 
 add_action( ANPA_Socios_DB::CLEANUP_HOOK, array( 'ANPA_Socios_DB', 'borrar_sesions_expiradas' ) );
 // 1.91.0: baixas reported by the company — a single event at the due time, and the hourly
@@ -260,10 +268,8 @@ add_action( ANPA_Socios_Extraescolar_Offers::CRON_HOOK, array( 'ANPA_Socios_Baix
 add_action( ANPA_Socios_Extraescolar_Offers::CRON_HOOK, array( 'ANPA_Socios_Extraescolar_Offers', 'expire_stale' ) );
 // 1.93.0: pending enrolments approved automatically after the configured hours (Axustes → Xeral).
 add_action( ANPA_Socios_Extraescolar_Offers::CRON_HOOK, array( 'ANPA_Socios_Aprobacion_Automatica', 'executar' ), 15 );
-// 1.104.0: collaborators' offers approve themselves after the configured hours (hourly cron).
-add_action( ANPA_Socios_Extraescolar_Offers::CRON_HOOK, array( 'ANPA_Socios_Colab_Service', 'aprobar_vencidas' ), 25 );
-// 1.105.0: after the automatic approvals, so what was approved in this tick goes out too.
-add_action( ANPA_Socios_Extraescolar_Offers::CRON_HOOK, array( 'ANPA_Socios_Colab_Publicacion', 'executar_se_toca' ), 30 );
+// 1.112.0: the collaborators' hourly work (automatic approvals, publication) left this
+// hook: the module has its own hourly event (see its module class).
 add_action( ANPA_Socios_Season_Service::CRON_HOOK, array( 'ANPA_Socios_Season_Service', 'run_check' ) );
 add_action( ANPA_Socios_Aprobacions_Semanal::CRON_HOOK, array( 'ANPA_Socios_Aprobacions_Semanal', 'executar' ) );
 add_action( ANPA_Socios_Retencion_Service::CRON_HOOK, array( 'ANPA_Socios_Retencion_Service', 'executar' ) );
@@ -286,15 +292,6 @@ add_action( 'wp_enqueue_scripts', array( 'ANPA_Socios_Hub_Page', 'enqueue_assets
 add_action( 'wp_enqueue_scripts', array( 'ANPA_Socios_Unified_Page', 'enqueue_assets' ) );
 ANPA_Socios_Contenido_Shortcode::register();
 ANPA_Socios_Xunta_Directiva_Page::register();
-ANPA_Socios_Colab_Page::register();
-ANPA_Socios_Colab_Admin::register();
-if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {
-	ANPA_Socios_Colab_Captacion_Admin::register();
-}
-// 1.109.0: the cached directory shows «Quero colaborar» only while the form is open.
-add_action( 'add_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
-add_action( 'update_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );
-ANPA_Socios_Colab_Publicacion::register();
 ANPA_Socios_Eventos_Page::register();
 // 1.95.0: «A ANPA en cifras» — [anpa_cifras] and GET area/cifras for the socios panel.
 ANPA_Socios_Cifras_Page::register();
@@ -304,6 +301,9 @@ add_action( 'wp_enqueue_scripts', array( 'ANPA_Socios_Cifras_Page', 'enqueue_ass
 ANPA_Socios_Preseason_Guard::register();
 ANPA_Socios_Admin_Settings::register();
 ANPA_Socios_Admin_Management_Page::register();
+// 1.112.0: the modules register themselves (anpa_socios_modulos_rexistrar) and hook their
+// own code; the switches live in Axustes xerais → Módulos.
+ANPA_Socios_Modulos::iniciar();
 
 // Self-hosted updates from the public Gitea repo (read-only, GET-based).
 ANPA_Socios_Updater::init();

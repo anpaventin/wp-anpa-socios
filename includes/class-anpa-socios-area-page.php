@@ -75,12 +75,9 @@ class ANPA_Socios_Area_Page {
 		$empresa_logout_url       = rest_url( 'anpa-socios/v1/empresa/me/session' );
 		$empresa_export_url       = rest_url( 'anpa-socios/v1/empresa/me/export' );
 		$empresa_request_code_url = rest_url( 'anpa-socios/v1/empresa/solicitar-codigo' );
-		// 1.104.0: member card for the collaborators network ('' while the module is off).
-		$carne_url = ANPA_Socios_Colab_DB::activo() ? rest_url( 'anpa-socios/v1/area/carne' ) : '';
-		// 1.105.0: published offers with what the family has left, renewing the card and the weekly email.
-		$carne_ofertas_url = '' !== $carne_url ? rest_url( 'anpa-socios/v1/area/carne/ofertas' ) : '';
-		$carne_renovar_url = '' !== $carne_url ? rest_url( 'anpa-socios/v1/area/carne/renovar' ) : '';
-		$carne_correo_url  = '' !== $carne_url ? rest_url( 'anpa-socios/v1/area/carne/correo' ) : '';
+		// 1.112.0: the panels of the modules that are on (the collaborators' member
+		// card), with their data-* attributes for area.js.
+		$seccions_modulos = self::seccions_modulos();
 
 
 		ob_start();
@@ -104,10 +101,7 @@ class ANPA_Socios_Area_Page {
 			data-extra-fillo-base-url="<?php echo esc_attr( $extra_fillo_base_url ); ?>"
 			data-extra-matricula-base-url="<?php echo esc_attr( $extra_matricula_base_url ); ?>"
 			data-cifras-url="<?php echo esc_attr( $cifras_url ); ?>"
-			data-carne-url="<?php echo esc_attr( $carne_url ); ?>"
-			data-carne-ofertas-url="<?php echo esc_attr( $carne_ofertas_url ); ?>"
-			data-carne-renovar-url="<?php echo esc_attr( $carne_renovar_url ); ?>"
-			data-carne-correo-url="<?php echo esc_attr( $carne_correo_url ); ?>"
+			<?php echo self::atributos_modulos( $seccions_modulos ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in atributos_modulos(). ?>
 			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>"
 			data-empresa-request-code-url="<?php echo esc_attr( $empresa_request_code_url ); ?>"
 			data-empresa-me-url="<?php echo esc_attr( $empresa_me_url ); ?>"
@@ -187,27 +181,12 @@ class ANPA_Socios_Area_Page {
 						<button type="button" data-nav="extraescolares"><?php esc_html_e( 'Nova matrícula', 'anpa-socios' ); ?></button>
 					</div>
 				</section>
-				<?php if ( '' !== $carne_url ) : ?>
-				<!-- 1.105.0: the family's permanent member card for the partner shops (drawn by area.js). -->
-				<section class="anpa-area-panel-carne" data-panel-carne-section>
-					<h3><?php esc_html_e( 'O meu carné de socio/a', 'anpa-socios' ); ?></h3>
-					<p class="anpa-area-muted"><?php esc_html_e( 'Ensínao nos comercios colaboradores (no móbil ou impreso) para gozar das ofertas. O comercio só ve que sodes unha familia socia e as ofertas que vos quedan: non recibe o voso nome nin ningún outro dato.', 'anpa-socios' ); ?></p>
-					<div class="anpa-carne" data-panel-carne aria-live="polite"></div>
-					<div class="anpa-area-actions" data-carne-accions hidden>
-						<button type="button" class="anpa-area-secondary" data-action="carne-descargar"><?php esc_html_e( 'Descargar carné', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-secondary" data-action="carne-imprimir"><?php esc_html_e( 'Imprimir', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-secondary anpa-area-danger" data-action="carne-renovar"><?php esc_html_e( 'Renovar carné', 'anpa-socios' ); ?></button>
-					</div>
-					<div class="anpa-area-actions" data-carne-cargar hidden>
-						<button type="button" class="anpa-area-secondary" data-action="carne"><?php esc_html_e( 'Amosar o carné', 'anpa-socios' ); ?></button>
-					</div>
-					<p class="anpa-carne-correo" data-carne-correo-campo hidden>
-						<input type="checkbox" id="anpa-carne-correo" data-carne-correo>
-						<label for="anpa-carne-correo"><?php esc_html_e( 'Recibir por correo as ofertas dos xoves', 'anpa-socios' ); ?></label>
-					</p>
-					<div class="anpa-carne-ofertas" data-carne-ofertas hidden></div>
-				</section>
-				<?php endif; ?>
+				<?php
+				// 1.112.0: the modules' panels (the member card of the collaborators, built and escaped by its module).
+				foreach ( $seccions_modulos as $seccion_modulo ) {
+					echo $seccion_modulo['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the module that builds it.
+				}
+				?>
 				<!-- Occupancy per group goes before «A ANPA en cifras» (filled by renderCifras). -->
 				<section class="anpa-area-panel-cifras anpa-area-panel-ocupacion" data-panel-ocupacion-section hidden>
 					<div class="anpa-cifras" data-panel-ocupacion></div>
@@ -475,12 +454,74 @@ class ANPA_Socios_Area_Page {
 				true
 			);
 		}
-		// 1.104.0: the member card draws a QR (vendored generator) and uses the module styles.
-		if ( ANPA_Socios_Colab_DB::activo() ) {
-			ANPA_Socios_Colab_Page::enqueue_style();
-			return array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils', ANPA_Socios_Colab_Page::registrar_qr() );
+		// 1.112.0: the scripts the modules' panels need (the member card draws a QR
+		// with the vendored generator; its module also enqueues its styles).
+		$deps = array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils' );
+		foreach ( self::seccions_modulos() as $seccion ) {
+			foreach ( $seccion['scripts'] as $handle ) {
+				if ( ! in_array( $handle, $deps, true ) ) {
+					$deps[] = $handle;
+				}
+			}
 		}
-		return array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils' );
+		return $deps;
+	}
+
+	/**
+	 * 1.112.0: the panels the modules that are on add to the members' area,
+	 * through the `anpa_socios_area_seccions` filter, once per request. Each:
+	 * id => array( 'atributos' => data-* attributes for area.js, 'scripts' =>
+	 * script handles, 'html' => the panel, escaped by the module ).
+	 *
+	 * @return array<string,array{atributos:array<string,string>,scripts:array<int,string>,html:string}>
+	 */
+	private static function seccions_modulos(): array {
+		static $cache = null;
+		if ( null !== $cache ) {
+			return $cache;
+		}
+		/**
+		 * Panels of the modules in the members' area.
+		 *
+		 * @param array $seccions Panels by id.
+		 */
+		$filtradas = apply_filters( 'anpa_socios_area_seccions', array() );
+		$cache     = array();
+		foreach ( is_array( $filtradas ) ? $filtradas : array() as $id => $s ) {
+			if ( ! is_string( $id ) || '' === $id || sanitize_key( $id ) !== $id || ! is_array( $s ) ) {
+				continue;
+			}
+			$atributos = array();
+			foreach ( isset( $s['atributos'] ) && is_array( $s['atributos'] ) ? $s['atributos'] : array() as $k => $v ) {
+				if ( is_string( $k ) && 1 === preg_match( '/^data-[a-z0-9-]{1,60}$/', $k ) && is_scalar( $v ) ) {
+					$atributos[ $k ] = (string) $v;
+				}
+			}
+			$cache[ $id ] = array(
+				'atributos' => $atributos,
+				'scripts'   => array_values( array_filter( isset( $s['scripts'] ) && is_array( $s['scripts'] ) ? $s['scripts'] : array(), static function ( $h ) { return is_string( $h ) && '' !== $h; } ) ),
+				'html'      => isset( $s['html'] ) && is_string( $s['html'] ) ? $s['html'] : '',
+			);
+		}
+
+		return $cache;
+	}
+
+	/**
+	 * 1.112.0: the data-* attributes of the modules' panels for #anpa-area.
+	 *
+	 * @param  array<string,array{atributos:array<string,string>}> $seccions seccions_modulos().
+	 * @return string Escaped attributes.
+	 */
+	private static function atributos_modulos( array $seccions ): string {
+		$out = '';
+		foreach ( $seccions as $s ) {
+			foreach ( $s['atributos'] as $k => $v ) {
+				$out .= ' ' . esc_attr( $k ) . '="' . esc_attr( $v ) . '"';
+			}
+		}
+
+		return $out;
 	}
 
 	/**

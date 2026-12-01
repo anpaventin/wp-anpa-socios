@@ -428,6 +428,13 @@ final class ANPA_Socios_Admin_Trimestres_Handler {
 		$prazos           = is_array( $prazos ) ? $prazos : array();
 		$prazos[ $curso ] = array( 'peche' => $peche, 'inicio_actividades' => $inicio );
 		update_option( self::OPTION_PRAZO_INICIAL, $prazos, false );
+		/**
+		 * 1.112.0: the junta notified the start of a course (the modules
+		 * react: the collaborators' start-of-course email to the shops).
+		 *
+		 * @param string $curso Course («2026/2027»).
+		 */
+		do_action( 'anpa_socios_curso_notificado', $curso );
 
 		$envio = self::masivo( $request, 'inicio_curso', array(
 			'data_peche'              => $peche,
@@ -611,15 +618,12 @@ final class ANPA_Socios_Admin_Trimestres_Handler {
 
 	/**
 	 * Every active member's address (both parents when both have an account).
+	 * 1.112.0: the list lives in the core (ANPA_Socios_DB::emails_socios_activos()).
 	 *
 	 * @return array<int,string>
 	 */
 	public static function socios_activos_emails(): array {
-		global $wpdb;
-		$soc_t = ANPA_Socios_DB::tabela_socios();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only recipients list.
-		$rows = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' ORDER BY email ASC" );
-		return is_array( $rows ) ? array_map( 'strval', $rows ) : array();
+		return ANPA_Socios_DB::emails_socios_activos();
 	}
 
 	/**

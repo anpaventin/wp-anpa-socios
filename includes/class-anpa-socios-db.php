@@ -510,6 +510,23 @@ class ANPA_Socios_DB {
 	}
 
 	/**
+	 * Every active member's address (both parents when both have an account),
+	 * the recipients of the mass emails. 1.112.0: moved to the core from the
+	 * Extraescolares handler (which keeps delegating here), so the modules
+	 * do not depend on Extraescolares for it.
+	 *
+	 * @since  1.112.0
+	 * @return array<int,string>
+	 */
+	public static function emails_socios_activos(): array {
+		global $wpdb;
+		$soc_t = self::tabela_socios();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only recipients list.
+		$rows = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' ORDER BY email ASC" );
+		return is_array( $rows ) ? array_map( 'strval', $rows ) : array();
+	}
+
+	/**
 	 * Returns whether the wp_anpa_socios.rol column already exists.
 	 *
 	 * @since  1.2.0

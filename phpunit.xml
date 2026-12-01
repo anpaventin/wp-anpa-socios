@@ -193,6 +193,9 @@
       <file>tests/Test_ANPA_Socios_Metodos_Existen.php</file>
       <file>tests/Test_ANPA_Socios_Contidos_Listas.php</file>
       <file>tests/Test_ANPA_Socios_Menu_Fase1_Revision.php</file>
+      <file>tests/Test_ANPA_Socios_Modulos.php</file>
+      <file>tests/Test_ANPA_Socios_Modulos_Textos.php</file>
+      <file>tests/Test_ANPA_Socios_Asistente.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

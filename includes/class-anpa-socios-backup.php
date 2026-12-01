@@ -1015,6 +1015,9 @@ final class ANPA_Socios_Backup {
 			ANPA_Socios_Colab_Captacion::OPTION_REXEITAMENTO,
 			ANPA_Socios_Colab_Curso::OPTION_ACTIVADO,
 			ANPA_Socios_Colab_Curso::OPTION_AVISADO,
+			// 1.112.0: the course the junta notified last and the wiring version of the module.
+			'anpa_colab_curso_notificado',
+			'anpa_colab_modulo_version',
 			'anpa_colab_cache_dia',
 			'anpa_colab_pub_dia',
 			'anpa_colab_pub_hora',
@@ -1051,11 +1054,18 @@ final class ANPA_Socios_Backup {
 			ANPA_Socios_Config::OPTION_TOWN,
 			ANPA_Socios_Config::OPTION_MENU_NAME,
 			ANPA_Socios_Admin_Settings::LANDING_OPTION,
+			// 1.112.0: the state of the future setup wizard.
+			'anpa_socios_asistente',
 		) as $opt ) {
 			delete_option( $opt );
 			if ( false !== get_option( $opt, false ) ) {
 				return $wipe_failed();
 			}
+		}
+
+		// 1.112.0: the collaborators' own hourly event (the module comes back off).
+		if ( function_exists( 'wp_clear_scheduled_hook' ) ) {
+			wp_clear_scheduled_hook( 'anpa_colab_cada_hora' );
 		}
 
 		return self::wipe_rest() ? true : $wipe_failed();

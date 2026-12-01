@@ -440,8 +440,9 @@ final class Test_ANPA_Socios_Colab_Difusion extends TestCase {
 		$this->assertStringNotContainsString( 'unha vez á semana', $j );
 		$this->assertStringNotContainsString( 'resumo semanal', $j );
 		$this->assertMatchesRegularExpression( "/'colab_semanal'\s*=>\s*'Ofertas dos colaboradores',/", $this->src( 'includes/lib/class-anpa-socios-correos-masivos.php' ), 'label changed, key kept' );
-		$au = $this->src( 'includes/lib/class-anpa-socios-auditoria.php' );
-		$this->assertStringContainsString( "'colab_publicacion'          => 'Publicación de ofertas de colaboradores',", $au );
+		// 1.112.0: the module's audit labels live in the module.
+		$au = $this->src( 'includes/class-anpa-socios-colab-modulo.php' );
+		$this->assertStringContainsString( "'colab_publicacion'              => 'Publicación de ofertas de colaboradores',", $au );
 		$this->assertStringNotContainsString( 'publicación semanal', $this->src( 'includes/class-anpa-socios-colab-publicacion.php' ) );
 	}
 }

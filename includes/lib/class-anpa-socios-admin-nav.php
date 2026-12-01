@@ -25,6 +25,7 @@ final class ANPA_Socios_Admin_Nav {
 	 * 1.111.0 (menu phase 1): «Axustes xerais» keeps only what serves the whole
 	 * plugin; the Extraescolares settings moved to Extraescolares → Axustes and
 	 * the web contents to their own entry, «Contidos da web».
+	 * 1.112.0 (phase 2): «Módulos», the one place of the module switches.
 	 *
 	 * @since 1.32.0
 	 * @var array<string,string>
@@ -35,6 +36,7 @@ final class ANPA_Socios_Admin_Nav {
 		'curso-centro' => 'Curso e centro',
 		'correos'      => 'Correos e avisos',
 		'seguranza'    => 'Seguridade e copias',
+		'modulos'      => 'Módulos',
 		'estado'       => 'Estado e actualizacións',
 	);
 
@@ -54,6 +56,7 @@ final class ANPA_Socios_Admin_Nav {
 		),
 		'correos'      => array(),
 		'seguranza'    => array(),
+		'modulos'      => array(),
 		'estado'       => array(),
 	);
 
@@ -286,7 +289,9 @@ final class ANPA_Socios_Admin_Nav {
 	);
 
 	/**
-	 * Documentation sections for the operator help page.
+	 * Documentation sections for the operator help page. 1.112.0: a module adds
+	 * its own section through the `anpa_socios_axuda_seccions` filter (the
+	 * collaborators' one moved to its module and shows only while it is on).
 	 *
 	 * @since 1.32.0
 	 * @var array<string,string>
@@ -296,7 +301,6 @@ final class ANPA_Socios_Admin_Nav {
 		'ciclo-curso'            => 'Ciclo anual e checklist de setembro',
 		'socios'                 => 'Socios/as: altas, aprobación, baixas e importación',
 		'extraescolares'         => 'Extraescolares: grupos, matrículas e ofertas',
-		'colaboradores'          => 'Rede de colaboradores: comercios, vantaxes e carné',
 		'comunicacions'          => 'Comunicacións: plantillas de email e Lista Gmail',
 		'exportacions-copias'    => 'Exportacións e copias',
 		'privacidade-seguridade' => 'Privacidade e seguridade',
@@ -606,6 +610,43 @@ final class ANPA_Socios_Admin_Nav {
 	 */
 	public static function docs_sections(): array {
 		return self::DOCS_SECTIONS;
+	}
+
+	/**
+	 * 1.112.0: the base section a module's help section follows: the one it
+	 * names, or the last one when it names none of them.
+	 *
+	 * @param  string $despois Requested base section.
+	 * @return string
+	 */
+	public static function docs_despois( string $despois ): string {
+		if ( isset( self::DOCS_SECTIONS[ $despois ] ) ) {
+			return $despois;
+		}
+		$keys = array_keys( self::DOCS_SECTIONS );
+
+		return (string) end( $keys );
+	}
+
+	/**
+	 * 1.112.0: the index of the Axuda page with the modules' sections, each
+	 * right after the base section it follows (several in the order given).
+	 *
+	 * @param  array<string,array{titulo:string,despois:string}> $modulos Module sections by slug.
+	 * @return array<string,string> slug => title
+	 */
+	public static function docs_indice( array $modulos ): array {
+		$out = array();
+		foreach ( self::DOCS_SECTIONS as $slug => $titulo ) {
+			$out[ $slug ] = $titulo;
+			foreach ( $modulos as $m => $d ) {
+				if ( ! isset( $out[ (string) $m ] ) && self::docs_despois( (string) ( $d['despois'] ?? '' ) ) === $slug ) {
+					$out[ (string) $m ] = (string) ( $d['titulo'] ?? $m );
+				}
+			}
+		}
+
+		return $out;
 	}
 
 	/**

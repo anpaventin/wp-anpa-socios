@@ -26,7 +26,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class ANPA_Socios_Non_Cachear {
 
 	/**
-	 * Shortcodes whose output must never come from a page cache.
+	 * Shortcodes whose output must never come from a page cache. 1.112.0: the
+	 * modules add theirs through the `anpa_socios_paxinas_sen_cache` filter
+	 * (the collaborators' panel and till, only while that module is on).
 	 */
 	const SHORTCODES = array(
 		'anpa_socios_area',
@@ -34,10 +36,6 @@ final class ANPA_Socios_Non_Cachear {
 		'anpa_socios_asociarse',
 		'anpa_extraescolares_horario',
 		'anpa_extraescolares_ofertadas',
-		// 1.104.0: the shops' panel and the card check are live pages too.
-		'anpa_colaboradores_acceso',
-		'anpa_colaboradores_verificar',
-		'anpa_colaboradores_caixa',
 	);
 
 	/**
@@ -65,16 +63,47 @@ final class ANPA_Socios_Non_Cachear {
 	 * Whether a post content renders a live plugin shortcode.
 	 *
 	 * @since  1.96.1
-	 * @param  string $content Post content.
+	 * @param  string             $content    Post content.
+	 * @param  array<int,string>  $shortcodes 1.112.0: the list to look for (shortcodes()); empty = SHORTCODES.
 	 * @return bool
 	 */
-	public static function contido_vivo( string $content ): bool {
-		foreach ( self::SHORTCODES as $tag ) {
+	public static function contido_vivo( string $content, array $shortcodes = array() ): bool {
+		foreach ( array() !== $shortcodes ? $shortcodes : self::SHORTCODES as $tag ) {
 			if ( false !== strpos( $content, '[' . $tag ) ) {
 				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * 1.112.0: the core shortcodes plus the valid ones a filter added.
+	 *
+	 * @param  mixed $filtrado Filter result.
+	 * @return array<int,string>
+	 */
+	public static function con_modulos( $filtrado ): array {
+		$out = self::SHORTCODES;
+		foreach ( is_array( $filtrado ) ? $filtrado : array() as $tag ) {
+			if ( is_string( $tag ) && 1 === preg_match( '/^[a-z][a-z0-9_]{1,60}$/', $tag ) && ! in_array( $tag, $out, true ) ) {
+				$out[] = $tag;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.112.0: every shortcode whose page must not be cached, with the modules'.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function shortcodes(): array {
+		/**
+		 * Shortcodes of the modules whose pages must never come from a page cache.
+		 *
+		 * @param array<int,string> $shortcodes Shortcode tags.
+		 */
+		return self::con_modulos( apply_filters( 'anpa_socios_paxinas_sen_cache', self::SHORTCODES ) );
 	}
 
 	/**
@@ -88,7 +117,7 @@ final class ANPA_Socios_Non_Cachear {
 			return;
 		}
 		$post = get_queried_object();
-		if ( $post instanceof WP_Post && self::contido_vivo( (string) $post->post_content ) ) {
+		if ( $post instanceof WP_Post && self::contido_vivo( (string) $post->post_content, self::shortcodes() ) ) {
 			self::marcar();
 			if ( ! headers_sent() ) {
 				nocache_headers();

@@ -35,6 +35,8 @@ final class ANPA_Socios_Auditoria {
 		'export'            => 'Exportación',
 		'import'            => 'Importación',
 		'email'             => 'Correo',
+		// 1.112.0: Axustes xerais → Módulos.
+		'modulo'            => 'Módulo',
 	);
 
 	/** Columns of the log download. */
@@ -92,49 +94,10 @@ final class ANPA_Socios_Auditoria {
 		'email_cambiado'             => 'Correo do socio/a cambiado',
 		'proxenitor2_engadido'       => 'Segundo proxenitor/titor engadido dende a área',
 		'frase_cambiada'             => 'Frase da clave bancaria cambiada',
-		'colab_activado'             => 'Rede de colaboradores activada',
-		'colab_desactivado'          => 'Rede de colaboradores desactivada',
-		'comercio_activo'            => 'Comercio colaborador activado',
-		'comercio_inactivo'          => 'Comercio colaborador desactivado',
-		'oferta_aprobada'            => 'Oferta de colaborador aprobada (en vigor; anúnciase na seguinte publicación)',
-		'proposta_aprobada'          => 'Datos de comercio colaborador aprobados',
-		'proposta_rexeitada'         => 'Datos de comercio colaborador non aprobados',
-		'qr_comercio_renovado'       => 'QR de caixa do comercio colaborador renovado',
-		'carne_renovado'             => 'Carné de socio/a renovado pola familia',
-		'colab_publicacion'          => 'Publicación de ofertas de colaboradores',
-		'colab_pub_axustes'          => 'Axustes da difusión das ofertas',
-		'oferta_rexeitada'           => 'Oferta de colaborador non aprobada',
-		'oferta_retirada'            => 'Oferta de colaborador retirada',
-		'oferta_editada_xunta'       => 'Oferta de colaborador corrixida pola xunta',
-		'oferta_recuperada'          => 'Oferta de colaborador recuperada pola xunta',
-		'oferta_usos_renovados'      => 'Usos dunha oferta de colaborador renovados pola xunta',
-		'acordo_publicado'           => 'Acordo de colaboración publicado (versión nova)',
-		'aceptacion_rexistrada'      => 'Aceptación do acordo rexistrada pola xunta',
-		'acordo_doc_gardado'         => 'Documento asinado do acordo de colaboración gardado',
-		'acordo_doc_substituido'     => 'Documento asinado do acordo de colaboración substituído',
-		'acordo_doc_visto'           => 'Documento asinado do acordo de colaboración descargado',
-		'acordo_ligazon_gardada'     => 'Ligazón ao documento asinado do acordo de colaboración gardada',
-		'contacto_colaborador'       => 'Contacto da captación pasado a establecemento colaborador',
-		'adhesion_aberta'            => 'Formulario «Quero colaborar» aberto',
-		'adhesion_pechada'           => 'Formulario «Quero colaborar» pechado',
-		'solicitude_aprobada'        => 'Solicitude para colaborar aprobada',
-		'solicitude_correccions'     => 'Correccións pedidas nunha solicitude para colaborar',
-		'solicitude_editada'         => 'Solicitude para colaborar corrixida pola xunta',
-		'solicitude_rexeitada'       => 'Solicitude para colaborar rexeitada',
-		'remate_fixado'              => 'Data de remate da colaboración cambiada',
-		'comercio_baixa_xunta'       => 'Comercio colaborador dado de baixa pola xunta',
-		'comercio_baixa_propia'      => 'Comercio colaborador dado de baixa a petición propia',
-		'comercio_baixa_remate'      => 'Colaboración rematada pola data de fin',
-		'comercio_reactivado'        => 'Comercio colaborador reactivado',
-		'comercio_volta_ligazon'     => 'Comercio colaborador volveu á Rede coa ligazón do correo de comezo de curso',
-		'correo_curso_alta'          => 'Comercio colaborador volve recibir o correo de comezo de curso',
-		'correo_curso_baixa'         => 'Comercio colaborador deixou de recibir o correo de comezo de curso',
-		'colab_curso_correo_activado'    => 'Envío automático do correo de comezo de curso aos colaboradores activado',
-		'colab_curso_correo_desactivado' => 'Envío automático do correo de comezo de curso aos colaboradores desactivado',
-		'colab_curso_enviado'        => 'Correo de comezo de curso enviado aos colaboradores',
-		'comercio_eliminado_retencion' => 'Comercio colaborador eliminado polo prazo de conservación (24 meses tras a baixa)',
-		'comercio_depurado'          => 'Datos dun comercio dado de baixa pola xunta reducidos polo prazo de conservación',
-		'mensaxe_rexeitamento_gardada' => 'Mensaxe estándar de rexeitamento cambiada',
+		// 1.112.0: the collaborators' labels live in their module
+		// and reach the screen through the `anpa_socios_auditoria_etiquetas` filter.
+		'modulo_activado'            => 'Módulo activado',
+		'modulo_apagado'             => 'Módulo apagado',
 		'copia_descargada'           => 'Copia de seguridade descargada',
 		'copia_recuperada'           => 'Copia de seguridade recuperada',
 		'frase_cambio_denegado'      => 'Cambio da frase bancaria denegado (frase actual incorrecta)',
@@ -230,15 +193,21 @@ final class ANPA_Socios_Auditoria {
 	}
 
 	/**
-	 * Readable action.
+	 * Readable action. 1.112.0: $extra carries the labels of the modules (the
+	 * caller applies the `anpa_socios_auditoria_etiquetas` filter; see
+	 * etiquetas_extra()); the core labels win.
 	 *
-	 * @param  string $accion      Action code.
-	 * @param  string $target_tipo Object type.
+	 * @param  string               $accion      Action code.
+	 * @param  string               $target_tipo Object type.
+	 * @param  array<string,string> $extra       Module labels by action code.
 	 * @return string
 	 */
-	public static function etiqueta( string $accion, string $target_tipo = '' ): string {
+	public static function etiqueta( string $accion, string $target_tipo = '', array $extra = array() ): string {
 		if ( isset( self::ACCIONS[ $accion ] ) ) {
 			return self::ACCIONS[ $accion ];
+		}
+		if ( isset( $extra[ $accion ] ) && is_string( $extra[ $accion ] ) && '' !== trim( $extra[ $accion ] ) ) {
+			return trim( $extra[ $accion ] );
 		}
 		if ( preg_match( '/^ventana_aberta_(\d)$/', $accion, $m ) ) {
 			return 'Ventá de matrícula aberta: ' . $m[1] . 'º trimestre';
@@ -257,6 +226,23 @@ final class ANPA_Socios_Auditoria {
 		}
 		$texto = trim( str_replace( '_', ' ', $accion ) );
 		return '' === $texto ? '' : mb_strtoupper( mb_substr( $texto, 0, 1 ) ) . mb_substr( $texto, 1 );
+	}
+
+	/**
+	 * 1.112.0: the valid module labels from what the filter returned (action
+	 * codes as keys, non-empty strings as values).
+	 *
+	 * @param  mixed $filtrado Filter result.
+	 * @return array<string,string>
+	 */
+	public static function etiquetas_extra( $filtrado ): array {
+		$out = array();
+		foreach ( is_array( $filtrado ) ? $filtrado : array() as $k => $v ) {
+			if ( is_string( $k ) && 1 === preg_match( '/^[a-z][a-z0-9_]{0,60}$/', $k ) && is_string( $v ) && '' !== trim( $v ) ) {
+				$out[ $k ] = trim( $v );
+			}
+		}
+		return $out;
 	}
 
 	/**

@@ -557,7 +557,7 @@ final class ANPA_Socios_Colab_Publicacion {
 				/* translators: %d: advantages published */
 				: sprintf( __( 'Publicáronse %d vantaxes na web.', 'anpa-socios' ), (int) ( $res['ofertas'] ?? 0 ) );
 			$titulo   = __( 'Publicación das vantaxes da Rede de colaboradores', 'anpa-socios' );
-			ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_CORREOS, $titulo . ' — ' . ANPA_Socios_Config::association_name(), '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $linha ) . '</p>', $titulo, $linha, 'difusion' );
+			ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_CORREOS, $titulo . ' — ' . ANPA_Socios_Config::association_name(), '<h2>' . esc_html( $titulo ) . '</h2><p>' . esc_html( $linha ) . '</p>', $titulo, $linha, 'difusion' );
 		}
 		return $res;
 	}
@@ -674,12 +674,10 @@ final class ANPA_Socios_Colab_Publicacion {
 	 * @return array<int,string>
 	 */
 	public static function destinatarios(): array {
-		if ( ! class_exists( 'ANPA_Socios_Admin_Trimestres_Handler' ) || ! method_exists( 'ANPA_Socios_Admin_Trimestres_Handler', 'socios_activos_emails' ) ) {
-			return array();
-		}
 		$fora = array_flip( self::emails_sen_correo() );
 		$out  = array();
-		foreach ( ANPA_Socios_Admin_Trimestres_Handler::socios_activos_emails() as $e ) {
+		// 1.112.0: the list of the core (it came from an Extraescolares class).
+		foreach ( ANPA_Socios_DB::emails_socios_activos() as $e ) {
 			if ( ! isset( $fora[ strtolower( trim( (string) $e ) ) ] ) ) {
 				$out[] = (string) $e;
 			}

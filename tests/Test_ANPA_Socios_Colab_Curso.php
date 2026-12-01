@@ -170,7 +170,8 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 	}
 
 	public function test_audit_labels(): void {
-		$a = $this->src( 'includes/lib/class-anpa-socios-auditoria.php' );
+		// 1.112.0: the module's labels live in the module (anpa_socios_auditoria_etiquetas).
+		$a = $this->src( 'includes/class-anpa-socios-colab-modulo.php' );
 		foreach ( array( 'comercio_volta_ligazon', 'correo_curso_alta', 'correo_curso_baixa', 'colab_curso_correo_activado', 'colab_curso_correo_desactivado', 'colab_curso_enviado', 'comercio_eliminado_retencion', 'comercio_depurado' ) as $k ) {
 			$this->assertMatchesRegularExpression( "/'" . $k . "'\s+=> '[^']+',/", $a, $k );
 		}
@@ -214,8 +215,22 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 
 		$n = $this->curso( 'curso_notificado' );
 		$this->assertStringContainsString( 'ANPA_Socios_Curso_Activo::get()', $n );
-		$this->assertStringContainsString( 'ANPA_Socios_Admin_Trimestres_Handler::OPTION_PRAZO_INICIAL', $n );
+		// 1.112.0: the module's own record of the notified course (written on
+		// anpa_socios_curso_notificado); the Extraescolares option is read once,
+		// by name, for a course notified before the update.
+		$this->assertStringContainsString( 'get_option( self::OPTION_NOTIFICADO, null )', $n );
+		$this->assertStringContainsString( 'get_option( self::OPTION_PRAZO_INICIAL_ANTIGA, array() )', $n );
 		$this->assertStringContainsString( 'isset( $all[ $curso ] )', $n );
+		$this->assertStringContainsString( 'update_option( self::OPTION_NOTIFICADO, $gardado, false );', $n, 'read once' );
+		$this->assertStringNotContainsString( 'ANPA_Socios_Admin_Trimestres_Handler', $n, 'no Extraescolares class' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab::curso_notificado( (string) $gardado, $curso )', $n );
+		$r = $this->curso( 'rexistrar_notificado' );
+		$this->assertStringContainsString( 'update_option( self::OPTION_NOTIFICADO, $curso, false );', $r );
+		$this->assertStringNotContainsString( 'procesar(', $r, 'only recorded: the hourly job sends' );
+		$this->assertSame( '2026/2027', ANPA_Socios_Colab::curso_notificado( '2026/2027', '2026/2027' ) );
+		$this->assertSame( '', ANPA_Socios_Colab::curso_notificado( '2025/2026', '2026/2027' ), 'an old notification does not count' );
+		$this->assertSame( '', ANPA_Socios_Colab::curso_notificado( '', '2026/2027' ) );
+		$this->assertSame( '', ANPA_Socios_Colab::curso_notificado( '', '' ) );
 
 		$p = $this->curso( 'pendente' );
 		$this->assertStringContainsString( 'self::activado()', $p );
@@ -303,7 +318,7 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 		$this->assertStringContainsString( "'correo_curso_baixa'", $v );
 		$this->assertStringContainsString( "'comercio_volta_ligazon'", $v );
 		$this->assertStringContainsString( 'self::avisar_xunta_volta(', $v, 'the junta is told' );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS,', $this->curso( 'avisar_xunta_volta' ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS,', $this->curso( 'avisar_xunta_volta' ) );
 		$i = strpos( $v, "if ( 'volver' === \$accion && ! \$podes ) {" );
 		$this->assertNotFalse( $i );
 		$this->assertLessThan( strpos( $v, "SET volver_nonce = ''" ), $i, 'the state is checked before the link is spent' );

@@ -112,7 +112,9 @@ final class Test_ANPA_Socios_Telegram_Xunta extends TestCase {
 		$this->assertStringNotContainsString( 'name="telegram_modo"', $s, '1.92.0: replaced by the notices table' );
 		$this->assertStringContainsString( 'name="avisos_xunta[%1$s][telegram]"', $s );
 		$this->assertStringContainsString( 'name="avisos_xunta[%1$s][correo]"', $s );
-		$this->assertStringContainsString( 'ANPA_Socios_Avisos_Xunta::desde_formulario( $raw )', $s );
+		// 1.112.0: with the modules' notices, keeping those of a module that is off.
+		$this->assertStringContainsString( 'ANPA_Socios_Avisos_Xunta::desde_formulario( $raw, $catalogo )', $s );
+		$this->assertStringContainsString( 'ANPA_Socios_Avisos_Xunta::conservar( get_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, array() ),', $s );
 		$this->assertStringContainsString( "add_action( 'admin_post_anpa_socios_telegram_proba', array( __CLASS__, 'handle_telegram_proba' ) );", $s );
 		$this->assertStringContainsString( "self::guard( 'anpa_socios_telegram_proba' );", $s );
 		$this->assertStringContainsString( 'ANPA_Socios_Telegram::token_valido( $token )', $s );

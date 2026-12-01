@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.112.0] - 2026-12-01
+
+### Changed
+
+- **Axustes xerais → Módulos, o único sitio dos interruptores.** Pestana nova entre «Seguridade e copias» e
+  «Estado e actualizacións», cunha tarxeta por módulo: que fai, se está activo, a recomendación co porqué e, se se
+  pode apagar, un botón «Activar» ou «Apagar». Os socios e socias son a base do plugin; Extraescolares e
+  Colaboradores son módulos.
+  - **Colaboradores** acéndese e apágase aquí. O interruptor marchou de *Colaboradores → Axustes*, que conserva o
+    resto dos axustes do módulo e unha liña que leva a Módulos. O axuste gardado é o mesmo de sempre: cada sitio
+    segue como estaba.
+  - **Extraescolares** aparece como «Sempre activo»: o seu interruptor chega nunha versión seguinte.
+  - Apagar un módulo non borra nada: os seus datos consérvanse e, ao activalo de novo, está todo como estaba.
+- **Un módulo apagado non se ve.** Desaparece do menú; se alguén abre unha ligazón vella das súas pantallas, ve
+  «Este módulo está apagado. Pódese activar en Axustes xerais → Módulos.» cunha ligazón á pestana, en lugar dun
+  erro de permisos. As súas páxinas públicas din «Esta sección non está dispoñible agora.» (o directorio de
+  comercios e «Quero colaborar») ou non amosan nada (o panel dos comercios e a caixa). Os seus avisos á xunta, as
+  súas accións na Auditoría, a súa sección da Axuda e o carné da área de socios tampouco aparecen.
+- **Colaboradores funciona como un módulo independente:** ten a súa propia tarefa de cada hora (aprobacións
+  automáticas, fin das colaboracións, correo de comezo de curso e difusión das vantaxes), que antes ía colgada da
+  tarefa das extraescolares. Só está programada mentres o módulo está activo. A conservación dos datos dos
+  comercios (borrado aos 24 meses da baixa) segue funcionando co módulo apagado, dende a tarefa diaria de
+  conservación dos datos.
+- **O correo de comezo de curso aos establecementos** sae cando a xunta fai «Notificar comezo do curso» en
+  Extraescolares, como ata agora; se o curso xa se notificara antes de actualizar, o envío continúa igual e ningún
+  establecemento o recibe dúas veces.
+- **A Axuda** explica a pestana Módulos; a sección «Rede de colaboradores» só aparece mentres o módulo está
+  activo.
+
+### Notes
+
+- **Se Colaboradores está activado, non cambia nada** agás o sitio do interruptor: o menú, as páxinas, o carné,
+  os avisos e os correos seguen igual. Despois de actualizar, a tarefa de cada hora do módulo prográmase soa (unha
+  vez).
+- **Se Colaboradores está apagado,** a entrada «Colaboradores» desaparece do menú (antes ficaba para poder
+  activalo) e as páxinas públicas do directorio e de «Quero colaborar» din «Esta sección non está dispoñible
+  agora.» en lugar de quedar en branco. Para activalo: *Axustes xerais → Módulos*.
+- Ao eliminar unha familia, o módulo esquece o seu carné, os seus usos e as súas consultas aínda que estea
+  apagado (protección de datos), como ata agora.
+- Prepárase (sen ningunha pantalla nova) o terreo dun futuro asistente de configuración: un catálogo de todos os
+  axustes con recomendacións e o seu estado gardado (`anpa_socios_asistente`), que o borrado completo e a
+  desinstalación tamén eliminan.
+
 ## [1.111.0] - 2026-12-01
 
 ### Changed

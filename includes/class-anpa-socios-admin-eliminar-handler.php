@@ -392,15 +392,15 @@ final class ANPA_Socios_Admin_Eliminar_Handler {
 		if ( ! self::delete_by_values( $codes_table, 'email', $context['emails'], '%s' ) ) {
 			return false;
 		}
-		// 1.106.0: the collaborators module forgets this family: its card checks
-		// and uses keep their counts but point to nobody, and its card stops
-		// existing. Only when the module's tables are at the current schema:
-		// nothing is created from here, because a schema change would end the
-		// caller's transaction.
-		if ( class_exists( 'ANPA_Socios_Colab_Service' ) && class_exists( 'ANPA_Socios_Colab_DB' )
-			&& ANPA_Socios_Colab_DB::DB_VERSION === (string) get_option( ANPA_Socios_Colab_DB::VERSION_OPTION, '' ) ) {
-			ANPA_Socios_Colab_Service::esquecer_familia( (int) $context['familia_id'] );
-		}
+		/**
+		 * 1.112.0: before the members go, the modules forget the family (the
+		 * collaborators' card, uses and card checks; 1.106.0). Fired whatever
+		 * the modules' state (data protection), inside the caller's transaction:
+		 * a listener must not change any schema.
+		 *
+		 * @param int $familia_id Family id.
+		 */
+		do_action( 'anpa_socios_antes_eliminar_familia', (int) $context['familia_id'] );
 
 		return self::delete_by_ids( ANPA_Socios_DB::tabela_socios(), 'id', $context['member_ids'], count( $context['member_ids'] ) );
 	}

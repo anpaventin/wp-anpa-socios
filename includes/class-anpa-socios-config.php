@@ -310,8 +310,27 @@ final class ANPA_Socios_Config {
 	public static function avisos_xunta_canles(): array {
 		return ANPA_Socios_Avisos_Xunta::canles(
 			get_option( self::OPTION_AVISOS_XUNTA, array() ),
-			(string) get_option( self::OPTION_TELEGRAM_MODO, '' )
+			(string) get_option( self::OPTION_TELEGRAM_MODO, '' ),
+			self::avisos_xunta_catalogo()
 		);
+	}
+
+	/**
+	 * 1.112.0: every junta notice — the core ones plus those the modules that
+	 * are on add through the `anpa_socios_avisos_xunta_catalogo` filter.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function avisos_xunta_catalogo(): array {
+		$core = ANPA_Socios_Avisos_Xunta::catalogo();
+		/**
+		 * Junta notices of the modules (Axustes xerais → Correos e avisos).
+		 * Add entries keyed by notice id: grupo, titulo, descricion,
+		 * correo_fixo, por_defecto. Core entries cannot be changed.
+		 *
+		 * @param array $catalogo Notices by id.
+		 */
+		return ANPA_Socios_Avisos_Xunta::con_modulos( function_exists( 'apply_filters' ) ? apply_filters( 'anpa_socios_avisos_xunta_catalogo', $core ) : $core );
 	}
 
 	/**

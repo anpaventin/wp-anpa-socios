@@ -226,7 +226,7 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 		$this->assertStringContainsString( 'self::avisar_xunta_remate(', $fn, 'the junta is told when the shop changes it' );
 		$this->assertStringContainsString( "\$propio = 'comercio' === \$quen;", $fn );
 		// By the channels of the notice (email and/or Telegram), never straight to the inbox.
-		$this->assertStringContainsString( 'self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS,', $this->svc( 'avisar_xunta_remate' ) );
+		$this->assertStringContainsString( 'self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS,', $this->svc( 'avisar_xunta_remate' ) );
 		$this->assertStringNotContainsString( 'master_email()', $this->svc( 'avisar_xunta_remate' ) );
 	}
 

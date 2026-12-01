@@ -102,7 +102,7 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 		$this->assertStringContainsString( "SET acordo_doc = '', acordo_ligazon = '' WHERE id = %d", $this->fn( 'borrar_documento_acordo' ) );
 		$this->assertStringContainsString( "acordo_doc = '', acordo_ligazon = '', volver_nonce = ''", $this->fn( 'depurar_comercio', 'includes/class-anpa-socios-colab-service.php' ), 'retention' );
 		$this->assertStringContainsString( "'acordo_ligazon' => '',", $this->fn( 'volver', 'includes/class-anpa-socios-colab-curso.php' ), 'accepted on the web again: the old paper link goes' );
-		$this->assertStringContainsString( "'acordo_ligazon_gardada'", $this->src( 'includes/lib/class-anpa-socios-auditoria.php' ) );
+		$this->assertStringContainsString( "'acordo_ligazon_gardada'", $this->src( 'includes/class-anpa-socios-colab-modulo.php' ), '1.112.0: the label is in the module' );
 	}
 
 	// ── The link: screens ─────────────────────────────────────────────
@@ -158,7 +158,7 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 		$this->assertStringContainsString( "'comercio_id'    => \$comercio,", $p );
 		$this->assertStringContainsString( "'contacto_colaborador' );", $p );
 		$this->assertStringContainsString( "if ( \$benvida ) {\n\t\t\tself::avisar_benvida(", $p, 'the welcome email only when asked' );
-		$this->assertStringContainsString( "'contacto_colaborador'       => 'Contacto da captación pasado a establecemento colaborador',", $this->src( 'includes/lib/class-anpa-socios-auditoria.php' ) );
+		$this->assertStringContainsString( "'contacto_colaborador'           => 'Contacto da captación pasado a establecemento colaborador',", $this->src( 'includes/class-anpa-socios-colab-modulo.php' ), '1.112.0: the label is in the module' );
 		// The welcome email does not speak of an application when there was none.
 		$this->assertStringContainsString( "! empty( \$s['id'] ) ? __( 'A xunta directiva aprobou a solicitude de %s.", $this->fn( 'avisar_benvida' ) );
 		$this->assertStringContainsString( 'A xunta directiva deu de alta a %s na rede.', $this->fn( 'avisar_benvida' ) );

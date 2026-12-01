@@ -43,6 +43,7 @@ require_once dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-colab.php';
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-captacion.php';
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-admin.php';
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-captacion-admin.php';
+require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-modulo.php';
 
 final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 
@@ -352,7 +353,9 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 
 	public function test_audit_labels(): void {
 		foreach ( array( 'acordo_doc_gardado', 'acordo_doc_substituido', 'acordo_doc_visto' ) as $k ) {
-			$this->assertArrayHasKey( $k, ANPA_Socios_Auditoria::ACCIONS, $k );
+			// 1.112.0: the module's labels moved to the module.
+			$this->assertArrayHasKey( $k, ANPA_Socios_Colab_Modulo::ETIQUETAS_AUDITORIA, $k );
+			$this->assertArrayNotHasKey( $k, ANPA_Socios_Auditoria::ACCIONS, $k );
 			$this->assertLessThanOrEqual( 40, strlen( $k ), 'fits the audit column' );
 		}
 	}

@@ -272,8 +272,10 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$m = $this->src( 'anpa-socios.php' );
 		$this->assertStringContainsString( "require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion.php';", $m );
 		$this->assertStringContainsString( "if ( file_exists( ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion-admin.php' ) ) {", $m );
-		$this->assertStringContainsString( "if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {\n\tANPA_Socios_Colab_Captacion_Admin::register();", $m );
-		$this->assertStringContainsString( "add_action( 'update_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );", $m, 'opening the form clears the directory cache' );
+		// 1.112.0: the module class (not the main file) registers the classes and the hooks.
+		$mod = $this->src( 'includes/class-anpa-socios-colab-modulo.php' );
+		$this->assertStringContainsString( "if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {\n\t\t\tANPA_Socios_Colab_Captacion_Admin::register();", $mod );
+		$this->assertStringContainsString( "add_action( 'update_option_' . ANPA_Socios_Colab_Captacion::OPTION_ABERTO, array( 'ANPA_Socios_Colab_Service', 'limpar_cache' ), 10, 0 );", $mod, 'opening the form clears the directory cache' );
 	}
 
 	// ── Service ───────────────────────────────────────────────────────

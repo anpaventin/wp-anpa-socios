@@ -79,7 +79,8 @@ final class Test_ANPA_Socios_Colab_Pestanas extends TestCase {
 		$this->assertStringContainsString( "if ( ! \$activo ) {\n\t\t\treturn \$base;", $this->fn( 'pestanas' ), 'no filter while the module is off' );
 		$r = $this->fn( 'render_vista_resumo' );
 		$this->assertStringContainsString( 'if ( ! ANPA_Socios_Colab_DB::activo() ) {', $r );
-		$this->assertStringContainsString( "self::url( 'axustes' )", $r, 'the notice links to Axustes' );
+		// 1.112.0: the switch is in Axustes xerais → Módulos.
+		$this->assertStringContainsString( 'ANPA_Socios_Modulos::url_modulos()', $r, 'the notice links to Axustes xerais → Módulos' );
 		$this->assertSame( 'resumo', $this->privado( 'vista', array( 'vantaxes', $p ) ), 'a hidden tab falls back to Resumo' );
 		$this->assertSame( 'axustes', $this->privado( 'vista', array( 'axustes', $p ) ) );
 	}

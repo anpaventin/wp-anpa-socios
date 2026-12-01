@@ -748,6 +748,10 @@ final class ANPA_Socios_Admin_Settings {
 			case 'seguranza':
 				self::render_seguranza();
 				break;
+			case 'modulos':
+				// 1.112.0: the switches of the modules, in one place.
+				ANPA_Socios_Modulos::render_tab();
+				break;
 			case 'estado':
 				self::render_estado_actualizacions();
 				break;
@@ -1130,7 +1134,8 @@ final class ANPA_Socios_Admin_Settings {
 		$canles     = ANPA_Socios_Config::avisos_xunta_canles();
 		$telegram   = ANPA_Socios_Telegram_Xunta::configurado();
 		$xunta      = ANPA_Socios_Config::master_email();
-		$catalogo   = ANPA_Socios_Avisos_Xunta::catalogo();
+		// 1.112.0: with the notices of the modules that are on.
+		$catalogo   = ANPA_Socios_Config::avisos_xunta_catalogo();
 
 		echo '<h2>' . esc_html__( 'Avisos á xunta', 'anpa-socios' ) . '</h2>';
 		echo '<p>' . esc_html(
@@ -2376,8 +2381,10 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.92.0: channels of every junta notice. Unticked boxes are not posted:
 		// the form marker says the table was on the page.
 		if ( array_key_exists( 'avisos_xunta_form', $_POST ) ) {
-			$raw = isset( $_POST['avisos_xunta'] ) && is_array( $_POST['avisos_xunta'] ) ? wp_unslash( $_POST['avisos_xunta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to booleans of known ids.
-			update_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, ANPA_Socios_Avisos_Xunta::desde_formulario( $raw ) );
+			$catalogo = ANPA_Socios_Config::avisos_xunta_catalogo();
+			$raw      = isset( $_POST['avisos_xunta'] ) && is_array( $_POST['avisos_xunta'] ) ? wp_unslash( $_POST['avisos_xunta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to booleans of known ids.
+			// 1.112.0: the notices of a module that is off are not on the page; their saved channels stay.
+			update_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, ANPA_Socios_Avisos_Xunta::conservar( get_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, array() ), ANPA_Socios_Avisos_Xunta::desde_formulario( $raw, $catalogo ) ) );
 		}
 
 		if ( array_key_exists( 'landing_page_id', $_POST ) ) {
@@ -3216,6 +3223,8 @@ final class ANPA_Socios_Admin_Settings {
 			'comms_delete_on'  => array( 'success', __( 'Gardado: o rexistro de comunicacións borrarase se se desinstala o plugin.', 'anpa-socios' ) ),
 			'comms_delete_off' => array( 'success', __( 'Gardado: o rexistro de comunicacións consérvase ao desinstalar o plugin.', 'anpa-socios' ) ),
 		);
+		// 1.112.0: Axustes xerais → Módulos.
+		$map += ANPA_Socios_Modulos::avisos();
 		if ( ! isset( $map[ $key ] ) ) {
 			return;
 		}
@@ -3243,6 +3252,8 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		$sections = ANPA_Socios_Admin_Nav::docs_sections();
+		// 1.112.0: the sections of the modules that are on (anpa_socios_axuda_seccions).
+		$modulos  = self::seccions_axuda_modulos();
 		$li       = static function ( string $text ): void { echo '<li>' . esc_html( $text ) . '</li>'; };
 		$li_html  = static function ( string $html ): void { echo '<li>' . wp_kses_post( $html ) . '</li>'; };
 		$p        = static function ( string $text ): void { echo '<p>' . esc_html( $text ) . '</p>'; };
@@ -3255,7 +3266,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<nav class="card anpa-docs-index" aria-label="' . esc_attr__( 'Índice de documentación', 'anpa-socios' ) . '">';
 		echo '<h2>' . esc_html__( 'Índice', 'anpa-socios' ) . '</h2><ol>';
-		foreach ( $sections as $slug => $label ) {
+		foreach ( ANPA_Socios_Admin_Nav::docs_indice( $modulos ) as $slug => $label ) {
 			printf( '<li><a href="#%s">%s</a></li>', esc_attr( $slug ), esc_html( $label ) );
 		}
 		echo '</ol></nav>';
@@ -3265,7 +3276,9 @@ final class ANPA_Socios_Admin_Settings {
 		// 1. Posta en marcha.
 		echo '<section id="posta-en-marcha" class="card"><h2>' . esc_html( $sections['posta-en-marcha'] ) . '</h2>';
 		// 1.111.0: where everything is, one entry per module.
-		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores, Contidos da web, Axustes xerais (o que serve para todo o plugin) e Axuda.', 'anpa-socios' ) . '</p><ol>';
+		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores (só se está activado), Contidos da web, Axustes xerais (o que serve para todo o plugin) e Axuda.', 'anpa-socios' ) . '</p>';
+		// 1.112.0: the one place of the module switches.
+		echo '<p>' . esc_html__( 'Axustes xerais → Módulos: os socios e socias son a base do plugin e o resto son módulos que a asociación usa ou non. Cada módulo ten unha tarxeta co que fai, se está activo, a recomendación e o porqué e, se se pode apagar, un botón para activalo ou apagalo. Un módulo apagado desaparece do menú, as súas páxinas públicas din «Esta sección non está dispoñible agora.» e os seus avisos non chegan, pero os seus datos consérvanse: ao activalo de novo está todo como estaba. Colaboradores vén apagado; Extraescolares está sempre activo (o seu interruptor chega nunha versión seguinte).', 'anpa-socios' ) . '</p><ol>';
 		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú e correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións). Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );
 		$li( __( 'Extraescolares → Axustes: aprobación automática das inscricións (e as horas de espera), conta do comedor, páxina pública de extraescolares e datas de comezo e remate das actividades (só día e mes: o ano tómase do curso activo, así que non hai que cambialas cada ano).', 'anpa-socios' ) );
 		$li( __( 'Axustes xerais → Asociación (Localización e idioma): país, provincia, poboación e código postal por defecto que se prefillan nos formularios das familias.', 'anpa-socios' ) );
@@ -3286,6 +3299,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<tr><td><code>[anpa_extraescolares_horario]</code></td><td>' . esc_html__( 'Grella semanal de luns a venres cos grupos abertos.', 'anpa-socios' ) . '</td></tr>';
 		echo '<tr><td><code>[anpa_cifras]</code></td><td>' . esc_html__( 'A ANPA en cifras: só totais do curso activo, sen nomes. Familias socias (cóntase unha vez cada familia, polo primeiro proxenitor), alumnado das familias socias, nenos/as en extraescolares, actividades e grupos con prazas libres. As cifras públicas de persoas (familias, alumnado, inscricións) de 1 a 4 amósanse como «menos de 5». Opcións: titulo="…" e mostrar="familias,alumnado,extraescolares,inscricions,actividades,empresas,prazas,comedor,tarde". Actualízase cada 10 minutos. Na área de socios, en «Inicio», as familias ven ademais as altas e baixas do curso, a lista de espera e a ocupación de cada actividade.', 'anpa-socios' ) . '</td></tr>';
 		echo '</tbody></table></section>';
+
+		self::render_axuda_modulos( $modulos, 'posta-en-marcha' );
 
 		// 2. Ciclo anual.
 		echo '<section id="ciclo-curso" class="card"><h2>' . esc_html( $sections['ciclo-curso'] ) . '</h2><ul>';
@@ -3314,6 +3329,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</ol>';
 		echo '<p class="description">' . esc_html__( 'Nota: «aula» (clase ordinaria, por exemplo 4ºB) non é o mesmo que «grupo de actividade» (agrupamento por niveis dunha extraescolar, por exemplo 1º-2º-3º). A estrutura escolar define aulas; os grupos configúranse na ficha de cada actividade.', 'anpa-socios' ) . '</p>';
 		echo '</section>';
+
+		self::render_axuda_modulos( $modulos, 'ciclo-curso' );
 
 		// 3. Socios.
 		echo '<section id="socios" class="card"><h2>' . esc_html( $sections['socios'] ) . '</h2>';
@@ -3356,6 +3373,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Os IBAN impórtanse cifrados: hai que ter a clave bancaria configurada e a frase a man. Despois, comproba unha familia na área para ver que os datos bancarios están completos.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
+		self::render_axuda_modulos( $modulos, 'socios' );
+
 		// 4. Extraescolares.
 		echo '<section id="extraescolares" class="card"><h2>' . esc_html( $sections['extraescolares'] ) . '</h2>';
 		$p( __( 'Cadea de configuración: Empresas → Actividades → Grupos (por curso escolar) → Matrículas. A páxina pública e o horario amosan só actividades activas con grupos abertos do curso activo.', 'anpa-socios' ) );
@@ -3376,59 +3395,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'O trimestre dunha matrícula derívase da data en que se fai, segundo as datas operativas do curso. Unha praza ofrecida para o trimestre seguinte queda nese trimestre.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
-		// 4b. Rede de colaboradores (1.106.0).
-		echo '<section id="colaboradores" class="card"><h2>' . esc_html( $sections['colaboradores'] ) . '</h2>';
-		$p( __( 'Establecementos da contorna que ofrecen vantaxes ás familias socias. Xestiónase en ANPA → Colaboradores, en pestanas que seguen a orde do proceso (Resumo, Captación, Establecementos, Vantaxes, Difusión, Usos e consultas e Axustes), e está apagado ata que a xunta o activa na pestana «Axustes». A adhesión dos comercios é gratuíta: sen cotas, comisións nin doazóns.', 'anpa-socios' ) );
-		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'A xunta dá de alta o comercio co nome, o correo de acceso e, se quere, a categoría. O comercio entra no seu panel cun código que recibe por correo, completa os seus datos e sobe o logo; eses cambios quedan pendentes ata que a xunta os aproba (ou apróbanse sós ás horas configuradas; 0 = só a man).', 'anpa-socios' ) );
-		$li( __( 'O caso habitual é un desconto permanente e sen límite de usos: o comercio escolle o tipo (porcentaxe, euros, prezo especial, agasallo ou outra vantaxe), pon o valor, un título e unha descrición breve. En «Máis opcións» pode poñer datas, un límite de usos por familia (un uso ao día, ou un número de usos en total), se é acumulable e unha imaxe.', 'anpa-socios' ) );
-		$li( __( 'Unha vantaxe aprobada está en vigor dende ese momento e aparece na páxina de establecementos colaboradores. O anuncio (entrada na web e, se está activado, correo ás familias) é independente: depende da difusión (ver máis abaixo).', 'anpa-socios' ) );
-		$li( __( 'A xunta pode corrixir, retirar ou recuperar calquera vantaxe. «Renovar usos» devolve ás familias os usos dunha vantaxe con límite sen borrar o historial; editar unha vantaxe nunca reinicia os usos.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Captación: «Quero colaborar», acordo e contactos', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'O acordo de colaboración publícase en Axustes → «Acordo de colaboración». Cada vez que se cambia créase unha versión nova; os establecementos que xa aceptaron seguen coa súa e non teñen que aceptar de novo. En «Establecementos» vese que versión aceptou cada un.', 'anpa-socios' ) );
-		$li( __( 'O formulario público «Quero colaborar» (shortcode [anpa_colaboradores_adhesion]) está pechado ata que hai un acordo publicado e a xunta marca «Admitir solicitudes pola web». O establecemento cobre os seus datos, di que vantaxe ofrecería, acepta o acordo e confirma o seu correo cun código.', 'anpa-socios' ) );
-		$li( __( 'As solicitudes confirmadas chegan a Captación → Solicitudes. A xunta pode corrixir un dato, aprobala (créase o establecemento e recibe o correo de benvida co acceso ao seu panel), pedir correccións ou rexeitala. Ao rexeitar envíase a mensaxe estándar, que se pode cambiar antes de enviala; o texto estándar edítase en Axustes → «Mensaxe estándar de rexeitamento». Unha solicitude sen confirmar bórrase ás 48 horas e unha rexeitada aos 90 días.', 'anpa-socios' ) );
-		$li( __( 'Captación → Contactos é o rexistro dos negocios cos que se falou: quen contactou, cando, en que estado está e as observacións, para non insistirlle a quen xa dixo que non. Avisa cando xa hai un contacto, solicitude ou establecemento co mesmo nome ou correo, e enlázase só coa solicitude e co establecemento cando chegan. Cando un contacto acepta colaborar, «Pasar a establecemento colaborador» crea o establecemento cos seus datos (e, se se quere, envíalle o correo de benvida); o contacto queda co estado «Colaborador» e marcado en verde.', 'anpa-socios' ) );
-		$li( __( 'O acordo pódese aceptar na web (no formulario) ou en papel. Para os establecementos que dá de alta a xunta a man, na ficha márcase «Asinou o acordo en papel» coa persoa e a data, e pódese subir o documento asinado (PDF, JPG ou PNG) ou, se está gardado noutro sitio como Google Drive, pegar a ligazón; tamén se pode facer despois con «Rexistrar aceptación» na columna «Acordo». O ficheiro subido gárdase de forma privada e só a administración pode velo ou substituílo; se se usa unha ligazón, hai que comprobar que só a xunta poida abrila. As copias de seguranza non levan os ficheiros, só a ligazón e os datos da sinatura.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Duración da colaboración e baixas', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'Unha colaboración non ten data de fin por defecto. A xunta (na ficha do establecemento) ou o propio establecemento (na solicitude ou no seu panel) poden pór a data «Colabora ata». Ao pasar ese día, o establecemento sae da Rede só e recibe un correo.', 'anpa-socios' ) );
-		$li( __( 'Para dar de baixa un establecemento, en «Establecementos» escóllese «Dar de baixa» e un motivo da lista; con «Outro motivo» hai que escribilo. O establecemento recibe sempre un correo co motivo e as súas vantaxes deixan de estar dispoñibles para as familias.', 'anpa-socios' ) );
-		$li( __( 'O establecemento pode darse de baixa el mesmo dende o seu panel en calquera momento.', 'anpa-socios' ) );
-		$li( __( 'Gárdase quen deu a baixa: a xunta, o establecemento ou o remate da data. «Reactivar» devolve o establecemento á Rede coas vantaxes que tiña.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Correo de comezo de curso, avisos á xunta e conservación', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'Correo de comezo de curso aos establecementos (Axustes → «Correo de comezo de curso aos establecementos»): cando a xunta fai «Notificar comezo do curso» en Extraescolares, cada establecemento activo recibe un correo co comezo do curso, as vantaxes que ten en vigor, a invitación a crear outras novas e a anuncialo no establecemento. Os que se deron de baixa ou remataron pola data de fin reciben unha invitación con «Quero volver colaborar» (ligazón dun só uso, 30 días). Os dados de baixa pola xunta non reciben nada. Vén desactivado: ao activalo non se envía nada do curso que xa está en marcha; hai vista previa, correo de proba e «Enviar agora».', 'anpa-socios' ) );
-		$li( __( 'O establecemento pode deixar de recibir ese correo dende o seu panel («A túa colaboración») e, se xa non colabora, dende a ligazón do propio correo.', 'anpa-socios' ) );
-		$li( __( 'Avisos á xunta: as solicitudes novas, as vantaxes e os datos pendentes de aprobar, as baixas e voltas de establecementos e o resumo das publicacións e correos da Rede escóllense en Axustes xerais → Correos e avisos, por correo, por Telegram ou polos dous. En Telegram só vai o tipo de aviso e unha liña sen nomes, coa ligazón á pestana.', 'anpa-socios' ) );
-		$li( __( 'Conservación: os datos dun establecemento bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'Cada familia socia ten un carné cun código QR permanente na área de socios («O meu carné»), que pode descargar, imprimir ou renovar (o anterior deixa de valer). Se a familia causa baixa, o carné deixa de ser válido ao momento.', 'anpa-socios' ) );
-		$li( __( 'Vantaxes sen límite: o comercio escanea o carné coa cámara do móbil, sen aplicación nin identificarse; a web amosa «Familia socia válida» ou «Carné non válido» e as vantaxes en vigor. Aplica o desconto e non hai nada que rexistrar.', 'anpa-socios' ) );
-		$li( __( 'Vantaxes con límite de usos (diario ou total): o comercio abre a caixa unha vez co seu QR privado (queda aberta nese dispositivo as horas configuradas), escanea o carné e preme «Aplicar» para restar un uso; pode desfacelo durante 10 minutos. Co límite diario, a familia pode usala de novo ao día seguinte. O QR do comercio é privado: non debe estar á vista do público.', 'anpa-socios' ) );
-		$li( __( 'O comercio nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas propias vantaxes. Un carné pode ensinarse dende outro móbil ou nunha foto: acredita que a familia é socia, non a identidade de quen o leva.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Difusión das vantaxes', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'En ANPA → Colaboradores → «Difusión das vantaxes» escóllese o modo: Desactivada (só se publica a man), Semanal (o día e a hora fixados, só cando hai vantaxes novas) ou Mensual (o primeiro dese día de cada mes, sempre que haxa vantaxes en vigor). Mentres estea en «Desactivada» non se publica nada só.', 'anpa-socios' ) );
-		$li( __( 'Na táboa dos meses márcase en cales se publica e en cales a publicación leva correo ás familias. O correo sae como máximo unha vez ao mes, coa primeira publicación dese mes; non o reciben as familias que o desactivaron no seu carné.', 'anpa-socios' ) );
-		$li( __( 'Cada publicación leva a imaxe e o texto do seu tema. En modo mensual o tema é o asignado a cada mes na táboa. En modo semanal é a campaña cuxas datas inclúen ese día, se está marcada como automática; se non, o tema do mes. As campañas sen marca quedan para escollelas a man en «Publicación especial».', 'anpa-socios' ) );
-		$li( __( 'Os títulos, os textos e as imaxes de cada tema pódense cambiar. Co interruptor «Usar a imaxe e o texto de cada época» apagado, todo sae co tema xeral.', 'anpa-socios' ) );
-		$li( __( '«Próximas publicacións» amosa as seguintes datas previstas. «Ver como quedaría» ensina a entrada antes de publicala e «Enviarme unha proba» manda o correo só a quen o pide. «Publicar agora» e «Publicación especial» seguen dispoñibles en calquera modo.', 'anpa-socios' ) );
-		echo '</ul>';
-		$h3( __( 'Usos e consultas (só a xunta)', 'anpa-socios' ) );
-		echo '<ul>';
-		$li( __( 'ANPA → Colaboradores → «Usos e consultas» garda cada consulta dun carné (día, hora, familia, comercio cando a caixa está aberta e resultado) e cada uso aplicado ou desfeito. Hai resumo por período, filtros por familia, comercio, tipo e resultado, e descarga en CSV.', 'anpa-socios' ) );
-		$li( __( 'Unha consulta é un posible uso de desconto, non un uso seguro: por iso consta como «Consulta do carné (posible uso)». Dúas consultas do mesmo carné no mesmo dispositivo en dez minutos contan como unha. Se o comercio non abriu a caixa, a consulta queda sen comercio.', 'anpa-socios' ) );
-		$li( __( 'Só as persoas administradoras ven este rexistro; os comercios e as demais familias non. Non se garda a dirección IP. As consultas bórranse soas pasados os meses configurados (0 = non se borran) e, cando unha familia se elimina definitivamente, as súas quedan anónimas. As familias son informadas na pantalla do carné; a política de privacidade da web debe mencionalo.', 'anpa-socios' ) );
-		echo '</ul></section>';
+		// 1.112.0: here the Colaboradores section (from its module, only while it is on).
+		self::render_axuda_modulos( $modulos, 'extraescolares' );
 
 		// 5. Comunicacións.
 		echo '<section id="comunicacions" class="card"><h2>' . esc_html( $sections['comunicacions'] ) . '</h2><ul>';
@@ -3436,6 +3404,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Envíos masivos ás familias: NON se fan desde a web. A cola de campañas da fase 35 («Rexistro de envíos») retirouse na 1.64.0 porque nunca chegou a ter unha pantalla para lanzar campañas e quedaba sempre baleira. O camiño é Xestión → Operacións → Lista Gmail: exportar os socios/as á etiqueta de Google Contactos e enviar dende a conta da xunta (en CCO), onde ademais chegan as respostas das familias.', 'anpa-socios' ) );
 		$li( __( 'O envío real dos correos automáticos depende de WP Mail SMTP: se algún non chega, revisa alí a autorización da conta.', 'anpa-socios' ) );
 		echo '</ul></section>';
+
+		self::render_axuda_modulos( $modulos, 'comunicacions' );
 
 		// 6. Exportacións e copias.
 		echo '<section id="exportacions-copias" class="card"><h2>' . esc_html( $sections['exportacions-copias'] ) . '</h2><ul>';
@@ -3445,6 +3415,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li_html( __( 'O ficheiro cifrado <code>.anpabak</code> (Axustes xerais → Seguridade e copias) é o único transporte completo da estrutura escolar e dos horarios de comedor; tamén conserva o nome do menú. Os CSV operativos non transportan a configuración de comedor.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
+		self::render_axuda_modulos( $modulos, 'exportacions-copias' );
+
 		// 7. Privacidade e seguridade.
 		echo '<section id="privacidade-seguridade" class="card"><h2>' . esc_html( $sections['privacidade-seguridade'] ) . '</h2><ul>';
 		$li( __( 'Os datos bancarios e os NIF dos titulares gárdanse cifrados; só se descifran para a exportación de domiciliacións e sempre coa frase.', 'anpa-socios' ) );
@@ -3453,6 +3425,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'A Auditoría é a proba de quen fixo que e cando. Antes de importar ou borrar datos persoais, fai a simulación, revisa e só entón confirma.', 'anpa-socios' ) );
 		$li( __( 'Actualiza o plugin cando Axustes xerais → Estado e actualizacións o avise; le o historial de cambios e fai copia antes.', 'anpa-socios' ) );
 		echo '</ul></section>';
+
+		self::render_axuda_modulos( $modulos, 'privacidade-seguridade' );
 
 		// 8. Manual das familias.
 		echo '<section id="manual-familias" class="card"><h2>' . esc_html( $sections['manual-familias'] ) . '</h2>';
@@ -3484,6 +3458,8 @@ final class ANPA_Socios_Admin_Settings {
 		$p( __( 'Se ao entrar non recoñece o teu correo, escribe ao correo de contacto da asociación.', 'anpa-socios' ) );
 		echo '</section>';
 
+		self::render_axuda_modulos( $modulos, 'manual-familias' );
+
 		// 9. Checklist para administradores/as novos.
 		echo '<section id="checklist-admins" class="card"><h2>' . esc_html( $sections['checklist-admins'] ) . '</h2><ol>';
 		$li( __( 'Pide unha conta de administración de WordPress propia (nunca compartida). A Xestión ANPA aparece no menú lateral co nome configurado.', 'anpa-socios' ) );
@@ -3495,8 +3471,58 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Antes de importar, borrar ou aplicar cambios masivos: copia de seguridade e simulación. Se hai unha web de probas, usa esa primeiro.', 'anpa-socios' ) );
 		$li( __( 'Anota a data das accións do ciclo anual (setembro e xuño) no calendario da xunta.', 'anpa-socios' ) );
 		echo '</ol></section>';
+		self::render_axuda_modulos( $modulos, 'checklist-admins' );
 
 		echo '</div></div>';
+	}
+
+	/**
+	 * 1.112.0: the help sections the modules that are on add through the
+	 * `anpa_socios_axuda_seccions` filter: slug => array( 'titulo' => string,
+	 * 'despois' => base section it follows, 'render' => callable that prints
+	 * the body). A slug of a base section or an entry without a title or a
+	 * callable is ignored.
+	 *
+	 * @return array<string,array{titulo:string,despois:string,render:callable}>
+	 */
+	private static function seccions_axuda_modulos(): array {
+		$filtradas = apply_filters( 'anpa_socios_axuda_seccions', array() );
+		$base      = ANPA_Socios_Admin_Nav::docs_sections();
+		$out       = array();
+		foreach ( is_array( $filtradas ) ? $filtradas : array() as $slug => $s ) {
+			if ( ! is_string( $slug ) || '' === $slug || sanitize_key( $slug ) !== $slug || isset( $base[ $slug ] ) || ! is_array( $s ) ) {
+				continue;
+			}
+			$titulo = isset( $s['titulo'] ) && is_string( $s['titulo'] ) ? trim( $s['titulo'] ) : '';
+			if ( '' === $titulo || ! isset( $s['render'] ) || ! is_callable( $s['render'] ) ) {
+				continue;
+			}
+			$out[ $slug ] = array(
+				'titulo'  => $titulo,
+				'despois' => ANPA_Socios_Admin_Nav::docs_despois( isset( $s['despois'] ) && is_string( $s['despois'] ) ? $s['despois'] : '' ),
+				'render'  => $s['render'],
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.112.0: prints the module help sections that follow a base section.
+	 *
+	 * @param  array<string,array{titulo:string,despois:string,render:callable}> $modulos seccions_axuda_modulos().
+	 * @param  string                                                           $despois Base section just printed.
+	 * @return void
+	 */
+	private static function render_axuda_modulos( array $modulos, string $despois ): void {
+		foreach ( $modulos as $slug => $s ) {
+			if ( $despois !== $s['despois'] ) {
+				continue;
+			}
+			echo '<section id="' . esc_attr( $slug ) . '" class="card"><h2>' . esc_html( $s['titulo'] ) . '</h2>';
+			call_user_func( $s['render'] );
+			echo '</section>';
+		}
 	}
 
 	/**

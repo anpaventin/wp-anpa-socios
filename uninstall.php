@@ -5,9 +5,12 @@
  * Runs ONLY when the plugin is deleted from WordPress (not on deactivate).
  * Removes every piece of data the plugin owns so a delete leaves no residue:
  *   - all custom tables  (wp_anpa_*)
- *   - all plugin options (anpa_*), including the schema-version marker
+ *   - all plugin options (anpa_*), including the schema-version marker and
+ *     (1.112.0) the module switches and the setup wizard state
+ *     (anpa_socios_asistente)
  *   - plugin transients  (anpa_*)
- *   - any scheduled cron events whose hook starts with "anpa"
+ *   - any scheduled cron events whose hook starts with "anpa" (1.112.0: also
+ *     the collaborators' own hourly event, anpa_colab_cada_hora)
  *   - 1.109.0: the private files in <uploads>/anpa-socios-privado
  *
  * It intentionally does NOT rely on the plugin's classes: WordPress loads this

@@ -422,12 +422,16 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	}
 
 	public function test_plugin_wires_the_module(): void {
+		// 1.112.0: the module wires itself (ANPA_Socios_Colab_Modulo); the main file only loads it.
 		$p = $this->src( 'anpa-socios.php' );
-		$this->assertStringContainsString( "array( 'ANPA_Socios_Colab_Service', 'aprobar_vencidas' )", $p );
-		$this->assertStringContainsString( "array( 'ANPA_Socios_Colab_REST', 'register_routes' )", $p );
-		$n = $this->src( 'includes/lib/class-anpa-socios-non-cachear.php' );
-		$this->assertStringContainsString( "'anpa_colaboradores_acceso',", $n );
-		$this->assertStringContainsString( "'anpa_colaboradores_verificar',", $n );
+		$this->assertStringContainsString( "require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-modulo.php';", $p );
+		$this->assertStringNotContainsString( 'ANPA_Socios_Colab_', $p );
+		$m = $this->src( 'includes/class-anpa-socios-colab-modulo.php' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::aprobar_vencidas();', $m );
+		$this->assertStringContainsString( "add_action( 'rest_api_init', array( 'ANPA_Socios_Colab_REST', 'register_routes' ) );", $m );
+		// The live pages of the module, from the module, through the core filter.
+		$this->assertStringContainsString( "const SEN_CACHE = array( 'anpa_colaboradores_acceso', 'anpa_colaboradores_verificar', 'anpa_colaboradores_caixa' );", $m );
+		$this->assertStringContainsString( "add_filter( 'anpa_socios_paxinas_sen_cache', array( __CLASS__, 'paxinas_sen_cache' ) );", $m );
 		$this->assertFileExists( dirname( __DIR__ ) . '/assets/js/vendor/qrcode-generator.js' );
 		$this->assertStringContainsString( 'Licensed under the MIT license', $this->src( 'assets/js/vendor/qrcode-generator.js' ) );
 		$js = glob( dirname( __DIR__ ) . '/assets/js/colab-*.js' );

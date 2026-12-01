@@ -11,14 +11,26 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-avisos-xunta.php';
+require_once __DIR__ . '/../includes/class-anpa-socios-colab-modulo.php';
 
 final class Test_ANPA_Socios_Avisos_Xunta extends TestCase {
 
 	public function test_catalogue_lists_every_notice_in_order(): void {
+		// 1.112.0: the core catalogue only; the collaborators' notices come from their module.
 		$this->assertSame(
-			array( 'alta_socio', 'reactivacion_socio', 'baixa_socio', 'matricula_pendente', 'oferta_aceptada', 'baixa_extraescolar', 'baixa_empresa', 'resumo_semanal', 'inicio_curso', 'avisos_empresa', 'correos_masivos', 'colab_solicitude', 'colab_oferta', 'colab_datos', 'colab_baixas', 'colab_correos' ),
+			array( 'alta_socio', 'reactivacion_socio', 'baixa_socio', 'matricula_pendente', 'oferta_aceptada', 'baixa_extraescolar', 'baixa_empresa', 'resumo_semanal', 'inicio_curso', 'avisos_empresa', 'correos_masivos' ),
 			array_keys( ANPA_Socios_Avisos_Xunta::catalogo() )
 		);
+		$this->assertSame(
+			array( 'colab_solicitude', 'colab_oferta', 'colab_datos', 'colab_baixas', 'colab_correos' ),
+			array_keys( ANPA_Socios_Colab_Modulo::avisos_xunta() )
+		);
+		$todo = ANPA_Socios_Avisos_Xunta::con_modulos( ANPA_Socios_Avisos_Xunta::catalogo() + ANPA_Socios_Colab_Modulo::avisos_xunta() );
+		$this->assertSame( array_merge( array_keys( ANPA_Socios_Avisos_Xunta::catalogo() ), array_keys( ANPA_Socios_Colab_Modulo::avisos_xunta() ) ), array_keys( $todo ), 'the module notices after the core ones' );
+		foreach ( $todo as $id => $def ) {
+			$this->assertArrayHasKey( $def['grupo'], ANPA_Socios_Avisos_Xunta::grupos(), $id );
+			$this->assertNotSame( '', $def['titulo'], $id );
+		}
 		foreach ( ANPA_Socios_Avisos_Xunta::catalogo() as $id => $def ) {
 			$this->assertArrayHasKey( $def['grupo'], ANPA_Socios_Avisos_Xunta::grupos(), $id );
 			$this->assertNotSame( '', $def['titulo'], $id );
@@ -114,14 +126,18 @@ final class Test_ANPA_Socios_Avisos_Xunta extends TestCase {
 		}
 		// Each event names a notice of the catalogue.
 		$todo = $svc . file_get_contents( $dir . 'class-anpa-socios-colab-captacion.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-curso.php' ) . file_get_contents( $dir . 'class-anpa-socios-colab-publicacion.php' );
-		foreach ( array( 'COLAB_SOLICITUDE' => 1, 'COLAB_OFERTA' => 1, 'COLAB_DATOS' => 1, 'COLAB_BAIXAS' => 7, 'COLAB_CORREOS' => 2 ) as $c => $n ) {
-			$this->assertSame( $n, substr_count( $todo, 'avisar_xunta( ANPA_Socios_Avisos_Xunta::' . $c . ',' ), $c );
-			$this->assertTrue( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Avisos_Xunta::' . $c ) ), $c );
+		// 1.112.0: the notice ids are constants of the module, and its catalogue holds them.
+		$cat = ANPA_Socios_Avisos_Xunta::con_modulos( ANPA_Socios_Avisos_Xunta::catalogo() + ANPA_Socios_Colab_Modulo::avisos_xunta() );
+		foreach ( array( 'AVISO_SOLICITUDE' => 1, 'AVISO_OFERTA' => 1, 'AVISO_DATOS' => 1, 'AVISO_BAIXAS' => 7, 'AVISO_CORREOS' => 2 ) as $c => $n ) {
+			$this->assertSame( $n, substr_count( $todo, 'avisar_xunta( ANPA_Socios_Colab_Modulo::' . $c . ',' ), $c );
+			$this->assertTrue( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Colab_Modulo::' . $c ), $cat ), $c );
+			$this->assertFalse( ANPA_Socios_Avisos_Xunta::existe( constant( 'ANPA_Socios_Colab_Modulo::' . $c ) ), $c . ' is not in the core catalogue' );
 		}
-		$canles = ANPA_Socios_Avisos_Xunta::canles( null );
+		$this->assertSame( 0, substr_count( $todo, 'ANPA_Socios_Avisos_Xunta::COLAB_' ) );
+		$canles = ANPA_Socios_Avisos_Xunta::canles( null, '', $cat );
 		$this->assertSame( array( 'correo' => false, 'telegram' => true ), $canles['colab_correos'], 'summaries: Telegram only by default' );
 		// Telegram lines are fixed texts: no variable with a name ever reaches them.
-		$this->assertSame( 0, preg_match( '/avisar_xunta\( ANPA_Socios_Avisos_Xunta::COLAB_(?:SOLICITUDE|OFERTA|DATOS|BAIXAS),[^\n]*\$html, [^\n]*\$(?:nome|c\[|s\[)[^\n]*\);/', $todo ) );
+		$this->assertSame( 0, preg_match( '/avisar_xunta\( ANPA_Socios_Colab_Modulo::AVISO_(?:SOLICITUDE|OFERTA|DATOS|BAIXAS),[^\n]*\$html, [^\n]*\$(?:nome|c\[|s\[)[^\n]*\);/', $todo ) );
 	}
 
 	public function test_junta_templates_exist_with_their_variables(): void {

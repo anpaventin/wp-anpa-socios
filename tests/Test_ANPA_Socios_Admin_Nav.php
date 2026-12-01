@@ -106,8 +106,9 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 	public function test_settings_tabs_are_grouped_without_maintenance_children_as_top_level(): void {
 		// 1.111.0: «Axustes xerais» keeps only what serves the whole plugin.
+		// 1.112.0: «Módulos» (the module switches) between Seguridade e copias and Estado.
 		$this->assertSame(
-			array( 'asociacion', 'socios', 'curso-centro', 'correos', 'seguranza', 'estado' ),
+			array( 'asociacion', 'socios', 'curso-centro', 'correos', 'seguranza', 'modulos', 'estado' ),
 			array_keys( ANPA_Socios_Admin_Nav::settings_tabs() )
 		);
 		$this->assertSame( 'Estado e actualizacións', ANPA_Socios_Admin_Nav::settings_tabs()['estado'] );
@@ -625,7 +626,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 				'ciclo-curso',
 				'socios',
 				'extraescolares',
-				'colaboradores',
+				// 1.112.0: 'colaboradores' comes from its module (anpa_socios_axuda_seccions).
 				'comunicacions',
 				'exportacions-copias',
 				'privacidade-seguridade',

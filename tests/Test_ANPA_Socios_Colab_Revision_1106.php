@@ -36,14 +36,20 @@ final class Test_ANPA_Socios_Colab_Revision_1106 extends TestCase {
 		$this->assertStringNotContainsString( 'instalar', $svc, 'no schema change from here' );
 		$this->assertStringNotContainsString( 'asegurar', $svc, 'no schema change from here' );
 
+		// 1.112.0: the core fires anpa_socios_antes_eliminar_familia and the module
+		// (always hooked, on or off) forgets the family, only on a current schema.
 		$del = $this->tramo( $this->src( 'includes/class-anpa-socios-admin-eliminar-handler.php' ), 'public static function delete_family_context' );
-		$this->assertStringContainsString( "ANPA_Socios_Colab_Service::esquecer_familia( (int) \$context['familia_id'] );", $del );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::DB_VERSION === (string) get_option( ANPA_Socios_Colab_DB::VERSION_OPTION', $del, 'only on a current schema' );
+		$this->assertStringContainsString( "do_action( 'anpa_socios_antes_eliminar_familia', (int) \$context['familia_id'] );", $del );
+		$this->assertStringNotContainsString( 'ANPA_Socios_Colab_', $del, 'the core names no module class' );
 		$this->assertLessThan(
 			strpos( $del, 'return self::delete_by_ids( ANPA_Socios_DB::tabela_socios()' ),
-			strpos( $del, 'esquecer_familia' ),
+			strpos( $del, 'anpa_socios_antes_eliminar_familia' ),
 			'before the members are deleted, inside the same transaction'
 		);
+		$mod = $this->tramo( $this->src( 'includes/class-anpa-socios-colab-modulo.php' ), 'public static function esquecer_familia' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_DB::DB_VERSION !== (string) get_option( ANPA_Socios_Colab_DB::VERSION_OPTION', $mod, 'only on a current schema' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::esquecer_familia( (int) $familia_id );', $mod );
+		$this->assertStringNotContainsString( 'activo()', $mod, 'runs with the module off too' );
 	}
 
 	/**

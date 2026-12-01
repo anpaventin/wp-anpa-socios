@@ -58,21 +58,6 @@ final class ANPA_Socios_Avisos_Xunta {
 	/** Mass emails to the families (junta in To:, families in Bcc). */
 	const CORREOS_MASIVOS = 'correos_masivos';
 
-	/** 1.109.0: an establishment applied to join the collaborators network. */
-	const COLAB_SOLICITUDE = 'colab_solicitude';
-
-	/** 1.109.0: a collaborator's advantage waits for approval. */
-	const COLAB_OFERTA = 'colab_oferta';
-
-	/** 1.109.0: a collaborator's data or logo wait for approval. */
-	const COLAB_DATOS = 'colab_datos';
-
-	/** 1.109.0: a collaborator left, ended, came back or was removed. */
-	const COLAB_BAIXAS = 'colab_baixas';
-
-	/** 1.109.0: publications and mass emails of the collaborators network. */
-	const COLAB_CORREOS = 'colab_correos';
-
 	/** Channel: email to the junta's inbox. */
 	const CORREO = 'correo';
 
@@ -89,7 +74,10 @@ final class ANPA_Socios_Avisos_Xunta {
 	const MODO_ANTIGO_TODO = 'todo';
 
 	/**
-	 * Every notice, in the order Axustes shows them.
+	 * The core notices, in the order Axustes shows them. 1.112.0: the modules
+	 * add theirs through the `anpa_socios_avisos_xunta_catalogo` filter, which
+	 * the caller applies (see ANPA_Socios_Config::avisos_xunta_catalogo() and
+	 * con_modulos()); this class stays pure.
 	 *
 	 * 'correo_fixo': the email is the send itself and cannot be switched off.
 	 * 'por_defecto': channels before the junta saves the table.
@@ -177,43 +165,6 @@ final class ANPA_Socios_Avisos_Xunta {
 				'correo_fixo' => true,
 				'por_defecto' => $so_correo,
 			),
-			// 1.109.0: the collaborators network. Telegram only ever gets a
-			// fixed title and a line without names, like every other notice.
-			self::COLAB_SOLICITUDE   => array(
-				'grupo'       => self::GRUPO_APROBACIONS,
-				'titulo'      => __( 'Nova solicitude dun establecemento para colaborar', 'anpa-socios' ),
-				'descricion'  => __( 'Un establecemento enviou o formulario «Quero colaborar» e confirmou o seu correo.', 'anpa-socios' ),
-				'correo_fixo' => false,
-				'por_defecto' => $ambos,
-			),
-			self::COLAB_OFERTA       => array(
-				'grupo'       => self::GRUPO_APROBACIONS,
-				'titulo'      => __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ),
-				'descricion'  => __( 'Un establecemento creou ou cambiou unha vantaxe.', 'anpa-socios' ),
-				'correo_fixo' => false,
-				'por_defecto' => $ambos,
-			),
-			self::COLAB_DATOS        => array(
-				'grupo'       => self::GRUPO_APROBACIONS,
-				'titulo'      => __( 'Datos ou logo dun establecemento colaborador pendentes de aprobar', 'anpa-socios' ),
-				'descricion'  => __( 'Un establecemento cambiou os seus datos ou o seu logo.', 'anpa-socios' ),
-				'correo_fixo' => false,
-				'por_defecto' => $ambos,
-			),
-			self::COLAB_BAIXAS       => array(
-				'grupo'       => self::GRUPO_INFORMACION,
-				'titulo'      => __( 'Baixas e voltas de establecementos colaboradores', 'anpa-socios' ),
-				'descricion'  => __( 'Cando un establecemento se dá de baixa, remata pola súa data de fin, volve á Rede ou cambia a data, e cando a xunta o dá de baixa ou o reactiva.', 'anpa-socios' ),
-				'correo_fixo' => false,
-				'por_defecto' => $ambos,
-			),
-			self::COLAB_CORREOS      => array(
-				'grupo'       => self::GRUPO_INFORMACION,
-				'titulo'      => __( 'Publicacións e correos da Rede de colaboradores', 'anpa-socios' ),
-				'descricion'  => __( 'Unha liña de resumo cando sae a publicación das vantaxes, o correo ás familias ou o correo de comezo de curso aos establecementos.', 'anpa-socios' ),
-				'correo_fixo' => false,
-				'por_defecto' => array( self::CORREO => false, self::TELEGRAM => true ),
-			),
 		);
 	}
 
@@ -235,8 +186,61 @@ final class ANPA_Socios_Avisos_Xunta {
 	 * @param  string $id Notice id.
 	 * @return bool
 	 */
-	public static function existe( string $id ): bool {
-		return array_key_exists( $id, self::catalogo() );
+	public static function existe( string $id, ?array $catalogo = null ): bool {
+		return array_key_exists( $id, null === $catalogo ? self::catalogo() : $catalogo );
+	}
+
+	/**
+	 * 1.112.0: the core catalogue plus the valid entries a filter added (a
+	 * module's notices). Core entries can be neither replaced nor removed; an
+	 * added entry needs a known group, a title and both default channels.
+	 *
+	 * @param  mixed $filtrado What the `anpa_socios_avisos_xunta_catalogo` filter returned.
+	 * @return array<string,array{grupo:string,titulo:string,descricion:string,correo_fixo:bool,por_defecto:array{correo:bool,telegram:bool}}>
+	 */
+	public static function con_modulos( $filtrado ): array {
+		$out = self::catalogo();
+		foreach ( is_array( $filtrado ) ? $filtrado : array() as $id => $def ) {
+			if ( ! is_string( $id ) || isset( $out[ $id ] ) || 1 !== preg_match( '/^[a-z][a-z0-9_]{1,60}$/', $id ) || ! is_array( $def ) ) {
+				continue;
+			}
+			$titulo = isset( $def['titulo'] ) && is_string( $def['titulo'] ) ? trim( $def['titulo'] ) : '';
+			if ( '' === $titulo || ! isset( $def['grupo'] ) || ! array_key_exists( (string) $def['grupo'], self::grupos() ) || ! isset( $def['por_defecto'] ) || ! is_array( $def['por_defecto'] ) ) {
+				continue;
+			}
+			$out[ $id ] = array(
+				'grupo'       => (string) $def['grupo'],
+				'titulo'      => $titulo,
+				'descricion'  => isset( $def['descricion'] ) && is_string( $def['descricion'] ) ? $def['descricion'] : '',
+				'correo_fixo' => ! empty( $def['correo_fixo'] ),
+				'por_defecto' => array(
+					self::CORREO   => ! empty( $def['por_defecto'][ self::CORREO ] ),
+					self::TELEGRAM => ! empty( $def['por_defecto'][ self::TELEGRAM ] ),
+				),
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 1.112.0: what the Axustes form writes, keeping the saved channels of the
+	 * notices that are not on the page (those of a module that is off), so
+	 * turning the module on again brings back the junta's choice.
+	 *
+	 * @param  mixed                                          $gardado Stored option.
+	 * @param  array<string,array{correo:bool,telegram:bool}> $novo    desde_formulario().
+	 * @return array<string,array{correo:bool,telegram:bool}>
+	 */
+	public static function conservar( $gardado, array $novo ): array {
+		foreach ( is_array( $gardado ) ? $gardado : array() as $id => $canles ) {
+			if ( is_string( $id ) && ! isset( $novo[ $id ] ) && is_array( $canles ) ) {
+				$novo[ $id ] = array(
+					self::CORREO   => ! empty( $canles[ self::CORREO ] ),
+					self::TELEGRAM => ! empty( $canles[ self::TELEGRAM ] ),
+				);
+			}
+		}
+		return $novo;
 	}
 
 	/**
@@ -245,14 +249,15 @@ final class ANPA_Socios_Avisos_Xunta {
 	 * Before 1.92.0 the start-of-year and mass emails went to Telegram only
 	 * in mode «todo»: that choice is kept as their default.
 	 *
-	 * @param  mixed  $gardado     Stored option (id => {correo, telegram}).
-	 * @param  string $modo_antigo 1.90.0 Telegram mode ('avisos' | 'todo').
+	 * @param  mixed      $gardado     Stored option (id => {correo, telegram}).
+	 * @param  string     $modo_antigo 1.90.0 Telegram mode ('avisos' | 'todo').
+	 * @param  array|null $catalogo    1.112.0: catalogue with the modules (con_modulos()); null = the core one.
 	 * @return array<string,array{correo:bool,telegram:bool}>
 	 */
-	public static function canles( $gardado, string $modo_antigo = '' ): array {
+	public static function canles( $gardado, string $modo_antigo = '', ?array $catalogo = null ): array {
 		$gardado = is_array( $gardado ) ? $gardado : array();
 		$out     = array();
-		foreach ( self::catalogo() as $id => $def ) {
+		foreach ( ( null === $catalogo ? self::catalogo() : $catalogo ) as $id => $def ) {
 			$canles = $def['por_defecto'];
 			if ( $def['correo_fixo'] && self::MODO_ANTIGO_TODO === trim( $modo_antigo ) ) {
 				$canles[ self::TELEGRAM ] = true;
@@ -292,13 +297,14 @@ final class ANPA_Socios_Avisos_Xunta {
 	 * Unchecked boxes are absent from the POST, so every known notice is
 	 * written with explicit booleans (the fixed emails stay on).
 	 *
-	 * @param  mixed $post $_POST['avisos_xunta'].
+	 * @param  mixed      $post     $_POST['avisos_xunta'].
+	 * @param  array|null $catalogo 1.112.0: catalogue with the modules (con_modulos()); null = the core one.
 	 * @return array<string,array{correo:bool,telegram:bool}>
 	 */
-	public static function desde_formulario( $post ): array {
+	public static function desde_formulario( $post, ?array $catalogo = null ): array {
 		$post = is_array( $post ) ? $post : array();
 		$out  = array();
-		foreach ( self::catalogo() as $id => $def ) {
+		foreach ( ( null === $catalogo ? self::catalogo() : $catalogo ) as $id => $def ) {
 			$fila       = isset( $post[ $id ] ) && is_array( $post[ $id ] ) ? $post[ $id ] : array();
 			$out[ $id ] = array(
 				self::CORREO   => $def['correo_fixo'] || ! empty( $fila[ self::CORREO ] ),

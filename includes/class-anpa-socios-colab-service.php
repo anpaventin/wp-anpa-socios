@@ -349,14 +349,14 @@ final class ANPA_Socios_Colab_Service {
 			self::avisar_xunta_baixa( (string) $c['nome'] );
 		}
 		if ( 'xunta' === $tipo ) {
-			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'A xunta deu de baixa un establecemento colaborador', 'anpa-socios' ), __( 'O establecemento recibiu o correo co motivo e as súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), 'establecementos' );
+			self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'A xunta deu de baixa un establecemento colaborador', 'anpa-socios' ), __( 'O establecemento recibiu o correo co motivo e as súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), 'establecementos' );
 		} elseif ( 'remate' === $tipo ) {
 			$html = '<h2>' . esc_html__( 'Rematou a colaboración dun establecemento', 'anpa-socios' ) . '</h2>'
 				/* translators: %s: shop name */
 				. '<p>' . esc_html( sprintf( __( '%s chegou á data de fin da súa colaboración e saíu da Rede. Recibiu un correo e as súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), (string) $c['nome'] ) ) . '</p>'
 				. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
 			/* translators: %s: association name */
-			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Rematou a colaboración dun establecemento — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Rematou a colaboración dun establecemento', 'anpa-socios' ), __( 'Chegou a súa data de fin e saíu da Rede.', 'anpa-socios' ), 'establecementos' );
+			self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, sprintf( __( 'Rematou a colaboración dun establecemento — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Rematou a colaboración dun establecemento', 'anpa-socios' ), __( 'Chegou a súa data de fin e saíu da Rede.', 'anpa-socios' ), 'establecementos' );
 		}
 
 		return true;
@@ -405,7 +405,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( 'Para calquera dúbida, escribe a %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) ) . '</p>';
 		ANPA_Socios_Email::enviar_simple( (string) $c['email'], $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
 		if ( ! $ligazon ) {
-			self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, '', '', __( 'A xunta reactivou un establecemento colaborador', 'anpa-socios' ), __( 'Volve estar na Rede coas vantaxes que tiña.', 'anpa-socios' ), 'establecementos' );
+			self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'A xunta reactivou un establecemento colaborador', 'anpa-socios' ), __( 'Volve estar na Rede coas vantaxes que tiña.', 'anpa-socios' ), 'establecementos' );
 		}
 
 		return true;
@@ -2360,7 +2360,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%s enviou os seus datos ou o seu logo.', 'anpa-socios' ), $nome ) ) . ' ' . esc_html( $prazo ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Revisar os datos pendentes', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_DATOS, sprintf( __( 'Datos de colaborador pendentes — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Datos dun establecemento colaborador pendentes de aprobar', 'anpa-socios' ), __( 'Un establecemento cambiou os seus datos ou o seu logo.', 'anpa-socios' ), 'establecementos' );
+		self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_DATOS, sprintf( __( 'Datos de colaborador pendentes — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Datos dun establecemento colaborador pendentes de aprobar', 'anpa-socios' ), __( 'Un establecemento cambiou os seus datos ou o seu logo.', 'anpa-socios' ), 'establecementos' );
 	}
 
 	/**
@@ -2409,7 +2409,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%1$s enviou a oferta «%2$s».', 'anpa-socios' ), $nome, $titulo ) ) . ' ' . esc_html( $prazo ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Revisar as ofertas pendentes', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_OFERTA, sprintf( __( 'Nova oferta de colaborador pendente — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ), __( 'Hai unha vantaxe nova ou cambiada para revisar.', 'anpa-socios' ), 'vantaxes' );
+		self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_OFERTA, sprintf( __( 'Nova oferta de colaborador pendente — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ), __( 'Hai unha vantaxe nova ou cambiada para revisar.', 'anpa-socios' ), 'vantaxes' );
 	}
 
 	/**
@@ -2510,7 +2510,7 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%s deu de baixa o seu comercio desde o panel. As súas vantaxes xa non están dispoñibles.', 'anpa-socios' ), $nome ) ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Baixa dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Baixa dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento deuse de baixa da Rede dende o seu panel.', 'anpa-socios' ), 'establecementos' );
+		self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, sprintf( __( 'Baixa dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Baixa dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento deuse de baixa da Rede dende o seu panel.', 'anpa-socios' ), 'establecementos' );
 	}
 
 	/**
@@ -2526,6 +2526,6 @@ final class ANPA_Socios_Colab_Service {
 			. '<p>' . esc_html( sprintf( __( '%1$s cambiou o período da súa colaboración: %2$s.', 'anpa-socios' ), $nome, ANPA_Socios_Colab::texto_colaboracion( $ata ) ) ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Ver os establecementos', 'anpa-socios' ) . '</a></p>';
 		/* translators: %s: association name */
-		self::avisar_xunta( ANPA_Socios_Avisos_Xunta::COLAB_BAIXAS, sprintf( __( 'Data de fin dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Data de fin dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento cambiou a data ata a que colabora.', 'anpa-socios' ), 'establecementos' );
+		self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, sprintf( __( 'Data de fin dun colaborador — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Data de fin dun establecemento colaborador', 'anpa-socios' ), __( 'Un establecemento cambiou a data ata a que colabora.', 'anpa-socios' ), 'establecementos' );
 	}
 }

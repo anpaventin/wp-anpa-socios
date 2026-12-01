@@ -116,8 +116,8 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
-	 * [anpa_colaboradores] — the public list (published offers only). Prints
-	 * nothing while the module is off.
+	 * [anpa_colaboradores] — the public list (published offers only). 1.112.0:
+	 * while the module is off, the short neutral message of the registry.
 	 *
 	 * @param  mixed $atts Unused.
 	 * @return string
@@ -125,7 +125,7 @@ final class ANPA_Socios_Colab_Page {
 	public static function render_lista( $atts = array() ): string {
 		unset( $atts );
 		if ( ! ANPA_Socios_Colab_DB::activo() ) {
-			return '';
+			return ANPA_Socios_Modulos::aviso_publico();
 		}
 		$grupos = ANPA_Socios_Colab_Service::publicas();
 		if ( array() === $grupos ) {
@@ -316,6 +316,7 @@ final class ANPA_Socios_Colab_Page {
 
 	/**
 	 * [anpa_colaboradores_acceso] — the shop's panel shell (built by colab-portal.js).
+	 * Private: nothing while the module is off.
 	 *
 	 * @param  mixed $atts Unused.
 	 * @return string
@@ -382,7 +383,8 @@ final class ANPA_Socios_Colab_Page {
 	 * [anpa_colaboradores_adhesion] — 1.109.0: the «Quero colaborar» shell
 	 * (built by colab-adhesion.js). Never cached (the form carries a fresh
 	 * signed stamp). While the junta does not take applications it prints
-	 * a short notice and no form.
+	 * a short notice and no form. 1.112.0: while the module is off, the
+	 * short neutral message of the registry.
 	 *
 	 * @param  mixed $atts Unused.
 	 * @return string
@@ -390,7 +392,7 @@ final class ANPA_Socios_Colab_Page {
 	public static function render_adhesion( $atts = array() ): string {
 		unset( $atts );
 		if ( ! ANPA_Socios_Colab_DB::activo() ) {
-			return '';
+			return ANPA_Socios_Modulos::aviso_publico();
 		}
 		ANPA_Socios_Non_Cachear::marcar();
 		ANPA_Socios_Colab_DB::asegurar();

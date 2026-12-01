@@ -2,7 +2,7 @@
 /**
  * Collaborators network (1.104.0): the junta's screen.
  *
- * One wp-admin page (ANPA → Colaboradores): the module switch, the shops,
+ * One wp-admin page (ANPA → Colaboradores): the module settings, the shops,
  * the shop data waiting for approval, the offers waiting for approval and
  * every offer. Server-rendered forms with admin-post handlers (capability +
  * nonce on each one). Other parts of the module add their own sections
@@ -24,6 +24,10 @@
  * adds its notices through the `anpa_colab_admin_avisos` filter. Axustes also
  * holds the «Correo de comezo de curso» block (ANPA_Socios_Colab_Curso, only
  * when that class exists) with its three handlers.
+ *
+ * 1.112.0: the module switch moved to Axustes xerais → Módulos (the core
+ * registry, ANPA_Socios_Modulos); the menu entry exists only while the
+ * module is on (an old URL then shows the registry's neutral page).
  *
  * @since  1.104.0
  * @package ANPA_Socios
@@ -86,6 +90,10 @@ final class ANPA_Socios_Colab_Admin {
 	 * @return void
 	 */
 	public static function register_menu(): void {
+		// 1.112.0: no entry while the module is off (the registry serves the old URL).
+		if ( ! ANPA_Socios_Colab_DB::activo() ) {
+			return;
+		}
 		add_submenu_page(
 			ANPA_Socios_Admin_Settings::OVERVIEW_SLUG,
 			esc_html__( 'Colaboradores', 'anpa-socios' ),
@@ -192,13 +200,15 @@ final class ANPA_Socios_Colab_Admin {
 	}
 
 	/**
-	 * Saves the module switch, the approval hours and the card logo.
+	 * Saves the approval hours, the till hours, the checks log months and the
+	 * card logo. 1.112.0: the module switch is no longer here (Axustes xerais
+	 * → Módulos); a field `activo` posted by a form printed before the update
+	 * is ignored.
 	 *
 	 * @return void
 	 */
 	public static function handle_axustes(): void {
 		self::gardar( 'anpa_colab_axustes' );
-		$activo = ! empty( $_POST['activo'] ) ? '1' : '0';
 		$horas  = isset( $_POST['horas'] ) ? max( 0, min( 720, (int) wp_unslash( $_POST['horas'] ) ) ) : ANPA_Socios_Colab::HORAS_APROBACION;
 		$logo   = isset( $_POST['logo_carne'] ) ? max( 0, (int) wp_unslash( $_POST['logo_carne'] ) ) : 0;
 		if ( $logo > 0 && ! wp_attachment_is_image( $logo ) ) {
@@ -208,15 +218,11 @@ final class ANPA_Socios_Colab_Admin {
 		// card checks and uses are kept (0 = for ever).
 		$caixa = isset( $_POST['caixa_horas'] ) ? max( 1, min( 720, (int) wp_unslash( $_POST['caixa_horas'] ) ) ) : ANPA_Socios_Colab_DB::caixa_horas();
 		$meses = isset( $_POST['consultas_meses'] ) ? max( 0, min( 120, (int) wp_unslash( $_POST['consultas_meses'] ) ) ) : ANPA_Socios_Colab_DB::consultas_meses();
-		if ( '1' === $activo ) {
-			ANPA_Socios_Colab_DB::instalar();
-		}
-		update_option( ANPA_Socios_Colab_DB::OPTION_ACTIVO, $activo, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_HORAS, $horas, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_LOGO_CARNE, $logo, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_CAIXA_HORAS, $caixa, false );
 		update_option( ANPA_Socios_Colab_DB::OPTION_CONSULTAS_MESES, $meses, false );
-		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'axustes', '1' === $activo ? 'colab_activado' : 'colab_desactivado' );
+		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'axustes', 'colab_axustes' );
 		ANPA_Socios_Colab_Service::limpar_cache();
 		self::volver( 'axustes', 'axustes' );
 	}
@@ -928,7 +934,7 @@ final class ANPA_Socios_Colab_Admin {
 	private static function render_vista_resumo( string $post ): void {
 		unset( $post );
 		if ( ! ANPA_Socios_Colab_DB::activo() ) {
-			echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>' . esc_html__( 'A rede de colaboradores está desactivada.', 'anpa-socios' ) . '</strong> ' . esc_html__( 'Os comercios non poden entrar, non hai carné na área de socios e as páxinas do módulo non amosan nada.', 'anpa-socios' ) . ' <a href="' . esc_url( self::url( 'axustes' ) ) . '">' . esc_html__( 'Activala en Axustes', 'anpa-socios' ) . '</a></p></div>';
+			echo '<div class="notice notice-warning inline" style="max-width:860px"><p><strong>' . esc_html__( 'A rede de colaboradores está desactivada.', 'anpa-socios' ) . '</strong> ' . esc_html__( 'Os comercios non poden entrar, non hai carné na área de socios e as páxinas do módulo non amosan nada.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Modulos::url_modulos() ) . '">' . esc_html__( 'Activala en Axustes xerais → Módulos', 'anpa-socios' ) . '</a></p></div>';
 			return;
 		}
 		$contas  = self::contas();
@@ -1052,7 +1058,7 @@ final class ANPA_Socios_Colab_Admin {
 	}
 
 	/**
-	 * 1.108.0: «Axustes» — the module switch and settings, the card logo and,
+	 * 1.108.0: «Axustes» — the module settings, the card logo and,
 	 * while the module is on, the pages it needs.
 	 *
 	 * @param  string $post Escaped admin-post URL.
@@ -1065,10 +1071,11 @@ final class ANPA_Socios_Colab_Admin {
 		$logo_id  = ANPA_Socios_Colab_DB::logo_carne_id();
 		$logo_url = ANPA_Socios_Colab_Service::logo_carne_url();
 		echo '<h2>' . esc_html__( 'Axustes do módulo', 'anpa-socios' ) . '</h2>';
+		// 1.112.0: the switch lives in Axustes xerais → Módulos.
+		echo '<p class="description">' . esc_html__( 'Para apagar ou activar a rede de colaboradores, vai a Axustes xerais → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Modulos::url_modulos() ) . '">' . esc_html__( 'Ir a Módulos', 'anpa-socios' ) . '</a></p>';
 		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_axustes">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_axustes' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		echo '<tr><th scope="row">' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><td><label><input type="checkbox" name="activo" value="1"' . checked( $activo, true, false ) . '> ' . esc_html__( 'Activar a rede de colaboradores', 'anpa-socios' ) . '</label><p class="description">' . esc_html__( 'Mentres estea desactivada, os comercios non poden entrar, non hai carné na área de socios e as páxinas do módulo non amosan nada.', 'anpa-socios' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="colab-horas">' . esc_html__( 'Aprobación automática', 'anpa-socios' ) . '</label></th><td><input type="number" id="colab-horas" name="horas" min="0" max="720" step="1" class="small-text" value="' . (int) ANPA_Socios_Colab_DB::horas_aprobacion() . '"> ' . esc_html__( 'horas', 'anpa-socios' ) . '<p class="description">' . esc_html__( 'Unha oferta ou uns datos enviados por un comercio apróbanse sós cando pasan estas horas sen que ninguén os revise. Unha oferta aprobada está en vigor dende ese momento e anúnciase na seguinte publicación das vantaxes. Con 0, só se aproban cando o fai a xunta.', 'anpa-socios' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="colab-caixa-horas">' . esc_html__( 'Horas que dura a caixa aberta nun dispositivo', 'anpa-socios' ) . '</label></th><td><input type="number" id="colab-caixa-horas" name="caixa_horas" min="1" max="720" step="1" class="small-text" value="' . (int) ANPA_Socios_Colab_DB::caixa_horas() . '"> ' . esc_html__( 'horas', 'anpa-socios' ) . '<p class="description">' . esc_html__( 'Despois dese tempo, o comercio ten que escanear de novo o seu QR para abrir a caixa nese dispositivo (de 1 a 720).', 'anpa-socios' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="colab-consultas-meses">' . esc_html__( 'Meses que se conservan as consultas e os usos', 'anpa-socios' ) . '</label></th><td><input type="number" id="colab-consultas-meses" name="consultas_meses" min="0" max="120" step="1" class="small-text" value="' . (int) ANPA_Socios_Colab_DB::consultas_meses() . '"> ' . esc_html__( 'meses', 'anpa-socios' ) . '<p class="description">' . esc_html__( 'As consultas do carné e os usos máis antigos bórranse sós. Con 0 consérvanse sempre.', 'anpa-socios' ) . '</p></td></tr>';
@@ -2081,7 +2088,7 @@ final class ANPA_Socios_Colab_Admin {
 			'proposta_xa'           => array( 'warning', __( 'Non se fixo nada: eses datos xa estaban resoltos ou o comercio cambiounos mentres os revisabas. Revísaos de novo.', 'anpa-socios' ) ),
 			'erro'                  => array( 'error', __( 'Non se puido completar a operación.', 'anpa-socios' ) ),
 			// 1.110.0: a handler refused because the module is off.
-			'modulo_apagado'        => array( 'warning', __( 'Non se fixo nada: a rede de colaboradores está desactivada. Actívaa nestes axustes para poder facelo.', 'anpa-socios' ) ),
+			'modulo_apagado'        => array( 'warning', __( 'Non se fixo nada: a rede de colaboradores está desactivada. Actívaa en Axustes xerais → Módulos para poder facelo.', 'anpa-socios' ) ),
 			// 1.109.0: removals and reactivations of shops.
 			'comercio_baixa'        => array( 'success', __( 'Establecemento dado de baixa: envióuselle un correo co motivo e as súas vantaxes deixaron de estar dispoñibles.', 'anpa-socios' ) ),
 			'comercio_baixa_campos' => array( 'error', __( 'Non se deu de baixa: revisa o motivo marcado.', 'anpa-socios' ) ),

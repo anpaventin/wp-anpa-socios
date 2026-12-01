@@ -45,7 +45,9 @@ final class ANPA_Socios_Colab {
 
 	/**
 	 * 1.110.0: the admin-post actions that still work while the module is off:
-	 * exactly the forms the «Axustes» tab prints then (the switch and settings,
+	 * exactly the forms the «Axustes» tab prints (1.112.0: the switch itself
+	 * is in Axustes xerais → Módulos, and with the module off its page shows
+	 * the registry's neutral message; this list still guards the handlers) (the settings,
 	 * the agreement, the «Quero colaborar» switch and the standard rejection
 	 * text). Everything else (shops, offers, emails, applications, contacts,
 	 * exports, publication) is refused until the module is turned on.
@@ -1169,6 +1171,18 @@ final class ANPA_Socios_Colab {
 		}
 
 		return array( 'id' => $t['id'], 'nonce' => $t['nonce'] );
+	}
+
+	/**
+	 * 1.112.0: the course whose start-of-course email may go out: the active
+	 * course, only when it is the one the junta notified last.
+	 *
+	 * @param  string $notificado Last notified course ('' = none).
+	 * @param  string $activo     Active course ('' = none).
+	 * @return string The course or ''.
+	 */
+	public static function curso_notificado( string $notificado, string $activo ): string {
+		return ( '' !== $activo && $notificado === $activo ) ? $activo : '';
 	}
 
 	/**
