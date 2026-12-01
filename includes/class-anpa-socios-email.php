@@ -55,7 +55,7 @@ class ANPA_Socios_Email {
 
 	/**
 	 * 1.90.0: Telegram copy of a junta notice. 1.92.0: sent when the notice
-	 * has its Telegram box ticked in Axustes → Xeral → Avisos á xunta. Only a
+	 * has its Telegram box ticked in Axustes xerais → Correos e avisos. Only a
 	 * fixed title and a short line, never family data. Best-effort: never
 	 * throws, never changes what the email call returns.
 	 *
@@ -79,7 +79,7 @@ class ANPA_Socios_Email {
 
 	/**
 	 * 1.92.0: whether a junta notice goes by email to the junta's inbox
-	 * (Axustes → Xeral → Avisos á xunta). Defaults to true on any error.
+	 * (Axustes xerais → Correos e avisos). Defaults to true on any error.
 	 *
 	 * @since  1.92.0
 	 * @param  string $aviso_id ANPA_Socios_Avisos_Xunta notice id.
@@ -620,7 +620,7 @@ class ANPA_Socios_Email {
 	}
 
 	/**
-	 * Full HTML document with the ANPA signature (Axustes → Xeral → Sinatura).
+	 * Full HTML document with the ANPA signature (Axustes xerais → Correos e avisos).
 	 *
 	 * The hardcoded bodies already carry a <body>; the templates edited in
 	 * Axustes → Plantillas are fragments, so until 1.62.0 a customised template
@@ -897,7 +897,7 @@ class ANPA_Socios_Email {
 
 	/**
 	 * Links shared by the family-facing templates: area, web, instructions post
-	 * and public activities page (Axustes → Xeral), each with a sensible fallback
+	 * and public activities page (Extraescolares → Axustes), each with a sensible fallback
 	 * so no link is ever empty.
 	 *
 	 * @since  1.68.0
@@ -906,7 +906,7 @@ class ANPA_Socios_Email {
 	public static function links_context(): array {
 		$login_url = class_exists( 'ANPA_Socios_Admin_Settings' ) ? ANPA_Socios_Admin_Settings::landing_page_url() : '';
 		// 1.63.0: the instructions post and the public activities page come from
-		// Axustes → Xeral; both fall back to something sensible so no link is empty.
+		// Extraescolares → Axustes; both fall back to something sensible so no link is empty.
 		$instrucions = ANPA_Socios_Config::instrucions_url();
 		$extra       = ANPA_Socios_Config::extraescolares_url();
 		if ( '' === $extra && class_exists( 'ANPA_Socios_Hub_Page' ) ) {
@@ -987,7 +987,7 @@ class ANPA_Socios_Email {
 	 * 1.92.0: tells the junta that an enrolment waits in Operacións →
 	 * Aprobacións: a new request (outside the free enrolment window or in a
 	 * group already running) or a waiting-list offer the family accepted.
-	 * Email and/or Telegram as chosen in Axustes → Xeral → Avisos á xunta.
+	 * Email and/or Telegram as chosen in Axustes xerais → Correos e avisos.
 	 * Before 1.92.0 neither reached the junta until the Monday summary.
 	 *
 	 * @since  1.92.0

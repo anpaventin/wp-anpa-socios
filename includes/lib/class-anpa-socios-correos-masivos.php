@@ -22,7 +22,7 @@ final class ANPA_Socios_Correos_Masivos {
 	const ACCIONS = array( 'masivo', 'inicio_curso_enviado', 'inicio_curso_erro' );
 
 	/**
-	 * Every mass email. 'onde': 'aqui' = sent from this section; 'matriculas' /
+	 * Every mass email. 'onde': 'aqui' = sent from this section; 'curso-prazos' /
 	 * 'grupos-horarios' = sent where it changes the course or the groups (it is
 	 * not a plain send); 'automatico' = the web sends it by itself.
 	 *
@@ -43,7 +43,7 @@ final class ANPA_Socios_Correos_Masivos {
 				'titulo'        => 'Comezo do curso',
 				'descricion'    => 'Activa o curso, abre o prazo inicial de inscrición e avisa ás familias nun só correo: ata cando dura o prazo inicial (con el fórmanse os grupos) e cando comezan as actividades. Envíase co botón «Notificar comezo do curso».',
 				'destinatarios' => 'Todos os socios/as activos (CCO)',
-				'onde'          => 'matriculas',
+				'onde'          => 'curso-prazos',
 				'plantillas'    => array( 'inicio_curso' ),
 			),
 			array(
@@ -51,7 +51,7 @@ final class ANPA_Socios_Correos_Masivos {
 				'titulo'        => 'Prazo de inscrición aberto / pechado',
 				'descricion'    => 'Ao pechar o prazo inicial (e, no modo por trimestres, ao abrir ou pechar o prazo de cada trimestre) coa opción «Avisar por correo a todas as familias».',
 				'destinatarios' => 'Todos os socios/as activos (CCO)',
-				'onde'          => 'matriculas',
+				'onde'          => 'curso-prazos',
 				'plantillas'    => array( 'matriculas_abertas', 'matriculas_pechadas' ),
 			),
 			array(
@@ -59,7 +59,7 @@ final class ANPA_Socios_Correos_Masivos {
 				'titulo'        => 'Fin de curso',
 				'descricion'    => 'Pecha o curso, os grupos e as matrículas e avisa ás familias. Envíase co botón «Notificar fin de curso».',
 				'destinatarios' => 'Todos os socios/as activos (CCO)',
-				'onde'          => 'matriculas',
+				'onde'          => 'curso-prazos',
 				'plantillas'    => array( 'fin_curso' ),
 			),
 			array(

@@ -538,7 +538,7 @@ final class ANPA_Socios_Extraescolares_REST {
 			foreach ( array() === $emails ? array( $email ) : $emails as $to ) {
 				ANPA_Socios_Email::enviar_matricula_pendente( $to, $alumno, $actividade, $grupo_lbl, $frase );
 			}
-			// 1.92.0: and the junta (email and/or Telegram, Axustes → Xeral → Avisos á xunta).
+			// 1.92.0: and the junta (email and/or Telegram, Axustes xerais → Correos e avisos).
 			ANPA_Socios_Email::enviar_aviso_matricula_pendente_xunta( $email, $alumno, $actividade, $grupo_lbl, false, $grupo_id );
 		} else {
 			// 1.93.0: a direct enrolment (free period of the per-trimester mode) is confirmed too.
@@ -956,7 +956,7 @@ final class ANPA_Socios_Extraescolares_REST {
 
 		// 1.85.0: the place is kept and the junta approves it (Operacións → Aprobacións);
 		// the approval tells the family, the company and the canteen.
-		// 1.92.0: the junta is told now (email and/or Telegram, Axustes → Xeral → Avisos á xunta).
+		// 1.92.0: the junta is told now (email and/or Telegram, Axustes xerais → Correos e avisos).
 		// 1.93.0: with the automatic approval on, an accepted offer needs no wait: approved now
 		// (the family, the company and the canteen are told by aprobar()).
 		if ( ANPA_Socios_Config::matricula_aprobacion_automatica() ) {

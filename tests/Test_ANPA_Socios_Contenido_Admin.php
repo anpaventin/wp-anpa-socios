@@ -85,12 +85,14 @@ final class Test_ANPA_Socios_Contenido_Admin extends TestCase {
 	// ── Tab exists in nav ────────────────────────────────────────────────────────
 
 	public function test_contido_tab_exists_in_nav(): void {
-		$tabs = ANPA_Socios_Admin_Nav::settings_tabs();
-		$this->assertArrayHasKey( 'contenido', $tabs, 'Contido tab should exist' );
+		// 1.111.0: «Contidos da web» is its own entry of the menu, out of Axustes.
+		$this->assertArrayNotHasKey( 'contenido', ANPA_Socios_Admin_Nav::settings_tabs() );
+		$this->assertSame( 'anpa-socios-contidos', ANPA_Socios_Admin_Nav::paxina_slug( 'contidos' ) );
+		$this->assertSame( 'contidos', ANPA_Socios_Admin_Nav::settings_location( 'contenido', 'libros' )['paxina'], 'old links still land there' );
 	}
 
 	public function test_contido_has_five_sections(): void {
-		$sections = ANPA_Socios_Admin_Nav::settings_sections( 'contenido' );
+		$sections = ANPA_Socios_Admin_Nav::contidos_sections();
 		$this->assertCount( 6, $sections ); // 1.100.0: + xunta-directiva (own form, not a category).
 		$this->assertArrayHasKey( 'transporte', $sections );
 		$this->assertArrayHasKey( 'libros', $sections );

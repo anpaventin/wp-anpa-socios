@@ -1,7 +1,7 @@
 <?php
 /**
  * Board roles (1.100.0): [anpa_xunta_directiva] shortcode and the admin form
- * under Axustes → Contido → Xunta directiva.
+ * under Contidos da web → Xunta directiva.
  *
  * @since  1.100.0
  * @package ANPA_Socios
@@ -65,7 +65,7 @@ final class ANPA_Socios_Xunta_Directiva_Page {
 		}
 		wp_safe_redirect(
 			add_query_arg(
-				array( 'page' => ANPA_Socios_Admin_Settings::SETTINGS_SLUG, 'tab' => 'contenido', 'section' => 'xunta-directiva', 'anpa_msg' => 'contenido_saved' ),
+				array( 'page' => ANPA_Socios_Admin_Settings::CONTIDOS_SLUG, 'section' => 'xunta-directiva', 'anpa_msg' => 'contenido_saved' ),
 				admin_url( 'admin.php' )
 			)
 		);

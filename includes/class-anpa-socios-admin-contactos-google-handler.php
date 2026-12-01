@@ -615,7 +615,7 @@ final class ANPA_Socios_Admin_Contactos_Google_Handler {
 				'cambios_pendentes' => count( $altas ) + count( $baixas ),
 				// 1.66.0: a download the junta has not confirmed (or discarded) yet.
 				'exportacion_pendente' => self::pendente_resumo(),
-				// 1.63.0: links the start-of-year email will carry (Axustes → Xeral).
+				// 1.63.0: links the start-of-year email will carry (Axustes xerais → Socios, Extraescolares → Axustes).
 				'instrucions_url'   => ANPA_Socios_Config::instrucions_url(),
 				'extraescolares_url' => ANPA_Socios_Config::extraescolares_url(),
 			),

@@ -1,6 +1,6 @@
 <?php
 /**
- * Board roles (1.100.0): list of roles kept in the plugin (Axustes → Contido →
+ * Board roles (1.100.0): list of roles kept in the plugin (Contidos da web →
  * Xunta directiva) and the public cards of [anpa_xunta_directiva].
  *
  * Pure helpers: sanitising the rows, choosing the icon and building the HTML.

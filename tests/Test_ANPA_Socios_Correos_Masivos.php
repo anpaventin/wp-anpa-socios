@@ -49,7 +49,7 @@ final class Test_ANPA_Socios_Correos_Masivos extends TestCase {
 		// 1.93.0: the deadline goes in the start-of-course email; no separate reminder.
 		$this->assertArrayNotHasKey( 'prazo_matriculas', $onde );
 		foreach ( array( 'comezo_curso', 'ventas', 'fin_curso' ) as $id ) {
-			$this->assertSame( 'matriculas', $onde[ $id ], $id . ' changes the course: sent from Matrículas' );
+			$this->assertSame( 'curso-prazos', $onde[ $id ], $id . ' changes the course: sent from Extraescolares → Curso e prazos (1.111.0)' );
 		}
 		$this->assertSame( 'grupos-horarios', $onde['grupo_creado'] );
 		$this->assertSame( 'grupos-horarios', $onde['grupo_minimo'] );

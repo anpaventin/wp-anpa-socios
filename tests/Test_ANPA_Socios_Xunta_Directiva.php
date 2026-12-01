@@ -51,7 +51,7 @@ final class Test_ANPA_Socios_Xunta_Directiva extends TestCase {
 	}
 
 	public function test_admin_section_and_wiring(): void {
-		$this->assertArrayHasKey( 'xunta-directiva', ANPA_Socios_Admin_Nav::settings_sections( 'contenido' ) );
+		$this->assertArrayHasKey( 'xunta-directiva', ANPA_Socios_Admin_Nav::contidos_sections() );
 		$this->assertNotContains( 'xunta-directiva', ANPA_Socios_Config::CATEGORIAS_VALIDAS );
 		$src = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-xunta-directiva-page.php' );
 		$this->assertStringContainsString( "current_user_can( 'manage_options' )", $src );

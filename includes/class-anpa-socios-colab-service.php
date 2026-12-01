@@ -2211,7 +2211,7 @@ final class ANPA_Socios_Colab_Service {
 
 	/**
 	 * 1.109.0: one notice of the module to the junta, by the channels ticked
-	 * in Axustes → Xeral → Avisos á xunta: the email (with the details) to
+	 * in Axustes xerais → Correos e avisos: the email (with the details) to
 	 * the junta's inbox and/or a Telegram message, which only ever carries
 	 * the fixed title, a line without names and the link to the tab.
 	 * Best-effort: never throws.

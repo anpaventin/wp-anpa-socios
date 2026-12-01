@@ -63,7 +63,9 @@ final class ANPA_Socios_Email_Templates_Page {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		echo '<div class="wrap anpa-templates-wrap">';
-		echo '<h1>' . esc_html__( 'Plantillas de Email', 'anpa-socios' ) . '</h1>';
+		echo '<h1>' . esc_html__( 'Plantillas dos correos', 'anpa-socios' ) . '</h1>';
+		// 1.111.0: reached from Axustes xerais → Correos e avisos (no side menu entry).
+		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=anpa-socios-settings&tab=correos' ) ) . '">' . esc_html__( '← Axustes xerais → Correos e avisos', 'anpa-socios' ) . '</a></p>';
 
 		self::render_flash();
 
@@ -118,22 +120,26 @@ final class ANPA_Socios_Email_Templates_Page {
 
 		echo '<p>' . esc_html__( 'Aquí podes personalizar as plantillas de email que se envían ás familias. Os cambios só se aplican cando se gardan; o contido predeterminado non se modifica.', 'anpa-socios' ) . '</p>';
 
+		// 1.111.0: grouped by module, with a title instead of the internal code.
+		foreach ( ANPA_Socios_Plantillas_Catalogo::agrupar( array_keys( $templates ) ) as $grupo ) {
+		echo '<h2>' . esc_html( $grupo['titulo'] ) . '</h2>';
 		echo '<table class="wp-list-table widefat fixed striped">';
 		echo '<thead><tr>';
-		echo '<th scope="col">' . esc_html__( 'ID', 'anpa-socios' ) . '</th>';
+		echo '<th scope="col">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th>';
 		echo '<th scope="col">' . esc_html__( 'Asunto', 'anpa-socios' ) . '</th>';
 		echo '<th scope="col">' . esc_html__( 'Estado', 'anpa-socios' ) . '</th>';
 		echo '<th scope="col">' . esc_html__( 'Variables', 'anpa-socios' ) . '</th>';
 		echo '<th scope="col">' . esc_html__( 'Accións', 'anpa-socios' ) . '</th>';
 		echo '</tr></thead><tbody>';
 
-		foreach ( $templates as $id => $template ) {
+		foreach ( $grupo['plantillas'] as $id => $titulo ) {
+			$template  = $templates[ $id ];
 			$is_custom = isset( $custom[ $id ] );
 			$vars      = ANPA_Socios_Email_Template_Store::get_variables( $id );
 			$all_vars  = array_unique( array_merge( $vars['subject'], $vars['html'], $vars['text'] ) );
 
 			echo '<tr>';
-			echo '<td><code>' . esc_html( $id ) . '</code></td>';
+			echo '<td><strong>' . esc_html( $titulo ) . '</strong><br><code>' . esc_html( $id ) . '</code></td>';
 			echo '<td>' . esc_html( $template['subject'] ) . '</td>';
 			echo '<td>' . ( $is_custom ? esc_html__( 'Personalizada', 'anpa-socios' ) : esc_html__( 'Predeterminada', 'anpa-socios' ) ) . '</td>';
 			echo '<td><code>' . esc_html( implode( ', ', array_map( function( $v ) { return '{{' . $v . '}}'; }, $all_vars ) ) ) . '</code></td>';
@@ -146,6 +152,7 @@ final class ANPA_Socios_Email_Templates_Page {
 		}
 
 		echo '</tbody></table>';
+		}
 	}
 
 	/**
@@ -160,7 +167,7 @@ final class ANPA_Socios_Email_Templates_Page {
 		$vars     = ANPA_Socios_Email_Template_Store::get_variables( $id );
 		$all_vars = array_unique( array_merge( $vars['subject'], $vars['html'], $vars['text'] ) );
 
-		echo '<h2>' . sprintf( esc_html__( 'Editando: %s', 'anpa-socios' ), '<code>' . esc_html( $id ) . '</code>' ) . '</h2>';
+		echo '<h2>' . sprintf( esc_html__( 'Editando: %s', 'anpa-socios' ), esc_html( ANPA_Socios_Plantillas_Catalogo::titulo( $id ) ) . ' <code>' . esc_html( $id ) . '</code>' ) . '</h2>';
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=anpa_save_template' ) ) . '">';
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );

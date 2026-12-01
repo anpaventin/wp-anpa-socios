@@ -139,7 +139,8 @@ final class Test_ANPA_Socios_Matricula_Gate extends TestCase {
 		$this->assertStringNotContainsString( 'name="matriculas_abertas"', $settings );
 		$this->assertStringNotContainsString( "'matriculas_abertas' => \$open", $settings );
 		// 1.68.0: the switch moved to Xestión → Matrículas (REST); Axustes only links there.
-		$this->assertStringContainsString( 'page=anpa-socios-management&section=matriculas', $settings );
+		// 1.111.0: Extraescolares → Curso e prazos.
+		$this->assertStringContainsString( 'page=anpa-socios-extraescolares&section=curso-prazos', $settings );
 		$trimestres = $this->src( 'includes/class-anpa-socios-admin-trimestres-handler.php' );
 		$this->assertStringContainsString( 'ANPA_Socios_Matricula_Gate_Repo::sincronizar_flag( $curso )', $trimestres );
 		$this->assertStringContainsString( "'/trimestres/ventana'", $trimestres );

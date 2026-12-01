@@ -74,21 +74,49 @@ if ( ! function_exists( 'remove_submenu_page' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_query_arg' ) ) {
+	function add_query_arg( $args, $url = '' ) {
+		$q = http_build_query( (array) $args );
+		return (string) $url . ( false === strpos( (string) $url, '?' ) ? '?' : '&' ) . $q;
+	}
+}
+
+if ( ! function_exists( 'admin_url' ) ) {
+	function admin_url( $path = '' ) {
+		return 'https://example.test/wp-admin/' . ltrim( (string) $path, '/' );
+	}
+}
+
+if ( ! function_exists( 'sanitize_key' ) ) {
+	function sanitize_key( $key ) {
+		return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
+	}
+}
+
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( $value ) {
+		return $value;
+	}
+}
+
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php';
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php';
 
 class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 	public function test_settings_tabs_are_grouped_without_maintenance_children_as_top_level(): void {
+		// 1.111.0: «Axustes xerais» keeps only what serves the whole plugin.
 		$this->assertSame(
-			array( 'xeral', 'cursos', 'localizacion', 'actualizacions', 'contenido' ),
+			array( 'asociacion', 'socios', 'curso-centro', 'correos', 'seguranza', 'estado' ),
 			array_keys( ANPA_Socios_Admin_Nav::settings_tabs() )
 		);
+		$this->assertSame( 'Estado e actualizacións', ANPA_Socios_Admin_Nav::settings_tabs()['estado'] );
 
-		$this->assertTrue( ANPA_Socios_Admin_Nav::is_settings_tab( 'xeral' ) );
-		$this->assertTrue( ANPA_Socios_Admin_Nav::is_settings_tab( 'cursos' ) );
+		$this->assertTrue( ANPA_Socios_Admin_Nav::is_settings_tab( 'estado' ) );
+		$this->assertTrue( ANPA_Socios_Admin_Nav::is_settings_tab( 'curso-centro' ) );
 		$this->assertFalse( ANPA_Socios_Admin_Nav::is_settings_tab( 'verificacion' ) );
-		$this->assertTrue( ANPA_Socios_Admin_Nav::is_settings_tab( 'actualizacions' ) );
+		$this->assertFalse( ANPA_Socios_Admin_Nav::is_settings_tab( 'xeral' ) );
+		$this->assertFalse( ANPA_Socios_Admin_Nav::is_settings_tab( 'contenido' ), 'Contidos da web has its own entry' );
 		$this->assertFalse( ANPA_Socios_Admin_Nav::is_settings_tab( 'mantemento' ) );
 	}
 
@@ -104,39 +132,98 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 	public function test_settings_sections_are_ordered_by_tab(): void {
 		$this->assertSame(
-			array( 'estado', 'mantemento', 'configuracion', 'avisos', 'paxinas' ),
-			array_keys( ANPA_Socios_Admin_Nav::settings_sections( 'xeral' ) )
+			array( 'curso-escolar', 'estrutura', 'ferramentas' ),
+			array_keys( ANPA_Socios_Admin_Nav::settings_sections( 'curso-centro' ) )
 		);
+		foreach ( array( 'asociacion', 'socios', 'correos', 'seguranza', 'estado', 'mantemento' ) as $tab ) {
+			$this->assertSame( array(), ANPA_Socios_Admin_Nav::settings_sections( $tab ), $tab );
+		}
 		$this->assertSame(
-			array( 'curso-escolar', 'estrutura' ),
-			array_keys( ANPA_Socios_Admin_Nav::settings_sections( 'cursos' ) )
+			array( 'transporte', 'libros', 'bos-dias', 'comedor', 'tardes-divertidas', 'xunta-directiva' ),
+			array_keys( ANPA_Socios_Admin_Nav::contidos_sections() )
 		);
-		$this->assertSame(
-			array(),
-			array_keys( ANPA_Socios_Admin_Nav::settings_sections( 'mantemento' ) )
+	}
+
+	/** 1.111.0: every old tab and section lands where that setting is now. */
+	public function test_old_settings_links_land_on_the_new_place(): void {
+		$casos = array(
+			array( 'xeral', '', 'settings', 'estado', '' ),
+			array( 'verificacion', '', 'settings', 'estado', '' ),
+			array( 'xeral', 'estado', 'settings', 'estado', '' ),
+			array( 'xeral', 'mantemento', 'settings', 'seguranza', '' ),
+			array( 'xeral', 'configuracion', 'settings', 'asociacion', '' ),
+			array( 'xeral', 'avisos', 'settings', 'correos', '' ),
+			array( 'xeral', 'paxinas', 'settings', 'socios', '' ),
+			array( 'xeral', 'actualizacions', 'settings', 'estado', '' ),
+			array( 'actualizacions', '', 'settings', 'estado', '' ),
+			array( 'localizacion', '', 'settings', 'asociacion', '' ),
+			array( 'cursos', '', 'settings', 'curso-centro', 'curso-escolar' ),
+			array( 'cursos', 'estrutura', 'settings', 'curso-centro', 'estrutura' ),
+			array( 'cursos', 'crear-novo', 'settings', 'curso-centro', 'curso-escolar' ),
+			array( 'contenido', 'libros', 'contidos', '', 'libros' ),
+			array( 'contenido', '', 'contidos', '', 'transporte' ),
+			array( 'contenido', 'xunta-directiva', 'contidos', '', 'xunta-directiva' ),
+			array( 'curso-centro', 'ferramentas', 'settings', 'curso-centro', 'ferramentas' ),
+			array( 'correos', '', 'settings', 'correos', '' ),
+			array( '', '', 'settings', 'asociacion', '' ),
+			array( 'inventada', 'x', 'settings', 'asociacion', '' ),
 		);
-		$this->assertSame( array(), ANPA_Socios_Admin_Nav::settings_sections( 'actualizacions' ) );
+		foreach ( $casos as $c ) {
+			$this->assertSame(
+				array( 'paxina' => $c[2], 'tab' => $c[3], 'section' => $c[4] ),
+				ANPA_Socios_Admin_Nav::settings_location( $c[0], $c[1] ),
+				$c[0] . '/' . $c[1]
+			);
+		}
+		$this->assertSame( 'settings', ANPA_Socios_Admin_Nav::settings_location( null, array() )['paxina'] );
 	}
 
 	public function test_active_settings_tab_and_section_fall_back_safely(): void {
-		$this->assertSame( 'xeral', ANPA_Socios_Admin_Nav::active_settings_tab( null ) );
-		$this->assertSame( 'xeral', ANPA_Socios_Admin_Nav::active_settings_tab( 'verificacion' ) );
-		$this->assertSame( 'actualizacions', ANPA_Socios_Admin_Nav::active_settings_tab( 'actualizacions' ) );
-		$this->assertSame( 'xeral', ANPA_Socios_Admin_Nav::active_settings_tab( 'mantemento' ) );
+		$this->assertSame( 'asociacion', ANPA_Socios_Admin_Nav::active_settings_tab( null ) );
+		$this->assertSame( 'asociacion', ANPA_Socios_Admin_Nav::active_settings_tab( 'verificacion' ) );
+		$this->assertSame( 'estado', ANPA_Socios_Admin_Nav::active_settings_tab( 'estado' ) );
+		$this->assertSame( 'asociacion', ANPA_Socios_Admin_Nav::active_settings_tab( 'mantemento' ) );
 
-		$this->assertSame( 'estado', ANPA_Socios_Admin_Nav::active_settings_section( 'xeral', null ) );
-		$this->assertSame( 'estado', ANPA_Socios_Admin_Nav::active_settings_section( 'xeral', 'verificacion' ) );
-		$this->assertSame( 'curso-escolar', ANPA_Socios_Admin_Nav::active_settings_section( 'cursos', 'curso-escolar' ) );
-		$this->assertSame( 'curso-escolar', ANPA_Socios_Admin_Nav::active_settings_section( 'cursos', 'crear-novo' ) );
+		$this->assertSame( '', ANPA_Socios_Admin_Nav::active_settings_section( 'estado', null ) );
+		$this->assertSame( 'curso-escolar', ANPA_Socios_Admin_Nav::active_settings_section( 'curso-centro', null ) );
+		$this->assertSame( 'curso-escolar', ANPA_Socios_Admin_Nav::active_settings_section( 'curso-centro', 'crear-novo' ) );
+		$this->assertSame( 'ferramentas', ANPA_Socios_Admin_Nav::active_settings_section( 'curso-centro', 'ferramentas' ) );
 		$this->assertSame( '', ANPA_Socios_Admin_Nav::active_settings_section( 'mantemento', 'verificacion' ) );
 		$this->assertSame( '', ANPA_Socios_Admin_Nav::active_settings_section( 'mantemento', 'unknown' ) );
+		$this->assertSame( 'transporte', ANPA_Socios_Admin_Nav::active_contidos_section( 'inventada' ) );
 	}
 
 	public function test_active_management_section_supports_deep_links_and_legacy_aliases(): void {
-		$this->assertSame( 'grupos-horarios', ANPA_Socios_Admin_Nav::active_management_section( 'grupos-horarios' ) );
-		$this->assertSame( 'matriculas', ANPA_Socios_Admin_Nav::active_management_section( 'cursos-matriculas' ) );
+		$this->assertSame( 'grupos-horarios', ANPA_Socios_Admin_Nav::active_management_section( 'grupos-horarios', 'extraescolares' ) );
+		$this->assertSame( 'matriculas', ANPA_Socios_Admin_Nav::active_management_section( 'cursos-matriculas', 'extraescolares' ) );
+		$this->assertSame( 'matriculas', ANPA_Socios_Admin_Nav::active_management_section( null, 'extraescolares' ) );
+		$this->assertSame( 'curso-prazos', ANPA_Socios_Admin_Nav::active_management_section( 'curso-prazos', 'extraescolares' ) );
 		$this->assertSame( 'socios', ANPA_Socios_Admin_Nav::active_management_section( 'descoñecida' ) );
 		$this->assertSame( 'socios', ANPA_Socios_Admin_Nav::active_management_section( null ) );
+		$this->assertSame( 'aprobacions', ANPA_Socios_Admin_Nav::active_management_section( 'baixas' ) );
+		// 1.111.0: a section of the other page (the page redirects there first).
+		$this->assertSame( 'extraescolares', ANPA_Socios_Admin_Nav::paxina_da_seccion( 'matriculas' ) );
+		$this->assertSame( 'extraescolares', ANPA_Socios_Admin_Nav::paxina_da_seccion( 'cursos-matriculas' ) );
+		$this->assertSame( 'xestion', ANPA_Socios_Admin_Nav::paxina_da_seccion( 'aprobacions' ) );
+		$this->assertSame( 'xestion', ANPA_Socios_Admin_Nav::paxina_da_seccion( 'baixas' ) );
+		$this->assertSame( '', ANPA_Socios_Admin_Nav::paxina_da_seccion( 'inventada' ) );
+		$this->assertSame( '', ANPA_Socios_Admin_Nav::paxina_da_seccion( null ) );
+	}
+
+	/** 1.111.0: old links to Xestión → Extraescolares open the new entry. */
+	public function test_both_pages_redirect_sections_of_the_other_page(): void {
+		$page = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php' );
+		$this->assertSame( 2, substr_count( $page, "add_action( 'load-' . \$hook, array( __CLASS__, 'redirect_seccion_doutra_paxina' ) );" ) );
+		$this->assertStringContainsString( "\$onde === self::paxina_actual()", $page );
+		$this->assertStringContainsString( "\$args['page'] = ANPA_Socios_Admin_Nav::paxina_slug( \$onde );", $page );
+		$this->assertSame( 'anpa-socios-extraescolares', ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG );
+		$this->assertSame( 'anpa-socios-extraescolares', ANPA_Socios_Admin_Nav::paxina_slug( 'extraescolares' ) );
+		$this->assertSame( 'anpa-socios-management', ANPA_Socios_Admin_Nav::paxina_slug( 'xestion' ) );
+		$this->assertSame( '', ANPA_Socios_Admin_Nav::paxina_slug( 'inventada' ) );
+		// The application jumps between the two pages with the URLs it is given.
+		$js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/js/admin-management.js' );
+		$this->assertStringContainsString( "if (navEl && !navEl.querySelector('button[data-section=\"' + section + '\"]') && cfg.paxinas && cfg.paxinas[section]) {", $js );
+		$this->assertStringContainsString( "'paxinas'     => self::urls_seccions(),", $page );
 	}
 
 	public function test_management_page_localizes_the_resolved_initial_section(): void {
@@ -151,27 +238,25 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	public function test_management_sections_are_grouped_by_domain_and_hide_removed_visible_slugs(): void {
 		$sections = ANPA_Socios_Admin_Nav::management_sections();
 
-		$this->assertSame( array( 'socios', 'extraescolares', 'operacions' ), array_keys( $sections ) );
+		// 1.111.0: Xestión keeps Socios and Operacións; Extraescolares has its own entry.
+		$this->assertSame( array( 'socios', 'operacions' ), array_keys( $sections ) );
 		$this->assertSame( 'Socios', $sections['socios']['label'] );
-		$this->assertSame( 'Extraescolares', $sections['extraescolares']['label'] );
 		$this->assertSame( 'Operacións', $sections['operacions']['label'] );
-
-		// 1.73.0: Empresas → Extraescolares; Aprobacións (with the member baixas inside) → Operacións.
 		$this->assertSame( array( 'socios', 'fillos' ), array_keys( $sections['socios']['sections'] ) );
-		$this->assertSame( array( 'empresas', 'actividades', 'grupos-horarios', 'matriculas' ), array_keys( $sections['extraescolares']['sections'] ) );
 		// 1.74.0: Lista Gmail (a periodic export) moves to Operacións.
 		// 1.84.0: «Correos masivos» after Lista Gmail.
 		$this->assertSame( array( 'aprobacions', 'lista-gmail', 'correos', 'importar-listados', 'auditoria' ), array_keys( $sections['operacions']['sections'] ) );
 
-		$visible_slugs = array();
-		foreach ( $sections as $group ) {
-			$visible_slugs = array_merge( $visible_slugs, array_keys( $group['sections'] ) );
-		}
+		$extra = ANPA_Socios_Admin_Nav::extraescolares_sections();
+		$this->assertSame( array( 'extraescolares' ), array_keys( $extra ) );
+		$this->assertSame( array( 'matriculas', 'grupos-horarios', 'actividades', 'empresas', 'curso-prazos' ), array_keys( $extra['extraescolares']['sections'] ) );
+		$this->assertSame( 'Curso e prazos', $extra['extraescolares']['sections']['curso-prazos'] );
 
 		$this->assertSame(
-			array( 'socios', 'fillos', 'empresas', 'actividades', 'grupos-horarios', 'matriculas', 'aprobacions', 'lista-gmail', 'correos', 'importar-listados', 'auditoria' ),
-			$visible_slugs
+			array( 'socios', 'fillos', 'aprobacions', 'lista-gmail', 'correos', 'importar-listados', 'auditoria', 'matriculas', 'grupos-horarios', 'actividades', 'empresas', 'curso-prazos' ),
+			array_keys( ANPA_Socios_Admin_Nav::mapa_seccions() )
 		);
+		$visible_slugs = array_keys( ANPA_Socios_Admin_Nav::mapa_seccions() );
 		$this->assertNotContains( 'inicio', $visible_slugs );
 		$this->assertNotContains( 'curso-activo', $visible_slugs );
 		$this->assertNotContains( 'cursos-matriculas', $visible_slugs );
@@ -181,34 +266,61 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	public function test_management_page_renders_group_labels_and_visible_buttons_in_order(): void {
 		// 1.73.0: the Aprobacións button counts the queues (the plugin loads this handler).
 		require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-approvals-handler.php';
+		unset( $_GET['page'], $_GET['vista'], $_GET['section'] );
 		ob_start();
 		ANPA_Socios_Admin_Management_Page::render_page();
 		$html = (string) ob_get_clean();
 
 		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de xestión">', $html );
 		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-socios">', $html );
-		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-extraescolares">', $html );
 		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-operacions">', $html );
 		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-socios" class="anpa-mgmt-nav-group-title">Socios</h2>', $html );
-		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-extraescolares" class="anpa-mgmt-nav-group-title">Extraescolares</h2>', $html );
 		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-operacions" class="anpa-mgmt-nav-group-title">Operacións</h2>', $html );
-		$this->assertStringContainsString( 'data-section="grupos-horarios"', $html );
-		$this->assertStringContainsString( 'data-section="matriculas"', $html );
+		// 1.111.0: no Extraescolares buttons on Xestión.
+		$this->assertStringNotContainsString( 'anpa-mgmt-nav-group-extraescolares', $html );
+		$this->assertStringNotContainsString( 'data-section="matriculas"', $html );
 		$this->assertStringNotContainsString( 'data-section="inicio"', $html );
 		$this->assertStringNotContainsString( 'data-section="cursos-matriculas"', $html );
 		$this->assertStringNotContainsString( 'Cursos e matrículas', $html );
 
 		$this->assertLessThan( strpos( $html, 'data-section="fillos"' ), strpos( $html, 'data-section="socios"' ) );
-		$this->assertLessThan( strpos( $html, 'data-section="empresas"' ), strpos( $html, 'data-section="fillos"' ) );
-		$this->assertLessThan( strpos( $html, 'data-section="actividades"' ), strpos( $html, 'data-section="empresas"' ) );
-		$this->assertLessThan( strpos( $html, 'data-section="aprobacions"' ), strpos( $html, 'data-section="matriculas"' ) );
+		$this->assertLessThan( strpos( $html, 'data-section="aprobacions"' ), strpos( $html, 'data-section="fillos"' ) );
 		$this->assertLessThan( strpos( $html, 'data-section="importar-listados"' ), strpos( $html, 'data-section="aprobacions"' ) );
 		// 1.73.0: the button carries the count, 0 included.
 		$this->assertMatchesRegularExpression( '/data-section="aprobacions"[^>]*>Aprobacións \(\d+\)</', $html );
 		$this->assertStringNotContainsString( 'data-section="baixas"', $html );
-		$this->assertLessThan( strpos( $html, 'data-section="grupos-horarios"' ), strpos( $html, 'data-section="actividades"' ) );
-		$this->assertLessThan( strpos( $html, 'data-section="matriculas"' ), strpos( $html, 'data-section="grupos-horarios"' ) );
 		$this->assertLessThan( strpos( $html, 'data-section="auditoria"' ), strpos( $html, 'data-section="importar-listados"' ) );
+	}
+
+	/** 1.111.0: the «Extraescolares» entry, its five sections and its settings. */
+	public function test_extraescolares_page_renders_its_sections_and_settings_link(): void {
+		require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-approvals-handler.php';
+		$_GET['page'] = 'anpa-socios-extraescolares';
+		unset( $_GET['vista'], $_GET['section'] );
+		ob_start();
+		ANPA_Socios_Admin_Management_Page::render_extraescolares_page();
+		$html = (string) ob_get_clean();
+		unset( $_GET['page'] );
+
+		$this->assertStringContainsString( '<h1>Extraescolares</h1>', $html );
+		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de extraescolares">', $html );
+		$orde = array( 'matriculas', 'grupos-horarios', 'actividades', 'empresas', 'curso-prazos' );
+		$prev = -1;
+		foreach ( $orde as $slug ) {
+			$pos = strpos( $html, 'data-section="' . $slug . '"' );
+			$this->assertIsInt( $pos, $slug );
+			$this->assertGreaterThan( $prev, $pos, $slug );
+			$prev = $pos;
+		}
+		$this->assertMatchesRegularExpression( '/data-section="matriculas"[^>]*>Matrículas \(\d+\)</', $html );
+		$this->assertStringContainsString( 'vista=axustes', $html, 'the module settings, last' );
+		$this->assertGreaterThan( $prev, strpos( $html, 'vista=axustes' ) );
+		$this->assertStringNotContainsString( 'data-section="socios"', $html );
+		$this->assertStringContainsString( '<div id="anpa-management-root"', $html );
+
+		$src = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php' );
+		$this->assertStringContainsString( 'ANPA_Socios_Admin_Settings::render_config_extraescolares();', $src, 'Axustes: the PHP form, no application' );
+		$this->assertStringContainsString( '|| self::vista_axustes() ) {', $src, 'no application script on the settings view' );
 	}
 
 	public function test_management_css_has_focus_and_mobile_rules_without_important(): void {
@@ -264,17 +376,23 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertStringNotContainsString( 'Pechar matrículas', $renderer );
 		$this->assertStringNotContainsString( 'Desactivar curso', $renderer );
 		$this->assertStringNotContainsString( 'Activar curso seleccionado', $renderer );
-		$this->assertStringContainsString( 'admin.php?page=anpa-socios-settings&tab=cursos', $renderer );
+		$this->assertStringContainsString( 'admin.php?page=anpa-socios-settings&tab=curso-centro', $renderer );
+		// 1.111.0: the course cycle is its own section, «Curso e prazos».
+		$this->assertStringContainsString( "navigateTo('curso-prazos')", $renderer );
+		$this->assertStringNotContainsString( "var estadoHost = document.createElement('div');", $renderer );
+		$this->assertStringContainsString( "'curso-prazos': loadCursoPrazos,", $js );
+		$this->assertStringContainsString( "(SECTION_MAP[currentSection] || loadCursos)();", $js, 'a cycle action refreshes the section that is open' );
 		$this->assertStringContainsString( "anpaAdminFetch('matriculas?curso='", $renderer );
 	}
 
 	public function test_pr26s3_promotes_updates_and_moves_course_controls_to_settings(): void {
 		$settings = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php' );
 
-		$this->assertStringContainsString( "case 'actualizacions':", $settings );
+		// 1.111.0: updates live in «Estado e actualizacións»; old links land there.
+		$this->assertStringContainsString( "case 'estado':", $settings );
 		$this->assertStringContainsString( 'self::render_subsection_actualizacions(', $settings );
-		$this->assertStringContainsString( "'tab' => 'actualizacions'", $settings );
-		$this->assertStringContainsString( "'xeral' === \$requested_tab && 'actualizacions' === \$requested_section", $settings, 'legacy xeral section must be recognised' );
+		$this->assertStringContainsString( "'tab' => 'estado'", $settings );
+		$this->assertSame( 'estado', ANPA_Socios_Admin_Nav::settings_location( 'xeral', 'actualizacions' )['tab'], 'legacy xeral section must be recognised' );
 		$this->assertStringContainsString( 'ANPA_Socios_Curso_Activo::get()', $settings, 'Xeral Estado must show the canonical active course' );
 		$this->assertStringContainsString( 'name="estado"', $settings );
 		// 1.51.0 (E3): the checkbox is gone; the course form shows the derived state read-only.
@@ -332,21 +450,30 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	public function test_plugin_submenus_are_ordered_without_duplicate_parent_entry(): void {
 		$this->assertSame(
 			array(
-				'management' => array(
+				'management'     => array(
 					'slug'       => 'anpa-socios-management',
 					'menu_label' => 'Xestión',
 					'page_title' => 'Xestión',
 				),
-				// 1.64.0: «Rexistro de envíos» (fase35 queue) retired — no producer ever existed.
-				'settings' => array(
-					'slug'       => 'anpa-socios-settings',
-					'menu_label' => 'Axustes',
-					'page_title' => 'Axustes Xestión ANPA',
+				'extraescolares' => array(
+					'slug'       => 'anpa-socios-extraescolares',
+					'menu_label' => 'Extraescolares',
+					'page_title' => 'Extraescolares',
 				),
-				'documentation' => array(
+				'contidos'       => array(
+					'slug'       => 'anpa-socios-contidos',
+					'menu_label' => 'Contidos da web',
+					'page_title' => 'Contidos da web',
+				),
+				'settings'       => array(
+					'slug'       => 'anpa-socios-settings',
+					'menu_label' => 'Axustes xerais',
+					'page_title' => 'Axustes xerais',
+				),
+				'documentation'  => array(
 					'slug'       => 'anpa-socios-docs',
 					'menu_label' => 'Axuda',
-					'page_title' => 'Axuda Xestión ANPA',
+					'page_title' => 'Axuda',
 				),
 			),
 			ANPA_Socios_Admin_Nav::plugin_submenus()
@@ -399,26 +526,41 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			$GLOBALS['anpa_socios_admin_nav_menu_calls'][0]
 		);
 
-		// 1.106.0: the main registration no longer adds the help page…
+		// 1.111.0: Xestión and Extraescolares first; the templates page is
+		// registered (it is opened from Correos e avisos) but leaves the menu.
 		$this->assertSame(
-			array( 'anpa-socios-management', 'anpa-socios-templates', 'anpa-socios-settings' ),
+			array( 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
+		$this->assertSame(
+			array( array( 'anpa-socios', 'anpa-socios-templates' ), array( 'anpa-socios', 'anpa-socios' ) ),
+			$GLOBALS['anpa_socios_admin_nav_removed_submenus']
+		);
 
-		// …it is added by its own late hook, so it closes the menu whatever the
-		// modules (Colaboradores at priority 30) add in between.
+		// Colaboradores (priority 30) comes in between; then Contidos da web and
+		// Axustes xerais, and «Axuda» closes the menu.
+		ANPA_Socios_Admin_Settings::register_menu_tail();
 		ANPA_Socios_Admin_Settings::register_help_menu();
 
 		$this->assertSame(
-			array( 'anpa-socios-management', 'anpa-socios-templates', 'anpa-socios-settings', 'anpa-socios-docs' ),
+			array( 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates', 'anpa-socios-contidos', 'anpa-socios-settings', 'anpa-socios-docs' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		$this->assertSame(
-			array( 'Xestión', 'Plantillas de Email', 'Axustes', 'Axuda' ),
+			array( 'Xestión', 'Extraescolares', 'Plantillas de Email', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 )
 		);
 		$this->assertNotContains( 'ANPA Socios', array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 ) );
-		$this->assertSame( array( array( 'anpa-socios', 'anpa-socios' ) ), $GLOBALS['anpa_socios_admin_nav_removed_submenus'] );
+
+		$settings = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php' );
+		$this->assertSame( 40, ANPA_Socios_Admin_Settings::TAIL_MENU_PRIORITY );
+		$this->assertStringContainsString( "add_action( 'admin_menu', array( __CLASS__, 'register_menu_tail' ), self::TAIL_MENU_PRIORITY );", $settings );
+		$colab = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-admin.php' );
+		$this->assertSame( 1, preg_match( "/add_action\( 'admin_menu', array\( __CLASS__, 'register_menu' \), (\d+) \);/", $colab, $m ) );
+		$this->assertLessThan( ANPA_Socios_Admin_Settings::TAIL_MENU_PRIORITY, (int) $m[1], 'Colaboradores before Contidos da web' );
+		// The old start page sends on to Xestión.
+		$this->assertStringContainsString( "add_action( 'load-' . \$inicio, array( __CLASS__, 'redirect_overview' ) );", $settings );
+		$this->assertStringContainsString( "add_action( 'load-' . \$axustes, array( __CLASS__, 'redirect_legacy_settings' ) );", $settings );
 	}
 
 	/**

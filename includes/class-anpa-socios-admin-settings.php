@@ -23,10 +23,15 @@ final class ANPA_Socios_Admin_Settings {
 	const CAP            = 'manage_options';
 	public const OVERVIEW_SLUG = 'anpa-socios';
 	const SETTINGS_SLUG  = 'anpa-socios-settings';
+	/** 1.111.0: «Contidos da web». */
+	const CONTIDOS_SLUG  = 'anpa-socios-contidos';
 	const DOCS_SLUG      = 'anpa-socios-docs';
 
 	/** 1.106.0: admin_menu priority of «Axuda», after any module's own screen. */
 	const HELP_MENU_PRIORITY = 9999;
+
+	/** 1.111.0: priority of «Contidos da web» and «Axustes xerais» (after Colaboradores, 30). */
+	const TAIL_MENU_PRIORITY = 40;
 	const MIN_PASSPHRASE = 12;
 	const LANDING_OPTION = 'anpa_socios_landing_page_id';
 	const AREA_SHORTCODE = '[anpa_socios_area]';
@@ -41,6 +46,8 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.106.0: «Axuda» is registered after every other screen of the plugin
 		// (modules add theirs at later priorities), so it always closes the menu.
 		add_action( 'admin_menu', array( __CLASS__, 'register_help_menu' ), self::HELP_MENU_PRIORITY );
+		// 1.111.0: «Contidos da web» and «Axustes xerais» after the modules, before «Axuda».
+		add_action( 'admin_menu', array( __CLASS__, 'register_menu_tail' ), self::TAIL_MENU_PRIORITY );
 		add_filter( 'plugin_action_links_' . plugin_basename( ANPA_SOCIOS_PLUGIN_FILE ), array( __CLASS__, 'action_links' ) );
 		add_action( 'admin_post_anpa_socios_save_settings', array( __CLASS__, 'handle_save_settings' ) );
 		add_action( 'admin_post_anpa_socios_save_location', array( __CLASS__, 'handle_save_location' ) );
@@ -85,7 +92,7 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	public static function register_menu(): void {
-		add_menu_page(
+		$inicio = add_menu_page(
 			esc_html__( 'ANPA Socios', 'anpa-socios' ),
 			ANPA_Socios_Config::menu_name(),
 			self::CAP,
@@ -94,20 +101,163 @@ final class ANPA_Socios_Admin_Settings {
 			'dashicons-groups',
 			58
 		);
+		// 1.111.0: the old start page only sends on to Xestión.
+		if ( is_string( $inicio ) && '' !== $inicio && function_exists( 'add_action' ) ) {
+			add_action( 'load-' . $inicio, array( __CLASS__, 'redirect_overview' ) );
+		}
+		// 1.111.0: Xestión and Extraescolares (the same application, one entry per module).
 		ANPA_Socios_Admin_Management_Page::register_menu( self::OVERVIEW_SLUG, self::CAP );
 		// 1.64.0/1.65.0: the fase35 «Rexistro de envíos» screen was retired and removed
 		// (no campaign was ever created; see openspec 2026-09-15-retirada-cola-comunicacions).
-		// fase36: email template management.
+		// fase36: email template management. 1.111.0: reached from Axustes
+		// xerais → Correos e avisos, so it leaves the side menu (the page stays).
 		ANPA_Socios_Email_Templates_Page::register_menu( self::OVERVIEW_SLUG, self::CAP );
+		remove_submenu_page( self::OVERVIEW_SLUG, ANPA_Socios_Email_Templates_Page::SLUG );
+		// A page out of the menu has no parent nor title for WordPress: without
+		// these, nothing is highlighted in the side menu and the browser title
+		// loses the page name (with a PHP notice on recent versions).
+		if ( function_exists( 'add_filter' ) ) {
+			add_filter( 'parent_file', array( __CLASS__, 'menu_pai_das_plantillas' ) );
+			add_filter( 'submenu_file', array( __CLASS__, 'menu_fillo_das_plantillas' ) );
+		}
+		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
+	}
+
+	/**
+	 * Whether the current admin request is the email templates page.
+	 *
+	 * @return bool
+	 */
+	private static function na_paxina_de_plantillas(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		return isset( $_GET['page'] ) && ANPA_Socios_Email_Templates_Page::SLUG === sanitize_key( wp_unslash( $_GET['page'] ) );
+	}
+
+	/**
+	 * 1.111.0: on the templates page the plugin's menu stays open, and the
+	 * page gets a title (WordPress finds none for a page out of the menu).
+	 *
+	 * @param  mixed $parent_file Parent menu slug.
+	 * @return mixed
+	 */
+	public static function menu_pai_das_plantillas( $parent_file ) {
+		if ( ! self::na_paxina_de_plantillas() ) {
+			return $parent_file;
+		}
+		global $title;
+		if ( empty( $title ) ) {
+			$title = __( 'Plantillas dos correos', 'anpa-socios' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the page has no menu entry to take it from.
+		}
+
+		return self::OVERVIEW_SLUG;
+	}
+
+	/**
+	 * 1.111.0: on the templates page, «Axustes xerais» is the highlighted entry
+	 * (the templates are opened from Axustes xerais → Correos e avisos).
+	 *
+	 * @param  mixed $submenu_file Submenu slug.
+	 * @return mixed
+	 */
+	public static function menu_fillo_das_plantillas( $submenu_file ) {
+		return self::na_paxina_de_plantillas() ? self::SETTINGS_SLUG : $submenu_file;
+	}
+
+	/**
+	 * 1.111.0: «Contidos da web» and «Axustes xerais», after the modules'
+	 * entries (Colaboradores at priority 30) and before «Axuda».
+	 *
+	 * @return void
+	 */
+	public static function register_menu_tail(): void {
 		add_submenu_page(
 			self::OVERVIEW_SLUG,
-			esc_html__( 'Axustes', 'anpa-socios' ),
-			esc_html__( 'Axustes', 'anpa-socios' ),
+			esc_html__( 'Contidos da web', 'anpa-socios' ),
+			esc_html__( 'Contidos da web', 'anpa-socios' ),
+			self::CAP,
+			self::CONTIDOS_SLUG,
+			array( __CLASS__, 'render_contidos_page' )
+		);
+		$axustes = add_submenu_page(
+			self::OVERVIEW_SLUG,
+			esc_html__( 'Axustes xerais', 'anpa-socios' ),
+			esc_html__( 'Axustes xerais', 'anpa-socios' ),
 			self::CAP,
 			self::SETTINGS_SLUG,
 			array( __CLASS__, 'render_settings_page' )
 		);
-		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
+		if ( is_string( $axustes ) && '' !== $axustes && function_exists( 'add_action' ) ) {
+			add_action( 'load-' . $axustes, array( __CLASS__, 'redirect_legacy_settings' ) );
+		}
+	}
+
+	/**
+	 * 1.111.0: the old start page (`?page=anpa-socios`) goes to Xestión
+	 * (which itself sends a clean install to the setup wizard).
+	 *
+	 * @return void
+	 */
+	public static function redirect_overview(): void {
+		wp_safe_redirect( admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ) );
+		exit;
+	}
+
+	/**
+	 * 1.111.0: an old link to Contidos da web goes to «Contidos da web».
+	 *
+	 * @return void
+	 */
+	public static function redirect_legacy_settings(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only redirect.
+		$tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
+		$msg     = isset( $_GET['anpa_msg'] ) ? sanitize_key( wp_unslash( $_GET['anpa_msg'] ) ) : '';
+		// phpcs:enable
+		$onde = ANPA_Socios_Admin_Nav::settings_location( $tab, $section );
+		if ( 'contidos' !== $onde['paxina'] ) {
+			return;
+		}
+		$args = array( 'section' => $onde['section'] );
+		if ( '' !== $msg ) {
+			$args['anpa_msg'] = $msg;
+		}
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php?page=' . self::CONTIDOS_SLUG ) ) );
+		exit;
+	}
+
+	/**
+	 * 1.111.0: «Contidos da web» — the contents of the public pages edited
+	 * during the year (formerly Contidos da web).
+	 *
+	 * @return void
+	 */
+	public static function render_contidos_page(): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'Acceso non permitido.', 'anpa-socios' ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation.
+		$section = ANPA_Socios_Admin_Nav::active_contidos_section( isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '' );
+		$base    = admin_url( 'admin.php?page=' . self::CONTIDOS_SLUG );
+
+		echo '<div class="wrap anpa-cfg">';
+		echo self::admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
+		echo '<h1>' . esc_html__( 'Contidos da web', 'anpa-socios' ) . '</h1>';
+		echo '<p class="description">' . esc_html__( 'O contido das páxinas públicas que se cambia durante o curso.', 'anpa-socios' ) . '</p>';
+		self::render_flash();
+		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Contidos da web', 'anpa-socios' ) . '">';
+		foreach ( ANPA_Socios_Admin_Nav::contidos_sections() as $slug => $label ) {
+			$is_active = ( $section === $slug );
+			printf(
+				'<a href="%s" class="nav-tab%s"%s>%s</a>',
+				esc_url( add_query_arg( 'section', $slug, $base ) ),
+				$is_active ? ' nav-tab-active' : '',
+				$is_active ? ' aria-current="page"' : '',
+				esc_html( $label )
+			);
+		}
+		echo '</nav><div class="anpa-tab-panel">';
+		self::render_tab_contenido( $section );
+		echo '</div></div>';
 	}
 
 	/**
@@ -139,9 +289,11 @@ final class ANPA_Socios_Admin_Settings {
 			wp_die( esc_html__( 'Acceso non permitido.', 'anpa-socios' ) );
 		}
 
+		// 1.111.0: only shown if the redirect to Xestión (redirect_overview) did not run.
 		$destinations = array(
-			array( 'Xestión', 'Xestiona socios/as, fillos/as, empresas, actividades, grupos e matrículas.', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
-			array( 'Axustes', 'Configura o curso escolar, a estrutura do centro, o comedor e as opcións xerais.', self::SETTINGS_SLUG ),
+			array( 'Xestión', 'Xestiona socios/as, fillos/as e as operacións (aprobacións, correos, listados).', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
+			array( 'Extraescolares', 'Matrículas, grupos e horarios, actividades, empresas, o curso e os prazos.', ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG ),
+			array( 'Axustes', 'Axustes xerais: asociación, socios, curso e centro, correos e avisos, seguridade e copias.', self::SETTINGS_SLUG ),
 			array( 'Axuda', 'Consulta as guías de uso, seguridade, copias e operación diaria.', self::DOCS_SLUG ),
 		);
 
@@ -199,7 +351,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<div class="wrap anpa-cfg">';
 		echo self::admin_styles();
-		echo '<h1>' . esc_html__( 'Axustes', 'anpa-socios' ) . '</h1>';
+		echo '<h1>' . esc_html__( 'Axustes xerais', 'anpa-socios' ) . '</h1>';
 
 		$is_setup_post = ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['anpa_action'] ) && 'setup' === $_POST['anpa_action'] );
 		if ( $is_setup_post ) {
@@ -336,7 +488,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// ── Estrutura escolar por defecto (niveis + aulas) ────────────
 		echo '<h2>' . esc_html__( 'Estrutura escolar', 'anpa-socios' ) . '</h2>';
-		echo '<label><input type="checkbox" name="seed_structure" value="1" checked> ' . esc_html__( 'Crear a estrutura por defecto de niveis e aulas (podes editala despois en Axustes → Cursos → Estrutura escolar).', 'anpa-socios' ) . '</label>';
+		echo '<label><input type="checkbox" name="seed_structure" value="1" checked> ' . esc_html__( 'Crear a estrutura por defecto de niveis e aulas (podes editala despois en Axustes xerais → Curso e centro → Estrutura escolar).', 'anpa-socios' ) . '</label>';
 		echo '<table class="widefat striped" style="max-width:560px;margin-top:.5rem"><thead><tr>';
 		echo '<th>' . esc_html__( 'Nivel', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Idade alumnado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Última aula', 'anpa-socios' ) . '</th>';
 		echo '</tr></thead><tbody>';
@@ -356,7 +508,7 @@ final class ANPA_Socios_Admin_Settings {
 			echo '</select></td></tr>';
 		}
 		echo '</tbody></table>';
-		echo '<p class="description">' . esc_html__( 'Os horarios de comedor por nivel e curso configúranse en Axustes → Cursos → Estrutura escolar e comedor.', 'anpa-socios' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Os horarios de comedor por nivel e curso configúranse en Axustes xerais → Curso e centro → Estrutura escolar e comedor.', 'anpa-socios' ) . '</p>';
 
 		submit_button( __( 'Lanzar instalación', 'anpa-socios' ) );
 		echo '</form>';
@@ -557,17 +709,11 @@ final class ANPA_Socios_Admin_Settings {
 		$requested_tab     = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$requested_section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : '';
 
-		// Backwards-compatible deep links from the old flat tabs / subsection.
-		if ( 'verificacion' === $requested_tab ) {
-			$requested_section = 'estado';
-			$requested_tab     = 'xeral';
-		} elseif ( 'xeral' === $requested_tab && 'actualizacions' === $requested_section ) {
-			$requested_tab     = 'actualizacions';
-			$requested_section = '';
-		}
-
-		$active  = ANPA_Socios_Admin_Nav::active_settings_tab( $requested_tab );
-		$section = ANPA_Socios_Admin_Nav::active_settings_section( $active, $requested_section );
+		// 1.111.0: old tabs and sections (bookmarks, emails, forms printed before
+		// the update) land where that setting is now; see settings_location().
+		$onde    = ANPA_Socios_Admin_Nav::settings_location( $requested_tab, $requested_section );
+		$active  = 'settings' === $onde['paxina'] ? $onde['tab'] : ANPA_Socios_Admin_Nav::active_settings_tab( '' );
+		$section = 'settings' === $onde['paxina'] ? $onde['section'] : ANPA_Socios_Admin_Nav::active_settings_section( $active, '' );
 		$base    = admin_url( 'admin.php?page=' . self::SETTINGS_SLUG );
 
 		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Pestañas de axustes', 'anpa-socios' ) . '">';
@@ -586,21 +732,29 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<div class="anpa-tab-panel">';
 		switch ( $active ) {
-			case 'actualizacions':
-				self::render_subsection_actualizacions( esc_url( admin_url( 'admin-post.php' ) ) );
+			case 'socios':
+				self::render_config_socios();
 				break;
-			case 'contenido':
-				self::render_tab_contenido( $section );
+			case 'curso-centro':
+				if ( 'ferramentas' === $section ) {
+					self::render_subsection_ferramentas( esc_url( admin_url( 'admin-post.php' ) ) );
+				} else {
+					self::render_tab_cursos( $section );
+				}
 				break;
-			case 'cursos':
-				self::render_tab_cursos( $section );
+			case 'correos':
+				self::render_config_correos();
 				break;
-			case 'localizacion':
-				self::render_tab_localizacion();
+			case 'seguranza':
+				self::render_seguranza();
 				break;
-			case 'xeral':
+			case 'estado':
+				self::render_estado_actualizacions();
+				break;
+			case 'asociacion':
 			default:
-				self::render_tab_xeral( $section );
+				self::render_config_asociacion();
+				self::render_tab_localizacion();
 				break;
 		}
 		echo '</div>';
@@ -695,74 +849,23 @@ final class ANPA_Socios_Admin_Settings {
 			printf( '<tr><td><strong>%s</strong></td><td>%s</td></tr>', esc_html__( 'Sistema de rexistro (logs)', 'anpa-socios' ), $audit_exists ? '✅ ' . esc_html__( 'dispoñible', 'anpa-socios' ) : '❌ ' . esc_html__( 'táboa non atopada', 'anpa-socios' ) );
 
 			echo '</tbody></table>';
-			return;
 		}
+	}
 
-		// Mantemento section — copias, contrasinais, ferramentas.
-		if ( 'mantemento' === $section ) {
-			self::render_subsection_contrasinais( $post_url );
-			self::render_subsection_retencion( $post_url );
-			self::render_subsection_copias( $post_url );
-			self::render_subsection_ferramentas( $post_url );
-			// 1.64.0/1.65.0: the fase35 «Rexistro de comunicacións» subsection was retired
-			// and removed (see openspec 2026-09-15-retirada-cola-comunicacions).
-			return;
-		}
-
-
+	/**
+	 * 1.111.0: Axustes xerais → Asociación: the root admin email, the name of
+	 * the association and of the menu (the location form follows).
+	 *
+	 * @return void
+	 */
+	private static function render_config_asociacion(): void {
+		$post_url = esc_url( admin_url( 'admin-post.php' ) );
+		echo '<h2>' . esc_html__( 'Asociación', 'anpa-socios' ) . '</h2>';
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
-		echo '<input type="hidden" name="tab" value="xeral">';
-		echo '<input type="hidden" name="section" value="' . esc_attr( $section ) . '">';
+		echo '<input type="hidden" name="tab" value="asociacion">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-
-		// 1.92.0: which junta notices go by email and which by Telegram, plus the bot.
-		if ( 'avisos' === $section ) {
-			echo '</tbody></table>';
-			self::render_avisos_xunta();
-			echo '<table class="form-table" role="presentation"><tbody>';
-			self::render_telegram_rows();
-			echo '</tbody></table>';
-			submit_button( __( 'Gardar avisos', 'anpa-socios' ) );
-			echo '</form>';
-			// 1.90.0: own form (forms cannot nest) for the Telegram test message.
-			if ( ANPA_Socios_Telegram_Xunta::configurado() ) {
-				echo '<form method="post" action="' . $post_url . '">';
-				echo '<input type="hidden" name="action" value="anpa_socios_telegram_proba">';
-				echo '<input type="hidden" name="tab" value="xeral">';
-				echo '<input type="hidden" name="section" value="' . esc_attr( $section ) . '">';
-				wp_nonce_field( 'anpa_socios_telegram_proba' );
-				submit_button( __( 'Enviar mensaxe de proba a Telegram', 'anpa-socios' ), 'secondary', 'submit', false );
-				echo '</form>';
-			}
-			return;
-		}
-
-		if ( 'paxinas' === $section ) {
-			echo '<h2>' . esc_html__( 'Páxinas e shortcodes', 'anpa-socios' ) . '</h2>';
-			echo '<tr><th scope="row"><label for="cfg-landing">' . esc_html__( 'Páxina de socios', 'anpa-socios' ) . '</label></th><td>';
-			wp_dropdown_pages( array(
-				'name'              => 'landing_page_id',
-				'id'                => 'cfg-landing',
-				'selected'          => (int) get_option( self::LANDING_OPTION, 0 ),
-				'show_option_none'  => '— Detección automática —',
-				'option_none_value' => 0,
-			) );
-			echo '<p class="description">' . esc_html__( 'Páxina que contén a área de socios.', 'anpa-socios' ) . '</p></td></tr>';
-			echo '<tr><th scope="row">' . esc_html__( 'Shortcodes principais', 'anpa-socios' ) . '</th><td>';
-			echo '<code>[anpa_socios_area]</code> — ' . esc_html__( 'Área principal de socios (login, perfil, fillos, extraescolares).', 'anpa-socios' ) . '<br>';
-			echo '<code>[anpa_extraescolares_ofertadas]</code> — ' . esc_html__( 'Tarxetas de actividades ofertadas no curso actual.', 'anpa-socios' ) . '<br>';
-			echo '<code>[anpa_extraescolares_horario]</code> — ' . esc_html__( 'Grella semanal con horarios e grupos activos.', 'anpa-socios' ) . '<br>';
-			echo '<code>[anpa_cifras]</code> — ' . esc_html__( 'A ANPA en cifras: familias socias, alumnado, nenos/as en extraescolares, actividades e grupos con prazas libres.', 'anpa-socios' ) . '<br>';
-			echo '</td></tr>';
-			echo '</tbody></table>';
-			submit_button( __( 'Gardar páxinas', 'anpa-socios' ) );
-			echo '</form>';
-			return;
-		}
-
-		echo '<h2>' . esc_html__( 'Configuración', 'anpa-socios' ) . '</h2>';
 		printf(
 			'<tr><th scope="row"><label for="cfg-master">%s</label></th><td><input name="master_email" id="cfg-master" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
 			esc_html__( 'Email do administrador raíz', 'anpa-socios' ),
@@ -782,36 +885,32 @@ final class ANPA_Socios_Admin_Settings {
 			esc_attr( ANPA_Socios_Config::menu_name() ),
 			esc_html__( 'Etiqueta visible na barra lateral de administración. Se a deixas baleira, usarase «Xestión ANPA».', 'anpa-socios' )
 		);
-		printf(
-			'<tr><th scope="row"><label for="cfg-sign">%s</label></th><td><textarea name="email_signature" id="cfg-sign" class="large-text" rows="8">%s</textarea><p class="description">%s</p></td></tr>',
-			esc_html__( 'Firma dos correos', 'anpa-socios' ),
-			esc_textarea( ANPA_Socios_Config::email_signature() ),
-			esc_html__( 'Engádese ao final de todos os correos que envía a web. Texto normal cos seus saltos de liña; admite ligazóns e negriña en HTML: <a href="https://…">Facebook</a>, <strong>texto</strong>. O resto de etiquetas elimínanse ao gardar.', 'anpa-socios' )
-		);
+		echo '</tbody></table>';
+		submit_button( __( 'Gardar', 'anpa-socios' ) );
+		echo '</form>';
+		echo '<p class="description">' . esc_html__( 'Os axustes das extraescolares (aprobación das inscricións, conta do comedor, páxina pública e datas das actividades) están en Extraescolares → Axustes. A firma dos correos e os avisos á xunta, en Correos e avisos.', 'anpa-socios' ) . '</p>';
+	}
+
+	/**
+	 * 1.111.0: Axustes xerais → Socios: approval of new members, the Google
+	 * account of the Gmail list, the instructions post and the members page.
+	 *
+	 * @return void
+	 */
+	private static function render_config_socios(): void {
+		$post_url = esc_url( admin_url( 'admin-post.php' ) );
+		echo '<h2>' . esc_html__( 'Socios', 'anpa-socios' ) . '</h2>';
+		echo '<form method="post" action="' . $post_url . '">';
+		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
+		echo '<input type="hidden" name="tab" value="socios">';
+		echo '<input type="hidden" name="require_approval_form" value="1">';
+		wp_nonce_field( 'anpa_socios_save_settings' );
+		echo '<table class="form-table" role="presentation"><tbody>';
 		printf(
 			'<tr><th scope="row">%s</th><td><label><input type="checkbox" name="require_approval" value="1" %s> %s</label></td></tr>',
 			esc_html__( 'Aprobación de socios novos', 'anpa-socios' ),
 			checked( ANPA_Socios_Config::require_approval(), true, false ),
 			esc_html__( 'Os socios novos precisan aprobación do equipo administrador antes de acceder.', 'anpa-socios' )
-		);
-		// 1.93.0: automatic approval of extraescolar enrolments (Xestión → Extraescolares → Matrículas shows its state).
-		printf(
-			'<tr id="anpa-aprobacion-matriculas"><th scope="row">%s</th><td><label><input type="checkbox" name="matricula_aprobacion_auto" value="1" %s> %s</label><p><label>%s <input name="matricula_aprobacion_horas" type="number" min="1" max="%d" step="1" class="small-text" value="%d"> %s</label></p><p class="description">%s</p></td></tr>',
-			esc_html__( 'Aprobación das inscricións en extraescolares', 'anpa-socios' ),
-			checked( '1' === (string) get_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO, '0' ), true, false ),
-			esc_html__( 'As inscricións non precisan aprobación da xunta: apróbanse automaticamente', 'anpa-socios' ),
-			esc_html__( 'pasadas', 'anpa-socios' ),
-			(int) ANPA_Socios_Config::MATRICULA_AUTO_HORAS_MAX,
-			(int) ANPA_Socios_Config::matricula_aprobacion_horas(),
-			esc_html__( 'horas (24 = un día, 48 = dous días)', 'anpa-socios' ),
-			esc_html__( 'Toda inscrición nova queda pendente en Operacións → Aprobacións. Con esta casilla marcada, se ninguén da xunta a aproba ou rexeita antes, apróbase soa ao pasar ese tempo: praza se hai sitio, lista de espera se o grupo está completo, e a familia recibe o correo de confirmación. Unha oferta da lista de espera aceptada pola familia apróbase ao momento. Só funciona co modo «Inscricións abertas todo o curso» (Xestión → Extraescolares → Matrículas); co modo por trimestres as solicitudes fóra de prazo sempre as decide a xunta.', 'anpa-socios' )
-		);
-		// 1.56.0: canteen account.
-		printf(
-			'<tr><th scope="row"><label for="cfg-comedor">%s</label></th><td><input name="comedor_email" id="cfg-comedor" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Correo da persoa responsable do comedor', 'anpa-socios' ),
-			esc_attr( ANPA_Socios_Config::comedor_email() ),
-			esc_html__( 'Con este correo pódese entrar en «Socios → Área persoal» como conta do comedor: ve o alumnado matriculado en todas as actividades do curso actual, clasificado por actividade e coas opcións e autorizacións das familias, e descarga o listado completo sen baixas. Non pode ser o correo dun socio/a nin dunha empresa. Déixao baleiro para desactivar a conta.', 'anpa-socios' )
 		);
 
 		// 1.58.0: Google account for the Gmail contacts list.
@@ -828,6 +927,108 @@ final class ANPA_Socios_Admin_Settings {
 			esc_html__( 'Entrada coas instrucións para as familias', 'anpa-socios' ),
 			esc_attr( ANPA_Socios_Config::instrucions_url() ),
 			esc_html__( 'URL da entrada do blog coas instrucións de alta, acceso, modificación de datos, extraescolares e baixas. Vai no correo de inicio de curso (Xestión → Operacións → Lista Gmail). Se queda baleira, o correo liga á área de socios.', 'anpa-socios' )
+		);
+		echo '<tr><th scope="row"><label for="cfg-landing">' . esc_html__( 'Páxina de socios', 'anpa-socios' ) . '</label></th><td>';
+		wp_dropdown_pages( array(
+			'name'              => 'landing_page_id',
+			'id'                => 'cfg-landing',
+			'selected'          => (int) get_option( self::LANDING_OPTION, 0 ),
+			'show_option_none'  => '— Detección automática —',
+			'option_none_value' => 0,
+		) );
+		echo '<p class="description">' . esc_html__( 'Páxina que contén a área de socios.', 'anpa-socios' ) . '</p></td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'Shortcodes principais', 'anpa-socios' ) . '</th><td>';
+		echo '<code>[anpa_socios_area]</code> — ' . esc_html__( 'Área principal de socios (login, perfil, fillos, extraescolares).', 'anpa-socios' ) . '<br>';
+		echo '<code>[anpa_extraescolares_ofertadas]</code> — ' . esc_html__( 'Tarxetas de actividades ofertadas no curso actual.', 'anpa-socios' ) . '<br>';
+		echo '<code>[anpa_extraescolares_horario]</code> — ' . esc_html__( 'Grella semanal con horarios e grupos activos.', 'anpa-socios' ) . '<br>';
+		echo '<code>[anpa_cifras]</code> — ' . esc_html__( 'A ANPA en cifras: familias socias, alumnado, nenos/as en extraescolares, actividades e grupos con prazas libres.', 'anpa-socios' ) . '<br>';
+		echo '</td></tr>';
+		echo '</tbody></table>';
+		submit_button( __( 'Gardar', 'anpa-socios' ) );
+		echo '</form>';
+	}
+
+	/**
+	 * 1.111.0: Axustes xerais → Correos e avisos: the email signature, the
+	 * junta notices with their channels and Telegram, and the templates.
+	 *
+	 * @return void
+	 */
+	private static function render_config_correos(): void {
+		$post_url = esc_url( admin_url( 'admin-post.php' ) );
+		echo '<h2>' . esc_html__( 'Correos e avisos', 'anpa-socios' ) . '</h2>';
+		echo '<form method="post" action="' . $post_url . '">';
+		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
+		echo '<input type="hidden" name="tab" value="correos">';
+		wp_nonce_field( 'anpa_socios_save_settings' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		printf(
+			'<tr><th scope="row"><label for="cfg-sign">%s</label></th><td><textarea name="email_signature" id="cfg-sign" class="large-text" rows="8">%s</textarea><p class="description">%s</p></td></tr>',
+			esc_html__( 'Firma dos correos', 'anpa-socios' ),
+			esc_textarea( ANPA_Socios_Config::email_signature() ),
+			esc_html__( 'Engádese ao final de todos os correos que envía a web. Texto normal cos seus saltos de liña; admite ligazóns e negriña en HTML: <a href="https://…">Facebook</a>, <strong>texto</strong>. O resto de etiquetas elimínanse ao gardar.', 'anpa-socios' )
+		);
+		echo '</tbody></table>';
+		self::render_avisos_xunta();
+		echo '<table class="form-table" role="presentation"><tbody>';
+		self::render_telegram_rows();
+		echo '</tbody></table>';
+		submit_button( __( 'Gardar avisos', 'anpa-socios' ) );
+		echo '</form>';
+		// 1.90.0: own form (forms cannot nest) for the Telegram test message.
+		if ( ANPA_Socios_Telegram_Xunta::configurado() ) {
+			echo '<form method="post" action="' . $post_url . '">';
+			echo '<input type="hidden" name="action" value="anpa_socios_telegram_proba">';
+			echo '<input type="hidden" name="tab" value="correos">';
+			wp_nonce_field( 'anpa_socios_telegram_proba' );
+			submit_button( __( 'Enviar mensaxe de proba a Telegram', 'anpa-socios' ), 'secondary', 'submit', false );
+			echo '</form>';
+		}
+		echo '<h2>' . esc_html__( 'Plantillas dos correos', 'anpa-socios' ) . '</h2>';
+		echo '<p class="description">' . esc_html__( 'O texto de cada correo que envía a web ás familias, agrupado por módulo.', 'anpa-socios' ) . '</p>';
+		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Nav::paxina_slug( 'plantillas' ) ) ) . '">' . esc_html__( 'Editar as plantillas dos correos', 'anpa-socios' ) . '</a></p>';
+	}
+
+	/**
+	 * 1.111.0: Extraescolares → Axustes (the form, printed by the
+	 * Extraescolares page): automatic approval of the enrolments, the canteen
+	 * account, the public page and the activity dates. Saved by the same
+	 * handler as the general settings, back to the Extraescolares page.
+	 *
+	 * @return void
+	 */
+	public static function render_config_extraescolares(): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$post_url = esc_url( admin_url( 'admin-post.php' ) );
+		echo self::admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
+		self::render_flash();
+		echo '<div class="anpa-cfg">';
+		echo '<h2>' . esc_html__( 'Axustes das extraescolares', 'anpa-socios' ) . '</h2>';
+		echo '<form method="post" action="' . $post_url . '">';
+		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
+		echo '<input type="hidden" name="volver" value="extraescolares">';
+		wp_nonce_field( 'anpa_socios_save_settings' );
+		echo '<table class="form-table" role="presentation"><tbody>';
+		// 1.93.0: automatic approval of extraescolar enrolments (Extraescolares → Matrículas shows its state).
+		printf(
+			'<tr id="anpa-aprobacion-matriculas"><th scope="row">%s</th><td><label><input type="checkbox" name="matricula_aprobacion_auto" value="1" %s> %s</label><p><label>%s <input name="matricula_aprobacion_horas" type="number" min="1" max="%d" step="1" class="small-text" value="%d"> %s</label></p><p class="description">%s</p></td></tr>',
+			esc_html__( 'Aprobación das inscricións en extraescolares', 'anpa-socios' ),
+			checked( '1' === (string) get_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO, '0' ), true, false ),
+			esc_html__( 'As inscricións non precisan aprobación da xunta: apróbanse automaticamente', 'anpa-socios' ),
+			esc_html__( 'pasadas', 'anpa-socios' ),
+			(int) ANPA_Socios_Config::MATRICULA_AUTO_HORAS_MAX,
+			(int) ANPA_Socios_Config::matricula_aprobacion_horas(),
+			esc_html__( 'horas (24 = un día, 48 = dous días)', 'anpa-socios' ),
+			esc_html__( 'Toda inscrición nova queda pendente en Operacións → Aprobacións. Con esta casilla marcada, se ninguén da xunta a aproba ou rexeita antes, apróbase soa ao pasar ese tempo: praza se hai sitio, lista de espera se o grupo está completo, e a familia recibe o correo de confirmación. Unha oferta da lista de espera aceptada pola familia apróbase ao momento. Só funciona co modo «Inscricións abertas todo o curso» (Extraescolares → Curso e prazos); co modo por trimestres as solicitudes fóra de prazo sempre as decide a xunta.', 'anpa-socios' )
+		);
+		// 1.56.0: canteen account.
+		printf(
+			'<tr><th scope="row"><label for="cfg-comedor">%s</label></th><td><input name="comedor_email" id="cfg-comedor" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
+			esc_html__( 'Correo da persoa responsable do comedor', 'anpa-socios' ),
+			esc_attr( ANPA_Socios_Config::comedor_email() ),
+			esc_html__( 'Con este correo pódese entrar en «Socios → Área persoal» como conta do comedor: ve o alumnado matriculado en todas as actividades do curso actual, clasificado por actividade e coas opcións e autorizacións das familias, e descarga o listado completo sen baixas. Non pode ser o correo dun socio/a nin dunha empresa. Déixao baleiro para desactivar a conta.', 'anpa-socios' )
 		);
 		printf(
 			'<tr><th scope="row"><label for="cfg-extraescolares">%s</label></th><td><input name="extraescolares_url" id="cfg-extraescolares" type="url" class="regular-text" value="%s" placeholder="https://"><p class="description">%s</p></td></tr>',
@@ -858,10 +1059,34 @@ final class ANPA_Socios_Admin_Settings {
 			self::dia_mes_html( 'data_remate_actividades', 'cfg-remate-actividades', ANPA_Socios_Config::dia_mes_actividades( ANPA_Socios_Config::OPTION_DATA_REMATE_ACTIVIDADES ), ANPA_Socios_Config::data_remate_actividades() ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in dia_mes_html().
 			esc_html__( 'Último día das actividades (por exemplo, o 15 de xuño). Só día e mes: o ano é o do curso activo. Aparece na páxina pública de extraescolares. Se queda baleira non se amosa.', 'anpa-socios' )
 		);
-
 		echo '</tbody></table>';
-		submit_button( __( 'Gardar configuración', 'anpa-socios' ) );
+		submit_button( __( 'Gardar', 'anpa-socios' ) );
 		echo '</form>';
+		echo '<p class="description">' . esc_html__( 'As datas do curso e as datas operativas dos trimestres configúranse en Axustes xerais → Curso e centro → Curso escolar; o horario do comedor, en Axustes xerais → Curso e centro → Estrutura escolar e comedor.', 'anpa-socios' ) . ' <a href="' . esc_url( add_query_arg( array( 'tab' => 'curso-centro', 'section' => 'curso-escolar' ), admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ) ) . '">' . esc_html__( 'Ir a Curso e centro', 'anpa-socios' ) . '</a></p>';
+		echo '</div>';
+	}
+
+	/**
+	 * 1.111.0: Axustes xerais → Seguridade e copias: admin access, data
+	 * retention, backups and the full wipe.
+	 *
+	 * @return void
+	 */
+	private static function render_seguranza(): void {
+		$post_url = esc_url( admin_url( 'admin-post.php' ) );
+		self::render_subsection_contrasinais( $post_url );
+		self::render_subsection_retencion( $post_url );
+		self::render_subsection_copias( $post_url );
+	}
+
+	/**
+	 * 1.111.0: Axustes xerais → Estado e actualizacións.
+	 *
+	 * @return void
+	 */
+	private static function render_estado_actualizacions(): void {
+		self::render_tab_xeral( 'estado' );
+		self::render_subsection_actualizacions( esc_url( admin_url( 'admin-post.php' ) ) );
 	}
 
 	/**
@@ -895,7 +1120,7 @@ final class ANPA_Socios_Admin_Settings {
 	}
 
 	/**
-	 * 1.92.0: Axustes → Xeral → Avisos á xunta — every notice the web raises
+	 * 1.92.0: Axustes xerais → Correos e avisos — every notice the web raises
 	 * for the junta with its two channels (email to the junta's inbox,
 	 * Telegram). Printed inside the save_settings form.
 	 *
@@ -950,7 +1175,7 @@ final class ANPA_Socios_Admin_Settings {
 	}
 
 	/**
-	 * 1.90.0: «Avisos por Telegram» rows; 1.92.0: «Bot de Telegram» in Axustes → Xeral → Avisos á xunta.
+	 * 1.90.0: «Avisos por Telegram» rows; 1.92.0: «Bot de Telegram» in Axustes xerais → Correos e avisos.
 	 *
 	 * The saved token is never printed back: the field stays empty and the
 	 * description shows its masked form or the wp-config constant / mu-plugin
@@ -1151,10 +1376,10 @@ final class ANPA_Socios_Admin_Settings {
 		submit_button( __( 'Copiar datas do curso anterior', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
 
-		// 1.68.0: the trimester/window switch lives in Xestión → Extraescolares → Matrículas.
-		$xestion_url = admin_url( 'admin.php?page=anpa-socios-management&section=matriculas' );
+		// 1.68.0: the trimester/window switch lives in Extraescolares → Curso e prazos (1.111.0).
+		$xestion_url = admin_url( 'admin.php?page=anpa-socios-extraescolares&section=curso-prazos' );
 		echo '<h2>' . esc_html__( 'Estado dos trimestres e matrículas', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:720px">' . esc_html__( 'Dende a versión 1.68.0 o trimestre activo, a apertura e o peche das matrículas e os avisos ás familias (comezo do curso, prazo, fin de curso) xestiónanse nun único sitio:', 'anpa-socios' ) . ' <a href="' . esc_url( $xestion_url ) . '">' . esc_html__( 'Xestión → Extraescolares → Matrículas', 'anpa-socios' ) . '</a>. ' . esc_html__( 'Aquí só quedan as datas do curso.', 'anpa-socios' ) . '</p>';
+		echo '<p class="description" style="max-width:720px">' . esc_html__( 'Dende a versión 1.68.0 o trimestre activo, a apertura e o peche das matrículas e os avisos ás familias (comezo do curso, prazo, fin de curso) xestiónanse nun único sitio:', 'anpa-socios' ) . ' <a href="' . esc_url( $xestion_url ) . '">' . esc_html__( 'Extraescolares → Curso e prazos', 'anpa-socios' ) . '</a>. ' . esc_html__( 'Aquí só quedan as datas do curso.', 'anpa-socios' ) . '</p>';
 
 		// --- Integrated course creation (same canonical section and writer). ---
 		echo '<h2>' . esc_html__( 'Crear novo curso', 'anpa-socios' ) . '</h2>';
@@ -1185,11 +1410,12 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_tab_localizacion(): void {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
 
-		echo '<h2>Localización</h2>';
+		echo '<h2>' . esc_html__( 'Localización e idioma', 'anpa-socios' ) . '</h2>';
 		echo '<p class="description" style="max-width:720px">O país, provincia/estado e poboación que escollas aquí mostraranse <strong>por defecto</strong> aos socios nos campos <strong>Provincia</strong> e <strong>Poboación</strong> do formulario de alta (poderán escribir outros valores se o desexan). Pensado para colexios onde a maioría das familias son da mesma zona. WordPress non inclúe unha base de datos de países/provincias/concellos, así que estes campos son de texto libre.</p>';
 
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_location">';
+		echo '<input type="hidden" name="tab" value="asociacion">';
 		wp_nonce_field( 'anpa_socios_save_location' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf(
@@ -1284,12 +1510,21 @@ final class ANPA_Socios_Admin_Settings {
 			'contido'    => isset( $_POST['contido'] ) ? wp_kses_post( wp_unslash( $_POST['contido'] ) ) : '',
 			'icono'      => isset( $_POST['icono'] ) ? sanitize_key( wp_unslash( $_POST['icono'] ) ) : '',
 			'orden'      => isset( $_POST['orden'] ) ? absint( wp_unslash( $_POST['orden'] ) ) : 1,
-			'documentos' => array(),
-			'enlaces'    => array(),
 		);
+		// 1.111.0: the lists are replaced only when the form carried them (the
+		// marker «listas»). Without it they are left as they are: before, any
+		// save without them emptied the documents and the links.
+		$listas = ! empty( $_POST['listas'] );
+		if ( $listas ) {
+			$data['documentos'] = array();
+			$data['enlaces']    = array();
+			if ( in_array( $categoria, array( 'libros', 'comedor' ), true ) ) {
+				$data['items'] = array();
+			}
+		}
 
 		// Documents: array of [id, url, title]
-		if ( isset( $_POST['documentos'] ) && is_array( $_POST['documentos'] ) ) {
+		if ( $listas && isset( $_POST['documentos'] ) && is_array( $_POST['documentos'] ) ) {
 			foreach ( $_POST['documentos'] as $doc ) {
 				if ( ! is_array( $doc ) ) {
 					continue;
@@ -1303,7 +1538,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		// Links: array of [title, url]
-		if ( isset( $_POST['enlaces'] ) && is_array( $_POST['enlaces'] ) ) {
+		if ( $listas && isset( $_POST['enlaces'] ) && is_array( $_POST['enlaces'] ) ) {
 			foreach ( $_POST['enlaces'] as $link ) {
 				if ( ! is_array( $link ) ) {
 					continue;
@@ -1316,7 +1551,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		// Structured items for libros/comedor
-		if ( in_array( $categoria, array( 'libros', 'comedor' ), true ) && isset( $_POST['items'] ) && is_array( $_POST['items'] ) ) {
+		if ( $listas && in_array( $categoria, array( 'libros', 'comedor' ), true ) && isset( $_POST['items'] ) && is_array( $_POST['items'] ) ) {
 			foreach ( $_POST['items'] as $item ) {
 				if ( ! is_array( $item ) ) {
 					continue;
@@ -1333,11 +1568,10 @@ final class ANPA_Socios_Admin_Settings {
 
 		$redirect = add_query_arg(
 			array(
-				'tab'     => 'contenido',
-				'section' => $categoria,
+				'section'  => $categoria,
 				'anpa_msg' => 'contenido_saved',
 			),
-			admin_url( 'admin.php?page=' . self::SETTINGS_SLUG )
+			admin_url( 'admin.php?page=' . self::CONTIDOS_SLUG )
 		);
 		wp_safe_redirect( $redirect );
 		exit;
@@ -1351,7 +1585,7 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function render_tab_contenido( string $section = 'transporte' ): void {
 		$post_url  = esc_url( admin_url( 'admin-post.php' ) );
-		$sections  = ANPA_Socios_Admin_Nav::settings_sections( 'contenido' );
+		$sections  = ANPA_Socios_Admin_Nav::contidos_sections();
 		$active    = in_array( $section, array_keys( $sections ), true ) ? $section : 'transporte';
 		// 1.100.0: the board roles have their own list and form.
 		if ( 'xunta-directiva' === $active ) {
@@ -1420,9 +1654,10 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</td></tr>';
 
 		echo '</tbody></table>';
-		submit_button( __( 'Gardar cambios', 'anpa-socios' ) );
-		echo '</form>';
 
+		// 1.111.0: the lists below belong to this same form. They used to be
+		// printed after </form>: their rows were never sent, so they could not
+		// be saved, and saving the section emptied the documents and links.
 		// FASE37 M4/M5: Structured items for libros/comedor
 		if ( 'libros' === $active ) {
 			self::render_libros_items_form( $config['items'] ?? [], $post_url );
@@ -1433,6 +1668,12 @@ final class ANPA_Socios_Admin_Settings {
 		// FASE37 M6: Documents and links for all categories
 		self::render_documentos_form( $config['documentos'] ?? [], $post_url );
 		self::render_enlaces_form( $config['enlaces'] ?? [], $post_url );
+
+		// Tells the handler the lists came with the form (an empty list is then
+		// a list the junta emptied, not a form that never had them).
+		echo '<input type="hidden" name="listas" value="1">';
+		submit_button( __( 'Gardar cambios', 'anpa-socios' ) );
+		echo '</form>';
 	}
 
 	/**
@@ -1478,7 +1719,7 @@ final class ANPA_Socios_Admin_Settings {
 			var addBtn = document.querySelector(".anpa-add-doc");
 			if (addBtn && table) {
 				addBtn.addEventListener("click", function() {
-					var index = table.querySelectorAll("tr").length;
+					var index = "n" + Date.now() + Math.floor(Math.random() * 1000);
 					var row = document.createElement("tr");
 					row.innerHTML = "<td><input type=\"number\" name=\"documentos[" + index + "][id]\" value=\"\" class=\"small-text\" min=\"1\"></td>" +
 						"<td><input type=\"text\" name=\"documentos[" + index + "][title]\" value=\"\" class=\"regular-text\"></td>" +
@@ -1537,7 +1778,7 @@ final class ANPA_Socios_Admin_Settings {
 			var addBtn = document.querySelector(".anpa-add-link");
 			if (addBtn && table) {
 				addBtn.addEventListener("click", function() {
-					var index = table.querySelectorAll("tr").length;
+					var index = "n" + Date.now() + Math.floor(Math.random() * 1000);
 					var row = document.createElement("tr");
 					row.innerHTML = "<td><input type=\"text\" name=\"enlaces[" + index + "][title]\" value=\"\" class=\"regular-text\"></td>" +
 						"<td><input type=\"text\" name=\"enlaces[" + index + "][url]\" value=\"\" class=\"regular-text\"></td>" +
@@ -1597,7 +1838,7 @@ final class ANPA_Socios_Admin_Settings {
 			var addBtn = document.querySelector(".anpa-add-menu");
 			if (addBtn && table) {
 				addBtn.addEventListener("click", function() {
-					var index = table.querySelectorAll("tr").length;
+					var index = "n" + Date.now() + Math.floor(Math.random() * 1000);
 					var cols = ["fecha","menu","alerxenos"];
 					var row = document.createElement("tr");
 					cols.forEach(function(col) {
@@ -1683,7 +1924,7 @@ final class ANPA_Socios_Admin_Settings {
 			var addBtn = document.querySelector(".anpa-add-libro");
 			if (addBtn && table) {
 				addBtn.addEventListener("click", function() {
-					var index = table.querySelectorAll("tr").length;
+					var index = "n" + Date.now() + Math.floor(Math.random() * 1000);
 					var cols = ["curso","nivel","materia","titulo","editorial","isbn","prezo","descarga"];
 					var row = document.createElement("tr");
 					cols.forEach(function(col) {
@@ -1846,8 +2087,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<h2>' . esc_html__( 'Ferramentas de mantemento', 'anpa-socios' ) . '</h2>';
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_run_season">';
-		echo '<input type="hidden" name="tab" value="xeral">';
-		echo '<input type="hidden" name="section" value="mantemento">';
+		echo '<input type="hidden" name="tab" value="curso-centro">';
+		echo '<input type="hidden" name="section" value="ferramentas">';
 		wp_nonce_field( 'anpa_socios_run_season' );
 		submit_button( __( 'Executar comprobación de temporada agora', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
@@ -1859,8 +2100,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<p class="description"><strong>' . esc_html__( 'Como funciona:', 'anpa-socios' ) . '</strong> ' . esc_html__( 'o botón calcula sempre primeiro sen gardar nada e amosa que fillos cambiarían de nivel e a que curso. Só despois, se estás de acordo, poderás aplicar exactamente eses cambios cun segundo botón. Se algún dato impide o cálculo con seguridade, a operación pararase sen cambios.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_update_child_levels">';
-		echo '<input type="hidden" name="tab" value="xeral">';
-		echo '<input type="hidden" name="section" value="mantemento">';
+		echo '<input type="hidden" name="tab" value="curso-centro">';
+		echo '<input type="hidden" name="section" value="ferramentas">';
 		wp_nonce_field( 'anpa_socios_update_child_levels' );
 		submit_button( __( 'Actualizar niveis dos fillos', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
@@ -1910,6 +2151,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
 		echo '<input type="hidden" name="anpa_prerelease_form" value="1">';
+		echo '<input type="hidden" name="tab" value="estado">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<label><input type="checkbox" name="use_prereleases" value="1"' . checked( $use_pre, true, false ) . '> ' . esc_html__( 'Recibir versións de proba (prereleases)', 'anpa-socios' ) . '</label>';
 		echo '<p class="description">' . esc_html__( 'Actívao só nun sitio de probas. Cando está activo, este sitio pode actualizar a versións beta (prerelease) antes de publicarse como estables. Un sitio en produción debe deixalo DESACTIVADO para non recibir cambios sen probar.', 'anpa-socios' ) . '</p>';
@@ -2163,7 +2405,9 @@ final class ANPA_Socios_Admin_Settings {
 		if ( array_key_exists( 'email_signature', $_POST ) ) {
 			update_option( ANPA_Socios_Config::OPTION_SIGNATURE, ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $_POST['email_signature'] ) ) );
 		}
-		if ( array_key_exists( 'require_approval', $_POST ) || array_key_exists( 'association_name', $_POST ) ) {
+		// 1.111.0: only from its own form (Axustes xerais → Socios), whose marker
+		// says the box was on the page (an unticked box is not posted).
+		if ( array_key_exists( 'require_approval_form', $_POST ) ) {
 			update_option( ANPA_Socios_Config::OPTION_APPROVAL, ! empty( $_POST['require_approval'] ) ? '1' : '0' );
 		}
 		// 1.93.0: automatic approval of extraescolar enrolments (same form as the member approval).
@@ -2286,7 +2530,7 @@ final class ANPA_Socios_Admin_Settings {
 		if ( ! ANPA_Socios_Admin_Nav::is_settings_section( 'cursos', $section ) ) {
 			$section = 'curso-escolar';
 		}
-		$args = array( 'page' => self::SETTINGS_SLUG, 'tab' => 'cursos', 'section' => $section, 'anpa_msg' => $message );
+		$args = array( 'page' => self::SETTINGS_SLUG, 'tab' => 'curso-centro', 'section' => $section, 'anpa_msg' => $message );
 		if ( ANPA_Socios_Curso_Escolar::is_valid( $curso ) ) {
 			$args['curso'] = $curso;
 		}
@@ -2450,7 +2694,7 @@ final class ANPA_Socios_Admin_Settings {
 			wp_update_plugins();
 		}
 		wp_safe_redirect( add_query_arg(
-			array( 'anpa_msg' => 'updates_checked', 'tab' => 'actualizacions' ),
+			array( 'anpa_msg' => 'updates_checked', 'tab' => 'estado' ),
 			admin_url( 'admin.php?page=' . self::SETTINGS_SLUG )
 		) );
 		exit;
@@ -2761,12 +3005,23 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function redirect_msg( string $key ): void {
 		$args = array( 'anpa_msg' => $key );
-		$tab  = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : '';
-		if ( ANPA_Socios_Admin_Nav::is_settings_tab( $tab ) ) {
-			$args['tab'] = $tab;
-			$section     = isset( $_POST['section'] ) ? sanitize_key( wp_unslash( $_POST['section'] ) ) : '';
-			if ( ANPA_Socios_Admin_Nav::is_settings_section( $tab, $section ) ) {
-				$args['section'] = $section;
+		// 1.111.0: the Extraescolares settings go back to their page.
+		if ( isset( $_POST['volver'] ) && 'extraescolares' === sanitize_key( wp_unslash( $_POST['volver'] ) ) ) {
+			wp_safe_redirect( add_query_arg( array_merge( $args, array( 'vista' => 'axustes' ) ), admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG ) ) );
+			exit;
+		}
+		$tab     = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : '';
+		$section = isset( $_POST['section'] ) ? sanitize_key( wp_unslash( $_POST['section'] ) ) : '';
+		if ( '' !== $tab ) {
+			// 1.111.0: forms printed before the update post the old tab names.
+			$onde = ANPA_Socios_Admin_Nav::settings_location( $tab, $section );
+			if ( 'contidos' === $onde['paxina'] ) {
+				wp_safe_redirect( add_query_arg( array_merge( $args, array( 'section' => $onde['section'] ) ), admin_url( 'admin.php?page=' . self::CONTIDOS_SLUG ) ) );
+				exit;
+			}
+			$args['tab'] = $onde['tab'];
+			if ( '' !== $onde['section'] ) {
+				$args['section'] = $onde['section'];
 			}
 		}
 
@@ -2855,8 +3110,8 @@ final class ANPA_Socios_Admin_Settings {
 					$confirm = sprintf( __( 'Aplicar agora os %d cambios amosados? Os niveis actualízanse nunha soa operación; se os datos cambiaron desde a simulación, pararase sen escribir nada.', 'anpa-socios' ), $actualizados );
 					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:8px 0" onsubmit="return confirm(\'' . esc_js( $confirm ) . '\');">';
 					echo '<input type="hidden" name="action" value="anpa_socios_apply_child_levels">';
-					echo '<input type="hidden" name="tab" value="xeral">';
-					echo '<input type="hidden" name="section" value="mantemento">';
+					echo '<input type="hidden" name="tab" value="curso-centro">';
+					echo '<input type="hidden" name="section" value="ferramentas">';
 					echo '<input type="hidden" name="plan_fingerprint" value="' . esc_attr( $fingerprint ) . '">';
 					wp_nonce_field( 'anpa_socios_apply_child_levels' );
 					/* translators: %d: number of children whose level would change */
@@ -3008,19 +3263,22 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<div class="anpa-docs-content">';
 
 		// 1. Posta en marcha.
-		echo '<section id="posta-en-marcha" class="card"><h2>' . esc_html( $sections['posta-en-marcha'] ) . '</h2><ol>';
-		$li( __( 'Axustes → Xeral: nome do menú, correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións), aprobación de altas, aprobación automática das inscricións en extraescolares (e as horas de espera), avisos á xunta por correo e Telegram, datas de comezo e remate das actividades (só día e mes: o ano tómase do curso activo, así que non hai que cambialas cada ano) e páxinas públicas creadas automaticamente (área de socios, asociarse, extraescolares).', 'anpa-socios' ) );
-		$li( __( 'Axustes → Localización e idioma: país, provincia, poboación e código postal por defecto que se prefillan nos formularios das familias.', 'anpa-socios' ) );
+		echo '<section id="posta-en-marcha" class="card"><h2>' . esc_html( $sections['posta-en-marcha'] ) . '</h2>';
+		// 1.111.0: where everything is, one entry per module.
+		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores, Contidos da web, Axustes xerais (o que serve para todo o plugin) e Axuda.', 'anpa-socios' ) . '</p><ol>';
+		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú e correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións). Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );
+		$li( __( 'Extraescolares → Axustes: aprobación automática das inscricións (e as horas de espera), conta do comedor, páxina pública de extraescolares e datas de comezo e remate das actividades (só día e mes: o ano tómase do curso activo, así que non hai que cambialas cada ano).', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Asociación (Localización e idioma): país, provincia, poboación e código postal por defecto que se prefillan nos formularios das familias.', 'anpa-socios' ) );
 		$li( __( 'Clave bancaria: xérase unha soa vez desde Axustes. A frase gárdase fóra da web, accesible só á xunta; sen ela non se poden ler nin exportar os IBAN. Non a envíes por correo nin a pegues en chats.', 'anpa-socios' ) );
-		$li( __( 'Axustes → Cursos → Curso escolar: crea o curso (formato AAAA/AAAA+1) e pon as datas de inicio e peche e os peches operativos do 1º e 2º trimestre. O trimestre activo, a apertura das matrículas e os avisos ás familias lévanse dende Xestión → Extraescolares → Matrículas (ver «Ciclo anual»).', 'anpa-socios' ) );
-		$li( __( 'Axustes → Cursos → Estrutura escolar: niveis (1º a 6º, con «Idade alumnado» 7 a 12) e aulas (A, B…). Ao crear un curso novo pódese copiar a estrutura do anterior.', 'anpa-socios' ) );
-		$li( __( 'Plantillas de Email: revisa os textos automáticos (40, por defecto en galego). «Restaurar» devolve o texto orixinal dunha plantilla; as que nunca se editaron actualízanse soas co plugin, as editadas a man hai que restauralas para recibir os textos novos.', 'anpa-socios' ) );
-		$li( __( 'Axustes → Contido: textos, documentos e ligazóns de transporte, libros, bos días, comedor e tardes divertidas. Amósanse nas páxinas públicas co shortcode [anpa_contenido categoria="comedor"] (unha categoría por shortcode).', 'anpa-socios' ) );
-		$li( __( 'Axustes → Contido → Xunta directiva: cargos e nomes da xunta (presidencia, secretaría, tesourería, vogais…) na orde que queirades. A páxina «Xunta Directiva» xera as tarxetas co shortcode [anpa_xunta_directiva]: cando cambie a xunta só hai que actualizar esta lista.', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Curso e centro → Curso escolar: crea o curso (formato AAAA/AAAA+1) e pon as datas de inicio e peche e os peches operativos do 1º e 2º trimestre. O trimestre activo, a apertura das matrículas e os avisos ás familias lévanse dende Extraescolares → Matrículas (ver «Ciclo anual»).', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Curso e centro → Estrutura escolar: niveis (1º a 6º, con «Idade alumnado» 7 a 12) e aulas (A, B…). Ao crear un curso novo pódese copiar a estrutura do anterior.', 'anpa-socios' ) );
+		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): revisa os textos automáticos (40, por defecto en galego). «Restaurar» devolve o texto orixinal dunha plantilla; as que nunca se editaron actualízanse soas co plugin, as editadas a man hai que restauralas para recibir os textos novos.', 'anpa-socios' ) );
+		$li( __( 'Contidos da web: textos, documentos e ligazóns de transporte, libros, bos días, comedor e tardes divertidas. Amósanse nas páxinas públicas co shortcode [anpa_contenido categoria="comedor"] (unha categoría por shortcode).', 'anpa-socios' ) );
+		$li( __( 'Contidos da web → Xunta directiva: cargos e nomes da xunta (presidencia, secretaría, tesourería, vogais…) na orde que queirades. A páxina «Xunta Directiva» xera as tarxetas co shortcode [anpa_xunta_directiva]: cando cambie a xunta só hai que actualizar esta lista.', 'anpa-socios' ) );
 		$li( __( 'Próximos eventos: ao escribir unha entrada dun evento, enche a caixa «Data do evento» do editor (día e, se queres, hora e último día). A entrada aparece en «Próximos eventos» na portada e en Novas ata que pasa a data, e leva a data destacada ao principio. Shortcode: [anpa_proximos_eventos numero="3"].', 'anpa-socios' ) );
 		$li( __( 'Proba final: entra na área de socios cun correo teu, comproba que chega o código de seis díxitos e que a acción queda rexistrada en Xestión → Auditoría.', 'anpa-socios' ) );
 		echo '</ol>';
-		echo '<p>' . esc_html__( 'A área de socios amósase na páxina configurada en Axustes → Xeral co shortcode canónico:', 'anpa-socios' ) . ' <code>[anpa_socios_area]</code></p>';
+		echo '<p>' . esc_html__( 'A área de socios amósase na páxina configurada en Axustes xerais → Socios co shortcode canónico:', 'anpa-socios' ) . ' <code>[anpa_socios_area]</code></p>';
 		$h3( __( 'Shortcodes dispoñibles', 'anpa-socios' ) );
 		echo '<table class="widefat striped"><tbody>';
 		echo '<tr><td><code>[anpa_socios_area]</code></td><td>' . esc_html__( 'Área de socios: identificación por código, datos, fillos/as, extraescolares e conta bancaria.', 'anpa-socios' ) . '</td></tr>';
@@ -3032,26 +3290,26 @@ final class ANPA_Socios_Admin_Settings {
 		// 2. Ciclo anual.
 		echo '<section id="ciclo-curso" class="card"><h2>' . esc_html( $sections['ciclo-curso'] ) . '</h2><ul>';
 		$li_html( __( 'Cada curso vai do 1 de xullo ao 30 de xuño e usa o formato <code>AAAA/AAAA+1</code>. Só pode haber un curso activo.', 'anpa-socios' ) );
-		$li( __( 'O 20 de xuño o sistema pecha o curso activo e crea o seguinte como pendente. Nunca activa un curso por si só: faino a xunta con «Notificar comezo do curso» en Xestión → Extraescolares → Matrículas.', 'anpa-socios' ) );
-		$li_html( __( '<strong>Modo de inscrición</strong> (Xestión → Extraescolares → Matrículas, paso 1). <strong>Abertas todo o curso</strong> (por defecto): ao comezo do curso hai un prazo inicial para formar os grupos e, durante todo o curso, toda inscrición queda «pendente de aprobación»; a xunta decide en Operacións → Aprobacións ou, se está activado en Axustes → Xeral, apróbase soa pasadas as horas indicadas. <strong>Prazos por trimestre</strong>: ábrese e péchase un prazo en cada trimestre; co prazo aberto a inscrición é directa (praza ou lista de espera) e fóra del queda pendente e só a decide a xunta. En calquera modo, as familias poden pedir baixas mentres o curso estea activo. O trimestre actual derívase das datas operativas.', 'anpa-socios' ) );
+		$li( __( 'O 20 de xuño o sistema pecha o curso activo e crea o seguinte como pendente. Nunca activa un curso por si só: faino a xunta con «Notificar comezo do curso» en Extraescolares → Curso e prazos.', 'anpa-socios' ) );
+		$li_html( __( '<strong>Modo de inscrición</strong> (Extraescolares → Curso e prazos, paso 1). <strong>Abertas todo o curso</strong> (por defecto): ao comezo do curso hai un prazo inicial para formar os grupos e, durante todo o curso, toda inscrición queda «pendente de aprobación»; a xunta decide en Operacións → Aprobacións ou, se está activado en Extraescolares → Axustes, apróbase soa pasadas as horas indicadas. <strong>Prazos por trimestre</strong>: ábrese e péchase un prazo en cada trimestre; co prazo aberto a inscrición é directa (praza ou lista de espera) e fóra del queda pendente e só a decide a xunta. En calquera modo, as familias poden pedir baixas mentres o curso estea activo. O trimestre actual derívase das datas operativas.', 'anpa-socios' ) );
 		$li( __( 'O curso paso a paso, no mesmo panel: «Notificar comezo do curso» (activa o curso, abre o prazo inicial e envía UN correo, «inicio_curso», coa data de fin do prazo inicial e a de comezo das actividades), peche do prazo inicial con aviso opcional e formación dos grupos en Grupos e horarios, activación de cada trimestre e «Notificar fin de curso» (pecha trimestres, matrículas, grupos e curso; se se chega á data de remate sen facelo, a web pecha igual o curso, sen correo). Todos os correos masivos van coa conta da xunta como destinatario visible e as familias en CCO, en lotes de 50, e quedan anotados en Operacións → Auditoría.', 'anpa-socios' ) );
 		$li( __( 'En pretempada (curso pendente) só o equipo administrador pode iniciar sesión na área; as familias quedan protexidas ata a apertura.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Checklist de setembro', 'anpa-socios' ) );
 		echo '<ol>';
 		$li( __( 'Copia de seguridade con UpdraftPlus antes de empezar.', 'anpa-socios' ) );
-		$li( __( 'Axustes → Cursos: comproba as datas do curso novo, e en Axustes → Xeral o día e mes de comezo e remate das actividades. Despois, en Xestión → Extraescolares → Matrículas, «Notificar comezo do curso» activa o curso, abre o prazo inicial e envía ás familias un só correo coa data de peche dese prazo e a de comezo das actividades.', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Curso e centro: comproba as datas do curso novo, e en Extraescolares → Axustes o día e mes de comezo e remate das actividades. Despois, en Extraescolares → Curso e prazos, «Notificar comezo do curso» activa o curso, abre o prazo inicial e envía ás familias un só correo coa data de peche dese prazo e a de comezo das actividades.', 'anpa-socios' ) );
 		$li( __( 'Estrutura escolar: copia niveis e aulas do curso anterior e revisa a «Idade alumnado» de cada nivel.', 'anpa-socios' ) );
-		$li( __( 'Axustes → Mantemento → «Actualizar niveis dos fillos»: o botón simula primeiro; revisa a lista e pulsa «Aplicar». Copia a lista CCO das familias de 6º que rematan e pregúntalles se seguen no centro ou queren a baixa. Os fillos que cambian de nivel quedan sen letra de aula: a área pídelle á familia que a indique antes de matricular.', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Curso e centro → Ferramentas do curso → «Actualizar niveis dos fillos»: o botón simula primeiro; revisa a lista e pulsa «Aplicar». Copia a lista CCO das familias de 6º que rematan e pregúntalles se seguen no centro ou queren a baixa. Os fillos que cambian de nivel quedan sen letra de aula: a área pídelle á familia que a indique antes de matricular.', 'anpa-socios' ) );
 		$li( __( 'Extraescolares: revisa empresas, actividades e grupos do curso novo (niveis, horarios, prazas, comedor) e pon en «aberto» os que se ofertan.', 'anpa-socios' ) );
 		$li( __( 'Comproba na páxina pública que aparecen a oferta e o horario. Durante o prazo inicial aproba as inscricións en Operacións → Aprobacións (ou déixaas aprobarse soas se está activado). Ao pechar o prazo, avisa ás familias de cada grupo con «Notificar grupo creado (comezo do trimestre)» en Grupos e horarios, e pecha con «Pechar por non acadar o mínimo» os grupos que non saian. As inscricións seguen abertas o resto do curso.', 'anpa-socios' ) );
-		$li( __( 'Plantillas de Email: le os textos de benvida e oferta de praza e fai un envío de proba.', 'anpa-socios' ) );
+		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): le os textos de benvida e oferta de praza e fai un envío de proba.', 'anpa-socios' ) );
 		$li( __( 'Anuncia ás familias (blog e WhatsApp) que revisen curso, aula e data de nacemento dos fillos/as antes de matricular.', 'anpa-socios' ) );
 		echo '</ol>';
 		$h3( __( 'Fin de curso', 'anpa-socios' ) );
 		echo '<ol>';
-		$li( __( 'En Xestión → Extraescolares → Matrículas, «Notificar fin de curso» pecha os trimestres, as matrículas, os grupos e o curso, e agradece ás familias a participación.', 'anpa-socios' ) );
-		$li( __( 'Confirma as baixas pendentes de socios/as (Xestión → Operacións → Aprobacións, bloque «Baixas de socios/as») e de actividades (Xestión → Extraescolares → Matrículas) e exporta os listados que necesite a tesourería.', 'anpa-socios' ) );
+		$li( __( 'En Extraescolares → Curso e prazos, «Notificar fin de curso» pecha os trimestres, as matrículas, os grupos e o curso, e agradece ás familias a participación.', 'anpa-socios' ) );
+		$li( __( 'Confirma as baixas pendentes de socios/as (Xestión → Operacións → Aprobacións, bloque «Baixas de socios/as») e de actividades (Extraescolares → Matrículas) e exporta os listados que necesite a tesourería.', 'anpa-socios' ) );
 		$li( __( 'Fai unha copia completa (UpdraftPlus e o ficheiro cifrado .anpabak) antes do 20 de xuño.', 'anpa-socios' ) );
 		echo '</ol>';
 		echo '<p class="description">' . esc_html__( 'Nota: «aula» (clase ordinaria, por exemplo 4ºB) non é o mesmo que «grupo de actividade» (agrupamento por niveis dunha extraescolar, por exemplo 1º-2º-3º). A estrutura escolar define aulas; os grupos configúranse na ficha de cada actividade.', 'anpa-socios' ) . '</p>';
@@ -3062,13 +3320,13 @@ final class ANPA_Socios_Admin_Settings {
 		$h3( __( 'Alta e aprobación', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A familia dáse de alta na páxina «Asociarse»: código por correo, datos do titular (e opcionalmente do segundo proxenitor/a), fillos/as con curso e aula, e conta bancaria (gárdase cifrada).', 'anpa-socios' ) );
-		$li( __( 'Con «Aprobación de altas» activada en Axustes → Xeral a alta queda pendente e a xunta acéptaa ou rexéitaa en Xestión → Aprobacións; a familia recibe un correo en cada caso. Coa opción desactivada, a alta é activa ao momento e chega a benvida.', 'anpa-socios' ) );
+		$li( __( 'Con «Aprobación de altas» activada en Axustes xerais → Socios a alta queda pendente e a xunta acéptaa ou rexéitaa en Xestión → Aprobacións; a familia recibe un correo en cada caso. Coa opción desactivada, a alta é activa ao momento e chega a benvida.', 'anpa-socios' ) );
 		$li( __( 'En ambos os casos a alta queda na Auditoría (accións alta_activa ou alta_pendente, e alta_segundo_proxenitor). Así detéctanse altas non desexadas aínda coa aprobación desmarcada.', 'anpa-socios' ) );
 		$li( __( 'O correo identifica a cada persoa: é único e é a chave de entrada. Un segundo proxenitor/a necesita un correo distinto do titular; sen correo non se pode dar de alta.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Baixas e reactivacións', 'anpa-socios' ) );
 		echo '<ul>';
-		$li( __( 'A familia solicita a baixa desde a área (queda «baixa solicitada» e pode anulala). A xunta confírmaa ou rexéitaa en Xestión → Operacións → Aprobacións (bloque «Baixas de socios/as»; as baixas de actividades pedidas polas familias están en Xestión → Extraescolares → Matrículas); é efectiva a fin de curso e a cota do curso completo mantense.', 'anpa-socios' ) );
+		$li( __( 'A familia solicita a baixa desde a área (queda «baixa solicitada» e pode anulala). A xunta confírmaa ou rexéitaa en Xestión → Operacións → Aprobacións (bloque «Baixas de socios/as»; as baixas de actividades pedidas polas familias están en Extraescolares → Matrículas); é efectiva a fin de curso e a cota do curso completo mantense.', 'anpa-socios' ) );
 		$li( __( 'Unha familia dada de baixa pode pedir a reactivación desde a páxina pública; a xunta a aproba como unha alta pendente.', 'anpa-socios' ) );
 		$li( __( 'A conta do equipo administrador non pode solicitar a baixa: perdería o acceso.', 'anpa-socios' ) );
 		echo '</ul>';
@@ -3078,16 +3336,16 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Pasos: confirmar as baixas pendentes en Operacións → Aprobacións (se non se confirman, eses correos seguen na lista) → Descargar CSV → Abrir Google Contactos coa conta da xunta → eliminar a etiqueta «Socios Web ANPA» cos seus contactos → Importar o CSV. A web non escribe en Google: é un proceso manual de tres pulsacións.', 'anpa-socios' ) );
 		$li( __( 'Se desde a última exportación só houbo altas, «Descargar só as altas novas» dá un CSV cos correos novos para importalos SEN eliminar a etiqueta (súmanse á que xa existe); as baixas seguen en Google ata facer o proceso completo.', 'anpa-socios' ) );
 		$li( __( 'Gmail limita os envíos a 500 destinatarios ao día (2.000 nunha conta de Google Workspace): usa a etiqueta en CCO. É o único camiño para avisos a toda a asociación; a web non fai envíos masivos.', 'anpa-socios' ) );
-		$li( __( 'Correo de inicio de curso: na mesma pantalla, «Enviar o correo de inicio de curso á conta da xunta» manda UNHA soa vez a plantilla «inicio_curso» (como entrar como socio/a, darse de alta, modificar datos e inscribirse nas extraescolares) á conta da xunta; dende Gmail reenvíase á etiqueta «Socios Web ANPA» en CCO. O texto edítase en Axustes → Plantillas de email.', 'anpa-socios' ) );
+		$li( __( 'Correo de inicio de curso: na mesma pantalla, «Enviar o correo de inicio de curso á conta da xunta» manda UNHA soa vez a plantilla «inicio_curso» (como entrar como socio/a, darse de alta, modificar datos e inscribirse nas extraescolares) á conta da xunta; dende Gmail reenvíase á etiqueta «Socios Web ANPA» en CCO. O texto edítase en Axustes xerais → Correos e avisos → Plantillas dos correos.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Correos automáticos ás familias nas baixas', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'Ao solicitar a baixa desde a área (como socio/a ou dunha actividade), a familia recibe un acuse de recibo («baixa_socio_solicitada», «baixa_extraescolar_solicitada»): a baixa non é automática, confírmaa unha persoa da directiva e pode tardar uns días, e avisarase por correo ao confirmarse.', 'anpa-socios' ) );
-		$li( __( 'Ao confirmar ou rexeitar unha solicitude en Xestión → Operacións → Aprobacións ou en Xestión → Extraescolares → Matrículas (baixas de actividades), a familia recibe un correo coa plantilla correspondente: «baixa_socio_confirmada», «baixa_socio_rexeitada», «baixa_extraescolar_confirmada» ou «baixa_extraescolar_rexeitada» (Axustes → Plantillas de email, coa sinatura de Axustes → Xeral).', 'anpa-socios' ) );
+		$li( __( 'Ao confirmar ou rexeitar unha solicitude en Xestión → Operacións → Aprobacións ou en Extraescolares → Matrículas (baixas de actividades), a familia recibe un correo coa plantilla correspondente: «baixa_socio_confirmada», «baixa_socio_rexeitada», «baixa_extraescolar_confirmada» ou «baixa_extraescolar_rexeitada» (Axustes xerais → Correos e avisos → Plantillas dos correos, coa sinatura de Axustes xerais → Correos e avisos).', 'anpa-socios' ) );
 		$li( __( 'A baixa de socio/a confirmada aplícase a toda a unidade familiar (proxenitor/a principal e secundario/a): todos pasan a «baixa», perden o acceso á área e cada un recibe o correo coa lista dos enderezos dados de baixa. Se a familia ten dous correos, saen dous correos.', 'anpa-socios' ) );
 		$li( __( 'Baixa dunha actividade: se o prazo de inscrición está ABERTO, ou o grupo aínda non comezou (sen confirmar ou «sen mínimo»), a baixa é efectiva desde ese momento e sen ningún cobro. Se o grupo está en marcha, é efectiva ao remate do trimestre, coa data de peche operativo: a cota mantense ata entón e a praza segue ocupada ata ese día, pero xa se lle ofrece ao seguinte da lista de espera para comezar a principios do trimestre seguinte (no 3º trimestre non se ofrece). Nas baixas comunicadas pola empresa, a xunta indica se son efectivas xa ou ao remate do trimestre.', 'anpa-socios' ) );
-		$li( __( 'Baixa comunicada pola empresa (botón na lista de matrículas de Xestión → Extraescolares → Matrículas): escóllese «Efectiva xa» ou «Ao remate do trimestre». A familia recibe un correo e ten 24 horas para dicir que é un erro; pasado ese tempo confírmase soa. Ao confirmarse, a praza ofrécese ao seguinte da lista de espera: con baixa efectiva xa, comeza inmediatamente (e así se lle comunica á familia, á empresa e ao comedor); con baixa ao remate do trimestre, comeza a principios do trimestre seguinte; no 3º trimestre non se ofrece.', 'anpa-socios' ) );
-		$li( __( 'Os correos de rexeitamento indican á familia que, se cre que houbo un erro, escriba á directiva ao correo de contacto de Axustes → Xeral.', 'anpa-socios' ) );
+		$li( __( 'Baixa comunicada pola empresa (botón na lista de matrículas de Extraescolares → Matrículas): escóllese «Efectiva xa» ou «Ao remate do trimestre». A familia recibe un correo e ten 24 horas para dicir que é un erro; pasado ese tempo confírmase soa. Ao confirmarse, a praza ofrécese ao seguinte da lista de espera: con baixa efectiva xa, comeza inmediatamente (e así se lle comunica á familia, á empresa e ao comedor); con baixa ao remate do trimestre, comeza a principios do trimestre seguinte; no 3º trimestre non se ofrece.', 'anpa-socios' ) );
+		$li( __( 'Os correos de rexeitamento indican á familia que, se cre que houbo un erro, escriba á directiva ao correo de contacto de Axustes xerais → Asociación.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Auditoría', 'anpa-socios' ) );
 		$p( __( 'Xestión → Auditoría rexistra o que fai cada socio/a (altas, baixas, fillos/as engadidos ou eliminados, cambios de IBAN sen os datos, matrículas, ofertas aceptadas) e o que fai a xunta (aprobacións, importacións, cambios de estrutura). Filtra polo correo para ver a historia dunha familia.', 'anpa-socios' ) );
@@ -3147,7 +3405,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<ul>';
 		$li( __( 'Correo de comezo de curso aos establecementos (Axustes → «Correo de comezo de curso aos establecementos»): cando a xunta fai «Notificar comezo do curso» en Extraescolares, cada establecemento activo recibe un correo co comezo do curso, as vantaxes que ten en vigor, a invitación a crear outras novas e a anuncialo no establecemento. Os que se deron de baixa ou remataron pola data de fin reciben unha invitación con «Quero volver colaborar» (ligazón dun só uso, 30 días). Os dados de baixa pola xunta non reciben nada. Vén desactivado: ao activalo non se envía nada do curso que xa está en marcha; hai vista previa, correo de proba e «Enviar agora».', 'anpa-socios' ) );
 		$li( __( 'O establecemento pode deixar de recibir ese correo dende o seu panel («A túa colaboración») e, se xa non colabora, dende a ligazón do propio correo.', 'anpa-socios' ) );
-		$li( __( 'Avisos á xunta: as solicitudes novas, as vantaxes e os datos pendentes de aprobar, as baixas e voltas de establecementos e o resumo das publicacións e correos da Rede escóllense en Axustes → Xeral → «Avisos á xunta», por correo, por Telegram ou polos dous. En Telegram só vai o tipo de aviso e unha liña sen nomes, coa ligazón á pestana.', 'anpa-socios' ) );
+		$li( __( 'Avisos á xunta: as solicitudes novas, as vantaxes e os datos pendentes de aprobar, as baixas e voltas de establecementos e o resumo das publicacións e correos da Rede escóllense en Axustes xerais → Correos e avisos, por correo, por Telegram ou polos dous. En Telegram só vai o tipo de aviso e unha liña sen nomes, coa ligazón á pestana.', 'anpa-socios' ) );
 		$li( __( 'Conservación: os datos dun establecemento bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Carné e comprobación no comercio', 'anpa-socios' ) );
@@ -3174,7 +3432,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 5. Comunicacións.
 		echo '<section id="comunicacions" class="card"><h2>' . esc_html( $sections['comunicacions'] ) . '</h2><ul>';
-		$li( __( 'Plantillas de Email: corenta correos automáticos (código de verificación, benvida, alta pendente, inscrición pendente e aprobada con praza ou en lista de espera, oferta de praza, baixas, comezo e fin de curso, avisos á xunta…). Admiten variables, teñen vista previa e envíanse ao momento. «Restaurar» volve ao texto por defecto en galego.', 'anpa-socios' ) );
+		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): corenta correos automáticos (código de verificación, benvida, alta pendente, inscrición pendente e aprobada con praza ou en lista de espera, oferta de praza, baixas, comezo e fin de curso, avisos á xunta…). Admiten variables, teñen vista previa e envíanse ao momento. «Restaurar» volve ao texto por defecto en galego.', 'anpa-socios' ) );
 		$li( __( 'Envíos masivos ás familias: NON se fan desde a web. A cola de campañas da fase 35 («Rexistro de envíos») retirouse na 1.64.0 porque nunca chegou a ter unha pantalla para lanzar campañas e quedaba sempre baleira. O camiño é Xestión → Operacións → Lista Gmail: exportar os socios/as á etiqueta de Google Contactos e enviar dende a conta da xunta (en CCO), onde ademais chegan as respostas das familias.', 'anpa-socios' ) );
 		$li( __( 'O envío real dos correos automáticos depende de WP Mail SMTP: se algún non chega, revisa alí a autorización da conta.', 'anpa-socios' ) );
 		echo '</ul></section>';
@@ -3184,7 +3442,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Cada táboa de Xestión ANPA ten a súa exportación CSV filtrada pola busca visible. Os listados de matrículas (o da xunta, o das empresas e o do comedor) inclúen todo o alumnado inscrito no curso, coas baixas ben marcadas e a columna «Baixa efectiva» coa data en que teñen efecto; o CSV «alumnado que asiste agora» deixa fóra as baixas xa efectivas.', 'anpa-socios' ) );
 		$li( __( 'A exportación sensible «Descargar Socios IBAN» vive en Socios/as e require a frase da clave bancaria; queda rexistrada na Auditoría. Descárgaa só cando a tesourería a necesite e bórraa despois.', 'anpa-socios' ) );
 		$li( __( 'Fai copia con UpdraftPlus antes de importacións, actualizacións do plugin ou cambios de estrutura.', 'anpa-socios' ) );
-		$li_html( __( 'O ficheiro cifrado <code>.anpabak</code> (Axustes → Copias) é o único transporte completo da estrutura escolar e dos horarios de comedor; tamén conserva o nome do menú. Os CSV operativos non transportan a configuración de comedor.', 'anpa-socios' ) );
+		$li_html( __( 'O ficheiro cifrado <code>.anpabak</code> (Axustes xerais → Seguridade e copias) é o único transporte completo da estrutura escolar e dos horarios de comedor; tamén conserva o nome do menú. Os CSV operativos non transportan a configuración de comedor.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
 		// 7. Privacidade e seguridade.
@@ -3193,7 +3451,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Non compartas a frase da clave nin listados con datos persoais por correo, WhatsApp ou chats de asistentes; se o fas por erro, avisa á xunta.', 'anpa-socios' ) );
 		$li( __( 'A Xestión ANPA só a ven as persoas con permiso de administración en WordPress. As sesións da área de socios caducan soas e pódense pechar desde a propia área.', 'anpa-socios' ) );
 		$li( __( 'A Auditoría é a proba de quen fixo que e cando. Antes de importar ou borrar datos persoais, fai a simulación, revisa e só entón confirma.', 'anpa-socios' ) );
-		$li( __( 'Actualiza o plugin cando Axustes → Actualizacións o avise; le o historial de cambios e fai copia antes.', 'anpa-socios' ) );
+		$li( __( 'Actualiza o plugin cando Axustes xerais → Estado e actualizacións o avise; le o historial de cambios e fai copia antes.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
 		// 8. Manual das familias.
@@ -3229,8 +3487,8 @@ final class ANPA_Socios_Admin_Settings {
 		// 9. Checklist para administradores/as novos.
 		echo '<section id="checklist-admins" class="card"><h2>' . esc_html( $sections['checklist-admins'] ) . '</h2><ol>';
 		$li( __( 'Pide unha conta de administración de WordPress propia (nunca compartida). A Xestión ANPA aparece no menú lateral co nome configurado.', 'anpa-socios' ) );
-		$li( __( 'Le esta documentación enteira e o historial de cambios do plugin (Axustes → Actualizacións).', 'anpa-socios' ) );
-		$li( __( 'Axustes → Xeral → Estado: comproba versión, base de datos, clave bancaria configurada, curso activo e estado das matrículas, e correo de saída.', 'anpa-socios' ) );
+		$li( __( 'Le esta documentación enteira e o historial de cambios do plugin (Axustes xerais → Estado e actualizacións).', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Estado e actualizacións: comproba versión, base de datos, clave bancaria configurada, curso activo e estado das matrículas, e correo de saída.', 'anpa-socios' ) );
 		$li( __( 'Localiza onde garda a xunta a frase da clave bancaria e quen ten acceso. Nunca a pidas nin a envíes por correo.', 'anpa-socios' ) );
 		$li( __( 'Entra na área de socios cun correo de proba para ver o que ven as familias.', 'anpa-socios' ) );
 		$li( __( 'Abre Xestión → Auditoría e mira as últimas accións: é o rexistro de quen fixo que.', 'anpa-socios' ) );

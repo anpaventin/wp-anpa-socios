@@ -134,7 +134,7 @@ final class ANPA_Socios_Season_Service {
 		// Pass 2 (fase34): detect trimesters that reached their operative close
 		// date on the ACTIVE course and raise a persistent, idempotent notice.
 		// This NEVER changes any trimester/window/course state — the junta must
-		// apply the transition manually from Xestión → Extraescolares → Matrículas.
+		// apply the transition manually from Extraescolares → Matrículas.
 		$summary['trimestre_avisos'] = self::detect_trimestre_ends( $today );
 
 		return $summary;
@@ -255,8 +255,9 @@ final class ANPA_Socios_Season_Service {
 			return;
 		}
 
-		// 1.68.0: transitions are applied from Xestión → Extraescolares → Matrículas.
-		$url = admin_url( 'admin.php?page=anpa-socios-management&section=matriculas' );
+		// 1.68.0: transitions are applied from the course cycle panel;
+		// 1.111.0: Extraescolares → Curso e prazos.
+		$url = admin_url( 'admin.php?page=anpa-socios-extraescolares&section=curso-prazos' );
 		foreach ( $avisos as $aviso ) {
 			$curso = (string) ( $aviso['curso'] ?? '' );
 			$tri   = (int) ( $aviso['trimestre'] ?? 0 );

@@ -2,7 +2,7 @@
 /**
  * 1.92.0: catalogue of the notices the web raises for the junta and the
  * channels each one goes through (email to the junta's inbox, Telegram or
- * both), chosen in Axustes → Xeral → Avisos á xunta.
+ * both), chosen in Axustes xerais → Correos e avisos.
  *
  * Pure (no WordPress beyond __()). The channels are stored as
  * id => array( 'correo' => bool, 'telegram' => bool ); a notice the option

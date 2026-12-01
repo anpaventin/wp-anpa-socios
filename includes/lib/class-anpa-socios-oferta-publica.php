@@ -1,7 +1,7 @@
 <?php
 /**
  * Public offer helpers (1.71.0): activity start/end dates configured in
- * Axustes → Xeral, and the state each group shows to families once the
+ * Extraescolares → Axustes, and the state each group shows to families once the
  * enrolment window is closed. Pure: no WordPress state, no I/O.
  *
  * @since   1.71.0

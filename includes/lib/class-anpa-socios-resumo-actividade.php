@@ -8,7 +8,7 @@
  * now, how many left in each trimester, pending requests and free places.
  * Counts only — no pupil or family data.
  *
- * Trimester limits come from the course's operative dates (Axustes → Cursos);
+ * Trimester limits come from the course's operative dates (Axustes xerais → Curso e centro);
  * when they are not configured the month model of the course year is used
  * (T1 until 31/12, T2 until 31/03, T3 until the course end).
  *

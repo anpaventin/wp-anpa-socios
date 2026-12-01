@@ -65,7 +65,8 @@ final class Test_ANPA_Socios_Admin_Audit_Hardening extends TestCase {
 	public function test_settings_initialises_master_and_redirects_updates_to_estado(): void {
 		$source = file_get_contents( $this->root . '/includes/class-anpa-socios-admin-settings.php' );
 		$this->assertStringContainsString( 'ANPA_Socios_Config::master_email()', $source );
-		$this->assertStringContainsString( "array( 'anpa_msg' => 'updates_checked', 'tab' => 'actualizacions' ),", $source );
+		// 1.111.0: updates live in Axustes xerais → Estado e actualizacións.
+		$this->assertStringContainsString( "array( 'anpa_msg' => 'updates_checked', 'tab' => 'estado' ),", $source );
 	}
 
 	public function test_checkbox_style_explicitly_removes_rounding(): void {

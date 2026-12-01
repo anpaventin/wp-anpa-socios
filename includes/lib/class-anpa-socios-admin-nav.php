@@ -22,15 +22,20 @@ final class ANPA_Socios_Admin_Nav {
 	/**
 	 * Settings top-level tabs. First entry is the default tab.
 	 *
+	 * 1.111.0 (menu phase 1): «Axustes xerais» keeps only what serves the whole
+	 * plugin; the Extraescolares settings moved to Extraescolares → Axustes and
+	 * the web contents to their own entry, «Contidos da web».
+	 *
 	 * @since 1.32.0
 	 * @var array<string,string>
 	 */
 	private const SETTINGS_TABS = array(
-		'xeral'        => 'Xeral',
-		'cursos'       => 'Cursos',
-		'localizacion' => 'Localización e idioma',
-		'actualizacions' => 'Actualizacións',
-		'contenido'    => 'Contido',
+		'asociacion'   => 'Asociación',
+		'socios'       => 'Socios',
+		'curso-centro' => 'Curso e centro',
+		'correos'      => 'Correos e avisos',
+		'seguranza'    => 'Seguridade e copias',
+		'estado'       => 'Estado e actualizacións',
 	);
 
 	/**
@@ -40,34 +45,63 @@ final class ANPA_Socios_Admin_Nav {
 	 * @var array<string,array<string,string>>
 	 */
 	private const SETTINGS_SECTIONS = array(
-		'xeral'        => array(
-			'estado'        => 'Estado',
-			'mantemento'    => 'Mantemento',
-			'configuracion' => 'Configuración',
-			'avisos'        => 'Avisos á xunta',
-			'paxinas'       => 'Páxinas e shortcodes',
-		),
-		'cursos'       => array(
+		'asociacion'   => array(),
+		'socios'       => array(),
+		'curso-centro' => array(
 			'curso-escolar' => 'Curso escolar',
 			'estrutura'     => 'Estrutura escolar e comedor',
+			'ferramentas'   => 'Ferramentas do curso',
 		),
-		'localizacion' => array(),
-		'actualizacions' => array(),
-		'contenido'    => array(
-			'transporte'      => 'Transporte',
-			'libros'          => 'Libros',
-			'bos-dias'        => 'Bos Días',
-			'comedor'         => 'Comedor',
-			'tardes-divertidas' => 'Tardes Divertidas',
-			'xunta-directiva' => 'Xunta directiva',
-		),
+		'correos'      => array(),
+		'seguranza'    => array(),
+		'estado'       => array(),
 	);
 
 	/**
-	 * Native management sections grouped by domain.
+	 * 1.111.0: sections of «Contidos da web» (formerly Axustes → Contido).
 	 *
-	 * Visible slugs are grouped in the same order they should appear in wp-admin:
-	 * Socios, Extraescolares and Operacións.
+	 * @var array<string,string>
+	 */
+	private const CONTIDOS_SECTIONS = array(
+		'transporte'        => 'Transporte',
+		'libros'            => 'Libros',
+		'bos-dias'          => 'Bos Días',
+		'comedor'           => 'Comedor',
+		'tardes-divertidas' => 'Tardes Divertidas',
+		'xunta-directiva'   => 'Xunta directiva',
+	);
+
+	/**
+	 * 1.111.0: where every old settings tab/section lives now. Keys are
+	 * "tab" or "tab/section"; values are array( page, tab, section ), page
+	 * being 'settings' or 'contidos' (the section of «Contidos da web» goes in
+	 * the third place). Bookmarks, emails and forms printed before the update
+	 * keep landing on the right screen.
+	 *
+	 * @var array<string,array{0:string,1:string,2:string}>
+	 */
+	private const SETTINGS_LEGACY = array(
+		'verificacion'              => array( 'settings', 'estado', '' ),
+		'xeral'                     => array( 'settings', 'estado', '' ),
+		'xeral/estado'              => array( 'settings', 'estado', '' ),
+		'xeral/mantemento'          => array( 'settings', 'seguranza', '' ),
+		'xeral/configuracion'       => array( 'settings', 'asociacion', '' ),
+		'xeral/avisos'              => array( 'settings', 'correos', '' ),
+		'xeral/paxinas'             => array( 'settings', 'socios', '' ),
+		'xeral/actualizacions'      => array( 'settings', 'estado', '' ),
+		'cursos'                    => array( 'settings', 'curso-centro', '' ),
+		'cursos/curso-escolar'      => array( 'settings', 'curso-centro', 'curso-escolar' ),
+		'cursos/crear-novo'         => array( 'settings', 'curso-centro', 'curso-escolar' ),
+		'cursos/estrutura'          => array( 'settings', 'curso-centro', 'estrutura' ),
+		'localizacion'              => array( 'settings', 'asociacion', '' ),
+		'actualizacions'            => array( 'settings', 'estado', '' ),
+		'contenido'                 => array( 'contidos', '', '' ),
+	);
+
+	/**
+	 * Native management sections grouped by domain («Xestión»).
+	 *
+	 * 1.111.0: the Extraescolares group has its own entry (EXTRAESCOLARES_SECTIONS).
 	 *
 	 * @since 1.35.0
 	 * @var array<string,array{label:string,sections:array<string,string>}>
@@ -78,16 +112,6 @@ final class ANPA_Socios_Admin_Nav {
 			'sections' => array(
 				'socios'      => 'Socios/as',
 				'fillos'      => 'Fillos/as',
-			),
-		),
-		// 1.73.0: Empresas goes with the activities it runs.
-		'extraescolares'   => array(
-			'label'    => 'Extraescolares',
-			'sections' => array(
-				'empresas'       => 'Empresas',
-				'actividades'    => 'Actividades',
-				'grupos-horarios' => 'Grupos e horarios',
-				'matriculas'     => 'Matrículas',
 			),
 		),
 		'operacions'       => array(
@@ -107,6 +131,26 @@ final class ANPA_Socios_Admin_Nav {
 	);
 
 	/**
+	 * 1.111.0: the sections of the «Extraescolares» entry, in the order of the
+	 * daily work. «Curso e prazos» holds the yearly cycle (enrolment mode,
+	 * periods, trimesters, end of course) that lived inside Matrículas.
+	 *
+	 * @var array<string,array{label:string,sections:array<string,string>}>
+	 */
+	private const EXTRAESCOLARES_SECTIONS = array(
+		'extraescolares' => array(
+			'label'    => 'Extraescolares',
+			'sections' => array(
+				'matriculas'      => 'Matrículas',
+				'grupos-horarios' => 'Grupos e horarios',
+				'actividades'     => 'Actividades',
+				'empresas'        => 'Empresas',
+				'curso-prazos'    => 'Curso e prazos',
+			),
+		),
+	);
+
+	/**
 	 * Legacy section aliases kept for deep links / persisted state.
 	 *
 	 * @since 1.35.0
@@ -119,9 +163,24 @@ final class ANPA_Socios_Admin_Nav {
 	);
 
 	private const SETTINGS_SECTION_ALIASES = array(
-		'cursos' => array(
+		'curso-centro' => array(
 			'crear-novo' => 'curso-escolar',
 		),
+	);
+
+	/**
+	 * 1.111.0: admin pages of the plugin by key.
+	 *
+	 * @var array<string,string>
+	 */
+	private const PAXINAS = array(
+		'xestion'        => 'anpa-socios-management',
+		'extraescolares' => 'anpa-socios-extraescolares',
+		'colaboradores'  => 'anpa-socios-colab',
+		'contidos'       => 'anpa-socios-contidos',
+		'settings'       => 'anpa-socios-settings',
+		'plantillas'     => 'anpa-socios-templates',
+		'axuda'          => 'anpa-socios-docs',
 	);
 
 	/**
@@ -137,24 +196,34 @@ final class ANPA_Socios_Admin_Nav {
 	);
 
 	/**
-	 * Plugin submenu metadata in display order.
+	 * Plugin submenu metadata in display order (1.111.0: one entry per
+	 * module; «Colaboradores» is added by its module between Extraescolares
+	 * and Contidos da web).
 	 *
 	 * @since 1.34.0
 	 * @var array<string,array<string,string>>
 	 */
 	private const PLUGIN_SUBMENUS = array(
-		'management'    => self::NATIVE_MANAGEMENT_PAGE,
-		// 1.64.0: «Rexistro de envíos» (fase35 queue) retired — see openspec
-		// 2026-09-15-retirada-cola-comunicacions.
-		'settings'      => array(
-			'slug'       => 'anpa-socios-settings',
-			'menu_label' => 'Axustes',
-			'page_title' => 'Axustes Xestión ANPA',
+		'management'     => self::NATIVE_MANAGEMENT_PAGE,
+		'extraescolares' => array(
+			'slug'       => 'anpa-socios-extraescolares',
+			'menu_label' => 'Extraescolares',
+			'page_title' => 'Extraescolares',
 		),
-		'documentation' => array(
+		'contidos'       => array(
+			'slug'       => 'anpa-socios-contidos',
+			'menu_label' => 'Contidos da web',
+			'page_title' => 'Contidos da web',
+		),
+		'settings'       => array(
+			'slug'       => 'anpa-socios-settings',
+			'menu_label' => 'Axustes xerais',
+			'page_title' => 'Axustes xerais',
+		),
+		'documentation'  => array(
 			'slug'       => 'anpa-socios-docs',
 			'menu_label' => 'Axuda',
-			'page_title' => 'Axuda Xestión ANPA',
+			'page_title' => 'Axuda',
 		),
 	);
 
@@ -373,11 +442,16 @@ final class ANPA_Socios_Admin_Nav {
 	/**
 	 * Resolves a visible management section or an internal legacy alias.
 	 *
-	 * @param  mixed $requested Raw requested section slug.
+	 * 1.111.0: of one page ('xestion' or 'extraescolares'); a section of the
+	 * other page falls back to this page's first one (the page redirects
+	 * before, see paxina_da_seccion()).
+	 *
+	 * @param  mixed  $requested Raw requested section slug.
+	 * @param  string $paxina    'xestion' (default) or 'extraescolares'.
 	 * @return string
 	 */
-	public static function active_management_section( $requested ): string {
-		$sections = self::management_visible_sections();
+	public static function active_management_section( $requested, string $paxina = 'xestion' ): string {
+		$sections = self::flatten_grouped_sections( self::grupos_da_paxina( $paxina ) );
 		if ( is_string( $requested ) && isset( self::MANAGEMENT_SECTION_ALIASES[ $requested ] ) ) {
 			$requested = self::MANAGEMENT_SECTION_ALIASES[ $requested ];
 		}
@@ -386,6 +460,118 @@ final class ANPA_Socios_Admin_Nav {
 		}
 
 		return self::first_key( $sections );
+	}
+
+	/**
+	 * 1.111.0: the sections of the «Extraescolares» entry.
+	 *
+	 * @return array<string,array{label:string,sections:array<string,string>}>
+	 */
+	public static function extraescolares_sections(): array {
+		return self::EXTRAESCOLARES_SECTIONS;
+	}
+
+	/**
+	 * 1.111.0: the grouped sections of one JS-driven page.
+	 *
+	 * @param  string $paxina 'xestion' or 'extraescolares'.
+	 * @return array<string,array{label:string,sections:array<string,string>}>
+	 */
+	public static function grupos_da_paxina( string $paxina ): array {
+		return 'extraescolares' === $paxina ? self::EXTRAESCOLARES_SECTIONS : self::MANAGEMENT_SECTIONS;
+	}
+
+	/**
+	 * 1.111.0: which page shows a section ('xestion', 'extraescolares' or ''
+	 * when it is no section at all). Old aliases are understood.
+	 *
+	 * @param  mixed $section Raw section slug.
+	 * @return string
+	 */
+	public static function paxina_da_seccion( $section ): string {
+		if ( ! is_string( $section ) || '' === $section ) {
+			return '';
+		}
+		$section = self::MANAGEMENT_SECTION_ALIASES[ $section ] ?? $section;
+		foreach ( array( 'xestion', 'extraescolares' ) as $p ) {
+			if ( isset( self::flatten_grouped_sections( self::grupos_da_paxina( $p ) )[ $section ] ) ) {
+				return $p;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * 1.111.0: every JS section with the page that shows it (for the links
+	 * that jump from one page to the other).
+	 *
+	 * @return array<string,string> section => page key
+	 */
+	public static function mapa_seccions(): array {
+		$out = array();
+		foreach ( array( 'xestion', 'extraescolares' ) as $p ) {
+			foreach ( array_keys( self::flatten_grouped_sections( self::grupos_da_paxina( $p ) ) ) as $s ) {
+				$out[ $s ] = $p;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.111.0: the admin page slug of a page key ('' when unknown).
+	 *
+	 * @param  string $paxina Page key (xestion, extraescolares, colaboradores, contidos, settings, plantillas, axuda).
+	 * @return string
+	 */
+	public static function paxina_slug( string $paxina ): string {
+		return self::PAXINAS[ $paxina ] ?? '';
+	}
+
+	/**
+	 * 1.111.0: the sections of «Contidos da web».
+	 *
+	 * @return array<string,string>
+	 */
+	public static function contidos_sections(): array {
+		return self::CONTIDOS_SECTIONS;
+	}
+
+	/**
+	 * 1.111.0: the section of «Contidos da web» to show.
+	 *
+	 * @param  mixed $requested Raw requested section.
+	 * @return string
+	 */
+	public static function active_contidos_section( $requested ): string {
+		return is_string( $requested ) && isset( self::CONTIDOS_SECTIONS[ $requested ] ) ? $requested : self::first_key( self::CONTIDOS_SECTIONS );
+	}
+
+	/**
+	 * 1.111.0: where a settings tab/section asked for (maybe an old one) is
+	 * shown now.
+	 *
+	 * @param  mixed $tab     Raw tab.
+	 * @param  mixed $section Raw section.
+	 * @return array{paxina:string,tab:string,section:string} paxina is 'settings' or 'contidos'.
+	 */
+	public static function settings_location( $tab, $section ): array {
+		$tab     = is_string( $tab ) ? $tab : '';
+		$section = is_string( $section ) ? $section : '';
+		if ( self::is_settings_tab( $tab ) ) {
+			return array( 'paxina' => 'settings', 'tab' => $tab, 'section' => self::active_settings_section( $tab, $section ) );
+		}
+		$to = self::SETTINGS_LEGACY[ $tab . '/' . $section ] ?? ( self::SETTINGS_LEGACY[ $tab ] ?? null );
+		if ( null === $to ) {
+			$first = self::first_key( self::SETTINGS_TABS );
+			return array( 'paxina' => 'settings', 'tab' => $first, 'section' => self::active_settings_section( $first, '' ) );
+		}
+		if ( 'contidos' === $to[0] ) {
+			return array( 'paxina' => 'contidos', 'tab' => '', 'section' => self::active_contidos_section( $section ) );
+		}
+
+		return array( 'paxina' => 'settings', 'tab' => $to[1], 'section' => self::active_settings_section( $to[1], '' !== $to[2] ? $to[2] : $section ) );
 	}
 
 	public static function native_management_page(): array {

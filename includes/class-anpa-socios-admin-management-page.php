@@ -29,6 +29,13 @@ final class ANPA_Socios_Admin_Management_Page {
 	public const MANAGEMENT_SLUG = 'anpa-socios-management';
 
 	/**
+	 * 1.111.0: the «Extraescolares» entry (same application, its own sections).
+	 *
+	 * @var string
+	 */
+	public const EXTRAESCOLARES_SLUG = 'anpa-socios-extraescolares';
+
+	/**
 	 * Registers hooks owned by this page.
 	 *
 	 * @return void
@@ -55,7 +62,92 @@ final class ANPA_Socios_Admin_Management_Page {
 		);
 		if ( false !== $hook ) {
 			add_action( 'load-' . $hook, array( __CLASS__, 'maybe_redirect_to_setup' ) );
+			add_action( 'load-' . $hook, array( __CLASS__, 'redirect_seccion_doutra_paxina' ) );
 		}
+		// 1.111.0: Extraescolares has its own entry, right after Xestión.
+		$hook = add_submenu_page(
+			$parent_slug,
+			esc_html__( 'Extraescolares', 'anpa-socios' ),
+			esc_html__( 'Extraescolares', 'anpa-socios' ),
+			$capability,
+			self::EXTRAESCOLARES_SLUG,
+			array( __CLASS__, 'render_extraescolares_page' )
+		);
+		if ( false !== $hook ) {
+			add_action( 'load-' . $hook, array( __CLASS__, 'maybe_redirect_to_setup' ) );
+			add_action( 'load-' . $hook, array( __CLASS__, 'redirect_seccion_doutra_paxina' ) );
+		}
+	}
+
+	/**
+	 * 1.111.0: the page of the current request ('xestion' or 'extraescolares').
+	 *
+	 * @return string
+	 */
+	private static function paxina_actual(): string {
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return self::EXTRAESCOLARES_SLUG === $page ? 'extraescolares' : 'xestion';
+	}
+
+	/**
+	 * 1.111.0: a link to a section that now lives on the other page (an old
+	 * bookmark or email: `page=anpa-socios-management&section=matriculas`)
+	 * goes there, keeping the rest of the query.
+	 *
+	 * @return void
+	 */
+	public static function redirect_seccion_doutra_paxina(): void {
+		$section = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$onde    = ANPA_Socios_Admin_Nav::paxina_da_seccion( $section );
+		if ( '' === $onde || $onde === self::paxina_actual() ) {
+			return;
+		}
+		// Scalars only, and encoded: add_query_arg() does not encode values, so
+		// one holding «&» or «#» would split or cut the link.
+		$args = array();
+		foreach ( wp_unslash( (array) $_GET ) as $k => $v ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( is_scalar( $v ) ) {
+				$args[ sanitize_key( (string) $k ) ] = rawurlencode( sanitize_text_field( (string) $v ) );
+			}
+		}
+		$args['page'] = ANPA_Socios_Admin_Nav::paxina_slug( $onde );
+		wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * 1.111.0: the URL of every section, for the buttons that jump from one
+	 * page to the other («Importar CSV», «Ir a Matrículas»…).
+	 *
+	 * @return array<string,string>
+	 */
+	private static function urls_seccions(): array {
+		$out = array();
+		foreach ( ANPA_Socios_Admin_Nav::mapa_seccions() as $section => $paxina ) {
+			$out[ $section ] = add_query_arg( array( 'page' => ANPA_Socios_Admin_Nav::paxina_slug( $paxina ), 'section' => $section ), admin_url( 'admin.php' ) );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.111.0: whether the Extraescolares page shows its «Axustes» (a PHP
+	 * form, no application).
+	 *
+	 * @return bool
+	 */
+	private static function vista_axustes(): bool {
+		return 'extraescolares' === self::paxina_actual() && isset( $_GET['vista'] ) && 'axustes' === sanitize_key( wp_unslash( $_GET['vista'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * 1.111.0: the «Extraescolares» page: Matrículas, Grupos e horarios,
+	 * Actividades, Empresas, Curso e prazos and Axustes.
+	 *
+	 * @return void
+	 */
+	public static function render_extraescolares_page(): void {
+		self::render_app( 'extraescolares' );
 	}
 
 	/**
@@ -82,19 +174,32 @@ final class ANPA_Socios_Admin_Management_Page {
 	 * @return void
 	 */
 	public static function render_page(): void {
+		self::render_app( 'xestion' );
+	}
+
+	/**
+	 * Renders one page of the management application (1.111.0: Xestión or
+	 * Extraescolares).
+	 *
+	 * @param  string $paxina 'xestion' or 'extraescolares'.
+	 * @return void
+	 */
+	private static function render_app( string $paxina ): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Acceso non permitido.', 'anpa-socios' ) );
 		}
 
-		$groups         = ANPA_Socios_Admin_Nav::management_sections();
-		$active_section = self::active_section_from_request();
+		$extra          = 'extraescolares' === $paxina;
+		$groups         = ANPA_Socios_Admin_Nav::grupos_da_paxina( $paxina );
+		$axustes        = $extra && self::vista_axustes();
+		$active_section = $axustes ? '' : self::active_section_from_request();
 
 		echo '<div class="wrap anpa-mgmt-wrap">';
-		echo '<h1>' . esc_html__( 'Xestión', 'anpa-socios' ) . '</h1>';
+		echo '<h1>' . esc_html( $extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Xestión', 'anpa-socios' ) ) . '</h1>';
 		echo '<div id="anpa-mgmt-message" class="anpa-mgmt-message"></div>';
 
 		// Section navigation grouped by domain.
-		echo '<nav class="anpa-mgmt-nav" aria-label="' . esc_attr__( 'Seccións de xestión', 'anpa-socios' ) . '">';
+		echo '<nav class="anpa-mgmt-nav" aria-label="' . esc_attr( $extra ? __( 'Seccións de extraescolares', 'anpa-socios' ) : __( 'Seccións de xestión', 'anpa-socios' ) ) . '">';
 		$contas = null;
 		foreach ( $groups as $group_slug => $group ) {
 			$group_id    = 'anpa-mgmt-nav-group-' . $group_slug;
@@ -120,6 +225,16 @@ final class ANPA_Socios_Admin_Management_Page {
 					$pendentes = ANPA_Socios_Admin_Contactos_Google_Handler::cambios_pendentes();
 					$label     = (string) $label . ' (' . $pendentes . ')';
 				}
+				if ( $axustes ) {
+					// No application on the settings view: the sections are plain links.
+					printf(
+						'<a class="button%s" href="%s">%s</a>',
+						$pendentes > 0 ? ' anpa-mgmt-nav-pendente' : '',
+						esc_url( add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'section' => $slug ), admin_url( 'admin.php' ) ) ),
+						esc_html( (string) $label )
+					);
+					continue;
+				}
 				printf(
 					'<button type="button" role="tab" data-section="%s" aria-controls="anpa-management-root" aria-selected="%s"%s>%s</button>',
 					esc_attr( $slug ),
@@ -128,11 +243,26 @@ final class ANPA_Socios_Admin_Management_Page {
 					esc_html( (string) $label )
 				);
 			}
+			if ( $extra ) {
+				// 1.111.0: the module's own settings, last (a PHP form).
+				printf(
+					'<a class="button%s" href="%s"%s>%s</a>',
+					$axustes ? ' button-primary' : '',
+					esc_url( add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'vista' => 'axustes' ), admin_url( 'admin.php' ) ) ),
+					$axustes ? ' aria-current="page"' : '',
+					esc_html__( 'Axustes', 'anpa-socios' )
+				);
+			}
 			echo '</div>';
 			echo '</section>';
 		}
 		echo '</nav>';
 
+		if ( $axustes ) {
+			ANPA_Socios_Admin_Settings::render_config_extraescolares();
+			echo '</div>';
+			return;
+		}
 		echo '<div id="anpa-management-root" tabindex="-1"></div>';
 		echo '</div>';
 	}
@@ -147,7 +277,7 @@ final class ANPA_Socios_Admin_Management_Page {
 	 */
 	public static function enqueue_assets(): void {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( ANPA_Socios_Admin_Nav::native_management_page()['slug'] !== $page ) {
+		if ( ! in_array( $page, array( ANPA_Socios_Admin_Nav::native_management_page()['slug'], self::EXTRAESCOLARES_SLUG ), true ) || self::vista_axustes() ) {
 			return;
 		}
 
@@ -207,7 +337,10 @@ final class ANPA_Socios_Admin_Management_Page {
 			'cursosescolares' => $cursos_escolares,
 			'cursoactivo' => null === $curso_activo ? '' : $curso_activo,
 			'section'     => self::active_section_from_request(),
-			// 1.71.0: Axustes → Xeral, prefills the «prazo de matrículas» notice.
+			// 1.111.0: sections of the other page open there (Xestión ↔ Extraescolares).
+			'paxinas'     => self::urls_seccions(),
+			'extraescolaresaxustes' => add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'vista' => 'axustes' ), admin_url( 'admin.php' ) ),
+			// 1.71.0: Extraescolares → Axustes, prefills the «prazo de matrículas» notice.
 			'datainicioactividades' => ANPA_Socios_Config::data_inicio_actividades(),
 		) );
 
@@ -229,6 +362,6 @@ final class ANPA_Socios_Admin_Management_Page {
 	private static function active_section_from_request(): string {
 		$requested = isset( $_GET['section'] ) ? sanitize_key( wp_unslash( $_GET['section'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		return ANPA_Socios_Admin_Nav::active_management_section( $requested );
+		return ANPA_Socios_Admin_Nav::active_management_section( $requested, self::paxina_actual() );
 	}
 }

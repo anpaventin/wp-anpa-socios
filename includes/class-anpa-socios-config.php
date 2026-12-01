@@ -109,7 +109,7 @@ final class ANPA_Socios_Config {
 	const OPTION_CONTACT_EMAIL = 'anpa_socios_contact_email';
 	const OPTION_ADDRESS       = 'anpa_socios_association_address';
 	const OPTION_FEE           = 'anpa_socios_membership_fee';
-	// 1.83.0: data retention (Axustes → Xeral → Mantemento).
+	// 1.83.0: data retention (Axustes xerais → Seguridade e copias).
 	const OPTION_MESES_BAIXA     = 'anpa_socios_meses_retencion_baixa';
 	const OPTION_MESES_AUDITORIA = 'anpa_socios_meses_retencion_auditoria';
 	const OPTION_MENU_NAME     = 'anpa_socios_menu_name';
@@ -228,7 +228,7 @@ final class ANPA_Socios_Config {
 	}
 
 	/**
-	 * 1.90.0: Telegram copy of the emails to the junta (1.92.0: Axustes → Xeral → Avisos á xunta).
+	 * 1.90.0: Telegram copy of the emails to the junta (1.92.0: Axustes xerais → Correos e avisos).
 	 *
 	 * @var string
 	 */
@@ -284,7 +284,7 @@ final class ANPA_Socios_Config {
 	}
 
 	/**
-	 * 1.92.0: channels of each junta notice (Axustes → Xeral → Avisos á xunta).
+	 * 1.92.0: channels of each junta notice (Axustes xerais → Correos e avisos).
 	 * id => array( 'correo' => bool, 'telegram' => bool ).
 	 *
 	 * @var string
@@ -518,7 +518,7 @@ final class ANPA_Socios_Config {
 		return '1' === (string) get_option( self::OPTION_APPROVAL, '0' );
 	}
 
-	/** 1.93.0: how extraescolar enrolments work (Xestión → Extraescolares → Matrículas). */
+	/** 1.93.0: how extraescolar enrolments work (Extraescolares → Matrículas). */
 	const OPTION_MODO_INSCRICION = 'anpa_socios_modo_inscricion';
 	/** Open all year: one initial free period at course start, then every request waits for approval. */
 	const MODO_TODO_CURSO = 'todo_curso';
@@ -585,7 +585,7 @@ final class ANPA_Socios_Config {
 	 * When true, the self-hosted updater reads details-prerelease.json and can
 	 * offer prerelease builds. Default false: a production install only ever
 	 * sees stable releases unless the admin explicitly enables this in
-	 * Axustes → Actualizacións.
+	 * Axustes xerais → Estado e actualizacións.
 	 *
 	 * @since  1.46.0
 	 * @return bool

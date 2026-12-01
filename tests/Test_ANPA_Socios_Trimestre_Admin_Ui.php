@@ -34,7 +34,8 @@ final class Test_ANPA_Socios_Trimestre_Admin_Ui extends TestCase {
 		$this->assertStringNotContainsString( 'admin_post_anpa_socios_trimestre_transicion', $this->settings );
 		$this->assertStringNotContainsString( 'handle_trimestre_transicion', $this->settings );
 		$this->assertStringNotContainsString( 'render_trimestres_panel', $this->settings );
-		$this->assertStringContainsString( 'page=anpa-socios-management&section=matriculas', $this->settings );
+		// 1.111.0: …and from there to Extraescolares → Curso e prazos.
+		$this->assertStringContainsString( 'page=anpa-socios-extraescolares&section=curso-prazos', $this->settings );
 	}
 
 	public function test_repo_is_wired_in_bootstrap(): void {

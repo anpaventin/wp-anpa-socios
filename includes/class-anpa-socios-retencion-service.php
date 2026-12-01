@@ -5,7 +5,7 @@
  * 1. Keeps socios.baixa_en in step with estado (a baixa set from any screen gets
  *    its date; a member who came back loses it).
  * 2. Deletes the data of members whose baixa is older than the configured months
- *    (Axustes → Xeral → Mantemento, default 9): the whole family when everyone
+ *    (Axustes xerais → Seguridade e copias, default 9): the whole family when everyone
  *    in it is past the deadline (same deletion as «Eliminar definitivamente»),
  *    otherwise only that person. Their email is anonymised in the audit log.
  * 3. Deletes audit log rows older than the configured months (default 12).

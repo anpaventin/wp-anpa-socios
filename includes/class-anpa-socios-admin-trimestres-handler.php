@@ -1,9 +1,9 @@
 <?php
 /**
- * Admin REST — course cycle from Xestión → Extraescolares → Matrículas (1.68.0).
+ * Admin REST — course cycle from Extraescolares → Matrículas (1.68.0).
  *
  * Until 1.67.0 the trimester states and the enrolment windows were switched
- * from Axustes → Cursos with six admin-post buttons, and every notice to the
+ * from Axustes xerais → Curso e centro with six admin-post buttons, and every notice to the
  * families went out by hand from Gmail. This handler moves the switch to
  * Xestión as two combos («Trimestre activo», «Matrículas abertas para») and
  * adds the course-cycle notices, all sent the same way: the junta's address in
@@ -132,12 +132,12 @@ final class ANPA_Socios_Admin_Trimestres_Handler {
 			'correo_xunta'         => ANPA_Socios_Config::master_email(),
 			'matriculas_pendentes' => count( self::pendentes_ids( $curso ) ),
 			'datas'                => is_array( $row ) ? ANPA_Socios_Matricula_Gate::datas_de_fila( $row ) : array( 'inicio' => '', 't1' => '', 't2' => '', 'peche' => '' ),
-			// 1.93.0: enrolment mode, automatic approval (edited in Axustes → Xeral) and the
+			// 1.93.0: enrolment mode, automatic approval (edited in Extraescolares → Axustes) and the
 			// dates given with «Notificar comezo do curso».
 			'modo_inscricion'      => ANPA_Socios_Config::modo_inscricion(),
 			'aprobacion_auto'      => '1' === (string) get_option( ANPA_Socios_Config::OPTION_MATRICULA_AUTO, '0' ),
 			'aprobacion_horas'     => ANPA_Socios_Config::matricula_aprobacion_horas(),
-			'axustes_aprobacion'   => function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=anpa-socios-settings&tab=xeral#anpa-aprobacion-matriculas' ) : '',
+			'axustes_aprobacion'   => function_exists( 'admin_url' ) ? admin_url( 'admin.php?page=anpa-socios-extraescolares&vista=axustes#anpa-aprobacion-matriculas' ) : '',
 			'prazo_inicial'        => self::prazo_inicial( $curso ),
 		);
 	}
@@ -519,7 +519,7 @@ final class ANPA_Socios_Admin_Trimestres_Handler {
 			$curso = (string) $wpdb->get_var( "SELECT curso_escolar FROM {$table} WHERE estado = 'pendente' ORDER BY curso_escolar DESC LIMIT 1" );
 		}
 		if ( ! ANPA_Socios_Curso_Escolar::is_valid( $curso ) ) {
-			return new WP_Error( 'anpa_admin_curso_invalid', __( 'Non hai ningún curso escolar configurado. Créao en Axustes → Cursos.', 'anpa-socios' ), array( 'status' => 404 ) );
+			return new WP_Error( 'anpa_admin_curso_invalid', __( 'Non hai ningún curso escolar configurado. Créao en Axustes xerais → Curso e centro.', 'anpa-socios' ), array( 'status' => 404 ) );
 		}
 		return $curso;
 	}

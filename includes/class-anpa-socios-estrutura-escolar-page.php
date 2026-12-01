@@ -4,7 +4,7 @@
  *
  * Displays a curso_escolar selector, an editable list of niveis with their
  * aulas, a copy-from-course UI, and submit-to-REST workflow within the
- * Axustes → Cursos → Estrutura escolar section.
+ * Axustes xerais → Curso e centro → Estrutura escolar section.
  *
  * @since  1.27.0
  * @package ANPA_Socios

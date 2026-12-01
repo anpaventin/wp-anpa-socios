@@ -2,7 +2,7 @@
 /**
  * 1.93.0: automatic approval of extraescolar enrolments.
  *
- * With «As inscricións non precisan aprobación da xunta» ticked (Axustes → Xeral,
+ * With «As inscricións non precisan aprobación da xunta» ticked (Extraescolares → Axustes,
  * only in the «abertas todo o curso» mode), every request still starts pending;
  * once it has waited the configured hours, the hourly cron approves it with the
  * same code as the junta's button (ANPA_Socios_Admin_Matriculas_Handler::aprobar):

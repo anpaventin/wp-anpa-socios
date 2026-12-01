@@ -131,7 +131,7 @@ final class ANPA_Socios_Banking_Key {
 
 	/**
 	 * 1.102.0: why a new passphrase cannot be used ('' = it can). Pure. The
-	 * result is the notice key shown in Axustes → Mantemento.
+	 * result is the notice key shown in Axustes xerais → Seguridade e copias.
 	 *
 	 * Leading or trailing spaces are refused because some screens trim the
 	 * phrase they send, which would make it fail there.

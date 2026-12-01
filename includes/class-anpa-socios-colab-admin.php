@@ -1130,7 +1130,7 @@ final class ANPA_Socios_Colab_Admin {
 
 		echo '<h2 id="colab-curso">' . esc_html__( 'Correo de comezo de curso aos establecementos', 'anpa-socios' ) . '</h2>';
 		echo '<div style="max-width:860px">';
-		echo '<p>' . esc_html__( 'Cando a xunta preme «Notificar comezo do curso» en Xestión → Extraescolares, cada establecemento recibe un só correo:', 'anpa-socios' ) . '</p><ul style="list-style:disc;padding-left:1.5em">';
+		echo '<p>' . esc_html__( 'Cando a xunta preme «Notificar comezo do curso» en Extraescolares → Curso e prazos, cada establecemento recibe un só correo:', 'anpa-socios' ) . '</p><ul style="list-style:disc;padding-left:1.5em">';
 		echo '<li>' . esc_html__( 'Os establecementos activos: que comezou o curso, que seguen na Rede coas vantaxes que teñen, e unha invitación a crear vantaxes novas (agora ou para as próximas campañas) e a amosar na tenda que colaboran.', 'anpa-socios' ) . '</li>';
 		echo '<li>' . esc_html__( 'Os que se deron de baixa eles mesmos ou cuxa data de fin xa pasou: unha invitación a volver, coa ligazón «Quero volver colaborar».', 'anpa-socios' ) . '</li>';
 		echo '<li>' . esc_html__( 'Os dados de baixa pola xunta: non reciben nada.', 'anpa-socios' ) . '</li></ul>';

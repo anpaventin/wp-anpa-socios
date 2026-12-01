@@ -1,6 +1,6 @@
 <?php
 /**
- * Planner for the two combos of Xestión → Extraescolares → Matrículas (1.68.0):
+ * Planner for the two combos of Extraescolares → Matrículas (1.68.0):
  *
  *   «Trimestre activo»          1º | 2º | 3º | Curso pechado
  *   «Matrículas abertas para»   1º | 2º | 3º | Pechadas

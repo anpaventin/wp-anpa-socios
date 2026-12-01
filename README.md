@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.110.0-blue">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.111.0-blue">
   <img alt="WordPress" src="https://img.shields.io/badge/WordPress-6.0%2B-21759b">
   <img alt="PHP" src="https://img.shields.io/badge/PHP-7.4%2B-777bb4">
   <img alt="Tests" src="https://img.shields.io/badge/PHPUnit-strict%20TDD-2eac68">
@@ -47,7 +47,7 @@ content and secrets strictly separated.
    page and upload it in *WordPress → Plugins → Add New → Upload Plugin*, or clone this
    repo into `wp-content/plugins/anpa-socios/`.
 2. **Activate** the plugin in WordPress.
-3. **Configure** it once in *Xestión ANPA → Axustes*: master email, banking passphrase,
+3. **Configure** it once in *Xestión ANPA → Axustes xerais*: master email, banking passphrase,
    admin password, socios page and current school year. This creates the database,
    the master account and the members page.
 4. **Log in** on the socios page with the master email (a one-time code is emailed).
@@ -64,7 +64,7 @@ content and secrets strictly separated.
   waitlists, authorisations and school-year scoping.
 - **Encrypted SEPA banking** — sealed-box (public-key) encryption of IBAN/NIF.
 - **Season lifecycle** — automatic course open/close with configurable dates.
-- **Course cycle from one place** — Xestión → Matrículas: active trimester and enrolment
+- **Course cycle from one place** — Extraescolares → Curso e prazos: active trimester and enrolment
   window as two combos, start-of-year / deadline / end-of-year notices to every family
   (junta in To, families in Bcc batches), per-group «trimester starts» and «below minimum»
   notices, and enrolment requests made outside the window held for board approval.
@@ -96,7 +96,7 @@ site language (Galician and Spanish are bundled — see *Translating the plugin*
 
 This plugin is built to be reused by **any parents' association (ANPA/AMPA)**. Every
 association-specific value — name, contact email, address, membership fee, country,
-province and town — is configured from *Xestión ANPA → Axustes*; nothing is hardcoded.
+province and town — is configured from *Xestión ANPA → Axustes xerais*; nothing is hardcoded.
 Issues and suggestions are welcome via the repository's issue tracker.
 
 ## 🙌 Shout Outs

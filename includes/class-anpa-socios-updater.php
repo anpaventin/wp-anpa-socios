@@ -32,7 +32,7 @@ final class ANPA_Socios_Updater {
 
 	/**
 	 * Prerelease (beta) channel metadata URL. Only used when the install opts
-	 * in via Axustes → Actualizacións (ANPA_Socios_Config::use_prereleases()).
+	 * in via Axustes xerais → Estado e actualizacións (ANPA_Socios_Config::use_prereleases()).
 	 *
 	 * @var string
 	 */
@@ -83,7 +83,7 @@ final class ANPA_Socios_Updater {
 
 		// Channel resolution (highest priority first):
 		//   1. ANPA_SOCIOS_UPDATE_URL constant (wp-config.php) — full override.
-		//   2. Prerelease channel when the admin opted in (Axustes → Actualizacións).
+		//   2. Prerelease channel when the admin opted in (Axustes xerais → Estado e actualizacións).
 		//   3. Stable channel (default) — production installs stay here.
 		$override = defined( 'ANPA_SOCIOS_UPDATE_URL' ) && ANPA_SOCIOS_UPDATE_URL;
 		if ( $override ) {

@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.111.0] - 2026-12-01
+
+### Changed
+
+- **Menú novo, cunha entrada por módulo:** Xestión · Extraescolares · Colaboradores · Contidos da web · Axustes
+  xerais · Axuda. Non cambia ningún dato nin ningún axuste: só onde se amosan.
+- **Xestión** queda con Socios/as, Fillos/as e as operacións (Aprobacións, Lista Gmail, Correos masivos, Importar
+  listados e Auditoría).
+- **Extraescolares** ten entrada propia: Matrículas, Grupos e horarios, Actividades, Empresas, **Curso e prazos** e
+  **Axustes**.
+  - «Curso e prazos» é o curso paso a paso que antes estaba dentro de Matrículas: modo de inscrición, comezo do curso,
+    prazo inicial, trimestres e fin de curso.
+  - «Axustes» recolle o que antes estaba en *Axustes → Xeral → Configuración* e só serve para as extraescolares:
+    aprobación automática das inscricións, correo do comedor, páxina pública e datas de comezo e remate das
+    actividades.
+- **Contidos da web** ten entrada propia: Transporte, Libros, Bos Días, Comedor, Tardes Divertidas e Xunta
+  directiva (antes en *Axustes → Contido*).
+- **Axustes xerais** (antes «Axustes») queda co que serve para todo o plugin, en seis pestanas:
+  - Asociación: nome, menú, correo do administrador raíz, e localización e idioma.
+  - Socios: aprobación de altas, conta de Google, entrada coas instrucións, páxina de socios e shortcodes.
+  - Curso e centro: curso escolar, estrutura escolar e comedor, e as ferramentas do curso (comprobación da temporada
+    e actualizar os niveis dos fillos).
+  - Correos e avisos: firma, avisos á xunta (correo e Telegram) e ligazón ás plantillas.
+  - Seguridade e copias: acceso, conservación dos datos, copias e borrado.
+  - Estado e actualizacións.
+- **Plantillas dos correos** agrupadas por módulo (Xerais, Socios/as, Extraescolares) e cun título comprensible
+  diante do código interno. Ábrense dende *Axustes xerais → Correos e avisos* e xa non ocupan unha entrada do menú.
+- **As ligazóns vellas seguen funcionando:** marcadores, correos e avisos de Telegram que xa se enviaron levan ao
+  sitio novo (por exemplo, *Xestión → Matrículas* abre *Extraescolares → Matrículas*, e *Axustes → Contido* abre
+  *Contidos da web*). A páxina de inicio oculta (`?page=anpa-socios`) leva agora a Xestión.
+- Os textos de axuda e as descricións das pantallas indican os sitios novos.
+
+### Fixed
+
+- **Contidos da web: as listas dunha sección xa se gardan.** Os documentos, as ligazóns e os libros ou menús de
+  cada sección estaban fóra do formulario dende que se engadiron: non se podían gardar e, ao gardar a sección,
+  os documentos e as ligazóns que houbese quedaban baleiros. Agora van no mesmo formulario e gárdanse co botón
+  «Gardar cambios».
+
+### Notes
+
+- As datas do curso e dos trimestres e o horario do comedor seguen gardándose en *Axustes xerais → Curso e
+  centro*; dende *Extraescolares → Axustes* hai unha ligazón directa.
+- O interruptor dos módulos (*Axustes xerais → Módulos*) chega na fase seguinte.
+
 ## [1.110.0] - 2026-12-01
 
 ### Added

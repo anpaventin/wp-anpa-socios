@@ -1232,7 +1232,7 @@
 		root.appendChild(h3m);
 		var introM = document.createElement('p');
 		introM.className = 'description';
-		introM.textContent = 'Solicitudes feitas polas familias fóra do prazo de inscrición libre, ou ofertas da lista de espera que a familia aceptou (teñen a praza reservada; ao aprobalas avísase á empresa e ao comedor). Aprobar dá praza se o grupo está aberto e ten sitio (se non, lista de espera); rexeitar anula a solicitude. Nos dous casos a familia recibe un correo («matricula_aprobada_praza», «matricula_aprobada_espera» ou «matricula_rexeitada» en Axustes → Plantillas de email). Ao activar o seguinte trimestre en Extraescolares → Matrículas pódense aprobar todas dunha vez.';
+		introM.textContent = 'Solicitudes feitas polas familias fóra do prazo de inscrición libre, ou ofertas da lista de espera que a familia aceptou (teñen a praza reservada; ao aprobalas avísase á empresa e ao comedor). Aprobar dá praza se o grupo está aberto e ten sitio (se non, lista de espera); rexeitar anula a solicitude. Nos dous casos a familia recibe un correo («matricula_aprobada_praza», «matricula_aprobada_espera» ou «matricula_rexeitada» en Axustes xerais → Correos e avisos → Plantillas dos correos). Ao activar o seguinte trimestre en Extraescolares → Curso e prazos pódense aprobar todas dunha vez.';
 		root.appendChild(introM);
 		if (!pend.length) {
 			root.appendChild(emptyEl('Non hai matrículas pendentes de aprobación.'));
@@ -1356,7 +1356,7 @@
 			enMarcha.textContent = 'O curso está en marcha: segundo as condicións da alta, estas baixas fanse efectivas ao remate do curso' + (data.remate ? ' (' + formatAdminDate(data.remate) + ')' : '') + '. Confirmalas agora sería unha excepción; a web pedirá confirmación.';
 			root.appendChild(enMarcha);
 		}
-		intro.textContent = 'Solicitudes de baixa da asociación feitas polas familias desde a área de socios. Confirmar fai efectiva a baixa de toda a unidade familiar; rexeitar deixa todo como estaba. Nos dous casos a familia recibe un correo automático (plantillas «baixa_socio_confirmada» e «baixa_socio_rexeitada» en Axustes → Plantillas de email). As baixas de actividades pedidas polas familias xestiónanse en Extraescolares → Matrículas (1.68.1).';
+		intro.textContent = 'Solicitudes de baixa da asociación feitas polas familias desde a área de socios. Confirmar fai efectiva a baixa de toda a unidade familiar; rexeitar deixa todo como estaba. Nos dous casos a familia recibe un correo automático (plantillas «baixa_socio_confirmada» e «baixa_socio_rexeitada» en Axustes xerais → Correos e avisos → Plantillas dos correos). As baixas de actividades pedidas polas familias xestiónanse en Extraescolares → Matrículas (1.68.1).';
 		root.appendChild(intro);
 
 		function actionCell(onConfirm, onReject, confirmLabel) {
@@ -1551,7 +1551,7 @@
 			card.appendChild(warn);
 		}
 		if (!d.conta_google) {
-			card.appendChild(el('p', 'Consello: en Axustes → Xeral → Configuración podes indicar o correo da conta de Google da xunta; así o botón «Abrir Google Contactos» abre directamente esa conta cando hai varias sesións iniciadas.', 'description'));
+			card.appendChild(el('p', 'Consello: en Axustes xerais → Socios podes indicar o correo da conta de Google da xunta; así o botón «Abrir Google Contactos» abre directamente esa conta cando hai varias sesións iniciadas.', 'description'));
 		}
 
 		// ── Confirmación da descarga (1.66.0) ──
@@ -1681,10 +1681,10 @@
 		function destinatarios() {
 			return 'Enviarase a ' + (d.socios_activos || 0) + ' socios/as activos en ' + (d.lotes || 0) + ' envío(s) de ata ' + (d.tamano_lote || 50) + ' destinatarios en CCO, con ' + (d.conta_xunta || 'a conta da xunta') + ' como destinatario visible.';
 		}
-		var ONDE = { matriculas: 'Extraescolares → Matrículas', 'grupos-horarios': 'Extraescolares → Grupos e horarios' };
+		var ONDE = { matriculas: 'Extraescolares → Matrículas', 'curso-prazos': 'Extraescolares → Curso e prazos', 'grupos-horarios': 'Extraescolares → Grupos e horarios' };
 
 		root.appendChild(el('h2', 'Correos masivos'));
-		root.appendChild(el('p', 'Todos os correos que a web envía a moitas familias. Os que só envían (sen cambiar nada) mándanse dende aquí; os que abren ou pechan matrículas, o curso ou un grupo envíanse onde se fai ese cambio. Abaixo está o rexistro dos enviados. Os textos edítanse en Axustes → Plantillas de email.', 'description'));
+		root.appendChild(el('p', 'Todos os correos que a web envía a moitas familias. Os que só envían (sen cambiar nada) mándanse dende aquí; os que abren ou pechan matrículas, o curso ou un grupo envíanse onde se fai ese cambio. Abaixo está o rexistro dos enviados. Os textos edítanse en Axustes xerais → Correos e avisos → Plantillas dos correos.', 'description'));
 
 		(Array.isArray(d.catalogo) ? d.catalogo : []).forEach(function (c) {
 			var box = el('div', null, 'anpa-mgmt-form');
@@ -1697,7 +1697,7 @@
 
 			if (c.id === 'inicio_curso_xunta') {
 				if (!d.instrucions_url) {
-					var warn = el('p', 'Atención: aínda non está configurada a URL da entrada coas instrucións (Axustes → Xeral → «Entrada coas instrucións para as familias»); mentres tanto o correo liga á área de socios.');
+					var warn = el('p', 'Atención: aínda non está configurada a URL da entrada coas instrucións (Axustes xerais → Socios → «Entrada coas instrucións para as familias»); mentres tanto o correo liga á área de socios.');
 					warn.style.color = '#8a6d00'; warn.style.fontWeight = '600';
 					box.appendChild(warn);
 				} else {
@@ -1737,7 +1737,7 @@
 
 		var rows = Array.isArray(d.rexistro) ? d.rexistro : [];
 		root.appendChild(el('h3', 'Rexistro de envíos (' + rows.length + ')'));
-		root.appendChild(el('p', 'Os últimos envíos masivos (os rexistros gárdanse o tempo indicado en Axustes → Xeral → Mantemento). O detalle completo está en Operacións → Auditoría.', 'description'));
+		root.appendChild(el('p', 'Os últimos envíos masivos (os rexistros gárdanse o tempo indicado en Axustes xerais → Seguridade e copias). O detalle completo está en Operacións → Auditoría.', 'description'));
 		if (!rows.length) { root.appendChild(emptyEl('Aínda non se enviou ningún correo masivo.')); return; }
 		var table = el('table', null, 'anpa-mgmt-table');
 		var thead = el('thead'); var hr = el('tr');
@@ -2613,7 +2613,7 @@
 		custoInput.value = isEdit ? (act.custo || '0') : '';
 		addField('anpa-act-custo', 'Custo (€) — 0 = gratuíta', custoInput);
 
-		// 1.87.0: own dates instead of the global ones (Axustes → Xeral), and «no enrolment needed».
+		// 1.87.0: own dates instead of the global ones (Extraescolares → Axustes), and «no enrolment needed».
 		var datasChk = document.createElement('input'); datasChk.type = 'checkbox'; datasChk.id = 'anpa-act-datas-propias';
 		datasChk.checked = isEdit && String(act.datas_propias || '0') === '1';
 		var datasLbl = document.createElement('label'); datasLbl.htmlFor = 'anpa-act-datas-propias';
@@ -2945,7 +2945,7 @@
 		var save = null;
 		function updateSaveState() { if (save) { save.disabled = pendingLevelLoads > 0; } }
 		if (!activeCourse) {
-			activeLevelsWrap.textContent = 'Non hai un curso activo. Actívao primeiro en Axustes → Cursos.';
+			activeLevelsWrap.textContent = 'Non hai un curso activo. Actívao primeiro en Axustes xerais → Curso e centro.';
 			levelControl.loading = false;
 			levelControl.failed = true;
 		} else {
@@ -3160,18 +3160,42 @@
 		anpaAdminFetch('cursos').then(function (data) { renderCursos(data); }).catch(sectionError);
 	}
 
+	/** 1.111.0: Extraescolares → Curso e prazos — the course step by step. */
+	function loadCursoPrazos() {
+		root.textContent = '';
+		document.title = 'Curso e prazos — Extraescolares';
+		var h = document.createElement('h2');
+		h.textContent = 'Curso e prazos';
+		root.appendChild(h);
+		var intro = document.createElement('p');
+		intro.className = 'description';
+		intro.textContent = 'O curso paso a paso: como funcionan as inscricións, o comezo do curso, o prazo inicial, os trimestres e o fin de curso.';
+		root.appendChild(intro);
+		var host = document.createElement('div');
+		root.appendChild(host);
+		renderEstadoCurso(host, '');
+	}
+
 	function renderCursos(data) {
 		root.textContent = '';
 		var current = (data && data.current) || '';
 		var list = data && Array.isArray(data.cursos) ? data.cursos : [];
 		var active = list.filter(function (c) { return c.curso_escolar === current && c.estado === 'activo'; })[0] || null;
 
-		// 1.68.1: three blocks in this order — (1) course cycle panel for the course
-		// the server picks (active, else the most recent pending one), (2) pending
-		// activity withdrawals, (3) the enrolment listing with its own course selector.
-		var estadoHost = document.createElement('div');
-		root.appendChild(estadoHost);
-		renderEstadoCurso(estadoHost, '');
+		// 1.68.1: blocks in this order — (1) pending activity withdrawals, (2) the
+		// enrolment listing with its own course selector. 1.111.0: the course
+		// cycle panel (mode, periods, trimesters, end of course) is its own
+		// section, «Curso e prazos»; here only a pointer to it.
+		var cicloNota = document.createElement('p');
+		cicloNota.className = 'description anpa-mgmt-ciclo-nota';
+		cicloNota.appendChild(document.createTextNode('O modo de inscrición, os prazos, os trimestres e o fin de curso están en «Curso e prazos». '));
+		var cicloIr = document.createElement('button');
+		cicloIr.type = 'button';
+		cicloIr.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
+		cicloIr.textContent = 'Ir a Curso e prazos';
+		cicloIr.addEventListener('click', function () { navigateTo('curso-prazos'); });
+		cicloNota.appendChild(cicloIr);
+		root.appendChild(cicloNota);
 
 		var baixasHost = document.createElement('div');
 		root.appendChild(baixasHost);
@@ -3188,8 +3212,8 @@
 		courseNotice.className = 'description';
 		courseNotice.appendChild(document.createTextNode('Todas as matrículas do curso escollido, con busca e exportación. As datas do curso configúranse en '));
 		var courseSettingsLink = document.createElement('a');
-		courseSettingsLink.href = 'admin.php?page=anpa-socios-settings&tab=cursos';
-		courseSettingsLink.textContent = 'Axustes → Cursos';
+		courseSettingsLink.href = 'admin.php?page=anpa-socios-settings&tab=curso-centro';
+		courseSettingsLink.textContent = 'Axustes xerais → Curso e centro';
 		courseNotice.appendChild(courseSettingsLink);
 		courseNotice.appendChild(document.createTextNode('.'));
 		listado.appendChild(courseNotice);
@@ -3209,7 +3233,7 @@
 			if (!active) {
 				box.className += ' anpa-mgmt-aviso-matriculas--outro';
 				strong.textContent = 'Sen curso activo';
-				span.textContent = 'Matrículas PECHADAS: activa un curso en Axustes → Cursos.';
+				span.textContent = 'Matrículas PECHADAS: activa un curso en Axustes xerais → Curso e centro.';
 			} else if (cursoSel && cursoSel !== active.curso_escolar) {
 				box.className += ' anpa-mgmt-aviso-matriculas--outro';
 				strong.textContent = 'Curso ' + cursoSel + ' (non é o activo)';
@@ -3447,7 +3471,7 @@
 		}).catch(function (e) { card.textContent = ''; card.appendChild(emptyEl('Non se puideron cargar as baixas de actividades: ' + e.message)); });
 	}
 
-	// ── 1.68.0: Estado do curso e matrículas (Xestión → Extraescolares → Matrículas) ──
+	// ── 1.68.0: Estado do curso e matrículas (Extraescolares → Matrículas) ──
 	// The single enrolment switch (two combos) plus the course-cycle notices to
 	// the families. Every action goes to ANPA_Socios_Admin_Trimestres_Handler.
 	function renderEstadoCurso(host, curso) {
@@ -3488,7 +3512,7 @@
 				// 1.80.0: pending member baixas confirmed in cascade by the course close.
 				if (r && r.baixas_socios && (r.baixas_socios.familias || r.baixas_socios.erros)) { msg += ' Baixas de socios/as pendentes confirmadas: ' + r.baixas_socios.familias + ' familia(s)' + (r.baixas_socios.erros ? ', ' + r.baixas_socios.erros + ' con erro' : '') + ' (revisa Operacións → Lista Gmail).'; refreshListaGmailCount(); }
 				showMessage(msg, r && r.envio && r.envio.fallidos ? 'warning' : 'success');
-				loadCursos();
+				(SECTION_MAP[currentSection] || loadCursos)();
 			}).catch(function (e) { showMessage(e.message, 'error'); });
 		}
 
@@ -3566,7 +3590,7 @@
 				: 'Aprobación automática marcada, pero non se aplica co modo por trimestres: as solicitudes pendentes decídeas a xunta. ')
 			: 'Aprobación das inscricións: só pola xunta, en Operacións → Aprobacións. ';
 		pAprob.appendChild(document.createTextNode(aprobTxt));
-		var aAprob = document.createElement('a'); aAprob.href = d.axustes_aprobacion || 'admin.php?page=anpa-socios-settings&tab=xeral'; aAprob.textContent = 'Cambiar en Axustes → Xeral';
+		var aAprob = document.createElement('a'); aAprob.href = d.axustes_aprobacion || cfg.extraescolaresaxustes || 'admin.php?page=anpa-socios-extraescolares&vista=axustes'; aAprob.textContent = 'Cambiar en Extraescolares → Axustes';
 		pAprob.appendChild(aAprob);
 		p1.appendChild(pAprob);
 
@@ -3654,7 +3678,7 @@
 		var datas = d.datas || {};
 		var pDatas = el('p', 'description anpa-estado-curso-datas');
 		pDatas.appendChild(document.createTextNode('Datas do curso: comeza o ' + dmy(datas.inicio) + ' · fin do 1º trimestre ' + dmy(datas.t1) + ' · fin do 2º trimestre ' + dmy(datas.t2) + ' · remata o ' + dmy(datas.peche) + '. O trimestre actual derívase destas datas; edítanse en '));
-		var aDatas = document.createElement('a'); aDatas.href = 'admin.php?page=anpa-socios-settings&tab=cursos'; aDatas.textContent = 'Axustes → Cursos';
+		var aDatas = document.createElement('a'); aDatas.href = 'admin.php?page=anpa-socios-settings&tab=curso-centro'; aDatas.textContent = 'Axustes xerais → Curso e centro';
 		pDatas.appendChild(aDatas);
 		pDatas.appendChild(document.createTextNode('.'));
 		p4.appendChild(pDatas);
@@ -3696,7 +3720,7 @@
 		});
 		fila5.appendChild(bFin);
 		p5.appendChild(fila5);
-		p5.appendChild(el('p', 'description', 'Textos en Axustes → Plantillas de email («inicio_curso», «matriculas_abertas», «matriculas_pechadas», «fin_curso»).'));
+		p5.appendChild(el('p', 'description', 'Textos en Axustes xerais → Correos e avisos → Plantillas dos correos («inicio_curso», «matriculas_abertas», «matriculas_pechadas», «fin_curso»).'));
 	}
 
 	// ── Section: Auditoría ───────────────────────────────────────────
@@ -4616,12 +4640,19 @@
 		'actividades': loadActividades,
 		'grupos-horarios': loadGruposHorarios,
 		'matriculas': loadCursos,
+		'curso-prazos': loadCursoPrazos,
 		'auditoria': loadAudit,
 		'importar-listados': loadImportar,
 	};
 
 	function navigateTo(section) {
 		section = normalizeSection(section);
+		// 1.111.0: Xestión and Extraescolares are two pages of this application;
+		// a section that is not on this page opens on the other one.
+		if (navEl && !navEl.querySelector('button[data-section="' + section + '"]') && cfg.paxinas && cfg.paxinas[section]) {
+			window.location.href = cfg.paxinas[section];
+			return;
+		}
 		currentSection = section;
 		clearMessage();
 		// Reset the search state when entering a section so a previous query

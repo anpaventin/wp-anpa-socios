@@ -41,8 +41,8 @@ final class ANPA_Socios_Telegram_Xunta {
 	private static $cola = array();
 
 	/**
-	 * Copies one junta notice to Telegram when Axustes → Xeral → Avisos á
-	 * xunta has its Telegram box ticked.
+	 * Copies one junta notice to Telegram when Axustes xerais → Correos e
+	 * avisos → Avisos á xunta has its Telegram box ticked.
 	 *
 	 * 1.92.0: the message waits for the end of the request (shutdown) and is
 	 * sent there waiting for Telegram's answer, so the family's request is
@@ -166,7 +166,11 @@ final class ANPA_Socios_Telegram_Xunta {
 		if ( ! function_exists( 'admin_url' ) || ! class_exists( 'ANPA_Socios_Admin_Management_Page' ) ) {
 			return '';
 		}
-		return admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG . '&section=' . $section );
+		// 1.111.0: a section of Extraescolares opens on its own page.
+		$slug = class_exists( 'ANPA_Socios_Admin_Nav' ) && 'extraescolares' === ANPA_Socios_Admin_Nav::paxina_da_seccion( $section )
+			? ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG
+			: ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG;
+		return admin_url( 'admin.php?page=' . $slug . '&section=' . $section );
 	}
 
 	/**

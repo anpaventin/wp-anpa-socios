@@ -279,7 +279,7 @@ final class ANPA_Socios_Admin_Matriculas_Handler {
 		$posicion  = ANPA_Socios_Matricula_Estado::LISTA_ESPERA === $destino ? ANPA_Socios_Lista_Espera::seguinte_posicion( $grupo_id ) : null;
 		$trimestre = ANPA_Socios_Matricula_Gate_Repo::trimestre_vixente( $curso );
 		if ( $trimestre < 1 ) {
-			return $fail( 'anpa_admin_trimestres', __( 'O curso non ten os trimestres inicializados (Xestión → Extraescolares → Matrículas).', 'anpa-socios' ), 409 );
+			return $fail( 'anpa_admin_trimestres', __( 'O curso non ten os trimestres inicializados (Extraescolares → Curso e prazos).', 'anpa-socios' ), 409 );
 		}
 		$fields    = array(
 			'grupo_id'             => $grupo_id,

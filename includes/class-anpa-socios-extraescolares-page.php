@@ -159,7 +159,7 @@ final class ANPA_Socios_Extraescolares_Page {
 		ANPA_Socios_Non_Cachear::marcar(); // 1.96.1: live page, never from a page cache.
 		$curso = ANPA_Socios_Curso_Activo::get();
 		$rows  = self::active_activities();
-		// 1.71.0: activity dates (Axustes → Xeral) and the groups that did not reach their minimum.
+		// 1.71.0: activity dates (Extraescolares → Axustes) and the groups that did not reach their minimum.
 		$inicio     = ANPA_Socios_Config::data_inicio_actividades();
 		$remate     = ANPA_Socios_Config::data_remate_actividades();
 		$aviso      = ANPA_Socios_Oferta_Publica::aviso_datas( $inicio, $remate );
