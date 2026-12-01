@@ -86,11 +86,11 @@ final class Test_ANPA_Socios_Asistente_Page extends TestCase {
 		$this->assertStringNotContainsString( 'update_option(', $ap );
 		$this->assertStringContainsString( 'current_user_can( self::CAP )', $ap );
 		// The forms use the very same writers.
-		$h = $this->fn( $set, 'handle_save_settings' );
-		$this->assertStringContainsString( "self::gardar_aprobacion_socios( ! empty( \$_POST['require_approval'] ) );", $h );
-		$this->assertStringContainsString( "self::gardar_prereleases( ! empty( \$_POST['use_prereleases'] ) );", $h );
-		$this->assertStringContainsString( "self::gardar_matricula_auto( ! empty( \$_POST['matricula_aprobacion_auto'] ) );", $h );
-		$this->assertStringContainsString( "self::gardar_matricula_horas( wp_unslash( \$_POST['matricula_aprobacion_horas'] ) );", $h );
+		$h = $this->fn( $set, 'gardar_axustes' );
+		$this->assertStringContainsString( "self::gardar_aprobacion_socios( ! empty( \$post['require_approval'] ) );", $h );
+		$this->assertStringContainsString( "self::gardar_prereleases( ! empty( \$post['use_prereleases'] ) );", $h );
+		$this->assertStringContainsString( "self::gardar_matricula_auto( ! empty( \$post['matricula_aprobacion_auto'] ) );", $h );
+		$this->assertStringContainsString( "self::gardar_matricula_horas( wp_unslash( \$post['matricula_aprobacion_horas'] ) );", $h );
 		$this->assertStringContainsString( 'ANPA_Socios_Config::sanitize_horas( $raw )', $this->fn( $set, 'gardar_matricula_horas' ) );
 		$c = $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'aplicar_axuste' );
 		$this->assertStringContainsString( 'self::numero_axuste( $clave, $valor )', $c, 'the clamp of the form' );
@@ -106,8 +106,11 @@ final class Test_ANPA_Socios_Asistente_Page extends TestCase {
 		$this->assertStringContainsString( 'checked( 0 === $i, true, false )', $e, '«Deixar como está» (the first choice) is the default' );
 		$this->assertStringContainsString( "__( 'Deixar como está', 'anpa-socios' )", $e );
 		$this->assertStringContainsString( "__( 'Aplicar o recomendado (%s)', 'anpa-socios' )", $e );
-		$this->assertStringContainsString( 'target="_blank" rel="noopener noreferrer"', $e, 'the screen opens in a new tab' );
-		$this->assertStringContainsString( "esc_html__( '(ábrese nunha pestana nova)', 'anpa-socios' )", $e );
+		$this->assertStringContainsString( 'self::boton_pantalla( (string) $e[\'onde\'], (string) $e[\'etiqueta\'],', $e, '1.114.0: the screen, in the floating window' );
+		$b = $this->fn( self::PAGE, 'boton_pantalla' );
+		$this->assertStringContainsString( 'target="_blank" rel="noopener noreferrer"', $b, 'without JavaScript the screen opens in a new tab' );
+		$this->assertStringContainsString( "esc_html__( '(ábrese nunha pestana nova)', 'anpa-socios' )", $b );
+		$this->assertStringContainsString( 'ANPA_Socios_Incrustado::engadir( $onde )', $b, 'the window shows the same screen, embedded' );
 		$this->assertStringContainsString( "'Agora'", $e );
 		$this->assertStringContainsString( "'Recomendado'", $e );
 		$p = $this->fn( self::PAGE, 'render_progreso' );
@@ -127,7 +130,9 @@ final class Test_ANPA_Socios_Asistente_Page extends TestCase {
 		foreach ( array( "'O que se cambiou'", "'O obrigatorio que aínda falta'", "'Rematar'", "'Abrir onde se configura'", 'ANPA_Socios_Asistente::resumo(' ) as $x ) {
 			$this->assertStringContainsString( $x, $r, $x );
 		}
-		$this->assertStringNotContainsString( '<script', $this->src( self::PAGE ), 'no JavaScript' );
+		// 1.114.0: JavaScript only for the floating window (render_xanela); the forms work without it.
+		$this->assertSame( 1, substr_count( $this->src( self::PAGE ), '<script' ), 'only the floating window' );
+		$this->assertStringContainsString( '<script', $this->fn( self::PAGE, 'render_xanela' ) );
 		$this->assertStringNotContainsString( 'onsubmit', $this->src( self::PAGE ) );
 	}
 

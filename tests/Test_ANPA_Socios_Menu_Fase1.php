@@ -88,14 +88,36 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 		return array_values( array_diff( array_unique( $m[1] ), array( 'action', 'tab', 'section' ) ) );
 	}
 
+	/**
+	 * 1.114.0: the rows the settings forms share with the setup wizard
+	 * (fila_campo()), in the order given.
+	 *
+	 * @param  array<int,string> $ids Field ids.
+	 * @return string Their source.
+	 */
+	private function filas( array $ids ): string {
+		$f   = $this->fn( 'fila_campo' );
+		$out = '';
+		foreach ( $ids as $id ) {
+			$i = strpos( $f, "case '" . $id . "':" );
+			$this->assertNotFalse( $i, $id );
+			$out .= substr( $f, (int) $i, (int) strpos( $f, 'break;', (int) $i ) - (int) $i );
+		}
+
+		return $out;
+	}
+
 	public function test_every_old_field_has_exactly_one_new_home(): void {
-		$asoc  = $this->campos( $this->fn( 'render_config_asociacion' ) );
-		$soc   = $this->campos( $this->fn( 'render_config_socios' ) );
-		$cor   = $this->campos( $this->fn( 'render_config_correos' ) );
+		$this->assertStringContainsString( "foreach ( array( 'master_email', 'association_name', 'menu_name' ) as \$campo ) {", $this->fn( 'render_config_asociacion' ) );
+		$this->assertStringContainsString( "foreach ( array( 'google_contacts_email', 'instrucions_url', 'landing_page_id' ) as \$campo ) {", $this->fn( 'render_config_socios' ) );
+		$this->assertStringContainsString( "self::fila_campo( 'email_signature' );", $this->fn( 'render_config_correos' ) );
+		$asoc  = $this->campos( $this->fn( 'render_config_asociacion' ) . $this->filas( array( 'master_email', 'association_name', 'menu_name' ) ) );
+		$soc   = $this->campos( $this->fn( 'render_config_socios' ) . $this->filas( array( 'google_contacts_email', 'instrucions_url' ) ) );
+		$cor   = $this->campos( $this->fn( 'render_config_correos' ) . $this->filas( array( 'email_signature' ) ) );
 		$extra = $this->campos( $this->fn( 'render_config_extraescolares' ) );
 		$this->assertSame( array( 'master_email', 'association_name', 'menu_name' ), $asoc );
 		$this->assertSame( array( 'require_approval_form', 'require_approval', 'google_contacts_email', 'instrucions_url' ), $soc );
-		$this->assertStringContainsString( "'name'              => 'landing_page_id',", $this->fn( 'render_config_socios' ), 'the members page too' );
+		$this->assertStringContainsString( "'name'              => 'landing_page_id',", $this->filas( array( 'landing_page_id' ) ), 'the members page too' );
 		$this->assertContains( 'email_signature', $cor );
 		$this->assertStringContainsString( 'self::render_avisos_xunta();', $this->fn( 'render_config_correos' ) );
 		$this->assertStringContainsString( 'self::render_telegram_rows();', $this->fn( 'render_config_correos' ) );
@@ -110,11 +132,15 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 	}
 
 	public function test_saving_one_form_never_clears_the_others(): void {
-		$h = $this->fn( 'handle_save_settings' );
-		$this->assertStringContainsString( "if ( array_key_exists( 'require_approval_form', \$_POST ) ) {", $h, 'an unticked box counts only from its own form' );
-		$this->assertStringNotContainsString( "array_key_exists( 'association_name', \$_POST ) ) {\n\t\t\tupdate_option( ANPA_Socios_Config::OPTION_APPROVAL", $h );
-		$this->assertStringContainsString( "if ( array_key_exists( 'matricula_aprobacion_horas', \$_POST ) ) {", $h );
-		$this->assertStringContainsString( "if ( array_key_exists( 'avisos_xunta_form', \$_POST ) ) {", $h );
+		$this->assertStringContainsString( 'self::redirect_msg( self::gardar_axustes( $_POST ) );', $this->fn( 'handle_save_settings' ) );
+		$h = $this->fn( 'gardar_axustes' );
+		$this->assertStringNotContainsString( '$_POST', $h, '1.114.0: only what it is given (the form, or the fields the wizard printed)' );
+		$this->assertStringContainsString( "if ( array_key_exists( 'require_approval_form', \$post ) ) {", $h, 'an unticked box counts only from its own form' );
+		$this->assertStringNotContainsString( "array_key_exists( 'association_name', \$post ) ) {\n\t\t\tupdate_option( ANPA_Socios_Config::OPTION_APPROVAL", $h );
+		$this->assertStringContainsString( "if ( array_key_exists( 'matricula_aprobacion_horas', \$post ) ) {", $h );
+		$this->assertStringContainsString( "if ( array_key_exists( 'avisos_xunta_form', \$post ) ) {", $h );
+		$l = $this->fn( 'gardar_localizacion' );
+		$this->assertStringContainsString( 'if ( array_key_exists( $nome, $post ) ) {', $l, '1.114.0: the location form too' );
 	}
 
 	public function test_each_form_goes_back_to_where_it_was(): void {
@@ -124,6 +150,7 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 		$this->assertStringContainsString( 'ANPA_Socios_Admin_Nav::settings_location( $tab, $section )', $r, 'old tab names posted by an open form' );
 		$this->assertStringContainsString( 'self::CONTIDOS_SLUG', $r );
 		$this->assertStringContainsString( "echo '<input type=\"hidden\" name=\"tab\" value=\"asociacion\">';", $this->fn( 'render_tab_localizacion' ) );
+		$this->assertStringContainsString( "self::fila_campo( 'localizacion' );", $this->fn( 'render_tab_localizacion' ) );
 		$f = $this->fn( 'render_subsection_ferramentas' );
 		$this->assertSame( 2, substr_count( $f, 'value="curso-centro"' ) );
 		$this->assertSame( 2, substr_count( $f, 'value="ferramentas"' ) );

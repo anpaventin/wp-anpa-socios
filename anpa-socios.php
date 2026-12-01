@@ -203,6 +203,9 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-verificacion-r
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-settings.php';
 // 1.113.0: the setup wizard (Axustes xerais → «Lanzar o asistente»).
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-asistente-page.php';
+// 1.114.0: the plugin screens shown inside the wizard's floating window.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-incrustado.php';
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-incrustado-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-management-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-estrutura-escolar-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-estrutura-handler.php';
@@ -314,6 +317,7 @@ add_action( 'wp_enqueue_scripts', array( 'ANPA_Socios_Cifras_Page', 'enqueue_ass
 ANPA_Socios_Preseason_Guard::register();
 ANPA_Socios_Admin_Settings::register();
 ANPA_Socios_Asistente_Page::register();
+ANPA_Socios_Incrustado_Page::register();
 ANPA_Socios_Admin_Management_Page::register();
 // 1.112.0: the modules register themselves (anpa_socios_modulos_rexistrar) and hook their
 // own code; the switches live in Axustes xerais → Módulos.

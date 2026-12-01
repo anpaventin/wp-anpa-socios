@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Asistente de configuración sen saír del.**
+  - **Primeiro paso novo, «Plugins de WordPress»:** comproba se a web ten o que precisa. Agora mira o servizo de
+    correo (WP Mail SMTP, ou Post SMTP, FluentSMTP ou Easy WP SMTP se xa hai un deles activo): se está instalado,
+    activo e configurado, e se non, explica os pasos e ten o botón para instalalo, activalo ou configuralo. O que
+    falte volve saír no resumo, en «O obrigatorio que aínda falta».
+  - **Os campos sinxelos cámbianse no propio paso:** nome da asociación, correo do administrador raíz, nome do
+    menú, localidade (con país, provincia e código postal), páxina de socios, conta de Google da xunta, entrada
+    de instrucións e firma dos correos. Son os mesmos campos da pantalla de Axustes (un só código para os dous
+    sitios) e gárdanse con «Gardar e seguir» igual ca nela; o resumo amosa o que cambiou.
+  - **O resto ábrese nunha xanela enriba do asistente** en vez dunha pestana nova (avisos á xunta, Telegram,
+    clave bancaria, copia de seguridade, os axustes dos módulos…): é a mesma pantalla, sen o menú arredor. Ao
+    gardar alí e pechar, o paso recárgase co valor novo e sen perder o que xa se escollera nel. Sen JavaScript
+    abre unha pestana, coma antes.
+  - Axustes → Asociación: un correo do administrador raíz mal escrito xa non se ignora en silencio; avisa.
 - **«Envíame unha proba» nas plantillas dos correos.** Dende a pantalla de editar un correo, manda ese correo,
   tal como está gardado, **só ao teu propio correo**, co asunto empezando por «[PROBA]». Sae igual ca un envío de
   verdade (coa sinatura), co nome, o contacto e as ligazóns reais da asociación e con datos de exemplo inventados

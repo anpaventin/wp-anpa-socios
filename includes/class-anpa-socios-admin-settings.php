@@ -928,25 +928,9 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<input type="hidden" name="tab" value="asociacion">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		printf(
-			'<tr><th scope="row"><label for="cfg-master">%s</label></th><td><input name="master_email" id="cfg-master" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Email do administrador raíz', 'anpa-socios' ),
-			esc_attr( ANPA_Socios_Config::master_email() ),
-			esc_html__( 'Identifica a conta de administrador raíz protexida (nunca pode darse de baixa nin eliminarse). Non controla o remitente dos correos — iso configúrase en WP Mail SMTP.', 'anpa-socios' )
-		);
-		printf(
-			'<tr><th scope="row"><label for="cfg-assoc">%s</label></th><td><input name="association_name" id="cfg-assoc" type="text" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Nome da asociación', 'anpa-socios' ),
-			esc_attr( ANPA_Socios_Config::association_name() ),
-			esc_html__( 'Úsase en toda a app (correos, avisos) no canto dun valor fixo.', 'anpa-socios' )
-		);
-		printf(
-			'<tr><th scope="row"><label for="cfg-menu-name">%s</label></th><td><input name="menu_name" id="cfg-menu-name" type="text" class="regular-text" maxlength="%d" value="%s"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Nome do menú', 'anpa-socios' ),
-			ANPA_Socios_Config::MENU_NAME_MAX_LENGTH,
-			esc_attr( ANPA_Socios_Config::menu_name() ),
-			esc_html__( 'Etiqueta visible na barra lateral de administración. Se a deixas baleira, usarase «Xestión ANPA».', 'anpa-socios' )
-		);
+		foreach ( array( 'master_email', 'association_name', 'menu_name' ) as $campo ) {
+			self::fila_campo( $campo );
+		}
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar', 'anpa-socios' ) );
 		echo '</form>';
@@ -975,30 +959,9 @@ final class ANPA_Socios_Admin_Settings {
 			esc_html__( 'Os socios novos precisan aprobación do equipo administrador antes de acceder.', 'anpa-socios' )
 		);
 
-		// 1.58.0: Google account for the Gmail contacts list.
-		printf(
-			'<tr><th scope="row"><label for="cfg-google">%s</label></th><td><input name="google_contacts_email" id="cfg-google" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Conta de Google da xunta (Lista Gmail)', 'anpa-socios' ),
-			esc_attr( ANPA_Socios_Config::google_contacts_email() ),
-			esc_html__( 'Opcional. Correo da conta de Gmail onde se mantén a etiqueta «Socios Web ANPA». Só serve para que o botón «Abrir Google Contactos» de Xestión → Operacións → Lista Gmail abra esa conta cando hai varias sesións de Google iniciadas; a web nunca escribe en Google.', 'anpa-socios' )
-		);
-
-		// 1.63.0: links used by the start-of-year email (template «inicio_curso»).
-		printf(
-			'<tr><th scope="row"><label for="cfg-instrucions">%s</label></th><td><input name="instrucions_url" id="cfg-instrucions" type="url" class="regular-text" value="%s" placeholder="https://"><p class="description">%s</p></td></tr>',
-			esc_html__( 'Entrada coas instrucións para as familias', 'anpa-socios' ),
-			esc_attr( ANPA_Socios_Config::instrucions_url() ),
-			esc_html__( 'URL da entrada do blog coas instrucións de alta, acceso, modificación de datos, extraescolares e baixas. Vai no correo de inicio de curso (Xestión → Operacións → Lista Gmail). Se queda baleira, o correo liga á área de socios.', 'anpa-socios' )
-		);
-		echo '<tr><th scope="row"><label for="cfg-landing">' . esc_html__( 'Páxina de socios', 'anpa-socios' ) . '</label></th><td>';
-		wp_dropdown_pages( array(
-			'name'              => 'landing_page_id',
-			'id'                => 'cfg-landing',
-			'selected'          => (int) get_option( self::LANDING_OPTION, 0 ),
-			'show_option_none'  => '— Detección automática —',
-			'option_none_value' => 0,
-		) );
-		echo '<p class="description">' . esc_html__( 'Páxina que contén a área de socios.', 'anpa-socios' ) . '</p></td></tr>';
+		foreach ( array( 'google_contacts_email', 'instrucions_url', 'landing_page_id' ) as $campo ) {
+			self::fila_campo( $campo );
+		}
 		echo '<tr><th scope="row">' . esc_html__( 'Shortcodes principais', 'anpa-socios' ) . '</th><td>';
 		echo '<code>[anpa_socios_area]</code> — ' . esc_html__( 'Área principal de socios (login, perfil, fillos, extraescolares).', 'anpa-socios' ) . '<br>';
 		echo '<code>[anpa_extraescolares_ofertadas]</code> — ' . esc_html__( 'Tarxetas de actividades ofertadas no curso actual.', 'anpa-socios' ) . '<br>';
@@ -1024,12 +987,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<input type="hidden" name="tab" value="correos">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		printf(
-			'<tr><th scope="row"><label for="cfg-sign">%s</label></th><td><textarea name="email_signature" id="cfg-sign" class="large-text" rows="8">%s</textarea><p class="description">%s</p></td></tr>',
-			esc_html__( 'Firma dos correos', 'anpa-socios' ),
-			esc_textarea( ANPA_Socios_Config::email_signature() ),
-			esc_html__( 'Engádese ao final de todos os correos que envía a web. Texto normal cos seus saltos de liña; admite ligazóns e negriña en HTML: <a href="https://…">Facebook</a>, <strong>texto</strong>. O resto de etiquetas elimínanse ao gardar.', 'anpa-socios' )
-		);
+		self::fila_campo( 'email_signature' );
 		echo '</tbody></table>';
 		self::render_avisos_xunta();
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -1483,23 +1441,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<input type="hidden" name="tab" value="asociacion">';
 		wp_nonce_field( 'anpa_socios_save_location' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		printf(
-			'<tr><th scope="row"><label for="loc-country">País</label></th><td><input name="country" id="loc-country" type="text" class="regular-text" value="%s"></td></tr>',
-			esc_attr( ANPA_Socios_Config::country() )
-		);
-		printf(
-			'<tr><th scope="row"><label for="loc-province">Provincia / Estado (por defecto)</label></th><td><input name="default_province" id="loc-province" type="text" class="regular-text" value="%s"></td></tr>',
-			esc_attr( ANPA_Socios_Config::default_province() )
-		);
-		printf(
-			'<tr><th scope="row"><label for="loc-town">Poboación (por defecto)</label></th><td><input name="default_town" id="loc-town" type="text" class="regular-text" value="%s"></td></tr>',
-			esc_attr( ANPA_Socios_Config::default_town() )
-		);
-		printf(
-			'<tr><th scope="row"><label for="loc-postal">Código postal (por defecto)</label></th><td><input name="default_postal_code" id="loc-postal" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" class="regular-text" value="%s"></td></tr>',
-			esc_attr( ANPA_Socios_Config::default_postal_code() )
-		);
-
+		self::fila_campo( 'localizacion' );
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar localización', 'anpa-socios' ) );
 		echo '</form>';
@@ -1532,6 +1474,183 @@ final class ANPA_Socios_Admin_Settings {
 	}
 
 	/**
+	 * 1.114.0: the fields of the settings forms that the setup wizard also
+	 * prints inside its steps. Each one is written once, in fila_campo(), and
+	 * both the settings screen and the wizard print it from there. Value: the
+	 * writer that saves it and the names it posts.
+	 */
+	const CAMPOS = array(
+		'master_email'          => array( 'axustes', array( 'master_email' ) ),
+		'association_name'      => array( 'axustes', array( 'association_name' ) ),
+		'menu_name'             => array( 'axustes', array( 'menu_name' ) ),
+		'localizacion'          => array( 'localizacion', array( 'country', 'default_province', 'default_town', 'default_postal_code' ) ),
+		'google_contacts_email' => array( 'axustes', array( 'google_contacts_email' ) ),
+		'instrucions_url'       => array( 'axustes', array( 'instrucions_url' ) ),
+		'landing_page_id'       => array( 'axustes', array( 'landing_page_id' ) ),
+		'email_signature'       => array( 'axustes', array( 'email_signature' ) ),
+	);
+
+	/**
+	 * 1.114.0: whether a field can be printed inside the setup wizard.
+	 *
+	 * @param  string $campo Field id (CAMPOS).
+	 * @return bool
+	 */
+	public static function campo_existe( string $campo ): bool {
+		return isset( self::CAMPOS[ $campo ] );
+	}
+
+	/**
+	 * 1.114.0: the setup wizard prints the row(s) of a field of a settings
+	 * form inside its own form (the very same markup as the screen).
+	 *
+	 * @param  string $campo Field id (CAMPOS).
+	 * @return bool Whether it was printed.
+	 */
+	public static function render_campo( string $campo ): bool {
+		if ( ! current_user_can( self::CAP ) || ! self::campo_existe( $campo ) ) {
+			return false;
+		}
+		self::fila_campo( $campo );
+
+		return true;
+	}
+
+	/**
+	 * 1.114.0: the table row(s) of one field of the settings forms.
+	 *
+	 * @param  string $campo Field id (CAMPOS).
+	 * @return void
+	 */
+	private static function fila_campo( string $campo ): void {
+		switch ( $campo ) {
+			case 'master_email':
+				printf(
+					'<tr><th scope="row"><label for="cfg-master">%s</label></th><td><input name="master_email" id="cfg-master" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Email do administrador raíz', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::master_email() ),
+					esc_html__( 'Identifica a conta de administrador raíz protexida (nunca pode darse de baixa nin eliminarse). Non controla o remitente dos correos — iso configúrase en WP Mail SMTP.', 'anpa-socios' )
+				);
+				break;
+			case 'association_name':
+				printf(
+					'<tr><th scope="row"><label for="cfg-assoc">%s</label></th><td><input name="association_name" id="cfg-assoc" type="text" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Nome da asociación', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::association_name() ),
+					esc_html__( 'Úsase en toda a app (correos, avisos) no canto dun valor fixo.', 'anpa-socios' )
+				);
+				break;
+			case 'menu_name':
+				printf(
+					'<tr><th scope="row"><label for="cfg-menu-name">%s</label></th><td><input name="menu_name" id="cfg-menu-name" type="text" class="regular-text" maxlength="%d" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Nome do menú', 'anpa-socios' ),
+					ANPA_Socios_Config::MENU_NAME_MAX_LENGTH,
+					esc_attr( ANPA_Socios_Config::menu_name() ),
+					esc_html__( 'Etiqueta visible na barra lateral de administración. Se a deixas baleira, usarase «Xestión ANPA».', 'anpa-socios' )
+				);
+				break;
+			case 'google_contacts_email':
+				// 1.58.0: Google account for the Gmail contacts list.
+				printf(
+					'<tr><th scope="row"><label for="cfg-google">%s</label></th><td><input name="google_contacts_email" id="cfg-google" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Conta de Google da xunta (Lista Gmail)', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::google_contacts_email() ),
+					esc_html__( 'Opcional. Correo da conta de Gmail onde se mantén a etiqueta «Socios Web ANPA». Só serve para que o botón «Abrir Google Contactos» de Xestión → Operacións → Lista Gmail abra esa conta cando hai varias sesións de Google iniciadas; a web nunca escribe en Google.', 'anpa-socios' )
+				);
+				break;
+			case 'instrucions_url':
+				// 1.63.0: links used by the start-of-year email (template «inicio_curso»).
+				printf(
+					'<tr><th scope="row"><label for="cfg-instrucions">%s</label></th><td><input name="instrucions_url" id="cfg-instrucions" type="url" class="regular-text" value="%s" placeholder="https://"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Entrada coas instrucións para as familias', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::instrucions_url() ),
+					esc_html__( 'URL da entrada do blog coas instrucións de alta, acceso, modificación de datos, extraescolares e baixas. Vai no correo de inicio de curso (Xestión → Operacións → Lista Gmail). Se queda baleira, o correo liga á área de socios.', 'anpa-socios' )
+				);
+				break;
+			case 'landing_page_id':
+				echo '<tr><th scope="row"><label for="cfg-landing">' . esc_html__( 'Páxina de socios', 'anpa-socios' ) . '</label></th><td>';
+				wp_dropdown_pages( array(
+					'name'              => 'landing_page_id',
+					'id'                => 'cfg-landing',
+					'selected'          => (int) get_option( self::LANDING_OPTION, 0 ),
+					'show_option_none'  => '— Detección automática —',
+					'option_none_value' => 0,
+				) );
+				echo '<p class="description">' . esc_html__( 'Páxina que contén a área de socios.', 'anpa-socios' ) . '</p></td></tr>';
+				break;
+			case 'email_signature':
+				printf(
+					'<tr><th scope="row"><label for="cfg-sign">%s</label></th><td><textarea name="email_signature" id="cfg-sign" class="large-text" rows="8">%s</textarea><p class="description">%s</p></td></tr>',
+					esc_html__( 'Firma dos correos', 'anpa-socios' ),
+					esc_textarea( ANPA_Socios_Config::email_signature() ),
+					esc_html__( 'Engádese ao final de todos os correos que envía a web. Texto normal cos seus saltos de liña; admite ligazóns e negriña en HTML: <a href="https://…">Facebook</a>, <strong>texto</strong>. O resto de etiquetas elimínanse ao gardar.', 'anpa-socios' )
+				);
+				break;
+			case 'localizacion':
+				printf(
+					'<tr><th scope="row"><label for="loc-country">País</label></th><td><input name="country" id="loc-country" type="text" class="regular-text" value="%s"></td></tr>',
+					esc_attr( ANPA_Socios_Config::country() )
+				);
+				printf(
+					'<tr><th scope="row"><label for="loc-province">Provincia / Estado (por defecto)</label></th><td><input name="default_province" id="loc-province" type="text" class="regular-text" value="%s"></td></tr>',
+					esc_attr( ANPA_Socios_Config::default_province() )
+				);
+				printf(
+					'<tr><th scope="row"><label for="loc-town">Poboación (por defecto)</label></th><td><input name="default_town" id="loc-town" type="text" class="regular-text" value="%s"></td></tr>',
+					esc_attr( ANPA_Socios_Config::default_town() )
+				);
+				printf(
+					'<tr><th scope="row"><label for="loc-postal">Código postal (por defecto)</label></th><td><input name="default_postal_code" id="loc-postal" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" class="regular-text" value="%s"></td></tr>',
+					esc_attr( ANPA_Socios_Config::default_postal_code() )
+				);
+				break;
+		}
+	}
+
+	/**
+	 * 1.114.0: the setup wizard saves the fields it printed in a step through
+	 * the very writers of their forms (only the names those fields post are
+	 * passed on). The caller checked the capability and its own nonce.
+	 *
+	 * @param  array<int,string>   $campos Field ids (CAMPOS).
+	 * @param  array<string,mixed> $post   The posted request ($_POST, slashed).
+	 * @return array<int,string> Why something was not saved (texts of the settings notices), or nothing.
+	 */
+	public static function gardar_campos( array $campos, array $post ): array {
+		if ( ! current_user_can( self::CAP ) ) {
+			return array( __( 'Acceso non permitido.', 'anpa-socios' ) );
+		}
+		$por = array();
+		foreach ( $campos as $campo ) {
+			if ( ! is_string( $campo ) || ! self::campo_existe( $campo ) ) {
+				continue;
+			}
+			list( $escritor, $nomes ) = self::CAMPOS[ $campo ];
+			foreach ( $nomes as $nome ) {
+				if ( array_key_exists( $nome, $post ) ) {
+					$por[ $escritor ][ $nome ] = $post[ $nome ];
+				}
+			}
+		}
+		$msgs = array();
+		if ( isset( $por['axustes'] ) ) {
+			$msgs[] = self::gardar_axustes( $por['axustes'] );
+		}
+		if ( isset( $por['localizacion'] ) ) {
+			$msgs[] = self::gardar_localizacion( $por['localizacion'] );
+		}
+		$textos = self::mensaxes();
+		$erros  = array();
+		foreach ( $msgs as $m ) {
+			if ( 'settings_saved' !== $m ) {
+				$erros[] = isset( $textos[ $m ] ) ? $textos[ $m ][1] : __( 'Non se puido gardar.', 'anpa-socios' );
+			}
+		}
+
+		return $erros;
+	}
+
+	/**
 	 * admin-post: save the localization + language options. Isolated from the
 	 * general settings save so a partial form never clears other options.
 	 *
@@ -1539,13 +1658,30 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	public static function handle_save_location(): void {
 		self::guard( 'anpa_socios_save_location' );
+		self::redirect_msg( self::gardar_localizacion( $_POST ) );
+	}
 
-		update_option( ANPA_Socios_Config::OPTION_COUNTRY, sanitize_text_field( (string) wp_unslash( $_POST['country'] ?? '' ) ) );
-		update_option( ANPA_Socios_Config::OPTION_PROVINCE, sanitize_text_field( (string) wp_unslash( $_POST['default_province'] ?? '' ) ) );
-		update_option( ANPA_Socios_Config::OPTION_TOWN, sanitize_text_field( (string) wp_unslash( $_POST['default_town'] ?? '' ) ) );
-		update_option( ANPA_Socios_Config::OPTION_POSTAL_CODE, sanitize_text_field( (string) wp_unslash( $_POST['default_postal_code'] ?? '' ) ) );
+	/**
+	 * 1.114.0: the writer of the location form (shared with the setup
+	 * wizard): only the fields that were posted.
+	 *
+	 * @param  array<string,mixed> $post Posted fields (slashed).
+	 * @return string Message key.
+	 */
+	private static function gardar_localizacion( array $post ): string {
+		$opcions = array(
+			'country'             => ANPA_Socios_Config::OPTION_COUNTRY,
+			'default_province'    => ANPA_Socios_Config::OPTION_PROVINCE,
+			'default_town'        => ANPA_Socios_Config::OPTION_TOWN,
+			'default_postal_code' => ANPA_Socios_Config::OPTION_POSTAL_CODE,
+		);
+		foreach ( $opcions as $nome => $opcion ) {
+			if ( array_key_exists( $nome, $post ) ) {
+				update_option( $opcion, sanitize_text_field( (string) wp_unslash( $post[ $nome ] ) ) );
+			}
+		}
 
-		self::redirect_msg( 'settings_saved' );
+		return 'settings_saved';
 	}
 
 	/**
@@ -2436,18 +2572,32 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	public static function handle_save_settings(): void {
 		self::guard( 'anpa_socios_save_settings' );
+		self::redirect_msg( self::gardar_axustes( $_POST ) );
+	}
 
-		if ( array_key_exists( 'master_email', $_POST ) ) {
-			$email = sanitize_email( (string) wp_unslash( $_POST['master_email'] ) );
+	/**
+	 * 1.114.0: the writer of the general settings forms (shared with the
+	 * setup wizard). Each form saves only the fields it posted, so a partial
+	 * form never clears its siblings.
+	 *
+	 * @param  array<string,mixed> $post Posted fields (slashed).
+	 * @return string Message key ('settings_saved' or the last problem).
+	 */
+	private static function gardar_axustes( array $post ): string {
+		if ( array_key_exists( 'master_email', $post ) ) {
+			$email = sanitize_email( (string) wp_unslash( $post['master_email'] ) );
 			if ( is_email( $email ) ) {
 				update_option( 'anpa_socios_master_email', strtolower( $email ) );
+			} else {
+				// 1.114.0: no longer silent.
+				$msg_email = 'master_email_invalid';
 			}
 		}
 
-		$msg = 'settings_saved';
+		$msg = isset( $msg_email ) ? $msg_email : 'settings_saved';
 		// 1.56.0: canteen account email — exclusive with socios and companies.
-		if ( array_key_exists( 'comedor_email', $_POST ) ) {
-			$comedor = strtolower( sanitize_email( (string) wp_unslash( $_POST['comedor_email'] ) ) );
+		if ( array_key_exists( 'comedor_email', $post ) ) {
+			$comedor = strtolower( sanitize_email( (string) wp_unslash( $post['comedor_email'] ) ) );
 			if ( '' === $comedor ) {
 				delete_option( ANPA_Socios_Config::OPTION_COMEDOR_EMAIL );
 			} elseif ( ! is_email( $comedor ) ) {
@@ -2461,8 +2611,8 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		// 1.58.0: Google account for the Gmail contacts list (optional, no exclusivity rule).
-		if ( array_key_exists( 'google_contacts_email', $_POST ) ) {
-			$google = strtolower( sanitize_email( (string) wp_unslash( $_POST['google_contacts_email'] ) ) );
+		if ( array_key_exists( 'google_contacts_email', $post ) ) {
+			$google = strtolower( sanitize_email( (string) wp_unslash( $post['google_contacts_email'] ) ) );
 			if ( '' === $google ) {
 				delete_option( ANPA_Socios_Config::OPTION_GOOGLE_CONTACTS_EMAIL );
 			} elseif ( ! is_email( $google ) ) {
@@ -2474,10 +2624,10 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 1.63.0: links for the start-of-year email (optional; empty deletes the option).
 		foreach ( array( 'instrucions_url' => ANPA_Socios_Config::OPTION_INSTRUCIONS_URL, 'extraescolares_url' => ANPA_Socios_Config::OPTION_EXTRAESCOLARES_URL ) as $field => $option ) {
-			if ( ! array_key_exists( $field, $_POST ) ) {
+			if ( ! array_key_exists( $field, $post ) ) {
 				continue;
 			}
-			$url = esc_url_raw( trim( (string) wp_unslash( $_POST[ $field ] ) ) );
+			$url = esc_url_raw( trim( (string) wp_unslash( $post[ $field ] ) ) );
 			if ( '' === $url ) {
 				delete_option( $option );
 			} elseif ( 0 !== strpos( $url, 'http://' ) && 0 !== strpos( $url, 'https://' ) ) {
@@ -2490,11 +2640,11 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.71.0: activity dates (optional; empty deletes the option).
 		// 1.94.0: day and month only («MM-DD»); the year is the active course's.
 		foreach ( array( 'data_inicio_actividades' => ANPA_Socios_Config::OPTION_DATA_INICIO_ACTIVIDADES, 'data_remate_actividades' => ANPA_Socios_Config::OPTION_DATA_REMATE_ACTIVIDADES ) as $field => $option ) {
-			if ( ! array_key_exists( $field . '_dia', $_POST ) && ! array_key_exists( $field . '_mes', $_POST ) ) {
+			if ( ! array_key_exists( $field . '_dia', $post ) && ! array_key_exists( $field . '_mes', $post ) ) {
 				continue;
 			}
-			$dia = absint( wp_unslash( $_POST[ $field . '_dia' ] ?? 0 ) );
-			$mes = absint( wp_unslash( $_POST[ $field . '_mes' ] ?? 0 ) );
+			$dia = absint( wp_unslash( $post[ $field . '_dia' ] ?? 0 ) );
+			$mes = absint( wp_unslash( $post[ $field . '_mes' ] ?? 0 ) );
 			$md  = ANPA_Socios_Oferta_Publica::dia_mes_valido( sprintf( '%02d-%02d', $mes, $dia ) );
 			if ( 0 === $dia && 0 === $mes ) {
 				delete_option( $option );
@@ -2512,10 +2662,10 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 1.90.0: Telegram copy of the junta emails. An empty token field keeps the
 		// saved one (it is never printed back); the checkbox deletes it.
-		if ( ! empty( $_POST['telegram_borrar_token'] ) ) {
+		if ( ! empty( $post['telegram_borrar_token'] ) ) {
 			delete_option( ANPA_Socios_Config::OPTION_TELEGRAM_TOKEN );
-		} elseif ( array_key_exists( 'telegram_bot_token', $_POST ) ) {
-			$token = trim( sanitize_text_field( (string) wp_unslash( $_POST['telegram_bot_token'] ) ) );
+		} elseif ( array_key_exists( 'telegram_bot_token', $post ) ) {
+			$token = trim( sanitize_text_field( (string) wp_unslash( $post['telegram_bot_token'] ) ) );
 			if ( '' !== $token ) {
 				if ( ANPA_Socios_Telegram::token_valido( $token ) ) {
 					update_option( ANPA_Socios_Config::OPTION_TELEGRAM_TOKEN, $token, false );
@@ -2524,8 +2674,8 @@ final class ANPA_Socios_Admin_Settings {
 				}
 			}
 		}
-		if ( array_key_exists( 'telegram_chat_id', $_POST ) ) {
-			$raw  = trim( sanitize_text_field( (string) wp_unslash( $_POST['telegram_chat_id'] ) ) );
+		if ( array_key_exists( 'telegram_chat_id', $post ) ) {
+			$raw  = trim( sanitize_text_field( (string) wp_unslash( $post['telegram_chat_id'] ) ) );
 			$chat = ANPA_Socios_Telegram::chat_id( $raw );
 			if ( '' === $raw ) {
 				delete_option( ANPA_Socios_Config::OPTION_TELEGRAM_CHAT );
@@ -2537,28 +2687,28 @@ final class ANPA_Socios_Admin_Settings {
 		}
 		// 1.92.0: channels of every junta notice. Unticked boxes are not posted:
 		// the form marker says the table was on the page.
-		if ( array_key_exists( 'avisos_xunta_form', $_POST ) ) {
+		if ( array_key_exists( 'avisos_xunta_form', $post ) ) {
 			$catalogo = ANPA_Socios_Config::avisos_xunta_catalogo();
-			$raw      = isset( $_POST['avisos_xunta'] ) && is_array( $_POST['avisos_xunta'] ) ? wp_unslash( $_POST['avisos_xunta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to booleans of known ids.
+			$raw      = isset( $post['avisos_xunta'] ) && is_array( $post['avisos_xunta'] ) ? wp_unslash( $post['avisos_xunta'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- reduced to booleans of known ids.
 			// 1.112.0: the notices of a module that is off are not on the page; their saved channels stay.
 			update_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, ANPA_Socios_Avisos_Xunta::conservar( get_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, array() ), ANPA_Socios_Avisos_Xunta::desde_formulario( $raw, $catalogo ) ) );
 		}
 
-		if ( array_key_exists( 'landing_page_id', $_POST ) ) {
-			$landing = (int) $_POST['landing_page_id'];
+		if ( array_key_exists( 'landing_page_id', $post ) ) {
+			$landing = (int) $post['landing_page_id'];
 			update_option( self::LANDING_OPTION, $landing > 0 ? $landing : 0 );
 		}
 
 		// fase12 identity/config (PR-12h). Each subsection form saves only
 		// submitted fields so partial settings screens never clear siblings.
-		if ( array_key_exists( 'association_name', $_POST ) ) {
-			$assoc = sanitize_text_field( (string) wp_unslash( $_POST['association_name'] ) );
+		if ( array_key_exists( 'association_name', $post ) ) {
+			$assoc = sanitize_text_field( (string) wp_unslash( $post['association_name'] ) );
 			if ( '' !== $assoc ) {
 				update_option( ANPA_Socios_Config::OPTION_ASSOCIATION, $assoc );
 			}
 		}
-		if ( array_key_exists( 'menu_name', $_POST ) ) {
-			$menu_name = trim( wp_strip_all_tags( (string) wp_unslash( $_POST['menu_name'] ) ) );
+		if ( array_key_exists( 'menu_name', $post ) ) {
+			$menu_name = trim( wp_strip_all_tags( (string) wp_unslash( $post['menu_name'] ) ) );
 			if ( function_exists( 'mb_substr' ) ) {
 				$menu_name = mb_substr( $menu_name, 0, ANPA_Socios_Config::MENU_NAME_MAX_LENGTH );
 			} else {
@@ -2566,27 +2716,27 @@ final class ANPA_Socios_Admin_Settings {
 			}
 			update_option( ANPA_Socios_Config::OPTION_MENU_NAME, trim( $menu_name ) );
 		}
-		if ( array_key_exists( 'email_signature', $_POST ) ) {
-			update_option( ANPA_Socios_Config::OPTION_SIGNATURE, ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $_POST['email_signature'] ) ) );
+		if ( array_key_exists( 'email_signature', $post ) ) {
+			update_option( ANPA_Socios_Config::OPTION_SIGNATURE, ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $post['email_signature'] ) ) );
 		}
 		// 1.111.0: only from its own form (Axustes xerais → Socios), whose marker
 		// says the box was on the page (an unticked box is not posted).
-		if ( array_key_exists( 'require_approval_form', $_POST ) ) {
-			self::gardar_aprobacion_socios( ! empty( $_POST['require_approval'] ) );
+		if ( array_key_exists( 'require_approval_form', $post ) ) {
+			self::gardar_aprobacion_socios( ! empty( $post['require_approval'] ) );
 		}
 		// 1.93.0: automatic approval of extraescolar enrolments (same form as the member approval).
-		if ( array_key_exists( 'matricula_aprobacion_horas', $_POST ) ) {
-			self::gardar_matricula_auto( ! empty( $_POST['matricula_aprobacion_auto'] ) );
-			self::gardar_matricula_horas( wp_unslash( $_POST['matricula_aprobacion_horas'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_horas() reduces it to an int.
+		if ( array_key_exists( 'matricula_aprobacion_horas', $post ) ) {
+			self::gardar_matricula_auto( ! empty( $post['matricula_aprobacion_auto'] ) );
+			self::gardar_matricula_horas( wp_unslash( $post['matricula_aprobacion_horas'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_horas() reduces it to an int.
 		}
 
 		// Prerelease channel opt-in (isolated form marker so the checkbox is
 		// only processed when its own form was submitted).
-		if ( array_key_exists( 'anpa_prerelease_form', $_POST ) ) {
-			self::gardar_prereleases( ! empty( $_POST['use_prereleases'] ) );
+		if ( array_key_exists( 'anpa_prerelease_form', $post ) ) {
+			self::gardar_prereleases( ! empty( $post['use_prereleases'] ) );
 		}
 
-		self::redirect_msg( $msg );
+		return $msg;
 	}
 
 	/**
@@ -3339,8 +3489,27 @@ final class ANPA_Socios_Admin_Settings {
 			);
 			return;
 		}
-		$map = array(
+		$map = self::mensaxes();
+		// 1.112.0: Axustes xerais → Módulos.
+		$map += ANPA_Socios_Modulos::avisos();
+		// 1.113.0: the setup wizard.
+		$map += ANPA_Socios_Asistente_Page::avisos();
+		if ( ! isset( $map[ $key ] ) ) {
+			return;
+		}
+		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', esc_attr( $map[ $key ][0] ), esc_html( $map[ $key ][1] ) );
+	}
+
+	/**
+	 * 1.114.0: the notices of the settings screens by key (also the texts of
+	 * the setup wizard when a field it saved was refused).
+	 *
+	 * @return array<string,array{0:string,1:string}>
+	 */
+	private static function mensaxes(): array {
+		return array(
 			'settings_saved' => array( 'success', __( 'Configuración gardada.', 'anpa-socios' ) ),
+			'master_email_invalid'   => array( 'error', __( 'O correo do administrador raíz non é válido e non se gardou; o resto da configuración gardouse.', 'anpa-socios' ) ),
 			'comedor_email_invalid'  => array( 'error', __( 'O correo do comedor non é válido; o resto da configuración gardouse.', 'anpa-socios' ) ),
 			'comedor_email_conflict' => array( 'error', __( 'O correo do comedor xa pertence a un socio/a ou a unha empresa e non se gardou; o resto da configuración gardouse. Un mesmo correo só pode ter un rol.', 'anpa-socios' ) ),
 			'google_email_invalid'   => array( 'error', __( 'A conta de Google da xunta non é un correo válido; o resto da configuración gardouse.', 'anpa-socios' ) ),
@@ -3380,14 +3549,6 @@ final class ANPA_Socios_Admin_Settings {
 			'comms_delete_on'  => array( 'success', __( 'Gardado: o rexistro de comunicacións borrarase se se desinstala o plugin.', 'anpa-socios' ) ),
 			'comms_delete_off' => array( 'success', __( 'Gardado: o rexistro de comunicacións consérvase ao desinstalar o plugin.', 'anpa-socios' ) ),
 		);
-		// 1.112.0: Axustes xerais → Módulos.
-		$map += ANPA_Socios_Modulos::avisos();
-		// 1.113.0: the setup wizard.
-		$map += ANPA_Socios_Asistente_Page::avisos();
-		if ( ! isset( $map[ $key ] ) ) {
-			return;
-		}
-		printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', esc_attr( $map[ $key ][0] ), esc_html( $map[ $key ][1] ) );
 	}
 
 	/** Per-admin transient key for the one-time promotion result. */
@@ -3437,7 +3598,7 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.111.0: where everything is, one entry per module.
 		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores (só se está activado), Contidos da web, Axustes xerais (o que serve para todo o plugin) e Axuda.', 'anpa-socios' ) . '</p>';
 		// 1.113.0: the setup wizard.
-		echo '<p id="asistente">' . esc_html__( 'Asistente de configuración: repasa a configuración nun paso por tema (Asociación, Socios, Correos e avisos, Seguridade e copias, Módulos e un paso por cada módulo activo). En cada opción di que fai, o valor que ten agora e o recomendado co porqué; vén marcado «Deixar como está» e só cambia o que se escolla con «Aplicar o recomendado». O que leva un segredo, un ficheiro ou unha decisión importante (a clave bancaria, o acordo de colaboración, as copias) non se cambia no asistente: un botón abre a súa pantalla nunha pestana nova. Pódese saltar calquera paso, e ao final un resumo di que se cambiou e que falta do obrigatorio. Nunha instalación nova ábrese só despois de crear a clave bancaria; nun sitio que se actualiza só aparece nas pantallas do plugin un aviso discreto, que se pode descartar, e despois dunha actualización que traia opcións novas, outro que ofrece repasar só esas. Lánzase a man en Axustes xerais → Estado e actualizacións ou → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
+		echo '<p id="asistente">' . esc_html__( 'Asistente de configuración: repasa a configuración nun paso por tema (Plugins de WordPress, Asociación, Socios, Correos e avisos, Seguridade e copias, Módulos e un paso por cada módulo activo). O primeiro paso comproba os plugins que precisa a web (o servizo de correo) e explica como instalalos e configuralos. En cada opción di que fai, o valor que ten agora e o recomendado co porqué; vén marcado «Deixar como está» e só cambia o que se escolla con «Aplicar o recomendado». Os campos sinxelos (nomes, correos, ligazóns, a firma, a localidade) cámbianse no propio paso e gárdanse con «Gardar e seguir». O que leva un segredo, un ficheiro ou unha decisión importante (a clave bancaria, o acordo de colaboración, as copias) ábrese na súa pantalla, nunha xanela enriba do asistente; ao gardar alí e pechar, o asistente amosa o valor novo. Pódese saltar calquera paso, e ao final un resumo di que se cambiou e que falta do obrigatorio. Nunha instalación nova ábrese só despois de crear a clave bancaria; nun sitio que se actualiza só aparece nas pantallas do plugin un aviso discreto, que se pode descartar, e despois dunha actualización que traia opcións novas, outro que ofrece repasar só esas. Lánzase a man en Axustes xerais → Estado e actualizacións ou → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
 		// 1.112.0: the one place of the module switches.
 		echo '<p>' . esc_html__( 'Axustes xerais → Módulos: os socios e socias son a base do plugin e o resto son módulos que a asociación usa ou non. Cada módulo ten unha tarxeta co que fai, se está activo, a recomendación e o porqué e, se se pode apagar, un botón para activalo ou apagalo. Un módulo apagado desaparece do menú, as súas páxinas públicas din «Esta sección non está dispoñible agora.» e os seus avisos non chegan, pero os seus datos consérvanse: ao activalo de novo está todo como estaba. Colaboradores vén apagado; Extraescolares está sempre activo (o seu interruptor chega nunha versión seguinte).', 'anpa-socios' ) . '</p><ol>';
 		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú e correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións). Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );
