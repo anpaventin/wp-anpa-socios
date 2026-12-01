@@ -67,7 +67,9 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 		$this->assertStringContainsString( "echo '<h2>' . esc_html( \$grupo['titulo'] ) . '</h2>';", $page );
 		$this->assertStringContainsString( 'ANPA_Socios_Plantillas_Catalogo::titulo( $id )', $page, 'the edit form says which email it is' );
 		$this->assertStringContainsString( 'page=anpa-socios-settings&tab=correos', $page, 'a way back' );
-		$this->assertStringContainsString( 'remove_submenu_page( self::OVERVIEW_SLUG, ANPA_Socios_Email_Templates_Page::SLUG );', $this->src( self::SETTINGS ) );
+		$this->assertStringContainsString( 'self::ocultar_do_menu( ANPA_Socios_Email_Templates_Page::SLUG );', $this->src( self::SETTINGS ) );
+		$this->assertStringNotContainsString( 'remove_submenu_page( self::OVERVIEW_SLUG, ANPA_Socios_Email_Templates_Page::SLUG );', $this->src( self::SETTINGS ), '1.114.0: removing it made WordPress refuse the page' );
+		$this->assertStringContainsString( "add_action( 'admin_head', array( __CLASS__, 'quitar_ocultas_do_menu' ) );", $this->src( self::SETTINGS ), 'hidden after the access check, before the menu is printed' );
 		$this->assertStringContainsString( "ANPA_Socios_Admin_Nav::paxina_slug( 'plantillas' )", $this->fn( 'render_config_correos' ) );
 		foreach ( array( 'anpa-socios.php', 'tests/bootstrap.php' ) as $f ) {
 			$this->assertStringContainsString( 'class-anpa-socios-plantillas-catalogo.php', $this->src( $f ), $f );

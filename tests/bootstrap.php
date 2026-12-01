@@ -257,6 +257,10 @@ require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-catalogo.p
 // 1.114.0: sample values for the test send and the plain-text part of the emails.
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-mostras.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-correo-texto.php';
+// 1.114.0 (paso 2): {{name}} editor, required data, diff.
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-conversor.php';
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-obrigatorias.php';
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-plantillas-diferenzas.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-email-template-renderer.php';
 require_once __DIR__ . '/../includes/class-anpa-socios-email-templates-page.php';
 require_once __DIR__ . '/../includes/class-anpa-socios-email-template-actions.php';

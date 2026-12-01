@@ -254,7 +254,8 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 		$b = $this->fn( $this->src( 'includes/class-anpa-socios-email.php' ), 'enviar_proba_plantilla' );
 		$this->assertStringContainsString( 'ANPA_Socios_Email_Template_Renderer::render( $template_id, $context )', $b, 'no template override: the stored one' );
 		$this->assertStringContainsString( 'ANPA_Socios_Plantillas_Mostras::contexto( $template_id, $vars, $reais )', $b );
-		$this->assertStringContainsString( 'self::family_context(), self::links_context()', $b, 'real name, contact and links' );
+		$this->assertStringContainsString( 'self::reais_mostra( $template_id )', $b );
+		$this->assertStringContainsString( 'self::family_context(), self::links_context()', $this->fn( $this->src( 'includes/class-anpa-socios-email.php' ), 'reais_mostra' ), 'real name, contact and links' );
 		$this->assertStringContainsString( 'self::send_from_master( $to, self::asunto_proba(', $b, 'signature and plain text included' );
 		$this->assertSame( '[PROBA] Benvido/a a ANPA', ANPA_Socios_Email::asunto_proba( 'Benvido/a a ANPA' ) );
 		$this->assertStringContainsString( "'plantilla_proba'", $this->src( 'includes/class-anpa-socios-email-template-actions.php' ) );

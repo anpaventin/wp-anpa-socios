@@ -17,6 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   o len ben os programas de correo que non amosan formato e os filtros de spam trátano mellor. Só se fai nos
   correos que envía este plugin.
 - **Auditoría:** queda apuntado quen garda, restaura ou proba unha plantilla.
+- **Editor novo das plantillas dos correos**, pensado para quen non sabe de programación:
+  - Os datos que cambian en cada envío escríbense **entre dobres chaves**, por exemplo `{{alumno}}` ou
+    `{{actividade}}`, en vez dos antigos `%s` e `%2$s`. Enriba do asunto e do texto hai **un botón por cada dato**,
+    co seu nome e un exemplo; ao premelo escríbese onde está o cursor. Os datos pódense mover, repetir ou quitar.
+  - **Datos obrigatorios:** os que fan que o correo sirva (o código de verificación, as ligazóns que hai que
+    premer, o alumno/a, a actividade e o grupo dun aviso, a data dunha baixa…) van marcados. Se falta un, ou se
+    se escribe un dato que non existe ou unhas chaves mal pechadas, **non se garda** e a pantalla di cal é o
+    problema, **sen perder o que se escribiu**.
+  - Tres botóns de formato para o texto: **parágrafo**, **negriña** e **ligazón** (rodean o texto escollido).
+  - **Vista previa** debaixo do formulario: amosa o correo tal como sairía, coa sinatura, co nome, o contacto e
+    as ligazóns reais da asociación e con datos de exemplo, **mentres se escribe e antes de gardar**. Non garda
+    nin envía nada.
+  - **«Desfacer ata o gardado»** volve ao último texto gardado. **«Ver o texto orixinal»** amosa o texto de
+    fábrica e, liña a liña, o que cambiou.
+  - Todo funciona co teclado. Sen JavaScript o formulario segue funcionando (sen vista previa).
 
 ### Changed
 
@@ -25,9 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   «empresa»). O correo interno que só serve de base dos avisos xa non aparece.
 - **O estado di a verdade:** «Editada» se alguén cambiou o correo e «Orixinal» se non (antes dicía sempre
   «Personalizada»). Gardar sen cambiar nada xa non o marca como editado.
-- **Na pantalla de editar** amósanse os datos variables reais de cada campo, na orde na que se usan e cun
-  exemplo de cada un (antes amosaba uns `{{nome}}` que non existían e unha vista previa con `%s` sen encher). O
-  campo «Texto plano» desaparece: o texto sen formato xa se fai só e o que había gardado non se toca.
+- **Na pantalla de editar** amósanse os datos reais de cada campo cun exemplo de cada un (antes amosaba uns
+  `{{nome}}` que non funcionaban e unha vista previa con `%s` sen encher). O campo «Texto plano» desaparece: o
+  texto sen formato xa se fai só e o que había gardado non se toca.
+- **Os correos que xa cambiara a xunta seguen saíndo exactamente igual.** O que se garda non cambia de formato:
+  o editor só traduce os `{{nome}}` ao gardar. Abrir un correo e premer «Gardar» sen tocar nada non cambia nada
+  (segue «Orixinal» ou co texto editado de antes).
 - **Un só nome para cada correo:** o rexistro de envíos masivos e os resumos de Telegram usan o mesmo título ca
   a lista de plantillas (por exemplo, «O grupo comeza: aviso á lista de espera» en vez de «Grupo creado: lista de
   espera»). Os envíos xa rexistrados seguen lendo ben.
@@ -37,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   correos, o voso texto mantense**; os que nunca se tocaron pasan sós ao texto novo.
 - O correo de **nova alta pendente** leva agora a ligazón a *Xestión → Operacións → Aprobacións* (antes abría os
   Axustes).
-- A **Axuda** xa non promete unha vista previa que non había e explica a proba.
+- A **Axuda** explica a proba e o editor novo (datos entre chaves, obrigatorios, vista previa).
 
 ### Fixed
 
@@ -45,6 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ao texto orixinal (pide confirmación) e o correo segue recibindo os textos novos das próximas versións.
 - Os correos de **alta aprobada** e de **benvida** levan a área de socios/as como ligazón que se pode premer (o
   texto orixinal só deixaba o enderezo escrito).
+- **As pantallas que non están no menú volven abrir.** Dende a 1.111.0, as plantillas dos correos, o asistente de
+  configuración e o aviso dun módulo apagado daban «Non tes permisos para acceder a esta páxina» aínda entrando
+  como administrador/a. Agora abren e o menú da ANPA queda aberto con «Axustes xerais» marcado. (Só afectaba ás
+  versións de proba posteriores á 1.109.0.)
 
 ## [1.113.0] - 2026-12-01
 

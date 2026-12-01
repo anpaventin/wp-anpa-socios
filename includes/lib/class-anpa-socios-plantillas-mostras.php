@@ -1,7 +1,8 @@
 <?php
 /**
  * 1.114.0: sample values for every template variable, for the test send of a
- * template («Envíame unha proba») and, later, its live preview.
+ * template («Envíame unha proba») and its live preview, plus (paso 2) the
+ * label the junta sees for each variable in the editor.
  *
  * People, pupils, activities and dates are fictitious. The association's
  * name, contact address and links are real (they are not personal data): the
@@ -89,6 +90,90 @@ final class ANPA_Socios_Plantillas_Mostras {
 		'matricula_alta_aviso'         => array( 'trimestre' => '2' ),
 		'matricula_cambio_grupo_aviso' => array( 'trimestre' => '2' ),
 	);
+
+	/**
+	 * 1.114.0 (paso 2): the name the junta sees for every variable (editor
+	 * buttons and messages), instead of the internal code.
+	 *
+	 * @var array<string,string>
+	 */
+	const ETIQUETAS = array(
+		'association_name'        => 'Nome da asociación',
+		'contact_email'           => 'Correo de contacto da xunta',
+		'login_url'               => 'Ligazón á área de socios/as',
+		'instrucions_url'         => 'Ligazón ás instrucións para facerse socio/a',
+		'extraescolares_url'      => 'Ligazón á oferta de extraescolares',
+		'xestion_url'             => 'Ligazón a Xestión (Aprobacións)',
+		'web_url'                 => 'Ligazón á web',
+		'nome'                    => 'Nome',
+		'apelidos'                => 'Apelidos',
+		'email_socio'             => 'Correo da familia',
+		'emails_baixa'            => 'Correos que se dan de baixa',
+		'alumno'                  => 'Alumno/a',
+		'curso'                   => 'Curso do alumno/a',
+		'proxenitor1'             => 'Pai/nai 1 (nome, teléfono e correo)',
+		'proxenitor2'             => 'Pai/nai 2 (nome, teléfono e correo)',
+		'opcions'                 => 'Opcións da inscrición',
+		'codigo'                  => 'Código de verificación',
+		'actividade'              => 'Actividade',
+		'grupo'                   => 'Grupo',
+		'grupo_orixe'             => 'Grupo anterior',
+		'horario'                 => 'Horario',
+		'empresa'                 => 'Empresa',
+		'estado_grupo'            => 'Estado do grupo (frase)',
+		'posicion'                => 'Posto na lista de espera',
+		'dias_prazo'              => 'Días para responder',
+		'comezo'                  => 'Cando comeza a praza (frase)',
+		'motivo'                  => 'Motivo',
+		'aprobacion_automatica'   => 'Aprobación automática (frase)',
+		'trimestre'               => 'Trimestre',
+		'curso_escolar'           => 'Curso escolar',
+		'data_peche'              => 'Data de peche do prazo',
+		'data_inicio_actividades' => 'Data de comezo das actividades',
+		'data_remate'             => 'Data de remate do curso',
+		'data_efectiva'           => 'Data na que se fai efectiva',
+		'data_eliminacion'        => 'Data de borrado dos datos',
+		'efectos'                 => 'Cando se fai efectiva a baixa (frase)',
+		'efecto_texto'            => 'Efecto da baixa (frase)',
+		'total'                   => 'Total de pendentes',
+		'socios'                  => 'Socios/as pendentes',
+		'matriculas'              => 'Inscricións pendentes',
+		'baixas'                  => 'Baixas pendentes',
+		'revision_correos'        => 'Revisión dos correos (frase)',
+		'custom_body'             => 'Texto do aviso',
+	);
+
+	/**
+	 * 1.114.0 (paso 2): labels that depend on the template (the alta notice
+	 * sends its login_url to Aprobacións, not to the members' area).
+	 *
+	 * @var array<string,array<string,string>>
+	 */
+	const ETIQUETAS_POR_PLANTILLA = array(
+		'pendente_aprobacion' => array( 'login_url' => 'Ligazón a Aprobacións' ),
+	);
+
+	/**
+	 * The label of a variable (its code when it has none).
+	 *
+	 * @param  string $nome        Variable name.
+	 * @param  string $template_id Template id ('' = general label).
+	 * @return string
+	 */
+	public static function etiqueta( string $nome, string $template_id = '' ): string {
+		return self::ETIQUETAS_POR_PLANTILLA[ $template_id ][ $nome ] ?? ( self::ETIQUETAS[ $nome ] ?? $nome );
+	}
+
+	/**
+	 * The sample value of a variable in one template.
+	 *
+	 * @param  string $nome        Variable name.
+	 * @param  string $template_id Template id.
+	 * @return string
+	 */
+	public static function mostra( string $nome, string $template_id = '' ): string {
+		return self::POR_PLANTILLA[ $template_id ][ $nome ] ?? ( self::MOSTRAS[ $nome ] ?? '' );
+	}
 
 	/**
 	 * Context for one template: every variable it uses, with the real values

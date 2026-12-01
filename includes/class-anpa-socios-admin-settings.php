@@ -22,6 +22,14 @@ final class ANPA_Socios_Admin_Settings {
 
 	const CAP            = 'manage_options';
 	public const OVERVIEW_SLUG = 'anpa-socios';
+
+	/**
+	 * 1.114.0: plugin pages reached by a link but kept out of the side menu
+	 * (templates, wizard, modules turned off).
+	 *
+	 * @var array<int,string>
+	 */
+	private static $ocultas = array();
 	const SETTINGS_SLUG  = 'anpa-socios-settings';
 	/** 1.111.0: «Contidos da web». */
 	const CONTIDOS_SLUG  = 'anpa-socios-contidos';
@@ -83,7 +91,7 @@ final class ANPA_Socios_Admin_Settings {
 
 	/**
 	 * Registers the configurable top-level overview and its stable submenu
-	 * pages: Xestión, Plantillas de Email, Axustes. «Axuda» (the former
+	 * pages: Xestión, Plantillas dos correos, Axustes. «Axuda» (the former
 	 * Documentación, same slug) is added last by register_help_menu().
 	 *
 	 * The visible top-level label comes from ANPA_Socios_Config::menu_name()
@@ -112,7 +120,7 @@ final class ANPA_Socios_Admin_Settings {
 		// fase36: email template management. 1.111.0: reached from Axustes
 		// xerais → Correos e avisos, so it leaves the side menu (the page stays).
 		ANPA_Socios_Email_Templates_Page::register_menu( self::OVERVIEW_SLUG, self::CAP );
-		remove_submenu_page( self::OVERVIEW_SLUG, ANPA_Socios_Email_Templates_Page::SLUG );
+		self::ocultar_do_menu( ANPA_Socios_Email_Templates_Page::SLUG );
 		// A page out of the menu has no parent nor title for WordPress: without
 		// these, nothing is highlighted in the side menu and the browser title
 		// loses the page name (with a PHP notice on recent versions).
@@ -121,6 +129,54 @@ final class ANPA_Socios_Admin_Settings {
 			add_filter( 'submenu_file', array( __CLASS__, 'menu_fillo_das_plantillas' ) );
 		}
 		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
+	}
+
+	/**
+	 * 1.114.0: keeps a page registered under the plugin menu (so WordPress
+	 * finds its parent, lets the administrator in and keeps the menu open on
+	 * it) but takes it out of the side menu just before the menu is printed.
+	 * Until 1.114.0 it was removed during `admin_menu`, and WordPress then
+	 * refused the page with «Sorry, you are not allowed to access this page»
+	 * (with no parent the hook name it looks for is not the registered one).
+	 * `admin_head` runs after the access check and the page hook, before
+	 * menu-header.php.
+	 *
+	 * @param  string $slug Page slug (already added with add_submenu_page()).
+	 * @return void
+	 */
+	public static function ocultar_do_menu( string $slug ): void {
+		if ( array() === self::$ocultas && function_exists( 'add_action' ) ) {
+			add_action( 'admin_head', array( __CLASS__, 'quitar_ocultas_do_menu' ) );
+		}
+		self::$ocultas[] = $slug;
+	}
+
+	/**
+	 * 1.114.0 `admin_head`: takes the hidden pages out of the side menu.
+	 *
+	 * @return void
+	 */
+	public static function quitar_ocultas_do_menu(): void {
+		foreach ( array_unique( self::$ocultas ) as $slug ) {
+			remove_submenu_page( self::OVERVIEW_SLUG, $slug );
+		}
+	}
+
+	/**
+	 * 1.114.0: the slug the plugin's top menu entry has when the side menu is
+	 * printed. Its own first item is removed, so WordPress renames the entry
+	 * after the first item left (Xestión) and records the change in
+	 * $_wp_real_parent_file; a `parent_file` filter has to return that name
+	 * for the entry to stay open and highlighted.
+	 *
+	 * @return string
+	 */
+	public static function pai_real(): string {
+		global $_wp_real_parent_file;
+		if ( is_array( $_wp_real_parent_file ) && isset( $_wp_real_parent_file[ self::OVERVIEW_SLUG ] ) && is_string( $_wp_real_parent_file[ self::OVERVIEW_SLUG ] ) ) {
+			return $_wp_real_parent_file[ self::OVERVIEW_SLUG ];
+		}
+		return self::OVERVIEW_SLUG;
 	}
 
 	/**
@@ -149,7 +205,7 @@ final class ANPA_Socios_Admin_Settings {
 			$title = __( 'Plantillas dos correos', 'anpa-socios' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the page has no menu entry to take it from.
 		}
 
-		return self::OVERVIEW_SLUG;
+		return self::pai_real();
 	}
 
 	/**
@@ -3505,7 +3561,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 5. Comunicacións.
 		echo '<section id="comunicacions" class="card"><h2>' . esc_html( $sections['comunicacions'] ) . '</h2><ul>';
-		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): corenta correos automáticos (código de verificación, benvida, alta pendente, inscrición pendente e aprobada con praza ou en lista de espera, oferta de praza, baixas, comezo e fin de curso, avisos á xunta…). A lista di de cada correo cando se envía, a quen e que conta, e ten un buscador. Podes cambiar o asunto e o texto: os datos variables escríbense %s e a pantalla di cales son e en que orde van. «Envíame unha proba» manda o correo gardado só ao teu correo, co asunto «[PROBA]», coa sinatura e con datos de exemplo. O estado di «Editada» se alguén o cambiou e «Orixinal» se non; «Restaurar» volve ao texto orixinal. Cada correo leva tamén unha versión en texto sen formato, que se xera soa.', 'anpa-socios' ) );
+		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): corenta correos automáticos (código de verificación, benvida, alta pendente, inscrición pendente e aprobada con praza ou en lista de espera, oferta de praza, baixas, comezo e fin de curso, avisos á xunta…). A lista di de cada correo cando se envía, a quen e que conta, e ten un buscador. Podes cambiar o asunto e o texto: os datos que cambian en cada envío (nome, actividade, ligazóns…) escríbense entre dobres chaves, por exemplo {{alumno}}, e hai un botón para cada un enriba do campo; os marcados como obrigatorios (o código, as ligazóns que hai que premer, o alumno/a e a actividade dun aviso…) non se poden quitar, e se falta un a web non garda e avisa sen perder o que escribiches. Uns botóns poñen parágrafos, negriña e ligazóns. A vista previa amosa o correo mentres escribes, antes de gardar; «Desfacer ata o gardado» volve ao último texto gardado e «Ver o texto orixinal» amosa o texto de fábrica e o que cambiou. «Envíame unha proba» manda o correo gardado só ao teu correo, co asunto «[PROBA]», coa sinatura e con datos de exemplo. O estado di «Editada» se alguén o cambiou e «Orixinal» se non; «Restaurar» volve ao texto orixinal. Cada correo leva tamén unha versión en texto sen formato, que se xera soa.', 'anpa-socios' ) );
 		$li( __( 'Envíos masivos ás familias: NON se fan desde a web. A cola de campañas da fase 35 («Rexistro de envíos») retirouse na 1.64.0 porque nunca chegou a ter unha pantalla para lanzar campañas e quedaba sempre baleira. O camiño é Xestión → Operacións → Lista Gmail: exportar os socios/as á etiqueta de Google Contactos e enviar dende a conta da xunta (en CCO), onde ademais chegan as respostas das familias.', 'anpa-socios' ) );
 		$li( __( 'O envío real dos correos automáticos depende de WP Mail SMTP: se algún non chega, revisa alí a autorización da conta.', 'anpa-socios' ) );
 		echo '</ul></section>';

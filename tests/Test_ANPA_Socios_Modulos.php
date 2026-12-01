@@ -328,7 +328,8 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 		$this->assertStringContainsString( 'Este módulo está apagado. Pódese activar en Axustes xerais → Módulos.', $m );
 		$this->assertStringContainsString( 'Esta sección non está dispoñible agora.', $m );
 		$this->assertStringContainsString( "add_action( 'admin_menu', array( __CLASS__, 'paxinas_apagadas' ), self::MENU_PRIORITY );", $m );
-		$this->assertStringContainsString( "remove_submenu_page( ANPA_Socios_Admin_Settings::OVERVIEW_SLUG, \$slug );", $this->fn( 'includes/class-anpa-socios-modulos.php', 'paxinas_apagadas' ), 'out of the menu' );
+		$this->assertStringContainsString( 'ANPA_Socios_Admin_Settings::ocultar_do_menu( $slug );', $this->fn( 'includes/class-anpa-socios-modulos.php', 'paxinas_apagadas' ), 'out of the menu, still reachable (1.114.0)' );
+		$this->assertStringNotContainsString( 'remove_submenu_page(', $this->fn( 'includes/class-anpa-socios-modulos.php', 'paxinas_apagadas' ) );
 		$page = $this->src( 'includes/class-anpa-socios-colab-page.php' );
 		$this->assertSame( 2, substr_count( $page, 'return ANPA_Socios_Modulos::aviso_publico();' ), 'the public list and «Quero colaborar»' );
 		foreach ( array( 'render_acceso', 'render_caixa' ) as $f ) {

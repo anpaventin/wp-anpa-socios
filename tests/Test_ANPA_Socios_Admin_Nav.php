@@ -533,8 +533,17 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array( 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
+		// 1.114.0: the templates page stays under the plugin menu during
+		// admin_menu (removing it then left WordPress refusing the page); it
+		// leaves the side menu at admin_head.
+		$this->assertSame( 'anpa-socios', $GLOBALS['anpa_socios_admin_nav_submenu_calls'][2][0] );
 		$this->assertSame(
-			array( array( 'anpa-socios', 'anpa-socios-templates' ), array( 'anpa-socios', 'anpa-socios' ) ),
+			array( array( 'anpa-socios', 'anpa-socios' ) ),
+			$GLOBALS['anpa_socios_admin_nav_removed_submenus']
+		);
+		ANPA_Socios_Admin_Settings::quitar_ocultas_do_menu();
+		$this->assertSame(
+			array( array( 'anpa-socios', 'anpa-socios' ), array( 'anpa-socios', 'anpa-socios-templates' ) ),
 			$GLOBALS['anpa_socios_admin_nav_removed_submenus']
 		);
 
@@ -548,7 +557,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		$this->assertSame(
-			array( 'Xestión', 'Extraescolares', 'Plantillas de Email', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
+			array( 'Xestión', 'Extraescolares', 'Plantillas dos correos', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 )
 		);
 		$this->assertNotContains( 'ANPA Socios', array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 ) );

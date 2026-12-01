@@ -35,7 +35,10 @@ final class Test_ANPA_Socios_Asistente_Page extends TestCase {
 		$s = $this->src( self::PAGE );
 		$this->assertStringContainsString( "const SLUG = 'anpa-socios-asistente';", $s );
 		$m = $this->fn( self::PAGE, 'register_menu' );
-		$this->assertLessThan( strpos( $m, 'remove_submenu_page(' ), strpos( $m, 'add_submenu_page(' ) );
+		// 1.114.0: hung from options.php (never listed, still reachable); removing
+		// it from the plugin menu made WordPress refuse the page.
+		$this->assertStringContainsString( 'ANPA_Socios_Admin_Settings::ocultar_do_menu( self::SLUG );', $m );
+		$this->assertStringNotContainsString( 'remove_submenu_page(', $m );
 		$this->assertStringContainsString( 'self::CAP,', $m );
 		$this->assertStringContainsString( "add_filter( 'parent_file', array( __CLASS__, 'menu_pai' ) );", $m );
 		$this->assertStringContainsString( "add_filter( 'submenu_file', array( __CLASS__, 'menu_fillo' ) );", $m );

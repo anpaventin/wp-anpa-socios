@@ -146,6 +146,10 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-plantillas
 // 1.114.0: sample values for the test send and the plain-text part of the emails.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-plantillas-mostras.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-correo-texto.php';
+// 1.114.0 (paso 2): {{name}} editor of the templates, required data and the diff with the original.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-plantillas-conversor.php';
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-plantillas-obrigatorias.php';
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-plantillas-diferenzas.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-email-template-renderer.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-empresa-view.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-empresa-rest.php';
@@ -225,6 +229,8 @@ register_activation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_activar_pl
 
 // fase36: template management write actions (save / restore).
 ANPA_Socios_Email_Template_Actions::register();
+// 1.114.0 (paso 2): the template editor's script (only on its edit form).
+add_action( 'admin_enqueue_scripts', array( 'ANPA_Socios_Email_Templates_Page', 'enqueue_assets' ) );
 
 // Run schema migrations on plugin update (activation hook does not fire on auto-update).
 add_action( 'admin_init', static function () {

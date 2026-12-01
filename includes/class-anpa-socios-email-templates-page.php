@@ -13,6 +13,12 @@
  * {{name}}), drops the plain text (it is now generated from the HTML) and
  * the raw preview, and offers «Envíame unha proba».
  *
+ * 1.114.0 (paso 2): the edit form shows the data as {{name}} (converted back
+ * on save) with buttons that insert them, a small toolbar for the body, a
+ * live preview of the unsaved text (admin-ajax, JavaScript only; without it
+ * the form works as before), «Desfacer ata o gardado» and «Ver o texto
+ * orixinal» with the differences.
+ *
  * @since  1.39.0
  * @package ANPA_Socios
  */
@@ -49,8 +55,8 @@ final class ANPA_Socios_Email_Templates_Page {
 	public static function register_menu( string $parent_slug, string $capability ): void {
 		add_submenu_page(
 			$parent_slug,
-			esc_html__( 'Plantillas de Email', 'anpa-socios' ),
-			esc_html__( 'Plantillas de Email', 'anpa-socios' ),
+			esc_html__( 'Plantillas dos correos', 'anpa-socios' ),
+			esc_html__( 'Plantillas dos correos', 'anpa-socios' ),
 			$capability,
 			self::SLUG,
 			array( __CLASS__, 'render_page' )
@@ -107,6 +113,8 @@ final class ANPA_Socios_Email_Templates_Page {
 		$labels = array(
 			'saved'       => __( 'Plantilla gardada. Os próximos correos xa saen con este texto.', 'anpa-socios' ),
 			'sen_cambios' => __( 'Non había cambios que gardar: a plantilla segue como estaba.', 'anpa-socios' ),
+			// 1.114.0 (paso 2): the reason is shown in the form, with the typed text.
+			'rexeitada'   => __( 'Non se gardou a plantilla: mira o aviso no formulario. O texto que escribiches non se perdeu.', 'anpa-socios' ),
 			'restored'    => __( 'Plantilla restaurada: volve ter o texto orixinal.', 'anpa-socios' ),
 			'proba_ok'    => __( 'Enviouse a proba só ao teu correo. Revisa a caixa de entrada (e o spam).', 'anpa-socios' ),
 			'proba_erro'  => __( 'Non se puido enviar a proba ao teu correo. Revisa a configuración do envío de correo (WP Mail SMTP).', 'anpa-socios' ),
@@ -218,31 +226,108 @@ final class ANPA_Socios_Email_Templates_Page {
 	}
 
 	/**
-	 * 1.114.0: the variables of one field, in the order the text uses them
-	 * (the first %s is the first one; %2$s is the second one…), each with the
-	 * sample value of the test send.
+	 * 1.114.0 (paso 2): the data of one field as buttons that write {{name}}
+	 * at the cursor of the field (assets/js/plantillas-editor.js), each with
+	 * its label and sample; the ones the email cannot lose are marked.
+	 * Without JavaScript the buttons still show what to type.
 	 *
-	 * @param  string            $id   Template id (some samples depend on it).
-	 * @param  array<int,string> $vars Ordered variable names.
+	 * @param  string            $id    Template id (some samples depend on it).
+	 * @param  array<int,string> $vars  Ordered variable names (repeats allowed).
+	 * @param  string            $campo 'html' or 'subject'.
 	 * @return void
 	 */
-	private static function render_variables( string $id, array $vars ): void {
+	private static function render_variables( string $id, array $vars, string $campo = 'html' ): void {
 		if ( array() === $vars ) {
 			echo '<p class="description">' . esc_html__( 'Este campo non leva datos variables.', 'anpa-socios' ) . '</p>';
 			return;
 		}
-		echo '<p class="description">' . esc_html__( 'Os datos variables do texto escríbense %s. Substitúense, por orde, polos datos desta lista: o primeiro %s polo 1, o segundo polo 2… (%2$s é sempre o 2). Non os borres nin cambies de orde se non usas os números.', 'anpa-socios' ) . '</p>';
-		echo '<ol class="description" style="margin-top:0">';
-		foreach ( $vars as $nome ) {
-			$exemplo = ANPA_Socios_Plantillas_Mostras::POR_PLANTILLA[ $id ][ $nome ] ?? ( ANPA_Socios_Plantillas_Mostras::MOSTRAS[ $nome ] ?? '' );
-			echo '<li><code>' . esc_html( $nome ) . '</code>';
+		$obrigatorias = ANPA_Socios_Plantillas_Obrigatorias::de( $id, $campo );
+		$destino      = 'subject' === $campo ? 'template_subject' : 'template_html';
+		$titulo_id    = 'anpa-datos-' . $campo;
+
+		echo '<p class="description" id="' . esc_attr( $titulo_id ) . '">' . esc_html__( 'Datos que podes poñer (preme un para escribilo onde está o cursor). En cada envío substitúense polo dato real:', 'anpa-socios' ) . '</p>';
+		echo '<div class="anpa-chips" role="group" aria-labelledby="' . esc_attr( $titulo_id ) . '">';
+		foreach ( array_values( array_unique( array_map( 'strval', $vars ) ) ) as $nome ) {
+			$etiqueta = ANPA_Socios_Plantillas_Mostras::etiqueta( $nome, $id );
+			$exemplo  = ANPA_Socios_Plantillas_Mostras::mostra( $nome, $id );
+			$chave    = ANPA_Socios_Plantillas_Conversor::chave( $nome );
+			$obriga   = in_array( $nome, $obrigatorias, true );
+			/* translators: 1: label of the data, 2: {{name}}, 3: sample value */
+			$aria = sprintf( __( 'Engadir %1$s (%2$s), por exemplo: %3$s', 'anpa-socios' ), $etiqueta, $chave, $exemplo );
+			if ( $obriga ) {
+				$aria .= '. ' . __( 'Obrigatorio: o correo non serve sen el.', 'anpa-socios' );
+			}
+			echo '<button type="button" class="button button-small anpa-chip' . ( $obriga ? ' anpa-chip-obrigatoria' : '' ) . '" data-anpa-var="' . esc_attr( $nome ) . '" data-anpa-campo="' . esc_attr( $destino ) . '" aria-label="' . esc_attr( $aria ) . '" title="' . esc_attr( $exemplo ) . '">';
+			echo esc_html( $etiqueta ) . ' <code>' . esc_html( $chave ) . '</code>';
+			if ( $obriga ) {
+				echo ' <strong class="anpa-obrigatoria" aria-hidden="true">' . esc_html__( '(obrigatorio)', 'anpa-socios' ) . '</strong>';
+			}
 			if ( '' !== $exemplo ) {
 				/* translators: %s: sample value */
-				echo ' — ' . esc_html( sprintf( __( 'por exemplo: %s', 'anpa-socios' ), $exemplo ) );
+				echo '<span class="anpa-chip-exemplo" aria-hidden="true">' . esc_html( sprintf( __( 'p. ex.: %s', 'anpa-socios' ), $exemplo ) ) . '</span>';
 			}
-			echo '</li>';
+			echo '</button>';
 		}
-		echo '</ol>';
+		echo '</div>';
+	}
+
+	/**
+	 * 1.114.0 (paso 2): the small formatting toolbar of the body field
+	 * (shown by the script; it wraps the selected text).
+	 *
+	 * @return void
+	 */
+	private static function render_toolbar(): void {
+		$botons = array(
+			'p'      => array( __( 'Parágrafo', 'anpa-socios' ), __( 'Converter o texto escollido nun parágrafo', 'anpa-socios' ) ),
+			'strong' => array( __( 'Negriña', 'anpa-socios' ), __( 'Poñer en negriña o texto escollido', 'anpa-socios' ) ),
+			'a'      => array( __( 'Ligazón', 'anpa-socios' ), __( 'Converter o texto escollido nunha ligazón (escribe o enderezo entre as comiñas de href)', 'anpa-socios' ) ),
+		);
+		echo '<div class="anpa-toolbar" role="toolbar" aria-label="' . esc_attr__( 'Formato do texto', 'anpa-socios' ) . '" aria-controls="template_html" hidden>';
+		foreach ( $botons as $etiqueta => $b ) {
+			echo '<button type="button" class="button button-small" data-anpa-etiqueta="' . esc_attr( $etiqueta ) . '" title="' . esc_attr( $b[1] ) . '" aria-label="' . esc_attr( $b[1] ) . '">' . esc_html( $b[0] ) . '</button> ';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * 1.114.0 (paso 2) `admin_enqueue_scripts`: the editor's script, only on
+	 * the edit form of this page.
+	 *
+	 * @param  string $hook_suffix Admin page hook (unused: the page has no menu entry).
+	 * @return void
+	 */
+	public static function enqueue_assets( $hook_suffix = '' ): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$edit = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( self::SLUG !== $page || '' === $edit || ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$rel  = 'assets/js/plantillas-editor.js';
+		$path = ANPA_SOCIOS_PLUGIN_DIR . $rel;
+		wp_enqueue_script(
+			'anpa-socios-plantillas-editor',
+			plugins_url( $rel, ANPA_SOCIOS_PLUGIN_FILE ),
+			array(),
+			file_exists( $path ) ? (string) filemtime( $path ) : ANPA_SOCIOS_VERSION,
+			true
+		);
+		wp_localize_script(
+			'anpa-socios-plantillas-editor',
+			'anpaPlantillas',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'action'  => ANPA_Socios_Email_Template_Actions::ACTION_PREVIA,
+				'nonce'   => wp_create_nonce( ANPA_Socios_Email_Template_Actions::NONCE_PREVIA ),
+				'textos'  => array(
+					'erroRede'          => __( 'Non se puido actualizar a vista previa. O que escribiches non se perdeu: podes seguir.', 'anpa-socios' ),
+					'desfeito'          => __( 'Volveuse ao texto gardado.', 'anpa-socios' ),
+					'confirmarDesfacer' => __( 'Volver ao texto gardado? Pérdese o que escribiches desde a última vez que gardaches.', 'anpa-socios' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -256,6 +341,36 @@ final class ANPA_Socios_Email_Templates_Page {
 		$template = ANPA_Socios_Email_Template_Store::get( $id );
 		$vars     = ANPA_Socios_Email_Template_Store::get_variables( $id );
 		$ficha    = ANPA_Socios_Plantillas_Catalogo::ficha( $id );
+		$default  = ANPA_Socios_Email_Template_Store::get_default( $id );
+
+		// 1.114.0 (paso 2): the stored texts in {{name}} form (what «Desfacer» goes back to).
+		$gardado  = array(
+			'subject' => ANPA_Socios_Plantillas_Conversor::a_chaves( (string) $template['subject'], $vars['subject'] ?? array() ),
+			'html'    => ANPA_Socios_Plantillas_Conversor::a_chaves( (string) $template['html'], $vars['html'] ?? array() ),
+		);
+		$orixinal = array(
+			'subject' => ANPA_Socios_Plantillas_Conversor::a_chaves( (string) $default['subject'], $vars['subject'] ?? array() ),
+			'html'    => ANPA_Socios_Plantillas_Conversor::a_chaves( (string) $default['html'], $vars['html'] ?? array() ),
+		);
+		// A refused save comes back with what was typed.
+		$borrador = ANPA_Socios_Email_Template_Actions::tomar_borrador( $id );
+		$valores  = null === $borrador ? $gardado : array( 'subject' => $borrador['subject'], 'html' => $borrador['html'] );
+
+		echo '<style>'
+			. '.anpa-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}'
+			. '.anpa-chip.button{height:auto;line-height:1.4;padding:4px 8px;text-align:left;white-space:normal}'
+			. '.anpa-chip code{background:transparent;padding:0}'
+			. '.anpa-chip-exemplo{display:block;color:#646970;font-size:11px}'
+			. '.anpa-chip-obrigatoria.button{border-color:#b32d2e}'
+			. '.anpa-obrigatoria{color:#b32d2e;font-weight:600}'
+			. '.anpa-toolbar{margin:0 0 6px}'
+			. '#anpa-plantilla-previa iframe{width:100%;max-width:760px;height:520px;border:1px solid #c3c4c7;background:#fff}'
+			. '.anpa-dif{list-style:none;margin:0;padding:0;font-family:monospace;font-size:12px;overflow-wrap:anywhere}'
+			. '.anpa-dif li{margin:0;padding:2px 6px}'
+			. '.anpa-dif .anpa-dif-quitada{background:#fcf0f1}'
+			. '.anpa-dif .anpa-dif-engadida{background:#edfaef}'
+			. '.anpa-orixinal pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7f7;padding:8px}'
+			. '</style>';
 
 		echo '<h2>' . sprintf( esc_html__( 'Editando: %s', 'anpa-socios' ), esc_html( ANPA_Socios_Plantillas_Catalogo::titulo( $id ) ) ) . ' <small>(' . esc_html( self::estado( $id ) ) . ')</small></h2>';
 		if ( '' !== $ficha['cando'] ) {
@@ -265,30 +380,63 @@ final class ANPA_Socios_Email_Templates_Page {
 			echo '<p><strong>' . esc_html__( 'A quen:', 'anpa-socios' ) . '</strong> ' . esc_html( $ficha['destinatarios'] ) . '</p>';
 		}
 
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=anpa_save_template' ) ) . '">';
+		if ( null !== $borrador && '' !== $borrador['erro'] ) {
+			echo '<div class="notice notice-error inline"><p><strong>' . esc_html__( 'Non se gardou.', 'anpa-socios' ) . '</strong> ' . esc_html( $borrador['erro'] ) . '</p><p>' . esc_html__( 'No formulario segue o texto que escribiches: corríxeo e garda de novo.', 'anpa-socios' ) . '</p></div>';
+		} else {
+			// An old customised copy may already lack a required data: say so.
+			$faltan = array();
+			foreach ( array( 'subject', 'html' ) as $campo ) {
+				$faltan = array_merge( $faltan, ANPA_Socios_Plantillas_Obrigatorias::faltan( $id, $campo, ANPA_Socios_Plantillas_Conversor::nomes( $gardado[ $campo ] ) ) );
+			}
+			if ( array() !== $faltan ) {
+				echo '<div class="notice notice-warning inline"><p>' . esc_html( ANPA_Socios_Email_Template_Actions::mensaxe_faltan( $id, array_values( array_unique( $faltan ) ) ) ) . '</p></div>';
+			}
+		}
+
+		echo '<form method="post" id="anpa-plantilla-form" action="' . esc_url( admin_url( 'admin-post.php?action=anpa_save_template' ) ) . '">';
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 		echo '<input type="hidden" name="template_id" value="' . esc_attr( $id ) . '" />';
 
+		echo '<p class="description">' . esc_html__( 'Os datos que cambian en cada envío (nomes, actividades, ligazóns…) escríbense entre dobres chaves, como se ve en cada botón. Podes movelos, repetilos ou quitalos, agás os marcados como obrigatorios. Se escribes un dato que non existe, a web avisa e non garda.', 'anpa-socios' ) . '</p>';
+
 		echo '<table class="form-table">';
 		echo '<tr><th scope="row"><label for="template_subject">' . esc_html__( 'Asunto', 'anpa-socios' ) . '</label></th>';
-		echo '<td><input type="text" id="template_subject" name="template_subject" value="' . esc_attr( $template['subject'] ) . '" class="large-text" />';
-		self::render_variables( $id, $vars['subject'] ?? array() );
+		echo '<td>';
+		self::render_variables( $id, $vars['subject'] ?? array(), 'subject' );
+		echo '<input type="text" id="template_subject" name="template_subject" value="' . esc_attr( $valores['subject'] ) . '" data-gardado="' . esc_attr( $gardado['subject'] ) . '" class="large-text" />';
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="template_html">' . esc_html__( 'Texto do correo (HTML)', 'anpa-socios' ) . '</label></th>';
-		echo '<td><textarea id="template_html" name="template_html" rows="14" class="large-text code">' . esc_textarea( $template['html'] ) . '</textarea>';
+		echo '<td>';
 		self::render_variables( $id, $vars['html'] ?? array() );
-		echo '<p class="description">' . esc_html__( 'A sinatura de Axustes xerais → Correos e avisos engádese soa ao final. A versión en texto sen formato do correo tamén se xera soa a partir deste texto.', 'anpa-socios' ) . '</p>';
+		self::render_toolbar();
+		// The newline after <textarea> keeps a leading newline of the text (browsers drop the first one).
+		echo '<textarea id="template_html" name="template_html" rows="14" class="large-text code" data-gardado="' . esc_attr( $gardado['html'] ) . '">' . "\n" . esc_textarea( $valores['html'] ) . '</textarea>';
+		echo '<p class="description">' . esc_html__( 'Podes usar parágrafos <p>, negriña <strong> e ligazóns <a href="…">: os botóns de formato escríbenos por ti. A sinatura de Axustes xerais → Correos e avisos engádese soa ao final. A versión en texto sen formato do correo tamén se xera soa a partir deste texto.', 'anpa-socios' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '</table>';
 
 		echo '<p class="submit">';
 		echo '<button type="submit" class="button button-primary">' . esc_html__( 'Gardar', 'anpa-socios' ) . '</button> ';
+		echo '<button type="button" class="button" id="anpa-desfacer" hidden>' . esc_html__( 'Desfacer ata o gardado', 'anpa-socios' ) . '</button> ';
 		echo '<a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ) . '">' . esc_html__( 'Volver á lista', 'anpa-socios' ) . '</a>';
 		echo '</p>';
+		echo '<p class="screen-reader-text" id="anpa-plantilla-estado" role="status" aria-live="polite"></p>';
 
 		echo '</form>';
+
+		// 1.114.0 (paso 2): live preview, shown by the script. Nothing is stored or sent.
+		echo '<div id="anpa-plantilla-previa" hidden>';
+		echo '<h3>' . esc_html__( 'Vista previa', 'anpa-socios' ) . '</h3>';
+		echo '<p class="description">' . esc_html__( 'Así sairía o correo co texto que tes escrito agora (aínda sen gardar), co nome, o contacto e as ligazóns reais da asociación e datos de exemplo. Actualízase só mentres escribes.', 'anpa-socios' ) . '</p>';
+		echo '<div class="notice notice-error inline" id="anpa-previa-erro" role="alert" hidden><p></p></div>';
+		echo '<div class="notice notice-warning inline" id="anpa-previa-aviso" role="status" aria-live="polite" hidden><p></p></div>';
+		echo '<p><strong>' . esc_html__( 'Asunto:', 'anpa-socios' ) . '</strong> <span id="anpa-previa-asunto"></span></p>';
+		echo '<iframe id="anpa-previa-marco" title="' . esc_attr__( 'Vista previa do correo', 'anpa-socios' ) . '" sandbox="" referrerpolicy="no-referrer"></iframe>';
+		echo '</div>';
+
+		self::render_orixinal( $orixinal, $gardado );
 
 		// 1.114.0: test send of the stored template, only to the signed-in admin.
 		echo '<h3>' . esc_html__( 'Envíame unha proba', 'anpa-socios' ) . '</h3>';
@@ -303,5 +451,42 @@ final class ANPA_Socios_Email_Templates_Page {
 			echo '<h3>' . esc_html__( 'Volver ao texto orixinal', 'anpa-socios' ) . '</h3>';
 			self::render_restore_form( $id );
 		}
+	}
+
+	/**
+	 * 1.114.0 (paso 2) «Ver o texto orixinal»: the default texts ({{name}}
+	 * form) and, line by line, what the stored ones change.
+	 *
+	 * @param  array{subject:string,html:string} $orixinal Default texts.
+	 * @param  array{subject:string,html:string} $gardado  Stored texts.
+	 * @return void
+	 */
+	private static function render_orixinal( array $orixinal, array $gardado ): void {
+		echo '<details class="anpa-orixinal"><summary>' . esc_html__( 'Ver o texto orixinal', 'anpa-socios' ) . '</summary>';
+		$campos = array(
+			'subject' => __( 'Asunto', 'anpa-socios' ),
+			'html'    => __( 'Texto do correo', 'anpa-socios' ),
+		);
+		foreach ( $campos as $campo => $titulo ) {
+			echo '<h4>' . esc_html( $titulo ) . '</h4>';
+			echo '<pre>' . esc_html( $orixinal[ $campo ] ) . '</pre>';
+			if ( ANPA_Socios_Plantillas_Diferenzas::iguais( $orixinal[ $campo ], $gardado[ $campo ] ) ) {
+				echo '<p class="description">' . esc_html__( 'O texto gardado é igual ao orixinal.', 'anpa-socios' ) . '</p>';
+				continue;
+			}
+			echo '<p class="description">' . esc_html__( 'Diferenzas co texto gardado (− só no orixinal, + só no gardado):', 'anpa-socios' ) . '</p>';
+			echo '<ul class="anpa-dif">';
+			foreach ( ANPA_Socios_Plantillas_Diferenzas::linhas( $orixinal[ $campo ], $gardado[ $campo ] ) as $l ) {
+				if ( ANPA_Socios_Plantillas_Diferenzas::QUITADA === $l[0] ) {
+					echo '<li class="anpa-dif-quitada"><span class="screen-reader-text">' . esc_html__( 'Só no orixinal:', 'anpa-socios' ) . ' </span>− ' . esc_html( $l[1] ) . '</li>';
+				} elseif ( ANPA_Socios_Plantillas_Diferenzas::ENGADIDA === $l[0] ) {
+					echo '<li class="anpa-dif-engadida"><span class="screen-reader-text">' . esc_html__( 'Só no gardado:', 'anpa-socios' ) . ' </span>+ ' . esc_html( $l[1] ) . '</li>';
+				} else {
+					echo '<li>&nbsp; ' . esc_html( $l[1] ) . '</li>';
+				}
+			}
+			echo '</ul>';
+		}
+		echo '</details>';
 	}
 }

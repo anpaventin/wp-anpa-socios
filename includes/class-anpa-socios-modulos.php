@@ -301,7 +301,7 @@ final class ANPA_Socios_Modulos {
 			}
 			foreach ( $def['menu'] as $slug ) {
 				add_submenu_page( ANPA_Socios_Admin_Settings::OVERVIEW_SLUG, esc_html( (string) $def['nome'] ), esc_html( (string) $def['nome'] ), self::CAP, $slug, array( __CLASS__, 'render_apagado' ) );
-				remove_submenu_page( ANPA_Socios_Admin_Settings::OVERVIEW_SLUG, $slug );
+				ANPA_Socios_Admin_Settings::ocultar_do_menu( $slug );
 				$algunha = true;
 			}
 		}
@@ -348,7 +348,7 @@ final class ANPA_Socios_Modulos {
 			$title = (string) $def['nome']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the page has no menu entry to take it from.
 		}
 
-		return ANPA_Socios_Admin_Settings::OVERVIEW_SLUG;
+		return ANPA_Socios_Admin_Settings::pai_real();
 	}
 
 	/**

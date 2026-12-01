@@ -682,12 +682,7 @@ class ANPA_Socios_Email {
 			if ( array() === $vars ) {
 				return false;
 			}
-			$reais = array_merge( self::family_context(), self::links_context() );
-			$reais['xestion_url'] = self::aprobacions_url();
-			if ( 'pendente_aprobacion' === $template_id ) {
-				// The real notice links to Aprobacións, not to the members' area.
-				$reais['login_url'] = $reais['xestion_url'];
-			}
+			$reais   = self::reais_mostra( $template_id );
 			$context = ANPA_Socios_Plantillas_Mostras::contexto( $template_id, $vars, $reais );
 			$content = ANPA_Socios_Email_Template_Renderer::render( $template_id, $context );
 			if ( '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
@@ -699,6 +694,61 @@ class ANPA_Socios_Email {
 		} catch ( \Throwable $e ) {
 			return false;
 		}
+	}
+
+	/**
+	 * 1.114.0: the real values of a test send or preview: the association's
+	 * name, contact and links (not personal data).
+	 *
+	 * @param  string $template_id Template id.
+	 * @return array<string,string>
+	 */
+	public static function reais_mostra( string $template_id ): array {
+		$reais = array_merge( self::family_context(), self::links_context() );
+		$reais['xestion_url'] = self::aprobacions_url();
+		if ( 'pendente_aprobacion' === $template_id ) {
+			// The real notice links to Aprobacións, not to the members' area.
+			$reais['login_url'] = $reais['xestion_url'];
+		}
+		return $reais;
+	}
+
+	/**
+	 * 1.114.0 (paso 2) live preview of the editor: the GIVEN (unsaved) subject
+	 * and HTML body, already in sprintf form and sanitised, rendered as the
+	 * real send renders them (same renderer, empty paragraphs dropped, the
+	 * signature by wrap_html()) with the sample values and the real
+	 * association name, contact and links. Stores nothing and sends nothing.
+	 *
+	 * @since  1.114.0
+	 * @param  string                    $template_id Template id.
+	 * @param  string                    $subject     Subject (sprintf form).
+	 * @param  string                    $html        HTML body (sprintf form).
+	 * @param  array<string,string>|null $reais       Real values (null = this site's).
+	 * @return array{subject:string,html:string}
+	 */
+	public static function previsualizar_plantilla( string $template_id, string $subject, string $html, ?array $reais = null ): array {
+		$vars = ANPA_Socios_Email_Template_Store::get_variables( $template_id );
+		if ( array() === $vars ) {
+			return array( 'subject' => '', 'html' => '' );
+		}
+		$context  = ANPA_Socios_Plantillas_Mostras::contexto( $template_id, $vars, null === $reais ? self::reais_mostra( $template_id ) : $reais );
+		$gardada  = ANPA_Socios_Email_Template_Store::get( $template_id );
+		$content  = ANPA_Socios_Email_Template_Renderer::render(
+			$template_id,
+			$context,
+			array(
+				'subject' => $subject,
+				'html'    => $html,
+				'text'    => (string) ( $gardada['text'] ?? '' ),
+			)
+		);
+		$corpo = (string) preg_replace( '#<p>\s*</p>#', '', (string) $content['html'] );
+
+		return array(
+			'subject' => wp_specialchars_decode( (string) $content['subject'], ENT_QUOTES ),
+			'html'    => self::wrap_html( $corpo ),
+		);
 	}
 
 	/**

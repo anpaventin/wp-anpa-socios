@@ -150,7 +150,7 @@ final class ANPA_Socios_Asistente_Page {
 			self::SLUG,
 			array( __CLASS__, 'render_page' )
 		);
-		remove_submenu_page( ANPA_Socios_Admin_Settings::OVERVIEW_SLUG, self::SLUG );
+		ANPA_Socios_Admin_Settings::ocultar_do_menu( self::SLUG );
 		add_filter( 'parent_file', array( __CLASS__, 'menu_pai' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'menu_fillo' ) );
 	}
@@ -180,7 +180,7 @@ final class ANPA_Socios_Asistente_Page {
 			$title = __( 'Asistente de configuración', 'anpa-socios' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the page has no menu entry to take it from.
 		}
 
-		return ANPA_Socios_Admin_Settings::OVERVIEW_SLUG;
+		return ANPA_Socios_Admin_Settings::pai_real();
 	}
 
 	/**
