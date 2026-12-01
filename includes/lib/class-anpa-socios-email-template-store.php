@@ -1137,7 +1137,13 @@ final class ANPA_Socios_Email_Template_Store {
 		if ( ! isset( $definitions[ $id ] ) ) {
 			return false;
 		}
-		$default   = self::get_default( $id );
+		// 1.117.0: the built-in text in the SITE language, as refresh_unmodified()
+		// stores it (an admin page loads in the admin's own profile language).
+		$cambiou = function_exists( 'switch_to_locale' ) && function_exists( 'get_locale' ) && switch_to_locale( get_locale() );
+		$default = self::get_default( $id );
+		if ( $cambiou && function_exists( 'restore_previous_locale' ) ) {
+			restore_previous_locale();
+		}
 		$templates = get_option( self::OPTION, array() );
 		if ( ! is_array( $templates ) ) {
 			$templates = array();

@@ -27,10 +27,10 @@ final class Test_ANPA_Socios_Limite_Acceso extends TestCase {
 
 	public function test_every_login_limit_uses_the_shared_constant(): void {
 		$files = array(
-			'includes/class-anpa-socios-preflight-rest.php',
-			'includes/class-anpa-socios-verificacion-rest.php',
+			// 1.117.0: the preflight no longer limits anything (it says the same to everyone);
+			// the member and sign-up code routes share ANPA_Socios_Acceso.
+			'includes/class-anpa-socios-acceso.php',
 			'includes/class-anpa-socios-empresa-rest.php',
-			'includes/class-anpa-socios-rest.php',
 		);
 		foreach ( $files as $f ) {
 			$s = $this->src( $f );

@@ -315,7 +315,8 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertSame( 14, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
 		$this->assertStringContainsString( "ANPA_Socios_Colab_Service::editar_oferta_xunta( \$id, \$r['datos'], self::actor() )", $a, 'the junta edits through the same cleaning as a shop' );
 		$p = $this->src( 'includes/class-anpa-socios-colab-publicacion.php' );
-		$this->assertStringContainsString( "if ( in_array( \$modo, array( 'semanal', 'pendentes' ), true ) && \$novas <= 0 ) {", $p, 'a week without new offers publishes and emails nothing' );
+		// 1.117.0: «new» = in the post and never announced (ANPA_Socios_Colab::sen_anunciar()).
+		$this->assertStringContainsString( "if ( in_array( \$modo, array( 'semanal', 'pendentes' ), true ) && array() === \$novas ) {", $p, 'a week without new offers publishes and emails nothing' );
 		$this->assertStringNotContainsString( 'name="sempre"', $p, 'no setting brings the empty weekly post back' );
 		$this->assertSame( 5, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication, preview and test email are gated' );
 		$this->assertSame( 14, substr_count( $a, 'public static function handle_' ) );
@@ -342,7 +343,8 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "'proposta_manual' => 1,", $s, 'a rejected proposal waits for a person next time' );
 		$this->assertStringContainsString( "WHERE proposta_ts > 0 AND proposta_manual = 0 AND estado = 'activo' AND proposta_ts <= %d", $s );
 		$this->assertStringContainsString( "max( time(), (int) \$c['proposta_ts'] + 1 )", $s, 'every proposal version has its own stamp' );
-		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0'", $s, 'the batch releases approved offers' );
+		// 1.117.0: only the offers that went out in the post (by id).
+		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', \$ids ) . ' )'", $s, 'the batch marks the approved offers it announced' );
 		$this->assertStringContainsString( "WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC", $s, '1.106.0: the public list shows the approved offers at once' );
 		$a = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
 		$this->assertSame( 2, substr_count( $a, 'name="enviada" value="' ) );

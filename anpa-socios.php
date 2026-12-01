@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ANPA Socios
  * Description: Xestión de socios para asociacións de nais e pais (ANPA/AMPA): área de socios sen contrasinal, fillos e actividades extraescolares, domiciliación SEPA cifrada, ciclo de curso, panel de administración e actualizacións self-hosted. Configurable para calquera asociación.
- * Version: 1.116.0
+ * Version: 1.117.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: ANPA Socios
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ANPA_SOCIOS_VERSION', '1.116.0' );
+define( 'ANPA_SOCIOS_VERSION', '1.117.0' );
 define( 'ANPA_SOCIOS_DB_VERSION', '1.51.0' );
 define( 'ANPA_SOCIOS_PLUGIN_FILE', __FILE__ );
 define( 'ANPA_SOCIOS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -35,6 +35,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-banking-key.ph
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-domiciliacion.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-codigo-generator.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-rate-limiter.php';
+// 1.117.0: per-IP limits keyed by address (IPv4) or /64 network (IPv6).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-ip.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-area-session.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-roles.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-admin-auth.php';
@@ -101,6 +103,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-email-ownershi
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-nivel-promotion-service.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-email.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-telegram-xunta.php';
+// 1.117.0: one code route for every address; where it goes is told after the code.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-acceso.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-rest.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-area-rest.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-preflight-rest.php';
@@ -243,7 +247,13 @@ ANPA_Socios_Email_Template_Actions::register();
 add_action( 'admin_enqueue_scripts', array( 'ANPA_Socios_Email_Templates_Page', 'enqueue_assets' ) );
 
 // Run schema migrations on plugin update (activation hook does not fire on auto-update).
+// 1.117.0: admin_init also runs for anonymous admin-ajax.php / admin-post.php requests,
+// so the heavy part only runs for an administrator; the `init` fallback below keeps
+// a site without admin visits up to date after an update.
 add_action( 'admin_init', static function () {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
 	$installed = (string) get_option( ANPA_Socios_DB::VERSION_OPTION, '0.0.0' );
 	if ( version_compare( $installed, ANPA_Socios_DB::DB_VERSION, '<' ) ) {
 		ANPA_Socios_DB::crear_tabelas();
@@ -258,6 +268,22 @@ add_action( 'admin_init', static function () {
 	ANPA_Socios_Retencion_Service::programar();
 
 	// 1.74.0: the activation hook does not run on updates; schedule the weekly reminder here too.
+	ANPA_Socios_Aprobacions_Semanal::programar();
+} );
+// 1.117.0: fallback for any request (front end, cron, REST) when the schema is behind
+// the code — e.g. an automatic update on a site no admin opens. One cheap option read
+// per request; the migration itself runs once (a 10-minute lock against parallel runs).
+add_action( 'init', static function () {
+	if ( version_compare( (string) get_option( ANPA_Socios_DB::VERSION_OPTION, '0.0.0' ), ANPA_Socios_DB::DB_VERSION, '>=' ) ) {
+		return;
+	}
+	if ( false !== get_transient( 'anpa_socios_migracion_en_curso' ) ) {
+		return;
+	}
+	set_transient( 'anpa_socios_migracion_en_curso', 1, 10 * MINUTE_IN_SECONDS );
+	ANPA_Socios_DB::crear_tabelas();
+	ANPA_Socios_Email_Template_Migration::migrate();
+	ANPA_Socios_Retencion_Service::programar();
 	ANPA_Socios_Aprobacions_Semanal::programar();
 } );
 register_deactivation_hook( __FILE__, array( 'ANPA_Socios_DB', 'desprogramar_limpeza_sesions' ) );

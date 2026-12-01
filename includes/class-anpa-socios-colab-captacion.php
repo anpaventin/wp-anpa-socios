@@ -45,6 +45,9 @@ final class ANPA_Socios_Colab_Captacion {
 	/** 1.109.0: the junta's own standard rejection message ('' / missing = the default). */
 	const OPTION_REXEITAMENTO = 'anpa_colab_msg_rexeitamento';
 
+	/** 1.117.0: '1' once the contacts of shops that had left were set back to «Contactado». */
+	const OPTION_CONTACTOS_1117 = 'anpa_colab_contactos_1117';
+
 	/** States the junta can still decide on. */
 	const ABERTAS = array( 'pendente', 'correccions' );
 
@@ -422,6 +425,14 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( ! in_array( $antes, self::ABERTAS, true ) ) {
 			return new WP_Error( 'anpa_colab_solicitude_resolta', __( 'Esta solicitude xa está resolta.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
+		// 1.117.0: a shop that left by itself or by its end date and applies
+		// again comes back with this application's data and acceptance (the
+		// same row, never a second one); one the junta removed is only brought
+		// back by the junta, by hand (the application stays open).
+		list( $volta, $vello ) = self::volta( (string) $s['email'] );
+		if ( 'xunta' === $volta ) {
+			return self::erro_baixa_xunta( __( 'Non se aprobou a solicitude', 'anpa-socios' ) );
+		}
 		$t     = ANPA_Socios_Colab_DB::solicitudes();
 		$agora = time();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
@@ -441,9 +452,15 @@ final class ANPA_Socios_Colab_Captacion {
 				'descricion'  => $s['descricion'],
 			)
 		);
-		$comercio = array() === $c['erros']
-			? ANPA_Socios_Colab_Service::gardar_comercio( $c['datos'] )
-			: new WP_Error( 'anpa_colab_datos_invalidos', implode( ' ', $c['erros'] ) );
+		if ( array() !== $c['erros'] ) {
+			$comercio = new WP_Error( 'anpa_colab_datos_invalidos', implode( ' ', $c['erros'] ) );
+		} elseif ( 'volver' === $volta ) {
+			$comercio = ANPA_Socios_Colab_Service::reactivar_comercio( $vello, $por, false )
+				? ANPA_Socios_Colab_Service::gardar_comercio( $c['datos'], $vello )
+				: new WP_Error( 'anpa_colab_reactivar', __( 'Non se puido reactivar o establecemento. Recarga a páxina e téntao de novo.', 'anpa-socios' ) );
+		} else {
+			$comercio = ANPA_Socios_Colab_Service::gardar_comercio( $c['datos'] );
+		}
 		if ( is_wp_error( $comercio ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = %s, resolta_ts = 0, resolta_por = '', actualizado_ts = %d WHERE id = %d AND estado = 'aprobada'", $antes, time(), $id ) );
@@ -1098,7 +1115,37 @@ final class ANPA_Socios_Colab_Captacion {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, placeholders only.
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::contactos() . ' WHERE ' . implode( ' AND ', $where ) . ' ORDER BY actualizado_ts DESC, id DESC LIMIT %d', $args ), ARRAY_A );
 
-		return array_map( array( __CLASS__, 'fila_contacto' ), is_array( $rows ) ? $rows : array() );
+		return self::con_comercio_activo( array_map( array( __CLASS__, 'fila_contacto' ), is_array( $rows ) ? $rows : array() ) );
+	}
+
+	/**
+	 * 1.117.0: adds `comercio_activo` (whether the linked shop is in the
+	 * network) to contact rows, with one query for all of them.
+	 *
+	 * @param  array<int,array<string,mixed>> $rows Contact rows (fila_contacto()).
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function con_comercio_activo( array $rows ): array {
+		global $wpdb;
+		$ids = array();
+		foreach ( $rows as $r ) {
+			if ( (int) $r['comercio_id'] > 0 ) {
+				$ids[ (int) $r['comercio_id'] ] = (int) $r['comercio_id'];
+			}
+		}
+		$activos = array();
+		if ( array() !== $ids ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table; the ids are integers.
+			$com = $wpdb->get_col( 'SELECT id FROM ' . ANPA_Socios_Colab_DB::comercios() . " WHERE estado = 'activo' AND id IN ( " . implode( ',', $ids ) . ' )' );
+			foreach ( is_array( $com ) ? $com : array() as $id ) {
+				$activos[ (int) $id ] = true;
+			}
+		}
+		foreach ( $rows as $k => $r ) {
+			$rows[ $k ]['comercio_activo'] = (int) $r['comercio_id'] > 0 && isset( $activos[ (int) $r['comercio_id'] ] );
+		}
+
+		return $rows;
 	}
 
 	/**
@@ -1115,7 +1162,7 @@ final class ANPA_Socios_Colab_Captacion {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::contactos() . ' WHERE id = %d', $id ), ARRAY_A );
 
-		return is_array( $row ) ? self::fila_contacto( $row ) : null;
+		return is_array( $row ) ? self::con_comercio_activo( array( self::fila_contacto( $row ) ) )[0] : null;
 	}
 
 	/**
@@ -1181,11 +1228,64 @@ final class ANPA_Socios_Colab_Captacion {
 	 * 1.110.0: whether a contact is already a collaborating shop (its state,
 	 * or the shop it is linked to).
 	 *
+	 * 1.117.0: a contact linked to a shop that left the network is not (the
+	 * rows of contactos() and contacto() say whether the shop is in it, see
+	 * ANPA_Socios_Colab::contacto_colaborador()).
+	 *
 	 * @param  array<string,mixed> $c Contact row.
 	 * @return bool
 	 */
 	public static function contacto_colaborador( array $c ): bool {
-		return 'colaborador' === (string) ( $c['estado'] ?? '' ) || (int) ( $c['comercio_id'] ?? 0 ) > 0;
+		return ANPA_Socios_Colab::contacto_colaborador( $c );
+	}
+
+	/**
+	 * 1.117.0: the contacts linked to a shop follow it (called by the
+	 * service on every removal, purge and reactivation): it left → a contact
+	 * marked «Colaborador» is «Contactado» (it keeps the link); it is back →
+	 * every linked contact is «Colaborador».
+	 *
+	 * @param  int  $comercio_id Shop id.
+	 * @param  bool $volve       True = the shop is back in the network.
+	 * @return void
+	 */
+	public static function contactos_seguen_comercio( int $comercio_id, bool $volve ): void {
+		global $wpdb;
+		if ( $comercio_id <= 0 || ! self::esquema() ) {
+			return;
+		}
+		$tc = ANPA_Socios_Colab_DB::contactos();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		if ( $volve ) {
+			$wpdb->query( $wpdb->prepare( "UPDATE {$tc} SET estado = 'colaborador', actualizado_ts = %d WHERE comercio_id = %d AND estado <> 'colaborador'", time(), $comercio_id ) );
+		} else {
+			$wpdb->query( $wpdb->prepare( "UPDATE {$tc} SET estado = 'contactado', actualizado_ts = %d WHERE comercio_id = %d AND estado = 'colaborador'", time(), $comercio_id ) );
+		}
+		// phpcs:enable
+	}
+
+	/**
+	 * 1.117.0, once (from the module's admin_init): the contacts that until
+	 * 1.116.0 stayed «Colaborador» after their shop left the network go back
+	 * to «Contactado», as a removal does since 1.117.0.
+	 *
+	 * @return int Contacts changed.
+	 */
+	public static function arranxar_contactos_baixas(): int {
+		global $wpdb;
+		if ( '1' === (string) get_option( self::OPTION_CONTACTOS_1117, '' ) || ! self::esquema() ) {
+			return 0;
+		}
+		$tc = ANPA_Socios_Colab_DB::contactos();
+		$tm = ANPA_Socios_Colab_DB::comercios();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own tables, no input.
+		$n = $wpdb->query( "UPDATE {$tc} ct JOIN {$tm} c ON c.id = ct.comercio_id SET ct.estado = 'contactado' WHERE ct.estado = 'colaborador' AND ct.comercio_id > 0 AND c.estado = 'inactivo'" );
+		if ( false === $n ) {
+			return 0;
+		}
+		update_option( self::OPTION_CONTACTOS_1117, '1', false );
+
+		return (int) $n;
 	}
 
 	/**
@@ -1229,7 +1329,17 @@ final class ANPA_Socios_Colab_Captacion {
 				: implode( ' ', array_map( 'strval', $r['erros'] ) );
 			return new WP_Error( 'anpa_colab_datos_invalidos', $msx, array( 'status' => 400 ) );
 		}
-		$comercio = ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'] );
+		// 1.117.0: a shop with that email that left by itself or by its end date
+		// comes back (the same row, never a second one); one the junta removed
+		// is only brought back by the junta, by hand.
+		list( $volta, $vello ) = self::volta( (string) $r['datos']['email'] );
+		if ( 'xunta' === $volta ) {
+			return self::erro_baixa_xunta( __( 'Non se creou o establecemento', 'anpa-socios' ) );
+		}
+		if ( 'volver' === $volta && ! ANPA_Socios_Colab_Service::reactivar_comercio( $vello, $por, false ) ) {
+			return new WP_Error( 'anpa_colab_pasar', __( 'Non se puido reactivar o establecemento. Recarga a páxina e téntao de novo.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$comercio = 'volver' === $volta ? ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'], $vello ) : ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'] );
 		if ( is_wp_error( $comercio ) ) {
 			$msx = 'anpa_colab_email_dup' === $comercio->get_error_code()
 				? __( 'Non se creou o establecemento: xa hai outro comercio con ese correo. Revisa ese comercio en Establecementos ou usa outro correo.', 'anpa-socios' )
@@ -1262,7 +1372,10 @@ final class ANPA_Socios_Colab_Captacion {
 			array( '%d' )
 		);
 		// phpcs:enable
-		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio, 'create' );
+		if ( 'volver' !== $volta ) {
+			// A shop that came back was audited as «reactivated».
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio, 'create' );
+		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'contacto_colab', (string) $id, 'contacto_colaborador' );
 		if ( $benvida ) {
 			self::avisar_benvida(
@@ -1461,6 +1574,30 @@ final class ANPA_Socios_Colab_Captacion {
 		}
 
 		return $r;
+	}
+
+	/**
+	 * 1.117.0: whether a login email already belongs to a shop and what to
+	 * do about it (ANPA_Socios_Colab::volta_comercio()).
+	 *
+	 * @param  string $email Login email.
+	 * @return array{0:string,1:int} 'nova', 'volver', 'xunta' or 'activo', and the shop id (0 = none).
+	 */
+	private static function volta( string $email ): array {
+		$c = ANPA_Socios_Colab_Service::comercio_por_email( $email );
+
+		return array( ANPA_Socios_Colab::volta_comercio( $c ), is_array( $c ) ? (int) $c['id'] : 0 );
+	}
+
+	/**
+	 * 1.117.0: the error the junta sees when the email is of a shop it removed.
+	 *
+	 * @param  string $que What did not happen («Non se aprobou a solicitude»…).
+	 * @return WP_Error
+	 */
+	private static function erro_baixa_xunta( string $que ): WP_Error {
+		/* translators: %s: what did not happen, e.g. «Non se aprobou a solicitude» */
+		return new WP_Error( 'anpa_colab_baixa_xunta', sprintf( __( '%s: ese correo é dun establecemento que a xunta deu de baixa. Se queredes que volva á Rede, reactivádeo vós en Establecementos («Reactivar»).', 'anpa-socios' ), $que ), array( 'status' => 409 ) );
 	}
 
 	/**

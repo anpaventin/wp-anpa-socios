@@ -47,6 +47,32 @@ if ( ! function_exists( 'anpa_socios_uninstall_cleanup' ) ) :
 function anpa_socios_uninstall_cleanup() {
 	global $wpdb;
 
+	// 0. 1.117.0: the partner shops' images that were never approved (logos and
+	//    offer images in the media library). The plugin's classes are not loaded
+	//    here, so the lookup is spelled out; approved ones stay because published
+	//    posts show them.
+	if ( function_exists( 'get_posts' ) && function_exists( 'wp_delete_attachment' ) ) {
+		$anpa_imaxes = get_posts(
+			array(
+				'post_type'        => 'attachment',
+				'post_status'      => 'any',
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one-off, on uninstall.
+				'meta_query'       => array(
+					'relation' => 'AND',
+					array( 'key' => '_anpa_colab_comercio', 'compare' => 'EXISTS' ),
+					array( 'key' => '_anpa_colab_aprobada', 'compare' => 'NOT EXISTS' ),
+				),
+			)
+		);
+		foreach ( is_array( $anpa_imaxes ) ? $anpa_imaxes : array() as $anpa_imaxe ) {
+			wp_delete_attachment( (int) $anpa_imaxe, true );
+		}
+	}
+
 
 	// 1. Drop every custom table owned by the plugin (wp_anpa_*). Table names come
 	//    from SHOW TABLES (never user input), so they are safe to inline.

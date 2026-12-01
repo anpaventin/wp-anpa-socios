@@ -172,6 +172,9 @@ final class ANPA_Socios_Colab_Modulo {
 		add_action( 'anpa_socios_copia_restaurada', array( __CLASS__, 'copia_restaurada' ), 10, 0 );
 		// Data protection and retention: on or off.
 		add_action( 'anpa_socios_antes_eliminar_familia', array( __CLASS__, 'esquecer_familia' ) );
+		// 1.117.0: the full wipe takes the shops' unapproved images out of the
+		// media library too (the core announces it before dropping the tables).
+		add_action( 'anpa_socios_antes_borrar_todo', array( 'ANPA_Socios_Colab_Service', 'borrar_imaxes_sen_aprobar' ), 10, 0 );
 		add_action( ANPA_Socios_Retencion_Service::CRON_HOOK, array( __CLASS__, 'retencion_diaria' ), 20 );
 		// Extraescolares tells when the start of the course is notified.
 		add_action( 'anpa_socios_curso_notificado', array( 'ANPA_Socios_Colab_Curso', 'rexistrar_notificado' ) );
@@ -308,11 +311,22 @@ final class ANPA_Socios_Colab_Modulo {
 	/**
 	 * admin_init: the tables (only once it is on) and the event check.
 	 *
+	 * 1.117.0: only for an administrator. admin-post.php and admin-ajax.php
+	 * fire admin_init for anonymous visitors too; the update of the schema
+	 * and of the event after a plugin update is covered for everyone by
+	 * actualizar() on init, and the public reads and the hourly job call
+	 * ANPA_Socios_Colab_DB::asegurar() themselves.
+	 *
 	 * @return void
 	 */
 	public static function admin_init(): void {
+		if ( ! function_exists( 'current_user_can' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
 		if ( self::activo() ) {
 			ANPA_Socios_Colab_DB::instalar();
+			// 1.117.0, once: contacts left «Colaborador» by a shop that had already left.
+			ANPA_Socios_Colab_Captacion::arranxar_contactos_baixas();
 		}
 		self::asegurar_cron();
 	}
@@ -655,6 +669,7 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'As solicitudes confirmadas chegan a Captación → Solicitudes. A xunta pode corrixir un dato, aprobala (créase o establecemento e recibe o correo de benvida co acceso ao seu panel), pedir correccións ou rexeitala. Ao rexeitar envíase a mensaxe estándar, que se pode cambiar antes de enviala; o texto estándar edítase en Axustes → «Mensaxe estándar de rexeitamento». Unha solicitude sen confirmar bórrase ás 48 horas e unha rexeitada aos 90 días. Debaixo, «Solicitudes resoltas» amosa as 50 máis recentes co estado, a data, quen a resolveu e o motivo.', 'anpa-socios' ) );
 		$li( __( 'Captación → Contactos é o rexistro dos negocios cos que se falou: quen contactou, cando, en que estado está e as observacións, para non insistirlle a quen xa dixo que non. Avisa cando xa hai un contacto, solicitude ou establecemento co mesmo nome ou correo, e enlázase só coa solicitude e co establecemento cando chegan. Cando un contacto acepta colaborar, «Pasar a establecemento colaborador» crea o establecemento cos seus datos (e, se se quere, envíalle o correo de benvida); o contacto queda co estado «Colaborador» e marcado en verde.', 'anpa-socios' ) );
 		$li( __( 'Os estados dun contacto son: Pendente de contactar, Contactado, Interesado, Non interesado, Solicitou a alta e Colaborador. A lista fíltrase por estado e busca por nome, persoa ou correo.', 'anpa-socios' ) );
+		$li( __( 'Cando un establecemento sae da Rede (baixa ou fin da colaboración), o seu contacto volve a «Contactado» e pódese pasar de novo a establecemento colaborador; se o establecemento volve, o contacto queda outra vez «Colaborador». Se un establecemento que se dera de baixa el mesmo ou rematara a súa colaboración volve enviar «Quero colaborar», ao aprobar a solicitude reactívase a súa ficha cos datos novos; se o deu de baixa a xunta, hai que reactivalo a man en Establecementos.', 'anpa-socios' ) );
 		$li( __( 'O acordo pódese aceptar na web (no formulario) ou en papel. Para os establecementos que dá de alta a xunta a man, na ficha márcase «Asinou o acordo en papel» coa persoa e a data, e pódese subir o documento asinado (PDF, JPG ou PNG) ou, se está gardado noutro sitio como Google Drive, pegar a ligazón; tamén se pode facer despois con «Rexistrar aceptación» na columna «Acordo». O ficheiro subido gárdase de forma privada e só a administración pode velo ou substituílo; se se usa unha ligazón, hai que comprobar que só a xunta poida abrila. As copias de seguranza non levan os ficheiros, só a ligazón e os datos da sinatura.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Duración da colaboración e baixas', 'anpa-socios' ) );

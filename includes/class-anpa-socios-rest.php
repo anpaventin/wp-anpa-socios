@@ -165,22 +165,16 @@ class ANPA_Socios_REST {
 	 * Flow:
 	 *   1. Sanitise and validate email. Malformed email returns 400
 	 *      without touching the DB or email subsystem.
-	 *   2. Read rate-limit history by email+IP from the shared code table.
-	 *   3. If rate-limited, return the generic 200 response without
-	 *      invalidating old codes, inserting a row, or sending email.
-	 *   4. Generate code/hash/expiry.
-	 *   5. In a DB transaction, invalidate previous unused codes for
-	 *      the email and insert the new pending code row.
-	 *   6. If any DB write fails, rollback and return 500.
-	 *   7. After successful commit, send email and return generic 200.
+	 *   2. Anti-bot, then ANPA_Socios_Acceso::emitir_codigo() (1.117.0): rate
+	 *      limits, one active code per address (DB transaction), email sent
+	 *      with the wording of the address's audience.
+	 *   3. Rate-limited or sent: the same generic 200. DB/mail error: 500.
 	 *
 	 * @since  1.0.0
 	 * @param  WP_REST_Request $request The incoming request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function handle_solicitar_codigo_alta( WP_REST_Request $request ) {
-		global $wpdb;
-
 		$email = sanitize_email( (string) $request->get_param( 'email' ) );
 
 		if ( ! is_email( $email ) ) {
@@ -200,90 +194,14 @@ class ANPA_Socios_REST {
 			return self::resposta_xenerica();
 		}
 
-		$tabela_codigos = $wpdb->prefix . 'anpa_codigos_verificacion';
-		$ip             = self::get_request_ip();
-
-		self::clear_db_error();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- shared verification-code table lookup is the documented rate-limit contract.
-		$timestamps = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT UNIX_TIMESTAMP(creado_en) FROM {$tabela_codigos} "
-				. 'WHERE email = %s AND ip = %s '
-				. 'AND creado_en >= DATE_SUB(NOW(), INTERVAL 1 HOUR)',
-				$email,
-				$ip
-			)
-		);
-		if ( self::has_db_error() ) {
+		// 1.117.0: shared with anpa/v1/solicitar-codigo. Any valid address gets a code
+		// (member or not), so neither the answer nor its time tells whether it is known.
+		// Limits: 10/h per address + IP, 6/h per address, 30/h per IP (IPv6: /64).
+		$r = ANPA_Socios_Acceso::emitir_codigo( $email, self::get_request_ip() );
+		if ( 'erro_bd' === $r ) {
 			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
-
-		$timestamps = array_map( 'intval', is_array( $timestamps ) ? $timestamps : array() );
-
-		// 1.102.0: also a cap per address across every IP.
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $timestamps, ANPA_Socios_Rate_Limiter::INTENTOS_ACCESO_HORA, 3600 ) || ANPA_Socios_Verificacion_REST::limite_email_superado( $email ) ) {
-			return self::resposta_xenerica();
-		}
-
-		$codigo = ANPA_Socios_Codigo_Generator::generate();
-		$hash   = ANPA_Socios_Codigo_Generator::hash_code( $codigo );
-		$expira = date( 'Y-m-d H:i:s', ANPA_Socios_Codigo_Generator::expiry( time() ) );
-
-		self::clear_db_error();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- transaction keeps invalidation + insert atomic.
-		$wpdb->query( 'START TRANSACTION' );
-		if ( self::has_db_error() ) {
-			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
-		}
-
-		// Global one-active-code rule: invalidate every previous unused code for this email,
-		// regardless of whether Fase 1 or anpa-socios created it.
-		self::clear_db_error();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- explicit shared-table invalidation is the documented contract.
-		$wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$tabela_codigos} SET usado = 1 WHERE email = %s AND usado = 0",
-				$email
-			)
-		);
-		if ( self::has_db_error() ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- transaction rollback for failed invalidation.
-			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
-		}
-
-		self::clear_db_error();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- direct insert into shared verification-code table is intentional.
-		$inserted = $wpdb->insert(
-			$tabela_codigos,
-			array(
-				'email'       => $email,
-				'codigo_hash' => $hash,
-				'expira_en'   => $expira,
-				'intentos'    => 0,
-				'usado'       => 0,
-				'ip'          => $ip,
-			),
-			array( '%s', '%s', '%s', '%d', '%d', '%s' )
-		);
-		if ( false === $inserted || self::has_db_error() ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- transaction rollback for failed insert.
-			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
-		}
-
-		self::clear_db_error();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- transaction commit for shared-table update+insert.
-		$wpdb->query( 'COMMIT' );
-		if ( self::has_db_error() ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- rollback is safe even if commit outcome is uncertain.
-			$wpdb->query( 'ROLLBACK' );
-			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
-		}
-
-		$enviado = ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'alta' );
-		if ( ! $enviado ) {
-			error_log( 'wp_mail failed for solicitar-codigo-alta from ip=' . $ip ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational SMTP failure signal; no email/code is logged.
+		if ( 'erro_correo' === $r ) {
 			return new WP_Error( 'anpa_socios_mail_error', __( 'Erro ao enviar, téntao de novo', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
 
@@ -427,6 +345,8 @@ class ANPA_Socios_REST {
 			// the welcome email on approval (fase20 second-parent fix).
 			// 1.83.0: an email of a member in baixa is deleted completely first and created again
 			// as this family's 2nd parent (old data, sessions and codes do not come back).
+			// 1.117.0: only when that member belongs to THIS family; another family's row is
+			// left untouched and the INSERT-only upsert below is a no-op for it.
 			if ( ! ANPA_Socios_Retencion_Service::purgar_baixa_para_alta( (string) $clean['parent2']['email'], $familia_id ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- rollback on failed purge.
 				$wpdb->query( 'ROLLBACK' );
@@ -740,7 +660,7 @@ class ANPA_Socios_REST {
 	 */
 	private static function consume_alta_rate_limit(): bool {
 		$ip      = self::get_request_ip();
-		$key     = 'anpa_alta_rl_' . md5( $ip );
+		$key     = 'anpa_alta_rl_' . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
 		$now     = time();
 		$stored  = get_transient( $key );
 		$history = is_array( $stored ) ? array_map( 'intval', $stored ) : array();

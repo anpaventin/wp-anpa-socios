@@ -25,7 +25,8 @@ final class ANPA_Socios_Preseason_Guard {
 	 * Code-issuing routes that are gated for non-admins during pre-season.
 	 *
 	 * Empresa login (`/anpa-socios/v1/empresa/solicitar-codigo`) is intentionally
-	 * NOT gated: pre-season only restricts the socios area.
+	 * NOT gated: pre-season only restricts the socios area. Since 1.117.0 a company
+	 * address asking through the gated routes is let through as well.
 	 *
 	 * @var string[]
 	 */
@@ -68,7 +69,10 @@ final class ANPA_Socios_Preseason_Guard {
 		$season   = ANPA_Socios_Season_Service::current_course_row();
 		$estado   = (string) $season['estado'];
 		$email    = strtolower( trim( (string) $request->get_param( 'email' ) ) );
-		$is_admin = self::email_is_admin( $email );
+		// 1.117.0: the pages now ask every code through these routes (the company
+		// route is no longer called), so a company or the canteen account, never
+		// gated in pre-season, is let through here too.
+		$is_admin = self::email_is_admin( $email ) || 'empresa' === ANPA_Socios_Acceso::destino( $email );
 
 		if ( ANPA_Socios_Preseason_Gate::code_allowed( $estado, $is_admin ) ) {
 			return $result;

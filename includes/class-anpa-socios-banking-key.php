@@ -65,6 +65,25 @@ final class ANPA_Socios_Banking_Key {
 	const PASSPHRASE_FAIL_PREFIX = 'anpa_banking_pp_fail_';
 
 	/**
+	 * 1.117.0: wrong passphrases allowed for the WHOLE site (every admin
+	 * together) before the passphrase is refused to everyone for
+	 * PASSPHRASE_LOCK_SECONDS. Stops one attacker with several admin accounts
+	 * (or several actors) from multiplying the per-actor attempts.
+	 *
+	 * @since 1.117.0
+	 * @var int
+	 */
+	const PASSPHRASE_SITE_MAX_FAILS = 15;
+
+	/**
+	 * Transient of the site-wide failed-passphrase counter.
+	 *
+	 * @since 1.117.0
+	 * @var string
+	 */
+	const PASSPHRASE_SITE_KEY = 'anpa_banking_pp_fail_sitio';
+
+	/**
 	 * Returns the base64 public key (constant wins over option), or null.
 	 *
 	 * @since  1.8.0
@@ -185,7 +204,18 @@ final class ANPA_Socios_Banking_Key {
 	 * @return bool
 	 */
 	public static function passphrase_locked( string $actor ): bool {
-		return (int) get_transient( self::passphrase_lock_key( $actor ) ) >= self::PASSPHRASE_MAX_FAILS;
+		return (int) get_transient( self::passphrase_lock_key( $actor ) ) >= self::PASSPHRASE_MAX_FAILS
+			|| self::passphrase_site_locked();
+	}
+
+	/**
+	 * 1.117.0: whether the site-wide limit is reached (blocks every admin).
+	 *
+	 * @since  1.117.0
+	 * @return bool
+	 */
+	public static function passphrase_site_locked(): bool {
+		return (int) get_transient( self::PASSPHRASE_SITE_KEY ) >= self::PASSPHRASE_SITE_MAX_FAILS;
 	}
 
 	/**
@@ -198,6 +228,14 @@ final class ANPA_Socios_Banking_Key {
 	public static function passphrase_failed( string $actor ): void {
 		$key = self::passphrase_lock_key( $actor );
 		set_transient( $key, (int) get_transient( $key ) + 1, self::PASSPHRASE_LOCK_SECONDS );
+
+		// 1.117.0: the site-wide counter (not cleared by a right passphrase).
+		$sitio = (int) get_transient( self::PASSPHRASE_SITE_KEY ) + 1;
+		set_transient( self::PASSPHRASE_SITE_KEY, $sitio, self::PASSPHRASE_LOCK_SECONDS );
+		if ( self::PASSPHRASE_SITE_MAX_FAILS === $sitio && class_exists( 'ANPA_Socios_Admin_Shared' ) ) {
+			// Recorded once, when the lock starts (never the phrase typed).
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( trim( $actor ) ), 'admin', 'clave_bancaria', 'frase', 'frase_bloqueo_sitio' );
+		}
 	}
 
 	/**

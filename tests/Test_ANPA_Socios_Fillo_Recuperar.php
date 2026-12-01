@@ -103,7 +103,7 @@ final class Test_ANPA_Socios_Fillo_Recuperar extends TestCase {
 		$this->assertStringContainsString( "encodeURIComponent(filloRecuperarId) + '/recuperar'", $js );
 		$this->assertStringContainsString( 'Fillos/as de cursos anteriores', $js );
 		$u = $this->src( 'assets/js/unified.js' );
-		$this->assertStringContainsString( "apiPost(cfg.reactivarUrl, { email: email, _ts: tsR ? tsR.value : '', website: hpR ? hpR.value : '' })", $u, 'the antibot fields reach the server' );
+		$this->assertStringContainsString( "apiPost(cfg.reactivarUrl, { email: email, token: token, _ts: tsR ? tsR.value : '', website: hpR ? hpR.value : '' })", $u, 'the antibot fields reach the server' );
 		$this->assertSame( 'Fillo/a recuperado pola familia', ANPA_Socios_Auditoria::etiqueta( 'fillo_recuperado', 'fillo' ) );
 	}
 }

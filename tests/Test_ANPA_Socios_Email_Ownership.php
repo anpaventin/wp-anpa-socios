@@ -40,7 +40,8 @@ final class Test_ANPA_Socios_Email_Ownership extends TestCase {
 		$this->assertLessThan( $tx, $guard );
 		// The public alta form bridges company emails to the area instead of showing the form.
 		$js = $this->src( 'assets/js/asociarse.js' );
-		$this->assertStringContainsString( "pf.next === 'empresa'", $js );
+		// 1.117.0: after the verified code (server «destino»), no preflight before it.
+		$this->assertStringContainsString( "result.destino === 'empresa'", $js );
 		$this->assertStringContainsString( 'pertence a unha empresa de actividades', $js );
 	}
 
@@ -80,13 +81,13 @@ final class Test_ANPA_Socios_Email_Ownership extends TestCase {
 		$this->assertStringContainsString( "rest_url( 'anpa-socios/v1/empresa/session' )", $tpl );
 
 		$unified = $this->src( 'assets/js/unified.js' );
-		$this->assertStringContainsString( "if (next === 'empresa') {", $unified );
-		$this->assertStringContainsString( "localStorage.setItem('anpa_unified_flow', 'empresa')", $unified );
+		// 1.117.0: the company is recognised after the verified code (server «destino»).
+		$empresa = strpos( $unified, "if (destino === 'empresa' || result.fluxo === 'empresa') {" );
+		$this->assertNotFalse( $empresa );
 		$this->assertStringContainsString( 'async function exchangeVerifiedEmpresaSession(cfg, verificationToken)', $unified );
-		$this->assertStringContainsString( "if (flow === 'empresa') {", $unified );
 		// The company branch is decided before the socio session exchange and before the alta hand-off.
-		$this->assertLessThan( strpos( $unified, 'if (await exchangeVerifiedAreaSession(cfg, result.token))' ), strpos( $unified, "if (flow === 'empresa') {" ) );
-		$this->assertLessThan( strpos( $unified, "if (next === 'inactivo') {" ), strpos( $unified, "if (next === 'empresa') {" ) );
+		$this->assertLessThan( strpos( $unified, 'if (await exchangeVerifiedAreaSession(cfg, result.token))' ), $empresa );
+		$this->assertLessThan( strpos( $unified, "if (destino === 'inactivo') {" ), $empresa );
 
 		$area = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( 'root.anpaOpenEmpresa = async function (sessionToken)', $area );

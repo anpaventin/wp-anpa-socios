@@ -5,6 +5,60 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.117.0] - 2026-12-01
+
+### Security
+
+- **A alta xa non pode borrar datos doutra familia.** O correo do 2º proxenitor que se escribe na alta non se
+  comproba con ningún código. Ata agora, se ese correo era dun ex-socio/a doutra familia que estaba toda de baixa,
+  a alta borraba esa familia enteira. Agora só se borra a ficha antiga cando é da mesma familia que volve; se é
+  doutra, non se toca nada (nin se borra, nin se cambia de familia, nin se reactiva) e a alta segue sen ligar ese
+  correo.
+- **Ninguén pode saber se un correo é de socio/a sen recibir o código.** A entrada da área xa non di nada do
+  correo antes de verificalo: a calquera enderezo válido chégalle un código (co texto de acceso para socios/as e
+  empresas, e co de alta para o resto) e a resposta é sempre a mesma. Despois de escribir o código, a web leva a
+  cada quen ao seu sitio: área persoal, panel da empresa ou do comedor, formulario de alta, reactivación ou o
+  aviso de alta pendente. No formulario de alta, o aviso «este correo xa é socio/a, entra na área» sae agora
+  despois do código. Na pretempada, as empresas e o comedor seguen podendo entrar.
+- **Pedir a reactivación esixe o código.** Un ex-socio/a só pode pedir volver despois de verificar o código
+  enviado ao seu correo; sen el non se cambia nada.
+- **Límites de intentos máis axustados.** Os límites por IP contan as IPv6 por rede /64 (como xa facía a Rede de
+  colaboradores). Un correo pode pedir como moito 6 códigos por hora (antes 20) e cada IP 30 códigos por hora,
+  sexa cal sexa o correo. Tras 10 códigos errados nun día para un mesmo correo, contando todos os seus códigos,
+  ese correo queda bloqueado unha hora.
+- **O correo xa non vai no enderezo da páxina** ao pasar da área de socios/as á páxina de alta: viaxa na memoria
+  da lapela do navegador.
+- **Recuperar unha copia só acepta campos que existen.** Se o ficheiro `.anpabak` trae un campo que non é unha
+  columna da táboa (e non é dos campos retirados que as copias vellas levan), a recuperación detense, explica que
+  campo é e non cambia nada. As copias lexítimas, tamén as antigas, recupéranse coma sempre.
+- **Frase da clave bancaria:** ademais das 5 tentativas por persoa, despois de 15 frases erradas en 15 minutos
+  entre todas as persoas a frase queda bloqueada para todos 15 minutos, e queda anotado na auditoría.
+- **As tarefas de actualización (táboas, plantillas de correo, tarefas programadas) só as lanza un
+  administrador** ao abrir o escritorio; un visitante anónimo xa non as pode disparar a través de
+  `admin-ajax.php` ou `admin-post.php`. Se a web se actualiza soa e ninguén entra no escritorio, as táboas
+  actualízanse igual na primeira visita.
+
+### Fixed
+
+- **Rede de colaboradores: as vantaxes con data de inicio futura xa se anuncian.** A publicación só marca como
+  anunciadas as vantaxes que saen de verdade na entrada, e só despois de creala. Unha vantaxe que empeza máis
+  adiante anúnciase na primeira publicación despois do seu inicio, e nada se anuncia dúas veces.
+- **Rede de colaboradores:** cando a xunta corrixe ou recupera unha vantaxe, a súa imaxe queda aprobada e xa non
+  se pode borrar estando publicada.
+- **Rede de colaboradores:** ao dar de baixa un establecemento (pola xunta, a petición propia ou pola data de
+  fin) o seu contacto de Captación volve a «Contactado» e pódese pasar de novo a establecemento colaborador; ao
+  reactivalo volve a «Colaborador». Os contactos que quedaron mal en versións anteriores arránxanse unha vez.
+- **Rede de colaboradores:** se un establecemento que se dera de baixa el mesmo, ou que rematara a súa
+  colaboración, volve enviar «Quero colaborar», ao aprobar a solicitude reactívase a súa ficha cos datos e a
+  aceptación do acordo novos, en vez de fallar por correo repetido. Se o dera de baixa a xunta, unha mensaxe
+  explica que hai que reactivalo a man en Establecementos.
+- **Rede de colaboradores:** «Borrar base de datos» e a desinstalación retiran da mediateca as imaxes dos
+  establecementos que nunca se aprobaron.
+- **Plantillas dos correos:** as que ata a 1.113.0 quedaron marcadas como «Editada» só por gardalas sen cambios
+  volven a «Sen editar» e reciben os textos novos. Unha plantilla editada de verdade nunca se toca.
+- **Plantillas dos correos:** «Restaurar» garda o texto orixinal no idioma da web, aínda que o perfil da persoa
+  administradora estea noutro idioma.
+
 ## [1.116.0] - 2026-12-01
 
 ### Changed

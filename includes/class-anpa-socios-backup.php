@@ -433,6 +433,36 @@ final class ANPA_Socios_Backup {
 	}
 
 	/**
+	 * 1.117.0: the first key of a restored row that is not a column of its table
+	 * (or does not look like a column name at all), null when every key is fine.
+	 * Pure.
+	 *
+	 * @param  array<int|string,mixed> $row      Row about to be inserted.
+	 * @param  array<int,string>       $columnas Real columns of the table.
+	 * @return string|null
+	 */
+	private static function columna_non_valida( array $row, array $columnas ): ?string {
+		foreach ( array_keys( $row ) as $campo ) {
+			$campo = (string) $campo;
+			if ( 1 !== preg_match( '/^[a-z0-9_]+$/', $campo ) || ! in_array( $campo, $columnas, true ) ) {
+				return $campo;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * A name from the backup, safe to show in a message (40 characters, only [a-z0-9_]).
+	 *
+	 * @param  string $nome Name.
+	 * @return string
+	 */
+	private static function nome_visible( string $nome ): string {
+		return (string) preg_replace( '/[^a-z0-9_]/i', '?', substr( $nome, 0, 40 ) );
+	}
+
+	/**
 	 * Rejects malformed values for every known backup table before deletion.
 	 * Missing keys remain valid for backwards compatibility with older formats.
 	 *
@@ -799,8 +829,18 @@ final class ANPA_Socios_Backup {
 			}
 		}
 
+		// 1.117.0: the real columns of each table, read once; a row may only carry those.
+		$columnas = array();
 		foreach ( $tables as $key => $table ) {
 			$rows = isset( $dump[ $key ] ) && is_array( $dump[ $key ] ) ? $dump[ $key ] : array();
+			if ( array() !== $rows && ! isset( $columnas[ $table ] ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, fixed name.
+				$cols = $wpdb->get_col( "SHOW COLUMNS FROM {$table}" );
+				if ( ! is_array( $cols ) || array() === $cols ) {
+					return $restore_failed();
+				}
+				$columnas[ $table ] = array_map( 'strval', $cols );
+			}
 			foreach ( $rows as $row ) {
 				if ( ! is_array( $row ) ) {
 					continue;
@@ -821,6 +861,23 @@ final class ANPA_Socios_Backup {
 					$row['iban_last4']          = '' !== $iban ? ANPA_Socios_Crypto::iban_last4( $iban ) : '';
 					$row['titular_nif_cifrado'] = $nif_sealed;
 					$row['titular_nif_nonce']   = null;
+				}
+				// 1.117.0: wpdb::insert() does not escape field names, so every key must be
+				// a real column of this table (retired columns were dropped above). Anything
+				// else stops the whole restore: nothing is kept.
+				$mala = self::columna_non_valida( $row, $columnas[ $table ] );
+				if ( null !== $mala ) {
+					$wpdb->query( 'ROLLBACK' );
+					$wpdb->query( 'SET FOREIGN_KEY_CHECKS=1' );
+					return new WP_Error(
+						'anpa_bak_columna',
+						sprintf(
+							'A copia trae un campo que non existe nesta instalación («%1$s» na táboa «%2$s»). Non se recuperou nada e os datos actuais seguen como estaban.',
+							self::nome_visible( $mala ),
+							self::nome_visible( (string) $key )
+						),
+						array( 'status' => 400 )
+					);
 				}
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- admin-only restore insert.
 				if ( false === $wpdb->insert( $table, $row ) ) {
@@ -972,6 +1029,16 @@ final class ANPA_Socios_Backup {
 	 */
 	public static function wipe() {
 		global $wpdb;
+
+		/**
+		 * 1.117.0: everything of the plugin is about to be deleted. The modules
+		 * remove what lives outside the plugin's tables and options (e.g. the
+		 * shops' images in the media library) while their data still exists.
+		 * The core never calls a module directly.
+		 *
+		 * @since 1.117.0
+		 */
+		do_action( 'anpa_socios_antes_borrar_todo' );
 
 		$suffixes = array(
 			'actividades', 'actividades_cursos', 'actividades_cursos_grupos_curriculares', 'area_sessions', 'area_sessions_empresas',

@@ -162,7 +162,7 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 			$fn = $this->tramo( $s, $f, "\n\t}\n" );
 			$this->assertStringNotContainsString( 'publicada_ts > 0', $fn, $f );
 		}
-		$this->assertStringContainsString( "SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0'", $s, 'the batch still marks what it announced' );
+		$this->assertStringContainsString( "SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( '", $s, 'the batch still marks what it announced (1.117.0: only that)' );
 		$this->assertStringContainsString( "WHERE estado = %s AND publicada_ts = 0', ANPA_Socios_Colab::APROBADA ) );", $s, 'pendentes_de_saida() unchanged' );
 		$res = $this->tramo( $s, 'public static function resolver(', 'public static function aprobar_vencidas' );
 		$this->assertStringContainsString( "if ( ANPA_Socios_Colab::REXEITADA !== \$estado ) {\n\t\t\tself::limpar_cache();", $res, 'approving changes the public list: the cache goes' );

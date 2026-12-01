@@ -8,6 +8,10 @@
  * BUGFIX 1.21.1: Changed pf.estado → pf.next (preflight returns {next}, not {estado}).
  * BUGFIX 1.21.1: Token is now stored properly — never use the email as a token.
  * BUGFIX 1.21.1: Added proxenitor2 detection via preflight flags.
+ * 1.117.0 (security): no preflight any more. Every valid address gets a code
+ * (the server picks the wording) and where the person goes is decided after
+ * the code is verified, from the server's «destino» — an anonymous visitor
+ * can no longer tell whether an address is a member, a former member, etc.
  *
  * @since  1.21.0
  * @package ANPA_Socios
@@ -321,130 +325,22 @@
 	}
 
 	/**
-	 * Call preflight to determine status for a given email.
+	 * 1.117.0: asks for a code for ANY address. The server sends one to every
+	 * valid address (access wording for members and companies, sign-up wording
+	 * for anyone else) and answers the same, so nothing here depends on whether
+	 * the address is known. Where to go is decided after the code (initCodeStep).
 	 * @param {object} cfg
-	 * @param {string} email
-	 * @returns {Promise<object|null>}
-	 */
-	async function preflight(cfg, email) {
-		// Include the anti-bot fields (time-trap + honeypot). Without a valid
-		// _ts the server's antibot fails closed and preflight returns 'alta'
-		// for everyone (even active socios), breaking the login flow.
-		var tsEl = cfg.root.querySelector('#anpa-unified-ts');
-		var hpEl = cfg.root.querySelector('#anpa-unified-website');
-		return await apiPost(cfg.preflightUrl, {
-			email: email,
-			_ts: tsEl ? tsEl.value : '',
-			website: hpEl ? hpEl.value : '',
-		});
-	}
-
-	/**
-	 * The main email handler: decides alta vs area based on preflight `next` value.
-	 * @param {object} cfg
-	 * @param {object} pf     Preflight response { next, message }
 	 * @param {string} email
 	 * @param {string} ts     Anti-bot timestamp
 	 * @param {HTMLElement} requestBtn
 	 */
-	async function handlePreflightResult(cfg, pf, email, ts, requestBtn) {
-		var next = pf && pf.next ? pf.next : 'alta';
-
-		if (next === 'area' || next === 'baixa_pendente') {
-			// Existing active socio (primary or secondary parent). A pending
-			// cancellation still requires the normal verified login; once inside,
-			// the authenticated area exposes the cancellation controls.
-			try { localStorage.setItem('anpa_unified_flow', 'login'); } catch (_) {}
-			// Send a verification code for login.
-			var loginResult = await apiPost(cfg.requestCodeUrl, {
-				email: email,
-				_ts: ts,
-			});
-			if (!loginResult) {
-				requestBtn.disabled = false;
-				showNotice(cfg, 'Non se puido enviar o código. Téntao de novo.', true);
-				return;
-			}
-			if (loginResult.error) {
-				// e.g. pre-season gate (anpa_preseason 403): show the message, no code sent.
-				requestBtn.disabled = false;
-				showNotice(cfg, loginResult.error, true);
-				return;
-			}
-			// Store the email temporarily (NOT as a token).
-			savePendingEmail(email);
-			showStep(cfg, 'code');
-			var codeInput = cfg.root.querySelector('#anpa-unified-code');
-			if (codeInput) {
-				codeInput.value = '';
-				codeInput.focus();
-			}
-			var loginMessage = next === 'baixa_pendente'
-				? __( 'Enviouse un código para acceder e xestionar a túa solicitude de baixa.', 'anpa-socios' )
-				: __( 'Enviouse un código de acceso a ', 'anpa-socios' ) + email;
-			showNotice(cfg, loginMessage);
-			return;
-		}
-
-		if (next === 'empresa') {
-			// 1.55.1: activities company. Never show the alta form; send the
-			// company code (checks the empresas table) and open the panel after
-			// verification.
-			try { localStorage.setItem('anpa_unified_flow', 'empresa'); } catch (_) {}
-			var hpEmpresa = cfg.root.querySelector('#anpa-unified-website');
-			var empresaResult = await apiPost(cfg.empresaRequestCodeUrl || cfg.requestCodeUrl, {
-				email: email,
-				_ts: ts,
-				website: hpEmpresa ? hpEmpresa.value : '',
-			});
-			if (!empresaResult) {
-				requestBtn.disabled = false;
-				showNotice(cfg, 'Non se puido enviar o código. Téntao de novo.', true);
-				return;
-			}
-			if (empresaResult.error) {
-				requestBtn.disabled = false;
-				showNotice(cfg, empresaResult.error, true);
-				return;
-			}
-			savePendingEmail(email);
-			showStep(cfg, 'code');
-			var codeInputEmpresa = cfg.root.querySelector('#anpa-unified-code');
-			if (codeInputEmpresa) {
-				codeInputEmpresa.value = '';
-				codeInputEmpresa.focus();
-			}
-			showNotice(cfg, __( 'Este correo é dunha empresa de actividades. Enviouse un código de acceso ao panel da empresa a ', 'anpa-socios' ) + email);
-			return;
-		}
-
-		if (next === 'inactivo') {
-			// Previously deactivated socio.
-			savePendingEmail(email);
-			showStep(cfg, 'inactivo');
-			return;
-		}
-
-
-		if (next === 'pendente_aprobacion') {
-			// Alta done but waiting for the junta directiva's approval. Do not
-			// send a code or re-open the alta form — just explain the wait.
-			requestBtn.disabled = false;
-			showNotice(cfg, 'A túa solicitude de alta está pendente de aprobación pola directiva. Recibirás un correo cando estea aprobada.', false);
-			return;
-		}
-
-		// Alta flow (new member or unknown email).
-		// IMPORTANT: use the alta code endpoint, which issues a code to ANY
-		// valid email. The login endpoint (requestCodeUrl = anpa/v1/solicitar-codigo)
-		// only sends codes to already-registered active socios, so using it here
-		// left new applicants without a code ("no llega el correo").
-		try { localStorage.setItem('anpa_unified_flow', 'alta'); } catch (_) {}
-
-		var altaCodeUrl = cfg.requestCodeAltaUrl || cfg.requestCodeUrl;
-		var result = await apiPost(altaCodeUrl, {
+	async function requestCode(cfg, email, ts, requestBtn) {
+		try { localStorage.removeItem('anpa_unified_flow'); } catch (_) {}
+		var hpEl = cfg.root.querySelector('#anpa-unified-website');
+		var result = await apiPost(cfg.requestCodeAltaUrl || cfg.requestCodeUrl, {
 			email: email,
 			_ts: ts,
+			website: hpEl ? hpEl.value : '',
 		});
 
 		if (!result) {
@@ -461,13 +357,19 @@
 
 		savePendingEmail(email);
 		showStep(cfg, 'code');
-		var codeInput2 = cfg.root.querySelector('#anpa-unified-code');
-		if (codeInput2) {
-			codeInput2.value = '';
-			codeInput2.focus();
+		var codeInput = cfg.root.querySelector('#anpa-unified-code');
+		if (codeInput) {
+			codeInput.value = '';
+			codeInput.focus();
 		}
 		showNotice(cfg, __( 'Enviouse un código a ', 'anpa-socios' ) + email);
 	}
+
+	/**
+	 * 1.117.0: the verified address of a former member and its single-use token,
+	 * for the reactivation request (the server requires that proof).
+	 */
+	var inactivoCtx = { email: '', token: '' };
 
 	/**
 	 * Step: alta — request verification code for the alta flow.
@@ -507,14 +409,7 @@
 			requestBtn.disabled = true;
 			var ts = tsInput ? tsInput.value : '0';
 
-			var pf = await preflight(cfg, email);
-			if (pf && pf.error) {
-				requestBtn.disabled = false;
-				showNotice(cfg, pf.error, true);
-				return;
-			}
-
-			await handlePreflightResult(cfg, pf, email, ts, requestBtn);
+			await requestCode(cfg, email, ts, requestBtn);
 			requestBtn.disabled = false;
 		});
 	}
@@ -559,13 +454,11 @@
 				}
 
 				clearPendingEmail();
+				try { localStorage.removeItem('anpa_unified_flow'); } catch (_) {}
 
-				var flow;
-				try { flow = localStorage.getItem('anpa_unified_flow'); } catch (_) {}
-				// 1.77.0: the server says whether this address opens the company/canteen panel
-				// (priority over a member), so another browser or private mode does not matter.
-				if (result.fluxo === 'empresa') { flow = 'empresa'; }
-				if (flow === 'empresa') {
+				// 1.117.0: where the verified address goes, from the server.
+				var destino = typeof result.destino === 'string' ? result.destino : '';
+				if (destino === 'empresa' || result.fluxo === 'empresa') {
 					// 1.55.1: company session, never the socio session nor the alta form.
 					if (!await exchangeVerifiedEmpresaSession(cfg, result.token)) {
 						showNotice(cfg, __( 'Non se puido abrir o panel da empresa. Téntao de novo.', 'anpa-socios' ), true);
@@ -573,23 +466,41 @@
 					verifyBtn.disabled = false;
 					return;
 				}
-
-				if (await exchangeVerifiedAreaSession(cfg, result.token)) {
+				if (destino === 'area' || destino === 'baixa_pendente') {
+					if (!await exchangeVerifiedAreaSession(cfg, result.token)) {
+						showNotice(cfg, __( 'Non se puido iniciar a sesión. Téntao de novo.', 'anpa-socios' ), true);
+					}
 					verifyBtn.disabled = false;
 					return;
 				}
-				// 1.77.0: not a member session — a company/canteen address verified by the legacy
-				// plugin's route (no «fluxo») without the stored flag: open its panel, never the alta form.
-				// The native route already said «fluxo», so new families do not spend this attempt.
-				if (typeof result.fluxo === 'undefined' && await exchangeVerifiedEmpresaSession(cfg, result.token)) {
+				if (destino === 'inactivo') {
+					// Former member: offer the reactivation, proved by this token.
+					inactivoCtx = { email: email, token: result.token };
+					hideNotice(cfg);
+					showStep(cfg, 'inactivo');
 					verifyBtn.disabled = false;
 					return;
 				}
-
-				if (flow === 'login') {
+				if (destino === 'pendente_aprobacion') {
+					// Alta done, waiting for the junta: nothing to send again.
+					showStep(cfg, 'alta');
+					showNotice(cfg, 'A túa solicitude de alta está pendente de aprobación pola directiva. Recibirás un correo cando estea aprobada.', false);
 					verifyBtn.disabled = false;
-					showNotice(cfg, __( 'Non se puido iniciar a sesión. Téntao de novo.', 'anpa-socios' ), true);
 					return;
+				}
+				if (destino === '') {
+					// No «destino»: the verify route comes from the legacy plugin. Try the
+					// member session, then a company/canteen panel, then the alta form.
+					if (await exchangeVerifiedAreaSession(cfg, result.token)) {
+						verifyBtn.disabled = false;
+						return;
+					}
+					// 1.77.0: a company/canteen address verified by the legacy plugin's route
+					// (no «fluxo»): open its panel, never the alta form.
+					if (typeof result.fluxo === 'undefined' && await exchangeVerifiedEmpresaSession(cfg, result.token)) {
+						verifyBtn.disabled = false;
+						return;
+					}
 				}
 
 				// Alta flow (new member). The full alta form is embedded on THIS
@@ -615,8 +526,12 @@
 				var altaDest = (cfg.altaPageUrl && cfg.altaPageUrl.length) ? cfg.altaPageUrl : '';
 				if (altaDest) {
 					showNotice(cfg, 'Código verificado. Redirixíndoche ao formulario de alta...');
+					// 1.117.0: the email (and the verified token) travel in sessionStorage,
+					// never in the query string (server logs, Referer). Without sessionStorage,
+					// only the email goes in the #fragment, which the browser never sends.
+					var handoff = handOffAlta(email, result.token);
 					setTimeout(function () {
-						window.location.href = altaDest + (altaDest.indexOf('?') > -1 ? '&' : '?') + 'email=' + encodeURIComponent(email);
+						window.location.href = handoff ? altaDest : altaDest.split('#')[0] + '#anpa_email=' + encodeURIComponent(email);
 					}, 1000);
 				} else {
 					showNotice(cfg, 'Código verificado. Xa podes continuar a túa alta na área de socios.');
@@ -640,6 +555,23 @@
 
 
 	/**
+	 * 1.117.0: hands the verified email and token to the alta page through
+	 * sessionStorage (same tab, same origin), as asociarse.js already keeps them.
+	 * @param {string} email
+	 * @param {string} token
+	 * @returns {boolean} False when sessionStorage is not available.
+	 */
+	function handOffAlta(email, token) {
+		try {
+			sessionStorage.setItem('anpa_alta_email', email);
+			if (token) { sessionStorage.setItem('anpa_alta_token', token); }
+			return sessionStorage.getItem('anpa_alta_email') === email;
+		} catch (_) {
+			return false;
+		}
+	}
+
+	/**
 	 * Handle inactivo (reactivation) actions.
 	 * @param {object} cfg
 	 */
@@ -648,8 +580,10 @@
 		if (reactivarBtn) {
 			reactivarBtn.addEventListener('click', async function () {
 				reactivarBtn.disabled = true;
-				var email = getPendingEmail();
-				if (!email || email.indexOf('@') === -1) {
+				// 1.117.0: only after the code: the address and its verification token.
+				var email = inactivoCtx.email;
+				var token = inactivoCtx.token;
+				if (!email || email.indexOf('@') === -1 || !token) {
 					showNotice(cfg, 'Perdeuse o email. Volve comezar.', true);
 					showStep(cfg, 'alta');
 					reactivarBtn.disabled = false;
@@ -658,12 +592,13 @@
 				// 1.81.0: without the antibot fields the server silently ignored the request.
 				var tsR = cfg.root.querySelector('#anpa-unified-ts');
 				var hpR = cfg.root.querySelector('#anpa-unified-website');
-				var result = await apiPost(cfg.reactivarUrl, { email: email, _ts: tsR ? tsR.value : '', website: hpR ? hpR.value : '' });
+				var result = await apiPost(cfg.reactivarUrl, { email: email, token: token, _ts: tsR ? tsR.value : '', website: hpR ? hpR.value : '' });
 				if (!result) {
 					reactivarBtn.disabled = false;
 					showNotice(cfg, 'Non se puido solicitar a reactivación. Téntao de novo.', true);
 					return;
 				}
+				inactivoCtx = { email: '', token: '' }; // the token is single-use.
 				showNotice(cfg, 'Solicitude de reactivación enviada. A directiva revisaraa.');
 				setTimeout(function () {
 					showStep(cfg, 'alta');

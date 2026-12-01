@@ -192,6 +192,8 @@ class ANPA_Socios_Area_REST {
 				'permission_callback' => '__return_true',
 				'args'                => array(
 					'email'   => array( 'required' => true, 'type' => 'string', 'sanitize_callback' => 'sanitize_email' ),
+					// 1.117.0: the verification token of a code sent to that address.
+					'token'   => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 					'website' => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 					'_ts'     => array( 'required' => false, 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field' ),
 				),
@@ -205,9 +207,12 @@ class ANPA_Socios_Area_REST {
 	 *
 	 * A former member (estado='baixa') asks to come back. This ONLY flips
 	 * `baixa`→`pendiente_alta` (an admin must explicitly activate to restore
-	 * login, since solicitar-codigo serves only active socios) and notifies the
-	 * junta. Anti-bot + rate-limited. ALWAYS returns the same generic response
-	 * (no account enumeration).
+	 * login) and notifies the junta. Anti-bot + rate-limited. ALWAYS returns
+	 * the same generic response (no account enumeration).
+	 *
+	 * 1.117.0: only with the proof that the address belongs to whoever asks —
+	 * the token of a code sent to it and just verified (anpa/v1/verificar-codigo).
+	 * Without it nothing changes in the database. The token is single-use.
 	 *
 	 * @since  1.9.0
 	 * @param  WP_REST_Request $request Incoming request.
@@ -226,6 +231,9 @@ class ANPA_Socios_Area_REST {
 
 		$email = sanitize_email( (string) $request->get_param( 'email' ) );
 		if ( ! is_email( $email ) ) {
+			return self::reactivar_generic();
+		}
+		if ( ! self::token_do_correo( (string) $request->get_param( 'token' ), $email ) ) {
 			return self::reactivar_generic();
 		}
 
@@ -254,6 +262,28 @@ class ANPA_Socios_Area_REST {
 		}
 
 		return self::reactivar_generic();
+	}
+
+	/**
+	 * 1.117.0: whether a verification token (anpa/v1/verificar-codigo) was issued
+	 * for this address. A matching token is consumed (single use).
+	 *
+	 * @param  string $token Token sent by the page.
+	 * @param  string $email Address the request is about.
+	 * @return bool
+	 */
+	private static function token_do_correo( string $token, string $email ): bool {
+		$token = sanitize_text_field( $token );
+		if ( '' === $token || strlen( $token ) > 64 ) {
+			return false;
+		}
+		$verificado = get_transient( 'anpa_token_' . $token );
+		if ( ! is_string( $verificado ) || '' === $verificado || ! hash_equals( strtolower( trim( $verificado ) ), strtolower( trim( $email ) ) ) ) {
+			return false;
+		}
+		delete_transient( 'anpa_token_' . $token );
+
+		return true;
 	}
 
 	/**
@@ -1445,7 +1475,7 @@ class ANPA_Socios_Area_REST {
 	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds ): bool {
 		$now       = time();
 		$ip        = self::get_request_ip();
-		$key       = $prefix . md5( $ip );
+		$key       = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
 		$stored    = get_transient( $key );
 		$history   = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
 		$permitted = ANPA_Socios_Rate_Limiter::permitir( $history, $max, $window_seconds, $now );

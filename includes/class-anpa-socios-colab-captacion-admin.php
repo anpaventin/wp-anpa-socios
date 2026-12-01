@@ -1042,7 +1042,9 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			$out[] = '<a href="' . esc_url( ANPA_Socios_Colab_Admin::url( self::VISTA ) . '#colab-solicitude-' . $sol ) . '">' . esc_html__( 'Ver a solicitude', 'anpa-socios' ) . '</a>';
 		}
 		if ( $com > 0 ) {
-			$out[] = '<a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'establecementos' ) ) . '">' . esc_html__( 'Xa é establecemento colaborador', 'anpa-socios' ) . '</a>';
+			// 1.117.0: a shop that left the network is no longer «already» one.
+			$texto = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c ) ? __( 'Xa é establecemento colaborador', 'anpa-socios' ) : __( 'Foi establecemento colaborador (agora de baixa)', 'anpa-socios' );
+			$out[] = '<a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'establecementos' ) ) . '">' . esc_html( $texto ) . '</a>';
 		}
 
 		return array() === $out ? '' : '<br><small>' . implode( ' · ', $out ) . '</small>';

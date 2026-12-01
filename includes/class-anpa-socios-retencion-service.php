@@ -87,10 +87,12 @@ final class ANPA_Socios_Retencion_Service {
 	 * - Member of THIS family (the one coming back): only that person's own data
 	 *   (row, sessions, codes; email anonymised in the audit). Children and
 	 *   banking stay with the family.
-	 * - Member of ANOTHER family where everyone is in baixa: that whole family
-	 *   is deleted (nothing is left orphaned).
-	 * - Member of another family with someone still active: nothing is touched
-	 *   (their family keeps them; the alta leaves the row as it was).
+	 * - Member of ANOTHER family (1.117.0, security): nothing is touched, whatever
+	 *   the state of that family. The 2nd parent's email is typed by whoever
+	 *   fills in the alta and is never verified, so it must not be able to
+	 *   delete someone else's data. The alta then goes on with an INSERT-only
+	 *   upsert (link_only_on_dup) that leaves the existing row exactly as it
+	 *   was: not reassigned to this family, not reactivated, not modified.
 	 *
 	 * @param  string $email      2nd parent's email.
 	 * @param  int    $familia_id Family of the alta.
@@ -116,13 +118,8 @@ final class ANPA_Socios_Retencion_Service {
 		if ( $familia_id > 0 && $familia === $familia_id ) {
 			return self::borrar_persoa( (int) $row['id'], $email );
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- is anyone of that family still a member?
-		$activos = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$soc_t} WHERE COALESCE(NULLIF(familia_id, 0), id) = %d AND estado <> 'baixa'", $familia ) );
-		if ( $activos > 0 ) {
-			return true;
-		}
-		$r = self::borrar_familia( $row, false );
-		return $r > 0;
+		// 1.117.0: another family's data is never deleted from an alta.
+		return true;
 	}
 
 	/** Gives baixa_en to baixas without it; clears it for whoever is no longer in baixa. */
@@ -174,7 +171,7 @@ final class ANPA_Socios_Retencion_Service {
 	 * Whole family: same deletion as «Eliminar definitivamente».
 	 *
 	 * @param  array<string,mixed> $socio       Row (id, email, familia_id, estado, rol).
-	 * @param  bool                $transaccion True = own transaction (cron); false = the caller's (alta).
+	 * @param  bool                $transaccion True = own transaction (cron); false = the caller's.
 	 * @return int Members deleted (0 when nothing was deleted).
 	 */
 	private static function borrar_familia( array $socio, bool $transaccion = true ): int {

@@ -98,7 +98,8 @@ final class Test_ANPA_Socios_Single_Page extends TestCase {
 	}
 
 	public function test_pending_cancellation_uses_verified_login_instead_of_skip_code(): void {
-		$this->assertStringContainsString( "next === 'area' || next === 'baixa_pendente'", $this->unified_js );
+		// 1.117.0: decided after the verified code (server «destino»), not by the preflight.
+		$this->assertStringContainsString( "destino === 'area' || destino === 'baixa_pendente'", $this->unified_js );
 		$this->assertStringNotContainsString( 'skip_code', $this->unified_js );
 		$this->assertStringNotContainsString( 'function initBaixaSolicitada', $this->unified_js );
 		$this->assertStringNotContainsString( 'data-step="baixa-solicitada"', $this->unified_page );
@@ -208,7 +209,8 @@ final class Test_ANPA_Socios_Single_Page extends TestCase {
 		$this->assertStringContainsString( 'async function exchangeVerifiedAreaSession(cfg, verificationToken)', $this->unified_js );
 		$this->assertStringContainsString( 'if (!result || result.error || !result.token)', $this->unified_js );
 		$exchange = strpos( $this->unified_js, 'await exchangeVerifiedAreaSession(cfg, result.token)' );
-		$flow     = strpos( $this->unified_js, "if (flow === 'login')" );
+		// 1.117.0: the alta hand-off comes after every session attempt.
+		$flow     = strpos( $this->unified_js, "var altaForm = document.getElementById('anpa-asociarse');" );
 		$this->assertNotFalse( $exchange );
 		$this->assertNotFalse( $flow );
 		$this->assertLessThan( $flow, $exchange );

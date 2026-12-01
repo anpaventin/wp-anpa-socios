@@ -103,6 +103,7 @@ final class ANPA_Socios_Auditoria {
 		'copia_descargada'           => 'Copia de seguridade descargada',
 		'copia_recuperada'           => 'Copia de seguridade recuperada',
 		'frase_cambio_denegado'      => 'Cambio da frase bancaria denegado (frase actual incorrecta)',
+		'frase_bloqueo_sitio'        => 'Frase da clave bancaria bloqueada para todos (demasiados intentos fallidos)',
 		'email_substituido'          => 'Correo substituído por outro',
 		'baixa_confirm_familia'      => 'Baixa confirmada (resto da familia)',
 		'baixa_confirm_famili'       => 'Baixa confirmada (resto da familia)',

@@ -52,7 +52,8 @@ final class Test_ANPA_Socios_Prioridade_Empresa extends TestCase {
 		$this->assertStringContainsString( "'fluxo'   => self::fluxo_verificado( \$email )", $v );
 		$this->assertStringContainsString( 'ANPA_Socios_Config::is_comedor_email( $email )', $v );
 		$js = $this->src( 'assets/js/unified.js' );
-		$this->assertStringContainsString( "if (result.fluxo === 'empresa') { flow = 'empresa'; }", $js );
+		// 1.117.0: «destino» (or the older «fluxo») opens the company/canteen panel.
+		$this->assertStringContainsString( "if (destino === 'empresa' || result.fluxo === 'empresa') {", $js );
 		// Fallback when the verify route comes from the legacy plugin (no «fluxo»).
 		$after_area = strpos( $js, 'if (await exchangeVerifiedAreaSession(cfg, result.token)) {' );
 		$fallback   = strpos( $js, "if (typeof result.fluxo === 'undefined' && await exchangeVerifiedEmpresaSession(cfg, result.token)) {", (int) $after_area );

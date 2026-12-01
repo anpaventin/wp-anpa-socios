@@ -3,13 +3,14 @@
  * Collaborators network (1.105.0): the weekly publication.
  *
  * Once a week (by default Thursday 16:00, site time) the approved offers go
- * out in one batch: ANPA_Socios_Colab_Service::sacar_aprobadas() marks them
- * published, then a WordPress post lists every offer in force with its shop
+ * out in one batch: a WordPress post lists every offer in force with its shop
  * (title, intro and featured image from ANPA_Socios_Colab_Calendario) and the
  * member families get the same content by email (Bcc batches, like every
  * other mass email of the plugin). The post carries its own category
  * («Ofertas para socios»), never «Novas». The Telegram post comes from the
- * plugin that already announces every new post.
+ * plugin that already announces every new post. Once the post exists,
+ * ANPA_Socios_Colab_Service::sacar_aprobadas() marks announced the offers
+ * that were in it and had never been announced (1.117.0: only those).
  *
  * 1.107.0 («Difusión das vantaxes»): the automatic publication is optional
  * ('desactivada' by default, 'semanal' or 'mensual' = the first chosen
@@ -394,7 +395,7 @@ final class ANPA_Socios_Colab_Publicacion {
 	}
 
 	/**
-	 * One batch: release approved offers, create the post, send the email.
+	 * One batch: create the post, mark its new offers announced, send the email.
 	 *
 	 * Modes: 'semanal' (the weekly moment) and 'pendentes' (the junta's
 	 * button) publish ONLY when at least one approved offer had not gone out
@@ -420,16 +421,19 @@ final class ANPA_Socios_Colab_Publicacion {
 			$res['motivo'] = 'erro';
 			return self::gardar_resultado( $res );
 		}
-		$novas = method_exists( 'ANPA_Socios_Colab_Service', 'sacar_aprobadas' ) ? (int) ANPA_Socios_Colab_Service::sacar_aprobadas( $agora ) : 0;
-		// Weekly and «Publicar agora»: no new offer, nothing to tell (no post, no email).
-		if ( in_array( $modo, array( 'semanal', 'pendentes' ), true ) && $novas <= 0 ) {
-			$res['motivo'] = 'sen_novas';
-			return self::gardar_resultado( $res );
-		}
 		$grupos = ANPA_Socios_Colab_Service::publicas();
 		$total  = 0;
 		foreach ( $grupos as $g ) {
 			$total += count( (array) ( $g['ofertas'] ?? array() ) );
+		}
+		// 1.117.0: «new» = in force today (in the post) and never announced. An
+		// approved offer that starts later is not counted (nor marked) until
+		// the first publication after its start.
+		$novas = ANPA_Socios_Colab::sen_anunciar( $grupos );
+		// Weekly and «Publicar agora»: no new offer, nothing to tell (no post, no email).
+		if ( in_array( $modo, array( 'semanal', 'pendentes' ), true ) && array() === $novas ) {
+			$res['motivo'] = 'sen_novas';
+			return self::gardar_resultado( $res );
 		}
 		$res['ofertas'] = $total;
 		if ( $total <= 0 ) {
@@ -476,6 +480,10 @@ final class ANPA_Socios_Colab_Publicacion {
 			return self::gardar_resultado( $res );
 		}
 		$post = (int) $post;
+		// 1.117.0: only now, and only the offers that are in this post, are announced.
+		if ( array() !== $novas && method_exists( 'ANPA_Socios_Colab_Service', 'sacar_aprobadas' ) ) {
+			ANPA_Socios_Colab_Service::sacar_aprobadas( $agora, $novas );
+		}
 		// Only our category, whatever the default category of the site is.
 		wp_set_post_categories( $post, array( $termo ), false );
 		$imaxe = self::imaxe_id( $cal['clave'] );

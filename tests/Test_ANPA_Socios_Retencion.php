@@ -146,8 +146,8 @@ final class Test_ANPA_Socios_Retencion extends TestCase {
 		$this->assertStringContainsString( "WHERE email = %s AND estado = 'baixa' AND rol <> 'master' FOR UPDATE", $p, 'only a member in baixa, never an active one or an admin' );
 		$this->assertStringContainsString( 'is_protected_admin', $p );
 		$this->assertStringContainsString( 'if ( $familia_id > 0 && $familia === $familia_id ) {', $p, 'same family: only that person' );
-		$this->assertStringContainsString( 'if ( $activos > 0 ) {', $p, 'another family with someone active: untouched' );
-		$this->assertStringContainsString( 'self::borrar_familia( $row, false )', $p, 'another family all in baixa: whole family, inside the alta transaction' );
+		// 1.117.0: the 2nd parent's email is not verified, so another family is never deleted.
+		$this->assertStringNotContainsString( 'borrar_familia(', $p, 'another family: untouched (see Test_ANPA_Socios_Seguridade_1117)' );
 		$this->assertStringContainsString( "purgar_baixa_para_alta( (string) \$clean['parent2']['email'], \$familia_id )", $this->src( 'includes/class-anpa-socios-rest.php' ) );
 	}
 

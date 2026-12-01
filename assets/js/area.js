@@ -750,44 +750,14 @@
 			const website = (root.querySelector('#anpa-area-website') || {}).value || '';
 			const _ts = (root.querySelector('#anpa-area-ts') || {}).value || '';
 
-			// Preflight decides which flow to enter. The server returns
-			// a generic 200 either way; the JS uses the opaque `next`
-			// value to choose the right step.
-			const preflight = await jsonPost(root.dataset.preflightUrl, { email, website, _ts }, root);
-			const next = (preflight && preflight.next) || 'alta';
-
-			if (next === 'inactivo') {
-				showStep(root, 'inactivo');
-				return;
-			}
-
-			if (next === 'empresa') {
-				// Empresa flow: dedicated code-request endpoint that checks
-				// empresa table instead of socios, then same verify → Fase-1
-				// token, then POST /empresa/session.
-				const empresaCodeUrl = root.dataset.empresaRequestCodeUrl || root.dataset.requestCodeUrl;
-				const result = await jsonPost(empresaCodeUrl, { email, website, _ts }, root);
-				if (result) {
-					showStep(root, 'code');
-					root.dataset.empresaFlow = '1';
-					showMessage(root, __( 'Se o email é válido, recibirás un código en breve.', 'anpa-socios' ), 'success');
-				}
-				return;
-			}
-
-			// 'area' or 'alta': same UX (ask for a code), different
-			// copy once the user sees the code step. We let the
-			// server route the email appropriately.
-			const result = await jsonPost(root.dataset.requestCodeUrl, { email }, root);
+			// 1.117.0 (security): no preflight. Every valid address gets a code (the
+			// server picks the wording) with the same answer; where to go is decided
+			// after the code, from the server's «destino» (verify-code below).
+			root.dataset.empresaFlow = '';
+			const result = await jsonPost(root.dataset.requestCodeUrl, { email, website, _ts }, root);
 			if (result) {
 				showStep(root, 'code');
-				if (next === 'alta') {
-					showMessage(root, 'Se o email é válido, recibirás un código. Tras introducilo, pedirémosche os teus datos para completar a alta.', 'success');
-				} else if (next === 'baixa_pendente') {
-					showMessage(root, 'Tes unha solicitude de baixa pendente. Inicia sesión coa clave que che enviamos para xestionala (poderás anulala desde a túa área).', 'success');
-				} else {
-					showMessage(root, __( 'Se o email é válido, recibirás un código en breve.', 'anpa-socios' ), 'success');
-				}
+				showMessage(root, __( 'Se o email é válido, recibirás un código en breve.', 'anpa-socios' ), 'success');
 			}
 		});
 
@@ -812,7 +782,15 @@
 			}
 			const website = (root.querySelector('#anpa-area-website') || {}).value || '';
 			const _ts = (root.querySelector('#anpa-area-ts') || {}).value || '';
-			const result = await jsonPost(root.dataset.reactivarUrl, { email, website, _ts }, root);
+			// 1.117.0: the server only acts with the token of the code just verified.
+			const token = fase1Token;
+			if (!token) {
+				showStep(root, 'email');
+				showMessage(root, __( 'Introduce o teu email.', 'anpa-socios' ), 'error');
+				return;
+			}
+			const result = await jsonPost(root.dataset.reactivarUrl, { email, token, website, _ts }, root);
+			fase1Token = ''; // single use.
 			if (result) {
 				showMessage(root, result.message || __( 'Solicitude de reactivación enviada.', 'anpa-socios' ), 'success');
 			}
@@ -835,6 +813,30 @@
 			}
 
 			fase1Token = verified.token;
+
+			// 1.117.0: where the verified address goes, from the server.
+			const destino = typeof verified.destino === 'string' ? verified.destino : '';
+			if (destino === 'inactivo') {
+				// Former member: the reactivation request carries this token.
+				showMessage(root, '', 'info');
+				showStep(root, 'inactivo');
+				return;
+			}
+			if (destino === 'pendente_aprobacion') {
+				fase1Token = '';
+				showStep(root, 'email');
+				showMessage(root, 'A túa solicitude de alta está pendente de aprobación pola directiva. Recibirás un correo cando estea aprobada.', 'info');
+				return;
+			}
+			if (destino === 'alta') {
+				fase1Token = '';
+				showStep(root, 'email');
+				showMessage(root, 'Este correo aínda non é dunha familia socia. Para facerte socio/a, completa a alta na páxina de socios/as da ANPA.', 'info');
+				return;
+			}
+			if (destino === 'empresa' || verified.fluxo === 'empresa') {
+				root.dataset.empresaFlow = '1';
+			}
 
 			// Branch: empresa flow uses a different session endpoint.
 			if (root.dataset.empresaFlow === '1') {

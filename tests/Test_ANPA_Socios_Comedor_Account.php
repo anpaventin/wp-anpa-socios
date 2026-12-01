@@ -74,7 +74,8 @@ final class Test_ANPA_Socios_Comedor_Account extends TestCase {
 	}
 
 	public function test_login_flow_treats_the_canteen_email_as_a_company(): void {
-		$pre = $this->src( 'includes/class-anpa-socios-preflight-rest.php' );
+		// 1.117.0: the lookup moved from the preflight to ANPA_Socios_Acceso (after the code).
+		$pre = $this->src( 'includes/class-anpa-socios-acceso.php' );
 		$this->assertStringContainsString( "if ( ANPA_Socios_Config::is_comedor_email( \$email ) ) {\n\t\t\t\$flags['empresa'] = 'activo';", $pre );
 
 		$rest = $this->src( 'includes/class-anpa-socios-empresa-rest.php' );

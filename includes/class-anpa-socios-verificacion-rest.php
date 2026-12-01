@@ -91,8 +91,16 @@ final class ANPA_Socios_Verificacion_REST {
 		return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
 	}
 
-	/** Codes one address may be sent per hour, whatever the IP asking (1.102.0). */
-	const CODIGOS_EMAIL_HORA = 20;
+	/**
+	 * Codes one address may be sent per hour, whatever the IP asking (1.102.0).
+	 * 1.117.0: 20 → 6 (a family asking two or three times in a row still gets
+	 * through; every code invalidates the previous one, so more is no use).
+	 */
+	const CODIGOS_EMAIL_HORA = 6;
+
+	/** Transient prefixes of the per-address wrong-code counter and block (1.117.0). */
+	const FALLOS_PREFIX  = 'anpa_vcode_fallos_';
+	const BLOQUEO_PREFIX = 'anpa_vcode_bloqueo_';
 
 	/**
 	 * 1.102.0: cap on codes per ADDRESS across every IP. The per-IP limits alone
@@ -112,63 +120,24 @@ final class ANPA_Socios_Verificacion_REST {
 	}
 
 	/**
-	 * POST /anpa/v1/solicitar-codigo — sends a login code to ACTIVE socios only.
+	 * POST /anpa/v1/solicitar-codigo — sends a code to the address.
+	 *
+	 * Before 1.117.0 only active members got one; now any valid address does
+	 * (ANPA_Socios_Acceso::emitir_codigo), always with the same answer.
 	 *
 	 * @param  WP_REST_Request $request Incoming request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function handle_solicitar_codigo( WP_REST_Request $request ) {
-		global $wpdb;
-
 		$email = (string) $request->get_param( 'email' );
 		if ( ! is_email( $email ) ) {
 			return new WP_Error( 'invalid_email', __( 'Email non válido', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
 
-		$tabela_codigos = $wpdb->prefix . 'anpa_codigos_verificacion';
-		$ip             = self::get_request_ip();
-
-		$timestamps = $wpdb->get_col( $wpdb->prepare(
-			"SELECT UNIX_TIMESTAMP(creado_en) FROM {$tabela_codigos} WHERE email = %s AND ip = %s AND creado_en >= DATE_SUB(NOW(), INTERVAL 1 HOUR)",
-			$email,
-			$ip
-		) );
-		$timestamps = array_map( 'intval', is_array( $timestamps ) ? $timestamps : array() );
-
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $timestamps, ANPA_Socios_Rate_Limiter::INTENTOS_ACCESO_HORA, 3600 ) || self::limite_email_superado( $email ) ) {
-			return self::resposta_xenerica();
-		}
-
-		$tabela_socios = $wpdb->prefix . 'anpa_socios';
-		$socio         = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id FROM {$tabela_socios} WHERE email = %s AND estado = %s",
-			$email,
-			'activo'
-		) );
-
-		if ( $socio ) {
-			$wpdb->query( $wpdb->prepare(
-				"UPDATE {$tabela_codigos} SET usado = 1 WHERE email = %s AND usado = 0",
-				$email
-			) );
-
-			$codigo = ANPA_Socios_Codigo_Generator::generate();
-			$hash   = ANPA_Socios_Codigo_Generator::hash_code( $codigo );
-			$expira = date( 'Y-m-d H:i:s', ANPA_Socios_Codigo_Generator::expiry( time() ) );
-
-			$inserted = $wpdb->insert(
-				$tabela_codigos,
-				array( 'email' => $email, 'codigo_hash' => $hash, 'expira_en' => $expira, 'intentos' => 0, 'usado' => 0, 'ip' => $ip ),
-				array( '%s', '%s', '%s', '%d', '%d', '%s' )
-			);
-
-			if ( false !== $inserted ) {
-				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'area' );
-			}
-		} else {
-			// Timing equalisation: exactly one bcrypt on the non-socio path too.
-			ANPA_Socios_Codigo_Generator::hash_code( ANPA_Socios_Codigo_Generator::generate() );
-		}
+		// 1.117.0: every valid address gets a code (wording of its audience), so
+		// neither the answer nor its time tells whether it is a member. Where the
+		// person goes is said only after the code is verified («destino»).
+		ANPA_Socios_Acceso::emitir_codigo( $email, self::get_request_ip() );
 
 		return self::resposta_xenerica();
 	}
@@ -196,7 +165,8 @@ final class ANPA_Socios_Verificacion_REST {
 		if ( '' === $ip ) {
 			return new WP_Error( 'origin_unknown', __( 'Non se puido determinar a orixe da solicitude', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
-		$rl_key      = 'anpa_vcode_ip_' . md5( $ip );
+		// 1.117.0: IPv6 grouped by /64 (ANPA_Socios_Ip).
+		$rl_key      = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
 		$rl_attempts = get_transient( $rl_key );
 		$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
 		if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
@@ -211,6 +181,13 @@ final class ANPA_Socios_Verificacion_REST {
 		) );
 		set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
 
+		// 1.117.0: wrong codes are also counted per ADDRESS across all its codes
+		// (FALLOS_CODIGO_MAX in 24 h → every code for it refused for an hour). The
+		// answer is the same for any address, member or not.
+		if ( self::bloqueado( $email ) ) {
+			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+
 		$tabela = $wpdb->prefix . 'anpa_codigos_verificacion';
 		$row    = $wpdb->get_row( $wpdb->prepare(
 			"SELECT * FROM {$tabela} WHERE email = %s AND usado = 0 ORDER BY id DESC LIMIT 1",
@@ -219,6 +196,7 @@ final class ANPA_Socios_Verificacion_REST {
 
 		if ( ! $row ) {
 			ANPA_Socios_Codigo_Generator::hash_code( $codigo ); // timing equalisation.
+			self::rexistrar_fallo( $email );
 			return new WP_Error( 'invalid_code', __( 'Código incorrecto', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
 
@@ -233,6 +211,7 @@ final class ANPA_Socios_Verificacion_REST {
 		}
 
 		if ( ! ANPA_Socios_Codigo_Generator::verify( $codigo, (string) $row->codigo_hash ) ) {
+			self::rexistrar_fallo( $email );
 			return new WP_Error( 'invalid_code', __( 'Código incorrecto', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
 
@@ -241,6 +220,8 @@ final class ANPA_Socios_Verificacion_REST {
 		if ( 1 !== (int) $usado ) {
 			return new WP_Error( 'invalid_code', __( 'Código incorrecto', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
+
+		delete_transient( self::FALLOS_PREFIX . self::chave_email( $email ) );
 
 		$token = wp_generate_password( 32, false );
 		set_transient( 'anpa_token_' . $token, $email, 30 * MINUTE_IN_SECONDS );
@@ -251,7 +232,50 @@ final class ANPA_Socios_Verificacion_REST {
 			'success' => true,
 			'token'   => $token,
 			'fluxo'   => self::fluxo_verificado( $email ),
+			// 1.117.0: where the verified address goes (area, empresa, alta, inactivo,
+			// pendente_aprobacion, baixa_pendente); the preflight no longer says it.
+			'destino' => ANPA_Socios_Acceso::destino( $email ),
 		) );
+	}
+
+	/**
+	 * Transient suffix of an address (lower-cased, hashed: no address in option names).
+	 *
+	 * @param  string $email Address.
+	 * @return string
+	 */
+	private static function chave_email( string $email ): string {
+		return md5( strtolower( trim( $email ) ) );
+	}
+
+	/**
+	 * Whether the address is blocked after too many wrong codes (1.117.0).
+	 *
+	 * @param  string $email Address.
+	 * @return bool
+	 */
+	private static function bloqueado( string $email ): bool {
+		return false !== get_transient( self::BLOQUEO_PREFIX . self::chave_email( $email ) );
+	}
+
+	/**
+	 * Counts a wrong code for the address; blocks it when the limit is reached.
+	 *
+	 * @param  string $email Address.
+	 * @return void
+	 */
+	private static function rexistrar_fallo( string $email ): void {
+		$agora  = time();
+		$chave  = self::chave_email( $email );
+		$fallos = get_transient( self::FALLOS_PREFIX . $chave );
+		$fallos = ANPA_Socios_Rate_Limiter::recentes( is_array( $fallos ) ? $fallos : array(), ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA, $agora );
+		$fallos[] = $agora;
+		if ( ANPA_Socios_Rate_Limiter::fallos_codigo_superados( $fallos, $agora ) ) {
+			set_transient( self::BLOQUEO_PREFIX . $chave, 1, ANPA_Socios_Rate_Limiter::BLOQUEO_CODIGO );
+			delete_transient( self::FALLOS_PREFIX . $chave );
+			return;
+		}
+		set_transient( self::FALLOS_PREFIX . $chave, $fallos, ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA );
 	}
 
 	/**

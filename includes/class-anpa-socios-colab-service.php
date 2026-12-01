@@ -140,6 +140,24 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
+	 * 1.117.0: the shop with this login email, whatever its state, or null.
+	 *
+	 * @param  string $email Login email.
+	 * @return array<string,mixed>|null
+	 */
+	public static function comercio_por_email( string $email ) {
+		global $wpdb;
+		$email = strtolower( trim( $email ) );
+		if ( '' === $email ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE email = %s LIMIT 1', $email ), ARRAY_A );
+
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
 	 * Every shop, by name.
 	 *
 	 * @return array<int,array<string,mixed>>
@@ -251,9 +269,35 @@ final class ANPA_Socios_Colab_Service {
 		if ( $ok && 'inactivo' === $estado ) {
 			self::pechar_sesions( (string) $c['email'] );
 		}
+		if ( $ok && $estado !== (string) $c['estado'] ) {
+			self::contactos_do_comercio( $id, 'activo' === $estado );
+		}
 		self::limpar_cache();
 
 		return $ok;
+	}
+
+	/**
+	 * 1.117.0: the contacts of the registry linked to a shop follow it: when
+	 * it leaves the network (any removal) a contact marked «Colaborador» goes
+	 * back to «Contactado» (it was contacted and collaborated; it no longer
+	 * does) and keeps the link, so «Pasar a establecemento colaborador» and
+	 * the link of a new application work again; when the shop comes back,
+	 * they are «Colaborador» again. Best-effort: never throws.
+	 *
+	 * @param  int  $comercio_id Shop id.
+	 * @param  bool $volve       True = the shop is back in the network.
+	 * @return void
+	 */
+	private static function contactos_do_comercio( int $comercio_id, bool $volve ): void {
+		if ( $comercio_id <= 0 || ! class_exists( 'ANPA_Socios_Colab_Captacion' ) ) {
+			return;
+		}
+		try {
+			ANPA_Socios_Colab_Captacion::contactos_seguen_comercio( $comercio_id, $volve );
+		} catch ( \Throwable $e ) {
+			return;
+		}
 	}
 
 	// ── Collaboration period and removals (1.109.0) ───────────────────
@@ -338,6 +382,7 @@ final class ANPA_Socios_Colab_Service {
 		}
 		self::pechar_sesions( (string) $c['email'] );
 		self::limpar_cache();
+		self::contactos_do_comercio( $id, false );
 		$propio = '' !== $por && strtolower( (string) $c['email'] ) === $por;
 		if ( 'auto' === $por ) {
 			ANPA_Socios_Admin_Shared::write_audit_actor( 'sistema', 'sistema', 'comercio_colab', (string) $id, 'comercio_baixa_' . $tipo );
@@ -369,11 +414,17 @@ final class ANPA_Socios_Colab_Service {
 	 * 1.109.0: `$por` 'ligazon' = the shop came back itself with the signed
 	 * link of the start-of-course email (audited as the shop, other email).
 	 *
-	 * @param  int    $id  Shop id.
-	 * @param  string $por Admin email, or 'ligazon'.
+	 * 1.117.0: the contacts of the registry linked to the shop are
+	 * «Colaborador» again. `$avisar` false: no email to the shop and no
+	 * notice to the junta (an approved application or «Pasar a establecemento
+	 * colaborador» that brings the shop back send their own).
+	 *
+	 * @param  int    $id     Shop id.
+	 * @param  string $por    Admin email, or 'ligazon'.
+	 * @param  bool   $avisar Send the «reactivated» email and the junta notice.
 	 * @return bool True when this call reactivated the shop.
 	 */
-	public static function reactivar_comercio( int $id, string $por ): bool {
+	public static function reactivar_comercio( int $id, string $por, bool $avisar = true ): bool {
 		global $wpdb;
 		$c = self::comercio( $id );
 		if ( null === $c || 'inactivo' !== (string) $c['estado'] ) {
@@ -395,6 +446,10 @@ final class ANPA_Socios_Colab_Service {
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $id, 'comercio_reactivado' );
 		}
 		self::limpar_cache();
+		self::contactos_do_comercio( $id, true );
+		if ( ! $avisar ) {
+			return true;
+		}
 		// 1.114.0 (paso 3): templates colab_reactivado_ligazon / colab_reactivado_xunta.
 		ANPA_Socios_Colab_Plantillas::enviar( (string) $c['email'], ANPA_Socios_Colab_Plantillas::reactivado( $ligazon ) );
 		if ( ! $ligazon ) {
@@ -493,7 +548,8 @@ final class ANPA_Socios_Colab_Service {
 			$wpdb->query( "UPDATE {$ct} SET solicitude_id = 0 WHERE solicitude_id IN ( {$lista} )" );
 			$wpdb->query( "DELETE FROM {$s} WHERE id IN ( {$lista} )" );
 		}
-		$wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET comercio_id = 0 WHERE comercio_id = %d", $id ) );
+		// 1.117.0: a contact still marked «Colaborador» is «Contactado» once its shop is gone.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET comercio_id = 0, estado = IF( estado = 'colaborador', 'contactado', estado ) WHERE comercio_id = %d", $id ) );
 		// phpcs:enable
 		ANPA_Socios_Admin_Shared::write_audit_actor( 'sistema', 'sistema', 'comercio_colab', (string) $id, 'comercio_eliminado_retencion' );
 		self::limpar_cache();
@@ -1301,16 +1357,28 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
-	 * Weekly batch (called by the publication): approved offers that are not
-	 * out yet go out now.
+	 * Called by the publication once its post exists: the offers that really
+	 * went out in it are marked announced.
 	 *
-	 * @param  int $agora Batch time (Unix).
-	 * @return int Offers that went out.
+	 * 1.117.0: only the ids given (ANPA_Socios_Colab::sen_anunciar() of the
+	 * groups that were published). Until 1.116.0 every approved offer was
+	 * marked, also one not in force yet (future start date: not in the post)
+	 * and also when no post was created, so it was never announced.
+	 *
+	 * @param  int            $agora Batch time (Unix).
+	 * @param  array<int,int> $ids   Offers in the post that were not announced.
+	 * @return int Offers marked.
 	 */
-	public static function sacar_aprobadas( int $agora ): int {
+	public static function sacar_aprobadas( int $agora, array $ids ): int {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0', max( 1, $agora ), ANPA_Socios_Colab::APROBADA ) );
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static function ( int $id ): bool {
+			return $id > 0;
+		} ) ) );
+		if ( array() === $ids ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table; the ids are integers.
+		$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', $ids ) . ' )', max( 1, $agora ), ANPA_Socios_Colab::APROBADA ) );
 		if ( $n > 0 ) {
 			self::limpar_cache();
 		}
@@ -1376,6 +1444,10 @@ final class ANPA_Socios_Colab_Service {
 		if ( false === $n ) {
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
+		// 1.117.0: the result is approved, as in resolver(): its image may now be
+		// in a published post, so it must never be deleted as an unapproved upload.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		self::marcar_imaxe_aprobada( (int) $wpdb->get_var( $wpdb->prepare( "SELECT imaxe_id FROM {$t} WHERE id = %d", $id ) ) );
 		self::limpar_cache();
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'oferta_colab', (string) $id, ANPA_Socios_Colab::APROBADA === (string) $antes ? 'oferta_editada_xunta' : 'oferta_recuperada' );
 		self::avisar_comercio_edicion( $id );
@@ -2182,6 +2254,49 @@ final class ANPA_Socios_Colab_Service {
 			return;
 		}
 		wp_delete_attachment( $id, true );
+	}
+
+	/**
+	 * 1.117.0: deletes from the media library every image a shop uploaded
+	 * that was never approved (meta `_anpa_colab_comercio` and no
+	 * `_anpa_colab_aprobada`), for the full wipe of the plugin's data. An
+	 * approved one may be in a published post and is kept; any other
+	 * attachment is never touched. Each one is checked again before it goes.
+	 *
+	 * @return int Images deleted.
+	 */
+	public static function borrar_imaxes_sen_aprobar(): int {
+		if ( ! function_exists( 'get_posts' ) || ! function_exists( 'wp_delete_attachment' ) ) {
+			return 0;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'        => 'attachment',
+				'post_status'      => 'any',
+				'posts_per_page'   => -1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- one-off, irreversible wipe.
+				'meta_query'       => array(
+					'relation' => 'AND',
+					array( 'key' => self::META_COMERCIO, 'compare' => 'EXISTS' ),
+					array( 'key' => self::META_APROBADA, 'compare' => 'NOT EXISTS' ),
+				),
+			)
+		);
+		$n = 0;
+		foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+			$id = (int) $id;
+			if ( $id <= 0 || '' === (string) get_post_meta( $id, self::META_COMERCIO, true ) || '' !== (string) get_post_meta( $id, self::META_APROBADA, true ) ) {
+				continue;
+			}
+			if ( wp_delete_attachment( $id, true ) ) {
+				++$n;
+			}
+		}
+
+		return $n;
 	}
 
 	/**

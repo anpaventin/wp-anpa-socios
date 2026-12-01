@@ -83,12 +83,15 @@ final class Test_ANPA_Socios_Seguridade_Area extends TestCase {
 		$this->assertNotFalse( $conta );
 		$this->assertLessThan( strpos( $v, 'ANPA_Socios_Codigo_Generator::verify( $codigo' ), $conta, 'counted before the comparison' );
 		$this->assertStringContainsString( 'SET usado = 1 WHERE id = %d AND usado = 0', $v, 'single use' );
-		$this->assertSame( 20, ANPA_Socios_Verificacion_REST_Limites::codigos_email_hora( $v ) );
-		foreach ( array( 'includes/class-anpa-socios-verificacion-rest.php', 'includes/class-anpa-socios-rest.php', 'includes/class-anpa-socios-empresa-rest.php' ) as $f ) {
+		// 1.117.0: 20 → 6; the member and sign-up code routes share ANPA_Socios_Acceso::emitir_codigo().
+		$this->assertSame( 6, ANPA_Socios_Verificacion_REST_Limites::codigos_email_hora( $v ) );
+		foreach ( array( 'includes/class-anpa-socios-acceso.php', 'includes/class-anpa-socios-empresa-rest.php' ) as $f ) {
 			$this->assertStringContainsString( 'limite_email_superado( $email )', $this->src( $f ), $f );
 		}
-		$p = $this->src( 'includes/class-anpa-socios-preflight-rest.php' );
-		$this->assertStringContainsString( "'anpa_preflight_ip_' . md5( \$ip )", $p, 'a cap per IP whatever the address' );
+		foreach ( array( 'includes/class-anpa-socios-verificacion-rest.php', 'includes/class-anpa-socios-rest.php' ) as $f ) {
+			$this->assertStringContainsString( 'ANPA_Socios_Acceso::emitir_codigo( $email, self::get_request_ip() )', $this->src( $f ), $f );
+		}
+		$this->assertStringContainsString( "'anpa_codigo_ip_' . ANPA_Socios_Ip::chave( \$ip )", $this->src( 'includes/class-anpa-socios-acceso.php' ), 'a cap per IP whatever the address' );
 	}
 
 	public function test_duplicate_child_error_reveals_nothing_about_the_other_family(): void {

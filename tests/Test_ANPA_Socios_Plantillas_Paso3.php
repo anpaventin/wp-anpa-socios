@@ -503,8 +503,9 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 
 	public function test_every_caller_picks_its_audience(): void {
 		foreach ( array(
-			'includes/class-anpa-socios-verificacion-rest.php' => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'area' );",
-			'includes/class-anpa-socios-rest.php'              => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'alta' );",
+			// 1.117.0: the member and sign-up code routes share ANPA_Socios_Acceso, which picks
+			// the audience from where the address goes ('area', 'empresa' or 'alta').
+			'includes/class-anpa-socios-acceso.php'            => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, \$contexto )",
 			'includes/class-anpa-socios-empresa-rest.php'      => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'empresa' );",
 			'includes/class-anpa-socios-colab-rest.php'        => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'colab' );",
 			'includes/class-anpa-socios-cambio-email.php'      => "ANPA_Socios_Email::enviar_codigo( \$novo, \$codigo, 'cambio_correo' )",

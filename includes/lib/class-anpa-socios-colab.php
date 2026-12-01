@@ -587,6 +587,76 @@ final class ANPA_Socios_Colab {
 	}
 
 	/**
+	 * 1.117.0: what to do when the junta approves an application (or passes
+	 * a contact to collaborating shop) with a login email that may already
+	 * belong to a shop:
+	 *
+	 * - 'nova'   no shop has it: a new one is created;
+	 * - 'volver' a shop that left by itself or by its end date: that shop
+	 *            is reactivated and gets the new data (never a second one);
+	 * - 'xunta'  a shop the junta removed (or an inactive one of unknown
+	 *            removal): nothing happens, the junta reactivates it by hand
+	 *            if it wants it back;
+	 * - 'activo' a shop in the network: nothing happens (duplicate email).
+	 *
+	 * @param  array<string,mixed>|null $c Shop row (estado, baixa_tipo) or null.
+	 * @return string
+	 */
+	public static function volta_comercio( ?array $c ): string {
+		if ( null === $c ) {
+			return 'nova';
+		}
+		if ( 'inactivo' !== (string) ( $c['estado'] ?? '' ) ) {
+			return 'activo';
+		}
+
+		return in_array( (string) ( $c['baixa_tipo'] ?? '' ), array( 'propia', 'remate' ), true ) ? 'volver' : 'xunta';
+	}
+
+	/**
+	 * 1.117.0: whether a contact of the registry counts as a collaborating
+	 * shop. A contact linked to a shop follows that shop: it counts while the
+	 * shop is in the network (`comercio_activo`) and not once it left,
+	 * whatever its state says. Otherwise its state decides («Colaborador»).
+	 * When the row does not say whether the shop is in the network (no
+	 * `comercio_activo`), the link alone counts, as until 1.116.0.
+	 *
+	 * @param  array<string,mixed> $c Contact row.
+	 * @return bool
+	 */
+	public static function contacto_colaborador( array $c ): bool {
+		if ( (int) ( $c['comercio_id'] ?? 0 ) > 0 ) {
+			return (bool) ( $c['comercio_activo'] ?? true );
+		}
+
+		return 'colaborador' === (string) ( $c['estado'] ?? '' );
+	}
+
+	/**
+	 * 1.117.0: ids of the offers of a publication that were never announced
+	 * (`publicada_ts` 0). Only these are marked announced, and only once the
+	 * post exists: an approved offer that does not start yet is not in the
+	 * groups (not in force), so it waits for the first publication after its
+	 * start.
+	 *
+	 * @param  array<int,array<string,mixed>> $grupos ANPA_Socios_Colab_Service::publicas().
+	 * @return array<int,int>
+	 */
+	public static function sen_anunciar( array $grupos ): array {
+		$ids = array();
+		foreach ( $grupos as $g ) {
+			foreach ( (array) ( $g['ofertas'] ?? array() ) as $o ) {
+				$id = (int) ( $o['id'] ?? 0 );
+				if ( $id > 0 && (int) ( $o['publicada_ts'] ?? 0 ) <= 0 ) {
+					$ids[ $id ] = $id;
+				}
+			}
+		}
+
+		return array_values( $ids );
+	}
+
+	/**
 	 * Uses left for a family: null when the offer has no limit.
 	 *
 	 * @param  int $usos_familia Uses per family (0 = unlimited).

@@ -352,7 +352,8 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 		$this->assertStringContainsString( 'self::borrar_imaxes_comercio( $c );', $e );
 		$this->assertStringContainsString( 'self::pechar_sesions(', $e, 'sessions and login codes' );
 		$this->assertStringContainsString( 'DELETE FROM {$s} WHERE id IN', $e, 'its applications' );
-		$this->assertStringContainsString( 'UPDATE {$ct} SET comercio_id = 0 WHERE comercio_id = %d', $e, 'contacts keep the row, lose the link' );
+		// 1.117.0: and one still «Colaborador» goes back to «Contactado».
+		$this->assertStringContainsString( "UPDATE {\$ct} SET comercio_id = 0, estado = IF( estado = 'colaborador', 'contactado', estado ) WHERE comercio_id = %d", $e, 'contacts keep the row, lose the link' );
 		$this->assertStringNotContainsString( 'usos()', $e, 'the uses log keeps its rows' );
 		$this->assertStringNotContainsString( 'consultas()', $e, 'the checks log keeps its rows' );
 		$this->assertStringContainsString( "'comercio_eliminado_retencion'", $e );

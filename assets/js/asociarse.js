@@ -498,7 +498,6 @@
 		// altaUrl (/alta), which validates the whole payload before inserting.
 		const altaUrl = form.dataset.anpasocioAltaUrl;
 		const solicitarCodigoUrl = form.dataset.anpasocioRequestUrl;
-		const preflightUrl = form.dataset.anpasocioPreflightUrl;
 		const areaUrl = form.dataset.anpasocioAreaUrl;
 		const referenciasUrl = form.dataset.anpasocioReferenciasUrl;
 		const bridgeEl = form.querySelector('[data-anpasocio-bridge]');
@@ -842,7 +841,10 @@
 		//  (1) Driven by the unified /socios/ flow: `options` carries an
 		//      ALREADY-verified token + email. Jump straight to the datos form
 		//      (no email/code steps) — one single page, no fragile redirect.
-		//  (2) Standalone (legacy): prefill the email from the URL, if present.
+		//  (2) Standalone (legacy): prefill the email. 1.117.0: the unified page hands it
+		//      over in sessionStorage (with the token: restored below) or, without
+		//      sessionStorage, in the #anpa_email= fragment; ?email= is still read for
+		//      old links.
 		if (options && options.token && options.email) {
 			state.email = options.email;
 			state.token = options.token;
@@ -858,6 +860,14 @@
 			try {
 				var params = new URLSearchParams(window.location.search);
 				var prefilled = params.get('email');
+				var hash = String(window.location.hash || '');
+				if (hash.indexOf('#anpa_email=') === 0) {
+					prefilled = decodeURIComponent(hash.slice('#anpa_email='.length));
+					try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
+				}
+				if (!prefilled) {
+					try { prefilled = sessionStorage.getItem('anpa_alta_email') || ''; } catch (_) {}
+				}
 				if (prefilled) {
 					var emailInput = form.querySelector('#anpa-email');
 					if (emailInput) { emailInput.value = prefilled; }
@@ -917,15 +927,9 @@
 
 				if (bridgeEl) { bridgeEl.hidden = true; bridgeEl.textContent = ''; }
 
-				if (preflightUrl) {
-					const pf = await callRest(preflightUrl, { email, website, _ts }, errEl);
-					if (!pf) { return; }
-					if (pf.next === 'area' || pf.next === 'baixa_pendente' || pf.next === 'empresa') {
-						errEl.parentElement.hidden = true;
-						showLoginBridge(pf.next);
-						return;
-					}
-				}
+				// 1.117.0 (security): no preflight before the code — it told anyone
+				// whether an address was a member. The «already a member» bridge is
+				// shown after the code is verified (codigo step, «destino»).
 
 				const result = await callRest(
 					solicitarCodigoUrl,
@@ -951,6 +955,13 @@
 					errEl
 				);
 				if (result && result.success === true && result.token) {
+					// 1.117.0: a member, a member with a pending baixa or a company: log in instead.
+					if (result.destino === 'area' || result.destino === 'baixa_pendente' || result.destino === 'empresa') {
+						errEl.parentElement.hidden = true;
+						showStep(form, 'email');
+						showLoginBridge(result.destino);
+						return;
+					}
 					state.token = result.token;
 					// Persist token across page refreshes (sessionStorage
 					// survives browser navigation but not tab close).

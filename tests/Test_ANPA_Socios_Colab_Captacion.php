@@ -267,7 +267,10 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$this->assertSame( 1, substr_count( $c, "get_option( self::OPTION_ABERTO, '0' )" ), 'one of the two options of the file' );
 		$this->assertSame( 1, substr_count( $c, "get_option( self::OPTION_REXEITAMENTO, '' )" ), '1.109.0: the standard rejection message' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::OPTION_REXEITAMENTO,', $b, 'wiped with the module' );
-		$this->assertSame( 2, substr_count( $c, 'get_option(' ) - substr_count( $c, 'get_option( ANPA_Socios_Colab_DB::VERSION_OPTION' ) );
+		// 1.117.0: + the one-time flag of the contacts fix (an anpa_* option: the
+		// wipe's final sweep and the uninstall remove it).
+		$this->assertSame( 1, substr_count( $c, "get_option( self::OPTION_CONTACTOS_1117, '' )" ) );
+		$this->assertSame( 3, substr_count( $c, 'get_option(' ) - substr_count( $c, 'get_option( ANPA_Socios_Colab_DB::VERSION_OPTION' ) );
 
 		$m = $this->src( 'anpa-socios.php' );
 		$this->assertStringContainsString( "require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion.php';", $m );

@@ -760,7 +760,7 @@ class ANPA_Socios_Empresa_REST {
 	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds ): bool {
 		$now       = time();
 		$ip        = self::get_request_ip();
-		$key       = $prefix . md5( $ip );
+		$key       = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
 		$stored    = get_transient( $key );
 		$history   = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
 		$permitted = ANPA_Socios_Rate_Limiter::permitir( $history, $max, $window_seconds, $now );
