@@ -135,11 +135,11 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 	public function test_acceptance_reports_mode_and_document(): void {
 		$doc = str_repeat( 'b', 32 ) . '.pdf';
 		$a   = ANPA_Socios_Colab_Captacion::aceptacion( array( 'acordo_version' => 2, 'acordo_ts' => 5, 'acordo_persoa' => 'Ana', 'acordo_modo' => 'papel', 'acordo_doc' => $doc ) );
-		$this->assertSame( array( 'version' => 2, 'ts' => 5, 'persoa' => 'Ana', 'modo' => 'papel', 'doc' => true ), $a );
+		$this->assertSame( array( 'version' => 2, 'ts' => 5, 'persoa' => 'Ana', 'modo' => 'papel', 'doc' => true, 'ligazon' => '' ), $a );
 		$b = ANPA_Socios_Colab_Captacion::aceptacion( array( 'acordo_version' => 1, 'acordo_modo' => 'outro', 'acordo_doc' => '../x.pdf' ) );
 		$this->assertSame( '', $b['modo'] );
 		$this->assertFalse( $b['doc'] );
-		$this->assertSame( array( 'version' => 0, 'ts' => 0, 'persoa' => '', 'modo' => '', 'doc' => false ), ANPA_Socios_Colab_Captacion::aceptacion( array() ) );
+		$this->assertSame( array( 'version' => 0, 'ts' => 0, 'persoa' => '', 'modo' => '', 'doc' => false, 'ligazon' => '' ), ANPA_Socios_Colab_Captacion::aceptacion( array() ) );
 		$this->assertSame( array( 'web', 'papel' ), ANPA_Socios_Colab_Captacion::MODOS_ACORDO );
 		$this->assertTrue( ANPA_Socios_Colab_Captacion::ficheiro_escollido( array( 'tmp_name' => '/tmp/x', 'error' => UPLOAD_ERR_OK ) ) );
 		$this->assertTrue( ANPA_Socios_Colab_Captacion::ficheiro_escollido( array( 'tmp_name' => '', 'error' => UPLOAD_ERR_INI_SIZE ) ), 'chosen but too big: reported, not ignored' );
@@ -223,7 +223,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 
 	public function test_paper_acceptance_records_the_current_version(): void {
 		$f = $this->fn( 'rexistrar_aceptacion' );
-		$this->assertStringContainsString( "string \$data = '', array \$ficheiro = array() ) {", $f );
+		$this->assertStringContainsString( "string \$data = '', array \$ficheiro = array(), string \$ligazon = '' ) {", $f );
 		foreach ( array( 'self::acordo_vixente();', "'acordo_modo'    => 'papel',", "'acordo_doc'     => \$doc,", "'acordo_ts'      => \$ts,", 'self::ts_sinatura( $data, ANPA_Socios_Colab_Service::hoxe(), wp_timezone(), time() )', "'aceptacion_rexistrada' );", "'acordo_doc_gardado' );", 'self::borrar_ficheiro_acordo( $vello );', 'return new WP_Error(' ) as $k ) {
 			$this->assertStringContainsString( $k, $f, $k );
 		}
@@ -236,7 +236,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 		$this->assertStringContainsString( "'' !== \$vello ? 'acordo_doc_substituido' : 'acordo_doc_gardado'", $g );
 		$this->assertLessThan( strpos( $g, 'self::borrar_ficheiro_acordo( $vello );' ), strpos( $g, '$wpdb->query(' ), 'the old file goes once the new one is recorded' );
 
-		$this->assertStringContainsString( "SET acordo_doc = '' WHERE id = %d", $this->fn( 'borrar_documento_acordo' ) );
+		$this->assertStringContainsString( "SET acordo_doc = '', acordo_ligazon = '' WHERE id = %d", $this->fn( 'borrar_documento_acordo' ) );
 		$this->assertStringContainsString( 'self::nome_doc_valido( $nome )', $this->fn( 'borrar_ficheiro_acordo' ) );
 	}
 
@@ -250,7 +250,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.4.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db );
 		$this->assertStringContainsString( "acordo_modo varchar(6) not null default '',", $db );
 		$this->assertStringContainsString( "acordo_doc varchar(80) not null default '',", $db );
 		$i = $this->fn( 'instalar', 'includes/class-anpa-socios-colab-db.php' );
@@ -296,7 +296,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 	public function test_upload_and_acceptance_handlers(): void {
 		$s = $this->fn( 'handle_acordo_subir', self::ADMIN );
 		$this->assertStringStartsWith( "function handle_acordo_subir(): void {\n\t\tself::gardar( 'anpa_colab_acordo_subir' );", $s );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::gardar_documento_acordo( $id, self::ficheiro_post(), self::actor() )', $s );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::gardar_documento_acordo( $id, self::ficheiro_post(), self::actor(), self::ligazon_post() )', $s );
 		$this->assertStringContainsString( "self::volver( 'cap_doc_gardado', 'establecementos'", $s );
 		$a = $this->fn( 'handle_aceptacion', self::ADMIN );
 		$this->assertStringContainsString( 'if ( true !== $r ) {', $a, 'a WP_Error is not a success' );

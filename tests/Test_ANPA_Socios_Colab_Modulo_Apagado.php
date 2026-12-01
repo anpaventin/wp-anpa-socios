@@ -77,7 +77,7 @@ final class Test_ANPA_Socios_Colab_Modulo_Apagado extends TestCase {
 
 	public function test_every_handler_is_known_and_the_allowed_ones_exist(): void {
 		$accions = $this->accions();
-		$this->assertCount( 29, $accions, 'a new handler must be added here (and decide whether it works while off)' );
+		$this->assertCount( 30, $accions, 'a new handler must be added here (and decide whether it works while off)' );
 		foreach ( ANPA_Socios_Colab::ACCIONS_CON_MODULO_APAGADO as $a ) {
 			$this->assertArrayHasKey( $a, $accions, $a );
 		}

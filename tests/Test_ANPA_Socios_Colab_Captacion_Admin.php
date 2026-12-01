@@ -71,6 +71,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 			'handle_aceptacion'        => 'anpa_colab_aceptacion',
 			'handle_rexeitamento'      => 'anpa_colab_rexeitamento',
 			'handle_acordo_subir'      => 'anpa_colab_acordo_subir',
+			// 1.110.0: a contact becomes a collaborating shop.
+			'handle_contacto_colaborador' => 'anpa_colab_contacto_colaborador',
 		);
 	}
 
@@ -135,6 +137,7 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 			'handle_rexeitamento'      => array( 'axustes' ),
 			'handle_acordo_subir'      => array( 'establecementos' ),
 			'handle_acordo_doc'        => array( 'resumo', 'establecementos' ),
+			'handle_contacto_colaborador' => array( 'captacion', 'establecementos' ),
 		);
 		foreach ( $espera as $h => $vistas ) {
 			$fn = $this->fn( $h );
@@ -176,7 +179,7 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertLessThan( strpos( $h, 'update_option(' ), strpos( $h, 'null === ANPA_Socios_Colab_Captacion::acordo_vixente()' ), 'cannot open without an agreement' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::OPTION_ABERTO', $h );
 		$r = $this->fn( 'handle_aceptacion' );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( $id, $persoa, self::actor(), self::data_post(), self::ficheiro_post() )', $r );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( $id, $persoa, self::actor(), self::data_post(), self::ficheiro_post(), self::ligazon_post() )', $r );
 		$this->assertStringContainsString( 'absint(', $this->fn( 'id_post' ) );
 		$this->assertStringContainsString( 'strtolower( (string) $u->user_email )', $this->fn( 'actor' ), 'the actor is the admin e-mail' );
 		// The form fields are exactly the ones the pure rules read.

@@ -595,9 +595,10 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @param  string              $por         Email of the person who records it.
 	 * @param  string              $data        Day of the signature (Y-m-d, '' = now).
 	 * @param  array<string,mixed> $ficheiro    One entry of $_FILES (optional).
+	 * @param  string              $ligazon     1.110.0: or a link to the signed document kept elsewhere (optional; not with a file).
 	 * @return true|WP_Error The message of the error is ready to show.
 	 */
-	public static function rexistrar_aceptacion( int $comercio_id, string $persoa, string $por, string $data = '', array $ficheiro = array() ) {
+	public static function rexistrar_aceptacion( int $comercio_id, string $persoa, string $por, string $data = '', array $ficheiro = array(), string $ligazon = '' ) {
 		global $wpdb;
 		$persoa = ANPA_Socios_Colab::texto( $persoa, 120 );
 		if ( '' === $persoa ) {
@@ -614,6 +615,10 @@ final class ANPA_Socios_Colab_Captacion {
 		$ts = self::ts_sinatura( $data, ANPA_Socios_Colab_Service::hoxe(), wp_timezone(), time() );
 		if ( $ts <= 0 ) {
 			return new WP_Error( 'anpa_colab_data_sinatura', __( 'A data da sinatura non é válida: ten que ser unha data de hoxe ou anterior.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$lig = self::validar_ligazon( $ligazon, $ficheiro );
+		if ( is_wp_error( $lig ) ) {
+			return $lig;
 		}
 		$doc = '';
 		if ( self::ficheiro_escollido( $ficheiro ) ) {
@@ -632,10 +637,11 @@ final class ANPA_Socios_Colab_Captacion {
 				'acordo_persoa'  => $persoa,
 				'acordo_modo'    => 'papel',
 				'acordo_doc'     => $doc,
+				'acordo_ligazon' => $lig,
 				'actualizado_en' => current_time( 'mysql' ),
 			),
 			array( 'id' => $comercio_id ),
-			array( '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
+			array( '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s' ),
 			array( '%d' )
 		);
 		if ( false === $n ) {
@@ -650,18 +656,52 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( '' !== $doc ) {
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, 'acordo_doc_gardado' );
 		}
+		if ( '' !== $lig ) {
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, 'acordo_ligazon_gardada' );
+		}
 
 		return true;
+	}
+
+	/**
+	 * 1.110.0: the link to a signed document sent with a form, checked; a
+	 * file and a link at once are refused (the document is one or the other).
+	 *
+	 * @param  string              $ligazon  Raw link ('' = none).
+	 * @param  array<string,mixed> $ficheiro One entry of $_FILES.
+	 * @return string|WP_Error The clean link ('' = none).
+	 */
+	private static function validar_ligazon( string $ligazon, array $ficheiro ) {
+		$l = ANPA_Socios_Colab::limpar_ligazon_acordo( $ligazon );
+		if ( '' !== $l['erro'] ) {
+			return new WP_Error( 'anpa_colab_ligazon', $l['erro'], array( 'status' => 400 ) );
+		}
+		if ( '' !== $l['valor'] && self::ficheiro_escollido( $ficheiro ) ) {
+			return new WP_Error( 'anpa_colab_ligazon_e_ficheiro', __( 'Sube o documento ou escribe a ligazón, non as dúas cousas.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+
+		return $l['valor'];
+	}
+
+	/**
+	 * 1.110.0: the link to the signed document of a shop, or '' when there
+	 * is none (only a clean https link is ever returned).
+	 *
+	 * @param  array<string,mixed> $comercio Shop row.
+	 * @return string
+	 */
+	public static function ligazon_acordo( array $comercio ): string {
+		return ANPA_Socios_Colab::limpar_ligazon_acordo( $comercio['acordo_ligazon'] ?? '' )['valor'];
 	}
 
 	/**
 	 * Which version of the agreement a shop accepted (zeros when none).
 	 *
 	 * 1.109.0: also how ('web', 'papel' or '' = unknown) and whether a signed
-	 * document is kept.
+	 * document is kept. 1.110.0: or the link to it.
 	 *
 	 * @param  array<string,mixed> $comercio Shop row.
-	 * @return array{version:int,ts:int,persoa:string,modo:string,doc:bool}
+	 * @return array{version:int,ts:int,persoa:string,modo:string,doc:bool,ligazon:string}
 	 */
 	public static function aceptacion( array $comercio ): array {
 		$modo = (string) ( $comercio['acordo_modo'] ?? '' );
@@ -672,6 +712,7 @@ final class ANPA_Socios_Colab_Captacion {
 			'persoa'  => (string) ( $comercio['acordo_persoa'] ?? '' ),
 			'modo'    => in_array( $modo, self::MODOS_ACORDO, true ) ? $modo : '',
 			'doc'     => self::nome_doc_valido( (string) ( $comercio['acordo_doc'] ?? '' ) ),
+			'ligazon' => self::ligazon_acordo( $comercio ),
 		);
 	}
 
@@ -679,14 +720,16 @@ final class ANPA_Socios_Colab_Captacion {
 
 	/**
 	 * 1.109.0: stores or replaces the signed document of a shop that accepted
-	 * the agreement on paper. The previous file is deleted.
+	 * the agreement on paper. The previous file is deleted. 1.110.0: or a link
+	 * to it kept elsewhere; saving one removes the other.
 	 *
 	 * @param  int                 $comercio_id Shop id.
 	 * @param  array<string,mixed> $ficheiro    One entry of $_FILES.
 	 * @param  string              $por         Email of the person.
+	 * @param  string              $ligazon     Link to the document (instead of a file).
 	 * @return true|WP_Error
 	 */
-	public static function gardar_documento_acordo( int $comercio_id, array $ficheiro, string $por ) {
+	public static function gardar_documento_acordo( int $comercio_id, array $ficheiro, string $por, string $ligazon = '' ) {
 		global $wpdb;
 		$c = ANPA_Socios_Colab_Service::comercio( $comercio_id );
 		if ( ! is_array( $c ) ) {
@@ -696,15 +739,30 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( $a['version'] <= 0 || 'papel' !== $a['modo'] ) {
 			return new WP_Error( 'anpa_colab_doc_sen_papel', __( 'Só se pode subir o documento cando o acordo se asinou en papel. Primeiro rexistra a aceptación.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
+		$lig = self::validar_ligazon( $ligazon, $ficheiro );
+		if ( is_wp_error( $lig ) ) {
+			return $lig;
+		}
+		if ( '' !== $lig ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_ligazon = %s, acordo_doc = '', actualizado_en = %s WHERE id = %d AND acordo_modo = 'papel' AND acordo_version > 0", $lig, current_time( 'mysql' ), $comercio_id ) );
+			if ( 1 !== (int) $n ) {
+				return new WP_Error( 'anpa_colab_db', __( 'Non se puido gardar a ligazón. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
+			}
+			self::borrar_ficheiro_acordo( (string) ( $c['acordo_doc'] ?? '' ) );
+			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio_id, 'acordo_ligazon_gardada' );
+
+			return true;
+		}
 		if ( ! self::ficheiro_escollido( $ficheiro ) ) {
-			return new WP_Error( 'anpa_colab_doc_falta', __( 'Escolle o documento asinado que queres subir.', 'anpa-socios' ), array( 'status' => 400 ) );
+			return new WP_Error( 'anpa_colab_doc_falta', __( 'Escolle o documento asinado que queres subir ou escribe a ligazón onde está gardado.', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
 		$doc = self::recibir_documento( $ficheiro );
 		if ( is_wp_error( $doc ) ) {
 			return $doc;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = %s, actualizado_en = %s WHERE id = %d AND acordo_modo = 'papel' AND acordo_version > 0", $doc, current_time( 'mysql' ), $comercio_id ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = %s, acordo_ligazon = '', actualizado_en = %s WHERE id = %d AND acordo_modo = 'papel' AND acordo_version > 0", $doc, current_time( 'mysql' ), $comercio_id ) );
 		if ( 1 !== (int) $n ) {
 			self::borrar_ficheiro_acordo( $doc );
 			return new WP_Error( 'anpa_colab_db', __( 'Non se puido gardar o documento. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
@@ -757,11 +815,11 @@ final class ANPA_Socios_Colab_Captacion {
 	public static function borrar_documento_acordo( int $comercio_id ): void {
 		global $wpdb;
 		$c = ANPA_Socios_Colab_Service::comercio( $comercio_id );
-		if ( ! is_array( $c ) || '' === (string) ( $c['acordo_doc'] ?? '' ) ) {
+		if ( ! is_array( $c ) || ( '' === (string) ( $c['acordo_doc'] ?? '' ) && '' === (string) ( $c['acordo_ligazon'] ?? '' ) ) ) {
 			return;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = '' WHERE id = %d", $comercio_id ) );
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET acordo_doc = '', acordo_ligazon = '' WHERE id = %d", $comercio_id ) );
 		self::borrar_ficheiro_acordo( (string) $c['acordo_doc'] );
 	}
 
@@ -1120,6 +1178,106 @@ final class ANPA_Socios_Colab_Captacion {
 	}
 
 	/**
+	 * 1.110.0: whether a contact is already a collaborating shop (its state,
+	 * or the shop it is linked to).
+	 *
+	 * @param  array<string,mixed> $c Contact row.
+	 * @return bool
+	 */
+	public static function contacto_colaborador( array $c ): bool {
+		return 'colaborador' === (string) ( $c['estado'] ?? '' ) || (int) ( $c['comercio_id'] ?? 0 ) > 0;
+	}
+
+	/**
+	 * 1.110.0: turns a contact of the registry into a collaborating shop
+	 * («Pasar a establecemento colaborador»): the shop is created with the
+	 * contact's name, category, person and phone and the login email given
+	 * (the contact's own when it has one), the contact is marked
+	 * «Colaborador» and linked to it, and, when asked, the shop gets the
+	 * welcome email with the access to its panel. The agreement is then
+	 * recorded in Establecementos (column «Acordo»), as for any shop added
+	 * by hand.
+	 *
+	 * @param  int    $id      Contact id.
+	 * @param  string $email   Login email of the shop ('' = the contact's).
+	 * @param  bool   $benvida Send the welcome email.
+	 * @param  string $por     Email of the person.
+	 * @return int|WP_Error The new shop id.
+	 */
+	public static function pasar_a_colaborador( int $id, string $email, bool $benvida, string $por ) {
+		global $wpdb;
+		$c = self::contacto( $id );
+		if ( null === $c ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o contacto.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		if ( self::contacto_colaborador( $c ) ) {
+			return new WP_Error( 'anpa_colab_xa_colaborador', __( 'Este contacto xa é establecemento colaborador.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$email = '' !== trim( $email ) ? $email : (string) ( $c['email'] ?? '' );
+		$r     = ANPA_Socios_Colab::limpar_comercio(
+			array(
+				'nome'        => (string) ( $c['nome'] ?? '' ),
+				'email'       => $email,
+				'categoria'   => (string) ( $c['categoria'] ?? '' ),
+				'responsable' => (string) ( $c['persoa'] ?? '' ),
+				'telefono'    => (string) ( $c['telefono'] ?? '' ),
+			)
+		);
+		if ( array() !== $r['erros'] ) {
+			$msx = isset( $r['erros']['email'] )
+				? __( 'Para crear o establecemento fai falta un correo válido: é o que usará para entrar no seu panel.', 'anpa-socios' )
+				: implode( ' ', array_map( 'strval', $r['erros'] ) );
+			return new WP_Error( 'anpa_colab_datos_invalidos', $msx, array( 'status' => 400 ) );
+		}
+		$comercio = ANPA_Socios_Colab_Service::gardar_comercio( $r['datos'] );
+		if ( is_wp_error( $comercio ) ) {
+			$msx = 'anpa_colab_email_dup' === $comercio->get_error_code()
+				? __( 'Non se creou o establecemento: xa hai outro comercio con ese correo. Revisa ese comercio en Establecementos ou usa outro correo.', 'anpa-socios' )
+				: $comercio->get_error_message();
+			return new WP_Error( 'anpa_colab_pasar', $msx, array( 'status' => 409 ) );
+		}
+		$comercio = (int) $comercio;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- own tables.
+		$wpdb->update(
+			ANPA_Socios_Colab_DB::comercios(),
+			array(
+				'responsable'    => (string) ( $r['datos']['responsable'] ?? '' ),
+				'telefono'       => (string) ( $r['datos']['telefono'] ?? '' ),
+				'actualizado_en' => current_time( 'mysql' ),
+			),
+			array( 'id' => $comercio ),
+			array( '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+		$wpdb->update(
+			ANPA_Socios_Colab_DB::contactos(),
+			array(
+				'estado'         => 'colaborador',
+				'comercio_id'    => $comercio,
+				'email'          => '' !== (string) ( $c['email'] ?? '' ) ? (string) $c['email'] : (string) $r['datos']['email'],
+				'actualizado_ts' => time(),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%d', '%s', '%d' ),
+			array( '%d' )
+		);
+		// phpcs:enable
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio, 'create' );
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'contacto_colab', (string) $id, 'contacto_colaborador' );
+		if ( $benvida ) {
+			self::avisar_benvida(
+				array(
+					'nome'    => (string) $r['datos']['nome'],
+					'email'   => (string) $r['datos']['email'],
+					'vantaxe' => '',
+				)
+			);
+		}
+
+		return $comercio;
+	}
+
+	/**
 	 * Deletes a contact.
 	 *
 	 * @param  int $id Contact id.
@@ -1455,7 +1613,7 @@ final class ANPA_Socios_Colab_Captacion {
 		$titulo = __( 'Benvida á rede de establecementos colaboradores', 'anpa-socios' );
 		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
 			/* translators: %s: business name */
-			. '<p>' . esc_html( sprintf( __( 'A xunta directiva aprobou a solicitude de %s. Xa es establecemento colaborador.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
+			. '<p>' . esc_html( sprintf( ! empty( $s['id'] ) ? __( 'A xunta directiva aprobou a solicitude de %s. Xa es establecemento colaborador.', 'anpa-socios' ) : __( 'A xunta directiva deu de alta a %s na rede. Xa es establecemento colaborador.', 'anpa-socios' ), (string) $s['nome'] ) ) . '</p>'
 			. '<h3>' . esc_html__( '1. Entra no teu panel', 'anpa-socios' ) . '</h3>'
 			/* translators: %s: shop email */
 			. '<p>' . esc_html( sprintf( __( 'Entra co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ), (string) $s['email'] ) ) . '</p>';

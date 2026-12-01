@@ -113,6 +113,8 @@ final class ANPA_Socios_Auditoria {
 		'acordo_doc_gardado'         => 'Documento asinado do acordo de colaboración gardado',
 		'acordo_doc_substituido'     => 'Documento asinado do acordo de colaboración substituído',
 		'acordo_doc_visto'           => 'Documento asinado do acordo de colaboración descargado',
+		'acordo_ligazon_gardada'     => 'Ligazón ao documento asinado do acordo de colaboración gardada',
+		'contacto_colaborador'       => 'Contacto da captación pasado a establecemento colaborador',
 		'adhesion_aberta'            => 'Formulario «Quero colaborar» aberto',
 		'adhesion_pechada'           => 'Formulario «Quero colaborar» pechado',
 		'solicitude_aprobada'        => 'Solicitude para colaborar aprobada',

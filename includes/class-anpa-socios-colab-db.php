@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.4.0';
+	const DB_VERSION     = '1.5.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
 
 	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
@@ -247,6 +247,7 @@ final class ANPA_Socios_Colab_DB {
 			acordo_persoa varchar(120) not null default '',
 			acordo_modo varchar(6) not null default '',
 			acordo_doc varchar(80) not null default '',
+			acordo_ligazon varchar(500) not null default '',
 			colabora_ata char(10) not null default '',
 			baixa_tipo varchar(8) not null default '',
 			baixa_motivo varchar(12) not null default '',
@@ -477,6 +478,7 @@ final class ANPA_Socios_Colab_DB {
 		$col_sol_ata  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'colabora_ata'" );
 		$col_depurado = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'depurado'" );
 		$col_modo     = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'acordo_modo'" );
+		$col_ligazon  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'acordo_ligazon'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		$acordos      = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::acordos() ) ) );
 		$solicitudes  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::solicitudes() ) ) );
@@ -497,6 +499,10 @@ final class ANPA_Socios_Colab_DB {
 		}
 		// 1.109.0: how the agreement was accepted (web / paper) and the signed document.
 		if ( null === $col_modo ) {
+			return;
+		}
+		// 1.110.0: a link to the signed agreement kept elsewhere (Drive…).
+		if ( null === $col_ligazon ) {
 			return;
 		}
 

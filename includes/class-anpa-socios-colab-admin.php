@@ -272,7 +272,7 @@ final class ANPA_Socios_Colab_Admin {
 		}
 		$papel_ok = false;
 		if ( $papel_aplica ) {
-			$ac = ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( (int) $res, (string) $papel['persoa'], self::actor(), (string) $papel['data'], self::ficheiro_acordo_post() );
+			$ac = ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( (int) $res, (string) $papel['persoa'], self::actor(), (string) $papel['data'], self::ficheiro_acordo_post(), (string) ( $papel['ligazon'] ?? '' ) );
 			if ( true === $ac ) {
 				$papel_ok = true;
 			} else {
@@ -294,15 +294,20 @@ final class ANPA_Socios_Colab_Admin {
 	 * 1.109.0: the «Acordo de colaboración» fields of the shop form: whether
 	 * it was signed on paper, who signed it and the day.
 	 *
-	 * @return array{si:bool,persoa:string,data:string}
+	 * 1.110.0: and the link to the signed document kept elsewhere.
+	 *
+	 * @return array{si:bool,persoa:string,data:string,ligazon:string}
 	 */
 	private static function acordo_papel_post(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); cleaned below.
 		$in     = isset( $_POST['acordo'] ) && is_array( $_POST['acordo'] ) ? (array) wp_unslash( $_POST['acordo'] ) : array();
 		$persoa = isset( $in['persoa'] ) && is_scalar( $in['persoa'] ) ? trim( sanitize_text_field( (string) $in['persoa'] ) ) : '';
 		$data   = isset( $in['data'] ) && is_scalar( $in['data'] ) ? trim( sanitize_text_field( (string) $in['data'] ) ) : '';
+		// Checked by ANPA_Socios_Colab::limpar_ligazon_acordo(); only the length is cut here.
+		$lig = isset( $in['ligazon'] ) && is_scalar( $in['ligazon'] ) ? trim( (string) $in['ligazon'] ) : '';
 
 		return array(
+			'ligazon' => substr( $lig, 0, ANPA_Socios_Colab::LIGAZON_ACORDO_MAX + 1 ),
 			'si'     => ! empty( $in['si'] ),
 			'persoa' => function_exists( 'mb_substr' ) ? mb_substr( $persoa, 0, 120 ) : substr( $persoa, 0, 120 ),
 			'data'   => '' === $data || 1 === preg_match( '/^\d{4}-\d{2}-\d{2}$/', $data ) ? $data : 'x',
@@ -333,8 +338,8 @@ final class ANPA_Socios_Colab_Admin {
 	 * 1.109.0: what is wrong in the paper agreement fields (checked before
 	 * the shop is saved, so a missing name never leaves half a record).
 	 *
-	 * @param  array{si:bool,persoa:string,data:string} $p Fields.
-	 * @return array<string,string> Errors by field ('acordo_persoa', 'acordo_data').
+	 * @param  array{si:bool,persoa:string,data:string,ligazon?:string} $p Fields.
+	 * @return array<string,string> Errors by field ('acordo_persoa', 'acordo_data', 'acordo_ligazon').
 	 */
 	private static function erros_acordo_papel( array $p ): array {
 		$e = array();
@@ -343,6 +348,13 @@ final class ANPA_Socios_Colab_Admin {
 		}
 		if ( ANPA_Socios_Colab_Captacion::ts_sinatura( (string) $p['data'], ANPA_Socios_Colab_Service::hoxe(), wp_timezone(), time() ) <= 0 ) {
 			$e['acordo_data'] = __( 'A data da sinatura non é válida: ten que ser unha data de hoxe ou anterior.', 'anpa-socios' );
+		}
+		// 1.110.0: the link to the document, or a file, never both.
+		$l = ANPA_Socios_Colab::limpar_ligazon_acordo( (string) ( $p['ligazon'] ?? '' ) );
+		if ( '' !== $l['erro'] ) {
+			$e['acordo_ligazon'] = $l['erro'];
+		} elseif ( '' !== $l['valor'] && array() !== self::ficheiro_acordo_post() && UPLOAD_ERR_NO_FILE !== (int) self::ficheiro_acordo_post()['error'] ) {
+			$e['acordo_ligazon'] = __( 'Sube o documento ou escribe a ligazón, non as dúas cousas.', 'anpa-socios' );
 		}
 
 		return $e;
@@ -1396,7 +1408,7 @@ final class ANPA_Socios_Colab_Admin {
 		// this shop has not accepted any version yet.
 		if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) && self::acordo_papel_aplica( $editar ) ) {
 			$papel = is_array( $garda ) && isset( $garda['acordo'] ) && is_array( $garda['acordo'] ) ? $garda['acordo'] : array();
-			echo ANPA_Socios_Colab_Captacion_Admin::fieldset_acordo_papel( $papel, array_filter( array( 'persoa' => (string) ( $erros['acordo_persoa'] ?? '' ), 'data' => (string) ( $erros['acordo_data'] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fieldset_acordo_papel() escapes.
+			echo ANPA_Socios_Colab_Captacion_Admin::fieldset_acordo_papel( $papel, array_filter( array( 'persoa' => (string) ( $erros['acordo_persoa'] ?? '' ), 'data' => (string) ( $erros['acordo_data'] ?? '' ), 'ligazon' => (string) ( $erros['acordo_ligazon'] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fieldset_acordo_papel() escapes.
 		}
 		submit_button( $editar > 0 ? __( 'Gardar comercio', 'anpa-socios' ) : __( 'Engadir comercio', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';

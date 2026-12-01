@@ -68,6 +68,40 @@ final class ANPA_Socios_Colab {
 		return $activo || in_array( $accion, self::ACCIONS_CON_MODULO_APAGADO, true );
 	}
 
+	/** 1.110.0: longest link to a signed agreement kept elsewhere (a Drive file…). */
+	const LIGAZON_ACORDO_MAX = 500;
+
+	/**
+	 * 1.110.0: cleans the link to a signed agreement kept outside the site
+	 * (Google Drive, Nextcloud…): only https, a host, no spaces nor quotes,
+	 * LIGAZON_ACORDO_MAX characters at most. '' = no link.
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return array{valor:string,erro:string}
+	 */
+	public static function limpar_ligazon_acordo( $v ): array {
+		if ( ! is_scalar( $v ) ) {
+			return array( 'valor' => '', 'erro' => 'A ligazón ao documento non é válida.' );
+		}
+		$v = trim( (string) $v );
+		if ( '' === $v ) {
+			return array( 'valor' => '', 'erro' => '' );
+		}
+		$mal = array( 'valor' => '', 'erro' => 'A ligazón ao documento ten que ser un enderezo web completo que empece por https://.' );
+		if ( strlen( $v ) > self::LIGAZON_ACORDO_MAX ) {
+			return array( 'valor' => '', 'erro' => 'A ligazón ao documento é demasiado longa (' . self::LIGAZON_ACORDO_MAX . ' caracteres como máximo).' );
+		}
+		if ( 1 === preg_match( '/[\s"\'<>`\\\\]/', $v ) || 0 !== strncasecmp( $v, 'https://', 8 ) || false === filter_var( $v, FILTER_VALIDATE_URL ) ) {
+			return $mal;
+		}
+		$host = parse_url( $v, PHP_URL_HOST ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- pure helper.
+		if ( ! is_string( $host ) || false === strpos( $host, '.' ) || null !== parse_url( $v, PHP_URL_USER ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- pure helper.
+			return $mal;
+		}
+
+		return array( 'valor' => $v, 'erro' => '' );
+	}
+
 	/** Times a shop may send or edit offers per hour (1.105.0). */
 	const GARDADOS_HORA = 20;
 

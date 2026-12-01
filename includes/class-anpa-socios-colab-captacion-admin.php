@@ -64,6 +64,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		add_action( 'admin_post_anpa_colab_solicitude_editar', array( __CLASS__, 'handle_solicitude_editar' ) );
 		add_action( 'admin_post_anpa_colab_contacto', array( __CLASS__, 'handle_contacto' ) );
 		add_action( 'admin_post_anpa_colab_contacto_borrar', array( __CLASS__, 'handle_contacto_borrar' ) );
+		// 1.110.0: a contact becomes a collaborating shop.
+		add_action( 'admin_post_anpa_colab_contacto_colaborador', array( __CLASS__, 'handle_contacto_colaborador' ) );
 		add_action( 'admin_post_anpa_colab_acordo', array( __CLASS__, 'handle_acordo' ) );
 		add_action( 'admin_post_anpa_colab_adhesion', array( __CLASS__, 'handle_adhesion' ) );
 		add_action( 'admin_post_anpa_colab_aceptacion', array( __CLASS__, 'handle_aceptacion' ) );
@@ -151,12 +153,14 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				'cap_campos'             => array( 'error', __( 'Non se gardou: revisa os campos marcados.', 'anpa-socios' ) ),
 				'cap_contacto_gardado'   => array( 'success', __( 'Contacto gardado.', 'anpa-socios' ) ),
 				'cap_contacto_borrado'   => array( 'success', __( 'Contacto borrado.', 'anpa-socios' ) ),
+				'cap_colaborador'        => array( 'success', __( 'Creouse o establecemento colaborador a partir do contacto, que queda marcado como «Colaborador». Se asinou o acordo, rexístrao na columna «Acordo».', 'anpa-socios' ) ),
+				'cap_colaborador_benvida' => array( 'success', __( 'Creouse o establecemento colaborador a partir do contacto, que queda marcado como «Colaborador», e enviouse o correo de benvida. Se asinou o acordo, rexístrao na columna «Acordo».', 'anpa-socios' ) ),
 				'cap_sen_acordo'         => array( 'error', __( 'Primeiro hai que publicar o acordo de colaboración.', 'anpa-socios' ) ),
 				'cap_aberto'             => array( 'success', __( 'O formulario «Quero colaborar» admite solicitudes pola web.', 'anpa-socios' ) ),
 				'cap_pechado'            => array( 'success', __( 'O formulario «Quero colaborar» está pechado: non se admiten solicitudes pola web.', 'anpa-socios' ) ),
 				'cap_persoa'             => array( 'error', __( 'Escribe o nome da persoa que aceptou o acordo.', 'anpa-socios' ) ),
 				'cap_aceptacion'         => array( 'success', __( 'Aceptación do acordo rexistrada.', 'anpa-socios' ) ),
-				'cap_doc_gardado'        => array( 'success', __( 'Gardouse o documento asinado. Só a administración pode velo.', 'anpa-socios' ) ),
+				'cap_doc_gardado'        => array( 'success', __( 'Gardouse o documento asinado (ou a ligazón onde está).', 'anpa-socios' ) ),
 				'cap_doc_non'            => array( 'error', __( 'Non se atopou o documento asinado deste establecemento.', 'anpa-socios' ) ),
 				'cap_non_disponible'     => array( 'error', __( 'A captación de colaboradores non está dispoñible nesta instalación.', 'anpa-socios' ) ),
 				'cap_rexeitamento'       => array( 'success', __( 'Gardouse a mensaxe estándar de rexeitamento.', 'anpa-socios' ) ),
@@ -285,6 +289,20 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			'tmp_name' => (string) $f['tmp_name'],
 			'error'    => (int) $f['error'],
 		);
+	}
+
+	/**
+	 * 1.110.0: the link to a signed document sent by a form (checked by
+	 * ANPA_Socios_Colab::limpar_ligazon_acordo(); only the length is cut here).
+	 *
+	 * @param  string $k Field.
+	 * @return string
+	 */
+	private static function ligazon_post( string $k = 'ligazon' ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by gardar().
+		$v = isset( $_POST[ $k ] ) && is_scalar( $_POST[ $k ] ) ? trim( (string) wp_unslash( $_POST[ $k ] ) ) : '';
+
+		return substr( $v, 0, ANPA_Socios_Colab::LIGAZON_ACORDO_MAX + 1 );
 	}
 
 	/**
@@ -439,6 +457,30 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	}
 
 	/**
+	 * 1.110.0: «Pasar a establecemento colaborador» of a contact: creates the
+	 * shop and goes to it in Establecementos (where the agreement is recorded).
+	 *
+	 * @return void
+	 */
+	public static function handle_contacto_colaborador(): void {
+		self::gardar( 'anpa_colab_contacto_colaborador' );
+		$id = self::id_post();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- checked by gardar().
+		$email   = isset( $_POST['email'] ) && is_scalar( $_POST['email'] ) ? sanitize_email( wp_unslash( (string) $_POST['email'] ) ) : '';
+		$benvida = ! empty( $_POST['benvida'] );
+		// phpcs:enable
+		if ( $id <= 0 ) {
+			self::volver( 'erro', self::VISTA, array(), '#colab-contactos' );
+		}
+		$r = ANPA_Socios_Colab_Captacion::pasar_a_colaborador( $id, $email, $benvida, self::actor() );
+		if ( is_wp_error( $r ) ) {
+			self::fallo( $r, self::VISTA, array( 'pasar_contacto' => $id ), '#colab-contacto-' . $id );
+		}
+		$msg = $benvida ? 'cap_colaborador_benvida' : 'cap_colaborador';
+		self::volver( $msg, 'establecementos', array(), '#colab-comercio-' . (int) $r );
+	}
+
+	/**
 	 * Deletes a contact (after the confirmation step).
 	 *
 	 * @return void
@@ -520,7 +562,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( null === ANPA_Socios_Colab_Captacion::acordo_vixente() ) {
 			self::volver( 'cap_sen_acordo', 'establecementos', array(), $ancora );
 		}
-		$r = ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( $id, $persoa, self::actor(), self::data_post(), self::ficheiro_post() );
+		$r = ANPA_Socios_Colab_Captacion::rexistrar_aceptacion( $id, $persoa, self::actor(), self::data_post(), self::ficheiro_post(), self::ligazon_post() );
 		if ( true !== $r ) {
 			self::fallo( $r, 'establecementos', array(), $ancora );
 		}
@@ -540,7 +582,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( $id <= 0 ) {
 			self::volver( 'erro', 'establecementos' );
 		}
-		$r = ANPA_Socios_Colab_Captacion::gardar_documento_acordo( $id, self::ficheiro_post(), self::actor() );
+		$r = ANPA_Socios_Colab_Captacion::gardar_documento_acordo( $id, self::ficheiro_post(), self::actor(), self::ligazon_post() );
 		if ( true !== $r ) {
 			self::fallo( $r, 'establecementos', array(), $ancora );
 		}
@@ -936,6 +978,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			$filtros['texto'] = $f['texto'];
 		}
 		$lista = ANPA_Socios_Colab_Captacion::contactos( $filtros );
+		// 1.110.0: the contacts that became collaborating shops stand out.
+		echo '<p class="description"><span style="display:inline-block;width:12px;height:12px;background:#d8f3dc;border-left:4px solid #1e7e34;vertical-align:middle"></span> ' . esc_html__( 'Os contactos que xa son establecementos colaboradores van marcados en verde, co estado «Colaborador».', 'anpa-socios' ) . '</p>';
 		if ( array() === $lista ) {
 			echo '<p>' . esc_html( array() === $filtros ? __( 'Aínda non hai contactos.', 'anpa-socios' ) : __( 'Non hai contactos con este filtro.', 'anpa-socios' ) ) . '</p>';
 		} else {
@@ -945,14 +989,43 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				$id     = (int) ( $c['id'] ?? 0 );
 				$estado = (string) ( $c['estado'] ?? '' );
 				$cando  = (int) ( $c['contactado_ts'] ?? 0 );
-				echo '<tr><td><strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $estados[ $estado ] ?? $estado ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ligazons_contacto() escapes.
+				$colab  = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c );
+				$etiq   = $colab ? (string) ( $estados['colaborador'] ?? 'Colaborador' ) : (string) ( $estados[ $estado ] ?? $estado );
+				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td><strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ligazons_contacto() escapes.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'contacto', $id, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
-				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'borrar_contacto', $id, $aqui ) . '#colab-contacto-borrar' ) . '">' . esc_html__( 'Borrar', 'anpa-socios' ) . '</a></td></tr>';
+				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'borrar_contacto', $id, $aqui ) . '#colab-contacto-borrar' ) . '">' . esc_html__( 'Borrar', 'anpa-socios' ) . '</a>';
+				if ( ! $colab ) {
+					echo self::form_pasar_colaborador( $post, $c ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- form_pasar_colaborador() escapes.
+				}
+				echo '</td></tr>';
 			}
 			echo '</tbody></table>';
 		}
 
 		self::render_contacto_form( $post );
+	}
+
+	/**
+	 * 1.110.0: the collapsed «Pasar a establecemento colaborador» form of a
+	 * contact: the login email of the shop (the contact's, editable) and
+	 * whether to send the welcome email.
+	 *
+	 * @param  string              $post Escaped admin-post URL.
+	 * @param  array<string,mixed> $c    Contact row.
+	 * @return string Escaped HTML.
+	 */
+	private static function form_pasar_colaborador( string $post, array $c ): string {
+		$id = (int) ( $c['id'] ?? 0 );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: reopen after an error.
+		$aberto = isset( $_GET['pasar_contacto'] ) && is_scalar( $_GET['pasar_contacto'] ) && absint( wp_unslash( $_GET['pasar_contacto'] ) ) === $id;
+
+		return '<details style="margin-top:6px"' . ( $aberto ? ' open' : '' ) . '><summary>' . esc_html__( 'Pasar a establecemento colaborador', 'anpa-socios' ) . '</summary>'
+			. '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_contacto_colaborador"><input type="hidden" name="id" value="' . $id . '">'
+			. wp_nonce_field( 'anpa_colab_contacto_colaborador', '_wpnonce', true, false )
+			. '<p class="description">' . esc_html__( 'Créase o establecemento cos datos deste contacto e o contacto queda marcado como «Colaborador». Despois, en Establecementos, podes rexistrar que asinou o acordo.', 'anpa-socios' ) . '</p>'
+			. '<p><label for="colab-pasar-email-' . $id . '">' . esc_html__( 'Correo para entrar no panel', 'anpa-socios' ) . '</label><br><input type="email" id="colab-pasar-email-' . $id . '" name="email" value="' . esc_attr( (string) ( $c['email'] ?? '' ) ) . '" maxlength="190" required></p>'
+			. '<p><label><input type="checkbox" name="benvida" value="1" checked> ' . esc_html__( 'Enviarlle o correo de benvida co acceso ao seu panel', 'anpa-socios' ) . '</label></p>'
+			. '<p><button type="submit" class="button button-small button-primary">' . esc_html__( 'Crear o establecemento', 'anpa-socios' ) . '</button></p></form></details>';
 	}
 
 	/**
@@ -1170,6 +1243,11 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			if ( 'papel' !== $modo || $id <= 0 ) {
 				return $html;
 			}
+			// 1.110.0: the document kept elsewhere (a Drive link…).
+			if ( '' !== (string) ( $a['ligazon'] ?? '' ) ) {
+				return $html . '<br><a href="' . esc_url( (string) $a['ligazon'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Ver o documento (ligazón externa)', 'anpa-socios' ) . '</a>'
+					. self::form_documento( $post, $id, __( 'Substituír', 'anpa-socios' ) );
+			}
 			if ( ! empty( $a['doc'] ) ) {
 				if ( null !== ANPA_Socios_Colab_Captacion::documento_acordo( $comercio ) ) {
 					return $html . '<br><a href="' . self::url_doc( $id ) . '">' . esc_html__( 'Ver o documento', 'anpa-socios' ) . '</a>'
@@ -1200,6 +1278,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			. '<p><label for="colab-aceptacion-' . (int) $id . '">' . esc_html__( 'Persoa que o asinou', 'anpa-socios' ) . '</label><br><input type="text" id="colab-aceptacion-' . (int) $id . '" name="persoa" maxlength="120" required></p>'
 			. '<p><label for="colab-aceptacion-data-' . (int) $id . '">' . esc_html__( 'Data da sinatura', 'anpa-socios' ) . '</label><br><input type="date" id="colab-aceptacion-data-' . (int) $id . '" name="data" value="' . esc_attr( $hoxe ) . '" max="' . esc_attr( $hoxe ) . '" required></p>'
 			. self::campo_documento( 'colab-aceptacion-doc-' . $id, 'documento', __( 'Documento asinado (opcional)', 'anpa-socios' ), false )
+			. self::campo_ligazon( 'colab-aceptacion-ligazon-' . $id, 'ligazon', '' )
 			. '<p><button type="submit" class="button button-small">' . esc_html__( 'Rexistrar', 'anpa-socios' ) . '</button></p></form></details>';
 	}
 
@@ -1216,8 +1295,23 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		return '<details><summary>' . esc_html( $resumo ) . '</summary>'
 			. '<form method="post" action="' . $post . '" enctype="multipart/form-data"><input type="hidden" name="action" value="anpa_colab_acordo_subir"><input type="hidden" name="id" value="' . (int) $id . '">'
 			. wp_nonce_field( 'anpa_colab_acordo_subir', '_wpnonce', true, false )
-			. self::campo_documento( 'colab-acordo-doc-' . $id, 'documento', __( 'Documento asinado', 'anpa-socios' ), true )
-			. '<p><button type="submit" class="button button-small">' . esc_html__( 'Subir', 'anpa-socios' ) . '</button></p></form></details>';
+			. self::campo_documento( 'colab-acordo-doc-' . $id, 'documento', __( 'Documento asinado', 'anpa-socios' ), false )
+			. self::campo_ligazon( 'colab-acordo-ligazon-' . $id, 'ligazon', '' )
+			. '<p><button type="submit" class="button button-small">' . esc_html__( 'Gardar', 'anpa-socios' ) . '</button></p></form></details>';
+	}
+
+	/**
+	 * 1.110.0: the link input of a signed document kept elsewhere, with its hint.
+	 *
+	 * @param  string $html_id Element id.
+	 * @param  string $nome    Field name.
+	 * @param  string $valor   Value sent before (after an error).
+	 * @return string Escaped HTML.
+	 */
+	public static function campo_ligazon( string $html_id, string $nome, string $valor ): string {
+		return '<p><label for="' . esc_attr( $html_id ) . '">' . esc_html__( 'Ou ligazón ao documento', 'anpa-socios' ) . '</label><br>'
+			. '<input type="url" id="' . esc_attr( $html_id ) . '" name="' . esc_attr( $nome ) . '" value="' . esc_attr( $valor ) . '" class="regular-text" maxlength="' . (int) ANPA_Socios_Colab::LIGAZON_ACORDO_MAX . '" placeholder="https://" pattern="https://.+" aria-describedby="' . esc_attr( $html_id ) . '-axuda"></p>'
+			. '<p class="description" id="' . esc_attr( $html_id ) . '-axuda">' . esc_html__( 'Se o documento está gardado noutro sitio (por exemplo, en Google Drive), pega aquí a ligazón. Comproba que só a xunta poida abrilo. Sube o ficheiro ou pon a ligazón, non as dúas cousas.', 'anpa-socios' ) . '</p>';
 	}
 
 	/**
@@ -1258,6 +1352,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			. '<p><label for="colab-acordo-data">' . esc_html__( 'Data da sinatura', 'anpa-socios' ) . '</label><br><input type="date" id="colab-acordo-data" name="acordo[data]" value="' . esc_attr( $data ) . '" max="' . esc_attr( $hoxe ) . '"></p>'
 			. self::erro_campo( $erros, 'data' )
 			. self::campo_documento( 'colab-acordo-documento', 'acordo_documento', __( 'Documento asinado (opcional)', 'anpa-socios' ), false )
+			. self::campo_ligazon( 'colab-acordo-ligazon', 'acordo[ligazon]', (string) ( $valores['ligazon'] ?? '' ) )
+			. self::erro_campo( $erros, 'ligazon' )
 			. '</fieldset>';
 	}
 

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.110.0] - 2026-12-01
 
+### Added
+
+- **Ligazón ao acordo asinado.** Para os establecementos que asinaron o acordo en papel, en lugar de subir o
+  documento pódese pegar a ligazón onde está gardado (por exemplo, Google Drive): na ficha do establecemento, en
+  «Rexistrar aceptación» e en «Subir o documento asinado» da columna «Acordo». Só se admiten ligazóns completas que
+  empecen por https://. Gárdase o ficheiro ou a ligazón, non os dous: ao gardar un, bórrase o outro. A columna
+  «Acordo» abre a ligazón nunha pestana nova. A xunta ten que comprobar que só ela poida abrir o documento.
+- **Pasar un contacto a establecemento colaborador.** En *Captación → Contactos*, cada contacto que aínda non
+  colabora ten «Pasar a establecemento colaborador»: créase o establecemento co nome, a categoría, a persoa e o
+  teléfono do contacto e o correo que se indique para entrar no panel (o do contacto por defecto), e opcionalmente
+  envíaselle o correo de benvida. Despois lévate a Establecementos para rexistrar o acordo.
+- **Os contactos que xa son colaboradores destacan.** Na lista de contactos van en verde e co estado «Colaborador»,
+  tanto os que se pasaron así como os que chegaron por unha solicitude aprobada.
+
 ### Changed
 
 - **Copias de seguridade completas.** A copia `.anpabak` leva agora tamén os estados dos trimestres e o rexistro de
@@ -41,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Os carnés das familias e os QR dos establecementos van ligados ás chaves do WordPress (`wp-config.php`). Se se
   recupera a copia noutro WordPress con chaves distintas, as familias teñen que descargar o carné de novo e os
   establecementos recibir un QR novo.
-- Sen cambios no esquema da base de datos.
+- Esquema do módulo de colaboradores 1.5.0: columna nova `acordo_ligazon` nos establecementos. Actualízase só, sen perder datos.
 
 ## [1.109.0] - 2026-11-30
 

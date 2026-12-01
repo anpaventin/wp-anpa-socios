@@ -170,7 +170,7 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.4.0';", $db, 'never released: the same version' );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db, 'never released: the same version' );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );

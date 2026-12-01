@@ -392,9 +392,10 @@ final class ANPA_Socios_Colab_Curso {
 					// earlier acceptance is no longer this shop's agreement.
 					'acordo_modo'    => 'web',
 					'acordo_doc'     => '',
+					'acordo_ligazon' => '',
 				),
 				array( 'id' => $t['id'] ),
-				array( '%d', '%s', '%d', '%s', '%s', '%s' ),
+				array( '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
 				array( '%d' )
 			);
 			ANPA_Socios_Colab_Captacion::borrar_ficheiro_acordo( (string) ( $c['acordo_doc'] ?? '' ) );

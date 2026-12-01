@@ -520,7 +520,7 @@ final class ANPA_Socios_Colab_Service {
 		$id      = (int) $c['id'];
 		$ofertas = self::ofertas_de( $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; only from the state read.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', acordo_ligazon = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
 		if ( 1 !== (int) $n ) {
 			return false;
 		}
