@@ -103,8 +103,9 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 				$this->assertContains( $e['tipo'], ANPA_Socios_Asistente::TIPOS, $quen );
 				$this->assertIsBool( $e['obrigatorio'], $quen );
 				$this->assertStringStartsWith( self::BASE . 'admin.php?page=anpa-socios', $e['onde'], $quen . ': a screen of this plugin' );
-				// 1.113.0: every entry of today is the baseline of «new options since».
-				$this->assertSame( ANPA_Socios_Asistente::DESDE_BASE, $e['desde'], $quen );
+				// 1.113.0: every entry of that day is the baseline of «new options since»;
+				// 1.114.0 added the board roles.
+				$this->assertSame( 'xeral:anpa_socios_xunta_directiva' === $quen ? '1.114.0' : ANPA_Socios_Asistente::DESDE_BASE, $e['desde'], $quen );
 				$this->assertSame( '1.113.0', ANPA_Socios_Asistente::DESDE_BASE );
 				if ( 'seleccion' === $e['tipo'] ) {
 					$this->assertArrayHasKey( 'opcions', $e, $quen );
@@ -258,15 +259,16 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 		$nova  = ANPA_Socios_Asistente::entrada( 'anpa_socios_nova', 'Socios', 'Nova', 'A.', 'interruptor', false, true, 'M.', self::BASE . 'admin.php?page=anpa-socios-settings', false, '1.114.0' );
 		$p[1]['entradas'][] = $nova;
 		$todas = ANPA_Socios_Asistente::entradas( $p );
-		$this->assertSame( array( 'anpa_socios_nova' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.113.0' ), 'clave' ) );
+		$this->assertSame( array( 'anpa_socios_xunta_directiva', 'anpa_socios_nova' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.113.0' ), 'clave' ) );
 		$this->assertSame( array(), ANPA_Socios_Asistente::novas( $todas, '1.114.0' ) );
 		$this->assertCount( count( $todas ), ANPA_Socios_Asistente::novas( $todas, '' ), 'never finished: everything' );
 		$this->assertCount( count( $todas ), ANPA_Socios_Asistente::novas( $todas, 'lixo' ) );
 		$this->assertSame( array(), ANPA_Socios_Asistente::novas( $todas, '1.200.0' ) );
 		$so = ANPA_Socios_Asistente::filtrar_novas( $p, '1.113.0' );
-		$this->assertSame( array( 'socios' ), array_column( $so, 'id' ), 'only the step that has a new option' );
-		$this->assertSame( array( 'anpa_socios_nova' ), array_column( $so[0]['entradas'], 'clave' ) );
-		$this->assertSame( 0, $so[0]['pendentes'] );
+		$this->assertSame( array( 'asociacion', 'socios' ), array_column( $so, 'id' ), 'only the steps that have a new option' );
+		$this->assertSame( array( 'anpa_socios_xunta_directiva' ), array_column( $so[0]['entradas'], 'clave' ), '1.114.0: the board roles' );
+		$this->assertSame( array( 'anpa_socios_nova' ), array_column( $so[1]['entradas'], 'clave' ) );
+		$this->assertSame( 0, $so[1]['pendentes'] );
 	}
 
 	public function test_which_entries_apply_in_place(): void {

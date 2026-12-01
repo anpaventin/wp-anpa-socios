@@ -522,6 +522,8 @@ final class ANPA_Socios_Modulos {
 			'google_contacts_email'             => ANPA_Socios_Config::google_contacts_email(),
 			'instrucions_url'                   => ANPA_Socios_Config::instrucions_url(),
 			'email_signature'                   => ANPA_Socios_Config::email_signature(),
+			// 1.114.0: only whether there is at least one role.
+			'xunta_directiva'                   => array() !== ANPA_Socios_Xunta_Directiva_Page::cargos(),
 			'avisos_xunta_gardados'             => is_array( get_option( ANPA_Socios_Config::OPTION_AVISOS_XUNTA, null ) ),
 			// 1.113.0: only whether Telegram works, never the token nor the chat.
 			'telegram_configurado'              => ANPA_Socios_Telegram_Xunta::configurado(),

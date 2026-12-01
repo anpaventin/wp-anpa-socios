@@ -254,4 +254,33 @@ final class Test_ANPA_Socios_Asistente_Xanela extends TestCase {
 		$this->assertStringContainsString( 'self::render_plugins( $so );', $this->fn( self::PAGE, 'render_paso' ) );
 		$this->assertStringContainsString( 'self::plugins_pendentes()', $this->fn( self::PAGE, 'render_resumo' ), 'the summary lists the missing ones' );
 	}
+
+	// ── Board roles ────────────────────────────────────────────────────
+
+	public function test_the_board_roles_are_in_the_association_step(): void {
+		$url = static function ( string $p ): string {
+			return self::BASE . ltrim( $p, '/' );
+		};
+		foreach ( array( false => 'Sen configurar', true => 'Configurado' ) as $hai => $texto ) {
+			$cat = ANPA_Socios_Asistente::limpar( ANPA_Socios_Asistente::catalogo_xeral( array( 'xunta_directiva' => (bool) $hai ), $url ), self::BASE );
+			$e   = array_values( array_filter( $cat, static function ( $x ) { return 'anpa_socios_xunta_directiva' === $x['clave']; } ) );
+			$this->assertCount( 1, $e );
+			$e = $e[0];
+			$this->assertSame( 'asociacion', $e['paso'] );
+			$this->assertSame( 'accion', $e['tipo'] );
+			$this->assertSame( 'pantalla', ANPA_Socios_Asistente::modo( $e ), 'a list: the real screen opens in the window' );
+			$this->assertSame( self::BASE . 'admin.php?page=anpa-socios-contidos&section=xunta-directiva', $e['onde'] );
+			$this->assertTrue( ANPA_Socios_Incrustado::pantalla_do_plugin( $e['onde'], self::BASE ) );
+			$this->assertSame( '1.114.0', $e['desde'], 'also shown to sites that already finished the wizard' );
+			$this->assertFalse( $e['obrigatorio'] );
+			$this->assertSame( $texto, ANPA_Socios_Asistente::texto_valor( $e, $e['valor'] ) );
+		}
+		$this->assertStringContainsString( "'xunta_directiva'                   => array() !== ANPA_Socios_Xunta_Directiva_Page::cargos()", $this->src( 'includes/class-anpa-socios-modulos.php' ), 'only whether there is a role' );
+	}
+
+	public function test_the_board_tab_comes_first(): void {
+		$this->assertSame( 'xunta-directiva', array_key_first( ANPA_Socios_Admin_Nav::contidos_sections() ) );
+		$this->assertSame( 'xunta-directiva', ANPA_Socios_Admin_Nav::active_contidos_section( '' ), 'the section that opens by default' );
+		$this->assertSame( 'transporte', ANPA_Socios_Admin_Nav::active_contidos_section( 'transporte' ) );
+	}
 }

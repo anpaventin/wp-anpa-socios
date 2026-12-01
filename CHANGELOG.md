@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Cargos da xunta directiva no asistente.** O paso «Asociación» do
+  asistente de configuración inclúe os cargos da xunta (Contidos da web →
+  Xunta directiva), que se cobren na xanela sen saír do asistente. Sae
+  tamén aos sitios que xa remataran o asistente, como opción nova.
+  A pestana «Xunta directiva» pasa a ser a primeira de Contidos da web e
+  a que se abre por defecto.
+
 - **Asistente de configuración sen saír del.**
   - **Primeiro paso novo, «Plugins de WordPress»:** comproba se a web ten o que precisa. Agora mira o servizo de
     correo (WP Mail SMTP, ou Post SMTP, FluentSMTP ou Easy WP SMTP se xa hai un deles activo): se está instalado,

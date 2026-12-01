@@ -140,7 +140,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			$this->assertSame( array(), ANPA_Socios_Admin_Nav::settings_sections( $tab ), $tab );
 		}
 		$this->assertSame(
-			array( 'transporte', 'libros', 'bos-dias', 'comedor', 'tardes-divertidas', 'xunta-directiva' ),
+			array( 'xunta-directiva', 'transporte', 'libros', 'bos-dias', 'comedor', 'tardes-divertidas' ),
 			array_keys( ANPA_Socios_Admin_Nav::contidos_sections() )
 		);
 	}
@@ -162,7 +162,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array( 'cursos', 'estrutura', 'settings', 'curso-centro', 'estrutura' ),
 			array( 'cursos', 'crear-novo', 'settings', 'curso-centro', 'curso-escolar' ),
 			array( 'contenido', 'libros', 'contidos', '', 'libros' ),
-			array( 'contenido', '', 'contidos', '', 'transporte' ),
+			array( 'contenido', '', 'contidos', '', 'xunta-directiva' ),
 			array( 'contenido', 'xunta-directiva', 'contidos', '', 'xunta-directiva' ),
 			array( 'curso-centro', 'ferramentas', 'settings', 'curso-centro', 'ferramentas' ),
 			array( 'correos', '', 'settings', 'correos', '' ),
@@ -191,7 +191,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertSame( 'ferramentas', ANPA_Socios_Admin_Nav::active_settings_section( 'curso-centro', 'ferramentas' ) );
 		$this->assertSame( '', ANPA_Socios_Admin_Nav::active_settings_section( 'mantemento', 'verificacion' ) );
 		$this->assertSame( '', ANPA_Socios_Admin_Nav::active_settings_section( 'mantemento', 'unknown' ) );
-		$this->assertSame( 'transporte', ANPA_Socios_Admin_Nav::active_contidos_section( 'inventada' ) );
+		$this->assertSame( 'xunta-directiva', ANPA_Socios_Admin_Nav::active_contidos_section( 'inventada' ) );
 	}
 
 	public function test_active_management_section_supports_deep_links_and_legacy_aliases(): void {

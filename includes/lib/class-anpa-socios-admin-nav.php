@@ -62,16 +62,17 @@ final class ANPA_Socios_Admin_Nav {
 
 	/**
 	 * 1.111.0: sections of «Contidos da web» (formerly Axustes → Contido).
+	 * 1.114.0: «Xunta directiva» first (also the section that opens by default).
 	 *
 	 * @var array<string,string>
 	 */
 	private const CONTIDOS_SECTIONS = array(
+		'xunta-directiva'   => 'Xunta directiva',
 		'transporte'        => 'Transporte',
 		'libros'            => 'Libros',
 		'bos-dias'          => 'Bos Días',
 		'comedor'           => 'Comedor',
 		'tardes-divertidas' => 'Tardes Divertidas',
-		'xunta-directiva'   => 'Xunta directiva',
 	);
 
 	/**
