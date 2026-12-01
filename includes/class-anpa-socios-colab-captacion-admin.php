@@ -193,6 +193,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( ! self::disponible() ) {
 			self::volver( 'cap_non_disponible', 'resumo' );
 		}
+		ANPA_Socios_Colab_Admin::rexeitar_se_apagado( $accion ); // 1.110.0: only the agreement and its settings while off.
 	}
 
 	/**
@@ -564,6 +565,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( ! self::disponible() ) {
 			self::volver( 'cap_non_disponible', 'resumo' );
 		}
+		ANPA_Socios_Colab_Admin::rexeitar_se_apagado( 'anpa_colab_acordo_doc' ); // 1.110.0: the shops' screen is hidden while off.
 		$c   = $id > 0 ? ANPA_Socios_Colab_Service::comercio( $id ) : null;
 		$doc = is_array( $c ) ? ANPA_Socios_Colab_Captacion::documento_acordo( $c ) : null;
 		if ( null === $doc ) {
@@ -1169,8 +1171,15 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				return $html;
 			}
 			if ( ! empty( $a['doc'] ) ) {
-				return $html . '<br><a href="' . self::url_doc( $id ) . '">' . esc_html__( 'Ver o documento', 'anpa-socios' ) . '</a>'
-					. self::form_documento( $post, $id, __( 'Substituír', 'anpa-socios' ) );
+				if ( null !== ANPA_Socios_Colab_Captacion::documento_acordo( $comercio ) ) {
+					return $html . '<br><a href="' . self::url_doc( $id ) . '">' . esc_html__( 'Ver o documento', 'anpa-socios' ) . '</a>'
+						. self::form_documento( $post, $id, __( 'Substituír', 'anpa-socios' ) );
+				}
+
+				// 1.110.0: the row names a document but the file is not on this
+				// server (a restored backup carries the rows, never the files).
+				return $html . '<br><small>' . esc_html__( 'O documento asinado non está neste servidor (as copias de seguranza non levan os ficheiros). Podes subilo de novo.', 'anpa-socios' ) . '</small>'
+					. self::form_documento( $post, $id, __( 'Subir o documento asinado', 'anpa-socios' ) );
 			}
 
 			return $html . self::form_documento( $post, $id, __( 'Subir o documento asinado', 'anpa-socios' ) );

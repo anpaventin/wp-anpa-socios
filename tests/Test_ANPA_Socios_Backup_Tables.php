@@ -33,7 +33,8 @@ final class Test_ANPA_Socios_Backup_Tables extends TestCase {
 	}
 
 	public function test_current_backup_format_is_v8_with_per_course_comedor_pivot(): void {
-		$this->assertSame( 8, ANPA_Socios_Backup::VERSION );
+		// 1.110.0: v9 keeps the v8 layout and adds tables (Test_ANPA_Socios_Backup_V9).
+		$this->assertSame( 9, ANPA_Socios_Backup::VERSION );
 		$keys = $this->get_table_keys();
 		$this->assertNotContains( 'actividades_cursos', $keys );
 		$this->assertContains( 'niveis_curso', $keys );
@@ -70,12 +71,13 @@ final class Test_ANPA_Socios_Backup_Tables extends TestCase {
 		$method = $reflection->getMethod( 'normalize_restore_options' );
 		$method->setAccessible( true );
 
+		// 1.110.0: `colab` null = a pre-v9 backup leaves the module settings alone.
 		$this->assertSame(
-			array( 'menu_name' => 'Secretaría ANPA' ),
+			array( 'menu_name' => 'Secretaría ANPA', 'colab' => null ),
 			$method->invoke( null, array( 'menu_name' => '  Secretaría ANPA  ' ), 5 )
 		);
 		$this->assertSame(
-			array( 'menu_name' => '' ),
+			array( 'menu_name' => '', 'colab' => null ),
 			$method->invoke( null, array(), 4 )
 		);
 	}

@@ -320,7 +320,8 @@ final class Test_ANPA_Socios_PR_ES8_Second_Half extends TestCase {
 
 	public function test_backup_version_is_8_after_retiring_niveis_comedor_columns(): void {
 		require_once $this->backup_file;
-		$this->assertSame( 8, ANPA_Socios_Backup::VERSION );
+		// 1.110.0: v9 adds tables on top of v8; the v8 rules still apply.
+		$this->assertGreaterThanOrEqual( 8, ANPA_Socios_Backup::VERSION );
 	}
 
 	public function test_restore_reads_payload_version(): void {

@@ -133,11 +133,6 @@ final class ANPA_Socios_Colab_Publicacion {
 		return false;
 	}
 
-	/** @return bool Old stored setting (unused). */
-	private static function sempre_antigo(): bool {
-		return '0' !== (string) get_option( self::OPT_SEMPRE, '1' );
-	}
-
 	/**
 	 * 1.105.0 «Correo ás familias» setting, no longer edited: only when it is
 	 * stored as '1' do the months that were never saved start with the email
@@ -1574,6 +1569,10 @@ final class ANPA_Socios_Colab_Publicacion {
 			wp_die( esc_html__( 'Non tes permiso para facer isto.', 'anpa-socios' ) );
 		}
 		check_admin_referer( $accion );
+		// 1.110.0: the «Difusión» tab is hidden while the module is off; nothing here runs then.
+		if ( class_exists( 'ANPA_Socios_Colab_Admin' ) ) {
+			ANPA_Socios_Colab_Admin::rexeitar_se_apagado( $accion );
+		}
 	}
 
 	/**

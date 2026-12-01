@@ -5,6 +5,44 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.110.0] - 2026-12-01
+
+### Changed
+
+- **Copias de seguridade completas.** A copia `.anpabak` leva agora tamén os estados dos trimestres e o rexistro de
+  transicións de Extraescolares e toda a Rede de colaboradores: establecementos, vantaxes, usos, carnés das
+  familias, consultas, versións do acordo, solicitudes de «Quero colaborar» e contactos, cos axustes do módulo
+  (activado ou non, aprobación automática, horas da caixa, meses que se conservan as consultas, formulario aberto,
+  mensaxe de rexeitamento e correo de comezo de curso). Ao recuperala noutro sitio, as táboas do módulo créanse soas.
+  Non leva as sesións nin os códigos de acceso dos establecementos (duran minutos ou horas), nin o logo do carné nin
+  os axustes da Difusión (apuntan a imaxes, categorías e autores do sitio de orixe; a Difusión queda desactivada ata
+  configurala de novo).
+- **Os documentos do acordo asinado en papel non van na copia** (cada un pode pesar 5 MB). A copia garda quen asinou,
+  o día e a versión; se o ficheiro non está no servidor, a columna «Acordo» dío e permite subilo de novo, en vez de
+  amosar unha ligazón que non funciona. O orixinal en papel é o que conta.
+- **Coa Rede de colaboradores desactivada, os formularios da administración non fan nada** agás os que se precisan
+  para activala e preparala: os axustes do módulo, o texto do acordo, abrir ou pechar «Quero colaborar» e a mensaxe de
+  rexeitamento. Calquera outro (un formulario que quedou aberto noutra pestana) volve a *Axustes* cun aviso.
+- **«Borrar base de datos» borra de verdade todo**: tamén os trimestres e as transicións de Extraescolares, a táboa do
+  comedor por curso e todas as opcións do plugin (modelos de correo, Telegram, datas, canle de actualizacións…), igual
+  ca desinstalar o plugin.
+
+### Removed
+
+- Código que xa non se usaba: a antiga pestana «Verificación», a antiga pestana «Actualizacións» (substituída pola
+  subsección actual) e unha lectura dun axuste retirado da Difusión.
+
+### Notes
+
+- Formato da copia v9. **Unha copia feita con esta versión non se pode recuperar nunha versión anterior do plugin
+  (1.109.x ou máis vella): rexéitase cun aviso e non se cambia nada.** Actualiza primeiro o plugin. As copias feitas
+  con versións anteriores recupéranse como ata agora e deixan os trimestres, as transicións e a Rede de colaboradores
+  tal como estean.
+- Os carnés das familias e os QR dos establecementos van ligados ás chaves do WordPress (`wp-config.php`). Se se
+  recupera a copia noutro WordPress con chaves distintas, as familias teñen que descargar o carné de novo e os
+  establecementos recibir un QR novo.
+- Sen cambios no esquema da base de datos.
+
 ## [1.109.0] - 2026-11-30
 
 ### Added

@@ -126,6 +126,24 @@ final class ANPA_Socios_Colab_Admin {
 			wp_die( esc_html__( 'Non tes permiso para facer isto.', 'anpa-socios' ) );
 		}
 		check_admin_referer( $accion );
+		self::rexeitar_se_apagado( $accion );
+	}
+
+	/**
+	 * 1.110.0: with the module off, only the settings and the agreement can be
+	 * saved; any other handler (a form left open, a crafted request) goes back
+	 * to Axustes with a notice and changes nothing. Called after the
+	 * capability and nonce checks by every admin-post handler of the module.
+	 *
+	 * @param  string $accion Action (the nonce action of the handler).
+	 * @return void
+	 */
+	public static function rexeitar_se_apagado( string $accion ): void {
+		if ( ANPA_Socios_Colab::accion_permitida( $accion, ANPA_Socios_Colab_DB::activo() ) ) {
+			return;
+		}
+		wp_safe_redirect( add_query_arg( 'colab_msg', 'modulo_apagado', self::url( 'axustes' ) ) );
+		exit;
 	}
 
 	/**
@@ -2050,6 +2068,8 @@ final class ANPA_Socios_Colab_Admin {
 			'proposta_rexeitar'     => array( 'success', __( 'Datos do comercio non aprobados. Avisouse ao comercio.', 'anpa-socios' ) ),
 			'proposta_xa'           => array( 'warning', __( 'Non se fixo nada: eses datos xa estaban resoltos ou o comercio cambiounos mentres os revisabas. Revísaos de novo.', 'anpa-socios' ) ),
 			'erro'                  => array( 'error', __( 'Non se puido completar a operación.', 'anpa-socios' ) ),
+			// 1.110.0: a handler refused because the module is off.
+			'modulo_apagado'        => array( 'warning', __( 'Non se fixo nada: a rede de colaboradores está desactivada. Actívaa nestes axustes para poder facelo.', 'anpa-socios' ) ),
 			// 1.109.0: removals and reactivations of shops.
 			'comercio_baixa'        => array( 'success', __( 'Establecemento dado de baixa: envióuselle un correo co motivo e as súas vantaxes deixaron de estar dispoñibles.', 'anpa-socios' ) ),
 			'comercio_baixa_campos' => array( 'error', __( 'Non se deu de baixa: revisa o motivo marcado.', 'anpa-socios' ) ),

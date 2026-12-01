@@ -186,6 +186,8 @@
       <file>tests/Test_ANPA_Socios_Colab_Curso.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Curso_Admin.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Acordo_Papel.php</file>
+      <file>tests/Test_ANPA_Socios_Backup_V9.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Modulo_Apagado.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

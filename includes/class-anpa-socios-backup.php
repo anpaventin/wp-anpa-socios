@@ -10,6 +10,18 @@
  * The backup EXCLUDES: the banking encryption keys — those are (re)created at
  * init/restore.
  *
+ * 1.110.0 (v9): it also carries the trimester states and the transitions log
+ * of Extraescolares and the collaborators network (shops, offers, uses,
+ * family cards, card checks, agreement versions, applications, contacts),
+ * with the module's own settings. Left out on purpose, because they only live
+ * minutes or hours and a restore must not bring them back: the shop sessions
+ * and login codes (anpa_colab_sesions, anpa_colab_codigos) and the 1.104.0
+ * card codes (anpa_colab_carnes, no longer used). The signed paper agreements
+ * are FILES under <uploads>/anpa-socios-privado/acordos and are not carried
+ * (each may weigh 5 MB, more than a restore upload allows in total); the rows
+ * keep who signed, the day and the version, and the «Acordo» column says when
+ * the file is not on the server.
+ *
  * Restore: decrypts with the banking passphrase, wipes the domain tables,
  * inserts the backup rows preserving ids (for FK integrity), and RE-SEALS
  * banking data with the CURRENT public key.
@@ -27,7 +39,48 @@ final class ANPA_Socios_Backup {
 	const MAGIC   = 'ANPABAK1';
 	// v7 (fase31): adds the wp_anpa_niveis_curso per-course comedor pivot.
 	// v8 (fase31): niveis loses its legacy comedor columns (moved to the pivot).
-	const VERSION = 8;
+	// v9 (1.110.0): trimester states, transitions log and the collaborators
+	// network (tables + module settings). A plugin that only knows v8 (1.109.x
+	// and older) refuses a v9 backup before changing anything.
+	const VERSION = 9;
+
+	/**
+	 * 1.110.0: tables added in v9. A backup that does not carry one of them
+	 * (any v1–v8 backup) leaves that table exactly as it is on restore; a v9
+	 * backup empties it and inserts its rows.
+	 */
+	const TABOAS_V9 = array(
+		'curso_trimestres',
+		'transicions',
+		'colab_comercios',
+		'colab_ofertas',
+		'colab_usos',
+		'colab_familias',
+		'colab_consultas',
+		'colab_acordos',
+		'colab_solicitudes',
+		'colab_contactos',
+	);
+
+	/**
+	 * 1.110.0: settings of the collaborators module carried by a v9 backup.
+	 * Not carried: the card logo and the publication settings (they point to
+	 * media, categories and authors of the source site; publication stays off
+	 * until it is configured again) and the internal markers and caches.
+	 */
+	const OPCIONS_COLAB = array(
+		'anpa_colab_activo',
+		'anpa_colab_horas_aprobacion',
+		'anpa_colab_caixa_horas',
+		'anpa_colab_consultas_meses',
+		'anpa_colab_adhesion_aberta',
+		'anpa_colab_msg_rexeitamento',
+		'anpa_colab_curso_correo',
+		'anpa_colab_curso_avisado',
+	);
+
+	/** 1.110.0: longest text of a restored module setting (the rejection message, 600). */
+	const OPCION_TEXTO_MAX = 600;
 
 	/**
 	 * Domain tables included in a backup, in FK-safe insert order.
@@ -52,7 +105,124 @@ final class ANPA_Socios_Backup {
 			'grupos_niveis'      => ANPA_Socios_DB::tabela_grupos_niveis(),
 			'matriculas'         => ANPA_Socios_DB::tabela_matriculas(),
 			'domiciliacions'     => ANPA_Socios_DB::tabela_domiciliacions(),
+		) + self::tables_v9();
+	}
+
+	/**
+	 * 1.110.0: the v9 tables, after the v8 ones. The collaborators tables are
+	 * named here directly (not through ANPA_Socios_Colab_DB) so building a
+	 * backup never depends on the module's classes.
+	 *
+	 * @return array<string,string> map key => full table name
+	 */
+	private static function tables_v9(): array {
+		global $wpdb;
+		$out = array(
+			'curso_trimestres' => ANPA_Socios_DB::tabela_curso_trimestres(),
+			'transicions'      => ANPA_Socios_DB::tabela_transicions(),
 		);
+		foreach ( self::TABOAS_V9 as $key ) {
+			if ( 0 === strpos( $key, 'colab_' ) ) {
+				$out[ $key ] = $wpdb->prefix . 'anpa_' . $key;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.110.0: whether a table exists (the collaborators tables are created
+	 * only once the module has been turned on).
+	 *
+	 * @param  string $table Full table name.
+	 * @return bool
+	 */
+	private static function table_exists( string $table ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- schema probe.
+		return $table === (string) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+	}
+
+	/**
+	 * 1.110.0: whether a backup carries rows for a collaborators table.
+	 *
+	 * @param  array<string,mixed> $dump Decrypted backup table map.
+	 * @return bool
+	 */
+	private static function dump_has_colab_rows( array $dump ): bool {
+		foreach ( self::TABOAS_V9 as $key ) {
+			if ( 0 === strpos( $key, 'colab_' ) && ! empty( $dump[ $key ] ) && is_array( $dump[ $key ] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * 1.110.0: the tables a restore empties and refills. A v1–v8 table always;
+	 * a v9 table only when the backup carries it AND it exists here (one that
+	 * is missing with no rows to insert is skipped; one with rows was created
+	 * beforehand by prepare_colab_schema()).
+	 *
+	 * @param  array<string,string> $tables Key => table name.
+	 * @param  array<string,mixed>  $dump   Decrypted backup table map.
+	 * @param  callable             $exists fn( string $table ): bool.
+	 * @return array<string,string>
+	 */
+	private static function tables_to_restore( array $tables, array $dump, callable $exists ): array {
+		$out = array();
+		foreach ( $tables as $key => $table ) {
+			if ( in_array( $key, self::TABOAS_V9, true ) && ( ! array_key_exists( $key, $dump ) || ! $exists( $table ) ) ) {
+				continue;
+			}
+			$out[ $key ] = $table;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.110.0: before the destructive part of a restore, makes sure the
+	 * collaborators tables exist at the current schema when the backup has
+	 * rows for them (dbDelta commits, so it cannot run inside the restore
+	 * transaction). Works with the module on or off.
+	 *
+	 * @param  array<string,mixed> $dump Decrypted backup table map.
+	 * @return bool False when the schema could not be prepared.
+	 */
+	private static function prepare_colab_schema( array $dump ): bool {
+		if ( ! self::dump_has_colab_rows( $dump ) ) {
+			return true;
+		}
+		if ( ! class_exists( 'ANPA_Socios_Colab_DB' ) ) {
+			return false;
+		}
+		$colab = array_filter(
+			self::tables_v9(),
+			static function ( $key ) {
+				return 0 === strpos( (string) $key, 'colab_' );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+		foreach ( $colab as $table ) {
+			if ( ! self::table_exists( $table ) ) {
+				// A version marker left behind would make instalar() skip the tables.
+				delete_option( ANPA_Socios_Colab_DB::VERSION_OPTION );
+				break;
+			}
+		}
+		ANPA_Socios_Colab_DB::instalar();
+		if ( ANPA_Socios_Colab_DB::DB_VERSION !== (string) get_option( ANPA_Socios_Colab_DB::VERSION_OPTION, '' ) ) {
+			return false;
+		}
+		foreach ( $colab as $table ) {
+			if ( ! self::table_exists( $table ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -61,9 +231,55 @@ final class ANPA_Socios_Backup {
 	 * @return array<string,string>
 	 */
 	private static function backup_options(): array {
+		$colab = array();
+		foreach ( self::OPCIONS_COLAB as $key ) {
+			$value = get_option( $key, null );
+			if ( null !== $value && false !== $value && is_scalar( $value ) ) {
+				$colab[ $key ] = (string) $value;
+			}
+		}
+
 		return array(
 			'menu_name' => (string) get_option( ANPA_Socios_Config::OPTION_MENU_NAME, '' ),
+			// 1.110.0 (v9): the collaborators module settings that are set.
+			'colab'     => $colab,
 		);
+	}
+
+	/**
+	 * 1.110.0: cleans one collaborators setting from a backup; null leaves it
+	 * out (the module then uses its default).
+	 *
+	 * @param  string $key   Option name (one of OPCIONS_COLAB).
+	 * @param  mixed  $value Value from the payload.
+	 * @return string|null
+	 */
+	private static function normalize_colab_option( string $key, $value ): ?string {
+		if ( ! is_scalar( $value ) ) {
+			return null;
+		}
+		$value = trim( (string) $value );
+		switch ( $key ) {
+			case 'anpa_colab_activo':
+			case 'anpa_colab_adhesion_aberta':
+			case 'anpa_colab_curso_correo':
+				return '1' === $value ? '1' : '0';
+			case 'anpa_colab_horas_aprobacion':
+				return 1 === preg_match( '/^\d{1,4}$/', $value ) ? (string) min( 720, (int) $value ) : null;
+			case 'anpa_colab_caixa_horas':
+				return 1 === preg_match( '/^\d{1,4}$/', $value ) ? (string) max( 1, min( 720, (int) $value ) ) : null;
+			case 'anpa_colab_consultas_meses':
+				return 1 === preg_match( '/^\d{1,4}$/', $value ) ? (string) min( 120, (int) $value ) : null;
+			case 'anpa_colab_curso_avisado':
+				return 1 === preg_match( '#^\d{4}/\d{4}$#', $value ) ? $value : null;
+			case 'anpa_colab_msg_rexeitamento':
+				// Plain text; ANPA_Socios_Colab::parrafo() cleans it again when it is read.
+				$value = trim( strip_tags( $value ) );
+				$value = function_exists( 'mb_substr' ) ? mb_substr( $value, 0, self::OPCION_TEXTO_MAX ) : substr( $value, 0, self::OPCION_TEXTO_MAX );
+				return '' !== $value ? $value : null;
+		}
+
+		return null;
 	}
 
 	/**
@@ -72,13 +288,29 @@ final class ANPA_Socios_Backup {
 	 * Backups before v5 did not carry the menu label, so restore the neutral
 	 * default by deleting the override instead of inventing a custom value.
 	 *
+	 * 1.110.0: `colab` is null for v1–v8 backups (the module settings of this
+	 * site are left as they are) and, for v9, the cleaned settings to write
+	 * (one the backup does not carry goes back to its default).
+	 *
 	 * @param  array<string,mixed> $options        Options from the payload.
 	 * @param  int                 $backup_version Backup payload version.
-	 * @return array{menu_name:string}
+	 * @return array{menu_name:string,colab:array<string,string>|null}
 	 */
 	private static function normalize_restore_options( array $options, int $backup_version ): array {
+		$colab = null;
+		if ( $backup_version >= 9 ) {
+			$colab = array();
+			$in    = isset( $options['colab'] ) && is_array( $options['colab'] ) ? $options['colab'] : array();
+			foreach ( self::OPCIONS_COLAB as $key ) {
+				$clean = array_key_exists( $key, $in ) ? self::normalize_colab_option( $key, $in[ $key ] ) : null;
+				if ( null !== $clean ) {
+					$colab[ $key ] = $clean;
+				}
+			}
+		}
+
 		if ( $backup_version < 5 ) {
-			return array( 'menu_name' => '' );
+			return array( 'menu_name' => '', 'colab' => $colab );
 		}
 
 		$value = $options['menu_name'] ?? '';
@@ -89,28 +321,53 @@ final class ANPA_Socios_Backup {
 			$value = substr( $value, 0, ANPA_Socios_Config::MENU_NAME_MAX_LENGTH );
 		}
 
-		return array( 'menu_name' => trim( $value ) );
+		return array( 'menu_name' => trim( $value ), 'colab' => $colab );
 	}
 
 	/**
 	 * Writes restored settings in the caller-owned transaction.
 	 *
-	 * @param  array{menu_name:string} $options Normalized options.
+	 * @param  array{menu_name:string,colab?:array<string,string>|null} $options Normalized options.
 	 * @return bool
 	 */
 	private static function restore_options( array $options ): bool {
+		$value = (string) ( $options['menu_name'] ?? '' );
+		if ( ! self::write_option( ANPA_Socios_Config::OPTION_MENU_NAME, '' === $value ? null : $value, 'yes' ) ) {
+			return false;
+		}
+		// 1.110.0: the collaborators settings, only when the backup carries them (v9).
+		if ( isset( $options['colab'] ) && is_array( $options['colab'] ) ) {
+			foreach ( self::OPCIONS_COLAB as $key ) {
+				if ( ! self::write_option( $key, $options['colab'][ $key ] ?? null, 'no' ) ) {
+					return false;
+				}
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Writes (or, with null, deletes) one option with plain SQL, so it is part
+	 * of the restore transaction, and drops the cached copies.
+	 *
+	 * @param  string      $key      Option name.
+	 * @param  string|null $value    Value, or null to delete it.
+	 * @param  string      $autoload 'yes' or 'no'.
+	 * @return bool
+	 */
+	private static function write_option( string $key, ?string $value, string $autoload ): bool {
 		global $wpdb;
 
-		$key   = ANPA_Socios_Config::OPTION_MENU_NAME;
-		$value = (string) ( $options['menu_name'] ?? '' );
-		if ( '' === $value ) {
+		if ( null === $value ) {
 			$written = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s", $key ) );
 		} else {
 			$written = $wpdb->query( $wpdb->prepare(
-				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'yes')
+				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, %s)
 				 ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)",
 				$key,
-				maybe_serialize( $value )
+				maybe_serialize( $value ),
+				$autoload
 			) );
 		}
 		if ( false === $written ) {
@@ -290,6 +547,12 @@ final class ANPA_Socios_Backup {
 		$dump   = array();
 
 		foreach ( self::tables() as $key => $table ) {
+			// 1.110.0: a collaborators table that was never created (the module
+			// was never turned on) goes as an empty table.
+			if ( in_array( $key, self::TABOAS_V9, true ) && ! self::table_exists( $table ) ) {
+				$dump[ $key ] = array();
+				continue;
+			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- admin-only backup; table from DB helper.
 			$rows = $wpdb->get_results( "SELECT * FROM {$table}", ARRAY_A );
 			if ( ! is_array( $rows ) ) {
@@ -428,8 +691,19 @@ final class ANPA_Socios_Backup {
 			return new WP_Error( 'anpa_bak_no_key', 'Inicializa o plugin (clave bancaria) antes de recuperar.', array( 'status' => 409 ) );
 		}
 
-		$tables         = self::tables();
-		$dump           = $payload['tables'];
+		$dump = $payload['tables'];
+		// 1.110.0: the collaborators tables are created (outside the
+		// transaction: dbDelta commits) before anything is deleted.
+		if ( ! self::prepare_colab_schema( $dump ) ) {
+			return new WP_Error( 'anpa_bak_colab_schema', 'Non se puideron preparar as táboas da rede de colaboradores. Non se cambiou nada.', array( 'status' => 500 ) );
+		}
+		$tables = self::tables_to_restore(
+			self::tables(),
+			$dump,
+			static function ( string $table ): bool {
+				return self::table_exists( $table );
+			}
+		);
 		$restore_options = self::normalize_restore_options(
 			isset( $payload['options'] ) && is_array( $payload['options'] ) ? $payload['options'] : array(),
 			$backup_version
@@ -589,6 +863,10 @@ final class ANPA_Socios_Backup {
 		if ( false === $wpdb->query( 'COMMIT' ) ) {
 			return $restore_failed();
 		}
+		// 1.110.0: the public directory of the collaborators is cached.
+		if ( class_exists( 'ANPA_Socios_Colab_Service' ) ) {
+			ANPA_Socios_Colab_Service::limpar_cache();
+		}
 
 		if ( ! empty( $ambiguous ) ) {
 			return new WP_Error( 'anpa_bak_ambiguous', implode( '; ', $ambiguous ), array( 'status' => 200, 'partial' => true ) );
@@ -610,7 +888,9 @@ final class ANPA_Socios_Backup {
 			'actividades', 'actividades_cursos', 'actividades_cursos_grupos_curriculares', 'area_sessions', 'area_sessions_empresas',
 			'audit_log', 'aulas', 'codigos_verificacion', 'cursos', 'domiciliacions', 'empresas', 'horarios_comedor',
 			'fillos', 'fillos_cursos', 'grupos', 'grupos_curriculares', 'grupos_curriculares_niveis',
-			'grupos_niveis', 'matriculas', 'niveis', 'socios',
+			'grupos_niveis', 'matriculas', 'niveis', 'niveis_curso', 'socios',
+			// 1.110.0: the Extraescolares trimester states and transitions log.
+			'curso_trimestres', 'transicions',
 		);
 		$wipe_failed = static function () use ( $wpdb ): WP_Error {
 			$wpdb->query( 'SET FOREIGN_KEY_CHECKS=1' );
@@ -699,6 +979,59 @@ final class ANPA_Socios_Backup {
 			delete_option( $opt );
 			if ( false !== get_option( $opt, false ) ) {
 				return $wipe_failed();
+			}
+		}
+
+		return self::wipe_rest() ? true : $wipe_failed();
+	}
+
+	/**
+	 * 1.110.0: after the named tables and options, everything else the plugin
+	 * owns, the same way the uninstall does: any remaining {prefix}anpa_*
+	 * table and every anpa_* option and transient (email templates, Telegram,
+	 * retention, dates, the update channel…). The lists above stay as the
+	 * documented inventory; this sweep makes sure nothing is left behind.
+	 *
+	 * @return bool
+	 */
+	private static function wipe_rest(): bool {
+		global $wpdb;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- irreversible admin wipe; names come from SHOW TABLES / the options table.
+		$tables = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'anpa_' ) . '%' ) );
+		if ( ! is_array( $tables ) ) {
+			return false;
+		}
+		if ( array() !== $tables ) {
+			if ( false === $wpdb->query( 'SET FOREIGN_KEY_CHECKS=0' ) ) {
+				return false;
+			}
+			foreach ( $tables as $t ) {
+				if ( false === $wpdb->query( 'DROP TABLE IF EXISTS `' . str_replace( '`', '', (string) $t ) . '`' ) ) {
+					$wpdb->query( 'SET FOREIGN_KEY_CHECKS=1' );
+					return false;
+				}
+			}
+			if ( false === $wpdb->query( 'SET FOREIGN_KEY_CHECKS=1' ) ) {
+				return false;
+			}
+		}
+
+		$names = $wpdb->get_col( $wpdb->prepare(
+			"SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+			$wpdb->esc_like( 'anpa_' ) . '%',
+			$wpdb->esc_like( '_transient_anpa_' ) . '%',
+			$wpdb->esc_like( '_transient_timeout_anpa_' ) . '%'
+		) );
+		// phpcs:enable
+		if ( ! is_array( $names ) ) {
+			return false;
+		}
+		foreach ( $names as $name ) {
+			$name = (string) $name;
+			delete_option( $name );
+			if ( 0 === strpos( $name, 'anpa_' ) && false !== get_option( $name, false ) ) {
+				return false;
 			}
 		}
 

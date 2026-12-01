@@ -43,6 +43,31 @@ final class ANPA_Socios_Colab {
 	/** Hours after which a pending offer approves itself (0 = only by hand). */
 	const HORAS_APROBACION = 24;
 
+	/**
+	 * 1.110.0: the admin-post actions that still work while the module is off:
+	 * exactly the forms the «Axustes» tab prints then (the switch and settings,
+	 * the agreement, the «Quero colaborar» switch and the standard rejection
+	 * text). Everything else (shops, offers, emails, applications, contacts,
+	 * exports, publication) is refused until the module is turned on.
+	 */
+	const ACCIONS_CON_MODULO_APAGADO = array(
+		'anpa_colab_axustes',
+		'anpa_colab_acordo',
+		'anpa_colab_adhesion',
+		'anpa_colab_rexeitamento',
+	);
+
+	/**
+	 * 1.110.0: whether an admin-post action may run with the module in this state.
+	 *
+	 * @param  string $accion Action (the nonce action of the handler).
+	 * @param  bool   $activo Whether the module is on.
+	 * @return bool
+	 */
+	public static function accion_permitida( string $accion, bool $activo ): bool {
+		return $activo || in_array( $accion, self::ACCIONS_CON_MODULO_APAGADO, true );
+	}
+
 	/** Times a shop may send or edit offers per hour (1.105.0). */
 	const GARDADOS_HORA = 20;
 
