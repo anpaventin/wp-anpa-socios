@@ -16,6 +16,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (que agora ensinan tamén o seu texto). Debaixo do texto hai unha axuda e «Ver como quedará» para velo antes de
   publicar. Non se admite HTML: todo vai escapado.
 
+- **Máis materiais en Colaboradores → «Materiais».** Debaixo do distintivo, tres pezas novas con vista previa,
+  «Descargar PNG», «Descargar SVG» e «Imprimir»: o **cartel de captación de establecementos** en A4 e A3 (co QR a
+  «Quero colaborar» ou, se aínda non existe, á páxina de establecementos, e coa web e o correo de contacto da
+  ANPA), a **folla de mostrador «Como comprobar o carné»** en A6, que cada establecemento tamén pode descargar
+  dende o seu panel, e a **imaxe para redes** de 1080 × 1350 px. O PNG do A4 e do A6 sae a 300 ppp e o do A3 a
+  250 ppp (o máximo que admiten todos os navegadores); para a imprenta está o SVG vectorial.
+- **Textos dos materiais (Colaboradores → Axustes).** Todos os textos do distintivo, do cartel, da imaxe para redes
+  e da folla son editables, agrupados por peza e co texto de fábrica á vista; un campo baleiro usa o de fábrica. O
+  nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do
+  carné»: non se escriben nos textos. Gárdanse nunha soa opción e viaxan na copia `.anpabak`.
+
+### Changed
+
+- **Os textos dos materiais que non caben** saen máis pequenos e, só se aínda así non caben, recortados con «…»;
+  nunca saen da súa caixa nin tapan o QR. O distintivo tamén se axusta así.
+- **Axuda:** o apartado «Materiais» explica as pezas novas, onde se cambian os textos e de onde saen o nome, o
+  correo e o logo.
+
 ### Security
 
 - **«Quero colaborar» resiste mellor os bots e o spam.** Ademais dos límites por conexión e por correo, agora hai

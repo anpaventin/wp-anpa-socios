@@ -647,7 +647,7 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'Resumo: o que agarda pola xunta (solicitudes, vantaxes e datos por aprobar, vantaxes sen anunciar e a próxima publicación), cada cousa coa ligazón á pestana onde se resolve, e catro cifras: establecementos activos, vantaxes en vigor e consultas e usos dos últimos 30 días.', 'anpa-socios' ) );
 		$li( __( 'Establecementos: os datos que enviaron os establecementos pendentes de aprobar, a lista cos seus acordos, a baixa e a reactivación, e o formulario para engadir ou editar un establecemento.', 'anpa-socios' ) );
 		$li( __( 'Vantaxes: as pendentes de aprobar, o formulario para corrixir ou recuperar unha, a lista de todas e «Renovar usos».', 'anpa-socios' ) );
-		$li( __( 'Axustes: aprobación automática (24 horas por defecto; 0 = só a man), horas que dura a caixa aberta nun dispositivo (12 por defecto), meses que se conservan as consultas do carné (24 por defecto; 0 = sempre), logo do carné (0 = o logo do sitio), acordo de colaboración e «Admitir solicitudes pola web», mensaxe estándar de rexeitamento, correo de comezo de curso aos establecementos e as páxinas que precisa o módulo.', 'anpa-socios' ) );
+		$li( __( 'Axustes: aprobación automática (24 horas por defecto; 0 = só a man), horas que dura a caixa aberta nun dispositivo (12 por defecto), meses que se conservan as consultas do carné (24 por defecto; 0 = sempre), logo do carné (0 = o logo do sitio), acordo de colaboración e «Admitir solicitudes pola web», mensaxe estándar de rexeitamento, correo de comezo de curso aos establecementos, textos dos materiais e as páxinas que precisa o módulo.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Comercios e vantaxes', 'anpa-socios' ) );
 		echo '<ul>';
@@ -700,11 +700,14 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'Vantaxes con límite de usos (diario ou total): o comercio abre a caixa unha vez co seu QR privado (queda aberta nese dispositivo as horas configuradas), escanea o carné e preme «Aplicar» para restar un uso; pode desfacelo durante 10 minutos. Co límite diario, a familia pode usala de novo ao día seguinte. O QR do comercio é privado: non debe estar á vista do público.', 'anpa-socios' ) );
 		$li( __( 'O comercio nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas propias vantaxes. Un carné pode ensinarse dende outro móbil ou nunha foto: acredita que a familia é socia, non a identidade de quen o leva.', 'anpa-socios' ) );
 		echo '</ul>';
-		// 1.115.0: the window badge.
-		$h3( __( 'Materiais: o distintivo «Establecemento colaborador»', 'anpa-socios' ) );
+		// 1.115.0: the window badge; 1.118.0: the poster, the counter sheet, the image for networks and their texts.
+		$h3( __( 'Materiais: distintivo, cartel, folla de mostrador e imaxe para redes', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'En ANPA → Colaboradores → «Materiais» está o distintivo que se entrega a cada establecemento cando entra na Rede, para que o poña á vista. É igual para todos (non leva datos de ningún establecemento nin de ningunha familia) e o seu QR leva á páxina pública de establecementos colaboradores.', 'anpa-socios' ) );
 		$li( __( 'Hai dous formatos, A5 vertical e adhesivo cadrado de 12 × 12 cm, que se poden descargar en PNG (300 ppp) ou SVG para a imprenta, ou imprimir dende o navegador. O establecemento tamén o pode descargar dende o seu panel («O teu distintivo»). Na mesma pestana están os QR soltos da páxina de establecementos e de «Quero colaborar», para carteis propios.', 'anpa-socios' ) );
+		$li( __( 'Cartel de captación de establecementos, en A4 e A3: para pór en tendas e locais da contorna. O seu QR leva a «Quero colaborar» (se aínda non existe esa páxina, á de establecementos colaboradores) e leva a web e o correo de contacto da ANPA. O PNG do A4 sae a 300 ppp e o do A3 a 250 ppp; para a imprenta, mellor o SVG.', 'anpa-socios' ) );
+		$li( __( 'Folla de mostrador «Como comprobar o carné», en A6: os tres pasos para o persoal do establecemento, unhas notas e, ao pé, o correo de contacto da ANPA. Cada establecemento tamén a pode descargar dende o seu panel. Imaxe para redes sociais (1080 × 1350 px, só PNG) co enderezo de «Quero colaborar».', 'anpa-socios' ) );
+		$li( __( 'Todos os textos dos materiais (tamén os do distintivo) cámbianse en Axustes → «Textos dos materiais»; un campo baleiro usa o texto de fábrica. Non se escriben neles o nome da ANPA nin o correo de contacto (saen dos Axustes xerais), a web (o enderezo do sitio) nin o logo (o «Logo do carné»). Se un texto non cabe no seu oco, sae máis pequeno e, se aínda así non cabe, recórtase con «…»: revisa a vista previa despois de cambialo.', 'anpa-socios' ) );
 		$li( __( 'Ao imprimir, escolle no diálogo ese tamaño exacto de papel e o 100 % de escala, para que saia á medida. Se falta a páxina de establecementos ou a de «Quero colaborar», a pestana avisa e di onde se crea.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Difusión das vantaxes', 'anpa-socios' ) );

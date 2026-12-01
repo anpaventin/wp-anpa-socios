@@ -18,6 +18,18 @@
  * class only prints the shell, the URLs and the translated texts. Without
  * JavaScript the tab says so and still shows both URLs.
  *
+ * 1.118.0: three more printable pieces in the same tab, drawn by the same
+ * engine over the illustrations of assets/img/colab/materiais/: the poster
+ * to recruit shops (A4 and A3, QR to «Quero colaborar»), the counter sheet
+ * «Como comprobar o carné» (A6, also offered in the shop panel) and the
+ * image for social networks (1080 × 1350 px). Every text of every piece,
+ * the badge included, is editable in Colaboradores → Axustes («Textos dos
+ * materiais»): one catalogue (catalogo()) defines them and a single option
+ * (OPT_TEXTOS, autoload off) keeps only the changed ones. The association
+ * name, the contact email, the website and the logo are never part of those
+ * texts: they come from the plugin settings and each piece has its own
+ * place for them.
+ *
  * @since  1.115.0
  * @package ANPA_Socios
  */
@@ -57,12 +69,51 @@ final class ANPA_Socios_Colab_Materiais {
 	const QR_PX_MIN = 1200;
 
 	/**
+	 * 1.118.0: the sizes of the other pieces. The A4 poster and the A6 sheet
+	 * at 300 dpi (210 mm → 2480 px, 297 mm → 3508 px, 105 mm → 1240 px,
+	 * 148 mm → 1748 px). The A3 poster at 250 dpi (2923 × 4134 px, about
+	 * 12 Mpx): at 300 dpi it would be 17.4 Mpx, more than the canvas some
+	 * browsers allow (Safari on iPhone and iPad stops at 16.7 Mpx). The image
+	 * for social networks is 1080 × 1350 px (4:5).
+	 */
+	const FORMATOS_PEZAS = array(
+		'cartel_a4' => array( 'ancho_mm' => 210, 'alto_mm' => 297, 'ancho_px' => 2480, 'alto_px' => 3508, 'ppp' => 300 ),
+		'cartel_a3' => array( 'ancho_mm' => 297, 'alto_mm' => 420, 'ancho_px' => 2923, 'alto_px' => 4134, 'ppp' => 250 ),
+		'mostrador' => array( 'ancho_mm' => 105, 'alto_mm' => 148, 'ancho_px' => 1240, 'alto_px' => 1748, 'ppp' => 300 ),
+		'redes'     => array( 'ancho_px' => 1080, 'alto_px' => 1350 ),
+	);
+
+	/** 1.118.0: the illustrations (assets/img/colab/materiais/), by key. */
+	const IMAXES = array(
+		'cartel'         => 'cartel.png',
+		'redes'          => 'redes.png',
+		'icona_carne'    => 'icona-carne.png',
+		'icona_escanear' => 'icona-escanear.png',
+		'icona_desconto' => 'icona-desconto.png',
+	);
+
+	/** 1.118.0: the edited texts of the materials (only the changed ones; autoload off). */
+	const OPT_TEXTOS = 'anpa_colab_materiais_textos';
+
+	/** 1.118.0: admin-post action (also the nonce action) that saves them. */
+	const ACCION_TEXTOS = 'anpa_colab_textos_materiais';
+
+	/** 1.118.0: id of their block in Axustes. */
+	const ANCORA_TEXTOS = 'colab-materiais-textos';
+
+	/** 1.118.0: notice key after saving them. */
+	const AVISO_TEXTOS = 'materiais_textos';
+
+	/**
 	 * Hooks.
 	 *
 	 * @return void
 	 */
 	public static function register(): void {
 		add_filter( 'anpa_colab_admin_pestanas', array( __CLASS__, 'engadir_pestana' ), 10, 2 );
+		// 1.118.0: the «Textos dos materiais» block of Axustes.
+		add_action( 'admin_post_' . self::ACCION_TEXTOS, array( __CLASS__, 'handle_textos' ) );
+		add_filter( 'anpa_colab_admin_avisos', array( __CLASS__, 'avisos' ) );
 	}
 
 	/**
@@ -87,6 +138,238 @@ final class ANPA_Socios_Colab_Materiais {
 		return $pestanas;
 	}
 
+	// ── The editable texts (1.118.0) ──────────────────────────────────
+
+	/**
+	 * The groups of the «Textos dos materiais» block, in order.
+	 *
+	 * @return array<string,string> Group key => title.
+	 */
+	public static function pezas(): array {
+		return array(
+			'distintivo' => __( 'Distintivo «Establecemento colaborador»', 'anpa-socios' ),
+			'captacion'  => __( 'Cartel de captación e imaxe para redes', 'anpa-socios' ),
+			'mostrador'  => __( 'Folla de mostrador «Como comprobar o carné»', 'anpa-socios' ),
+		);
+	}
+
+	/**
+	 * Every editable text of the materials: its group, its label in Axustes,
+	 * the text of the plugin (translatable; the same string as elsewhere in
+	 * the plugin when it already exists), the longest text that fits its place
+	 * and the most lines it is drawn on. The association name, the contact
+	 * email, the website and the logo are not here: they come from the
+	 * settings and each piece draws them in a place of its own.
+	 *
+	 * @return array<string,array{peza:string,etiqueta:string,defecto:string,max:int,linhas:int}>
+	 */
+	public static function catalogo(): array {
+		$t = static function ( string $peza, string $etiqueta, string $defecto, int $max, int $linhas ): array {
+			return array( 'peza' => $peza, 'etiqueta' => $etiqueta, 'defecto' => $defecto, 'max' => $max, 'linhas' => $linhas );
+		};
+
+		return array(
+			// The window badge (A5 and 12 × 12 cm).
+			'distintivo_titular'      => $t( 'distintivo', __( 'Titular', 'anpa-socios' ), __( 'Establecemento colaborador', 'anpa-socios' ), 40, 2 ),
+			'distintivo_vantaxes'     => $t( 'distintivo', __( 'Liña baixo o titular', 'anpa-socios' ), __( 'Vantaxes para as familias socias da ANPA', 'anpa-socios' ), 60, 2 ),
+			'distintivo_carne'        => $t( 'distintivo', __( 'Recordatorio do carné', 'anpa-socios' ), __( 'Amosa o teu carné de socio/a', 'anpa-socios' ), 40, 2 ),
+			'distintivo_consulta'     => $t( 'distintivo', __( 'Chamada baixo o QR', 'anpa-socios' ), __( 'Consulta aquí as vantaxes', 'anpa-socios' ), 36, 1 ),
+			// The recruiting poster and the image for social networks.
+			'captacion_rede'          => $t( 'captacion', __( 'Liña baixo o nome da ANPA (tamén na folla de mostrador)', 'anpa-socios' ), __( 'Rede de colaboradores', 'anpa-socios' ), 40, 1 ),
+			'captacion_titular'       => $t( 'captacion', __( 'Titular (cartel e redes)', 'anpa-socios' ), __( 'Tes un negocio na contorna?', 'anpa-socios' ), 50, 2 ),
+			'cartel_subtitulo'        => $t( 'captacion', __( 'Subtítulo do cartel', 'anpa-socios' ), __( 'Faite establecemento colaborador da ANPA e chega ás familias do cole', 'anpa-socios' ), 110, 3 ),
+			'cartel_etiqueta_1'       => $t( 'captacion', __( 'Etiqueta 1 do cartel', 'anpa-socios' ), __( 'Adhesión gratuíta', 'anpa-socios' ), 28, 1 ),
+			'cartel_etiqueta_2'       => $t( 'captacion', __( 'Etiqueta 2 do cartel', 'anpa-socios' ), __( 'Ti decides a vantaxe', 'anpa-socios' ), 28, 1 ),
+			'cartel_etiqueta_3'       => $t( 'captacion', __( 'Etiqueta 3 do cartel', 'anpa-socios' ), __( 'Saes na web da ANPA', 'anpa-socios' ), 28, 1 ),
+			'cartel_chamada'          => $t( 'captacion', __( 'Chamada da franxa verde do cartel', 'anpa-socios' ), __( 'Quero colaborar', 'anpa-socios' ), 30, 1 ),
+			'cartel_escanea'          => $t( 'captacion', __( 'Liña baixo a chamada (antes da web e o correo)', 'anpa-socios' ), __( 'Escanea o código ou escríbenos', 'anpa-socios' ), 60, 1 ),
+			'cartel_condicions'       => $t( 'captacion', __( 'Nota ao pé do cartel', 'anpa-socios' ), __( 'Sen cotas, comisións, doazóns nin achegas. Podes darte de baixa cando queiras.', 'anpa-socios' ), 150, 2 ),
+			'redes_subtitulo'         => $t( 'captacion', __( 'Subtítulo da imaxe para redes', 'anpa-socios' ), __( 'Faite establecemento colaborador da ANPA: é gratis', 'anpa-socios' ), 90, 3 ),
+			// The counter sheet (A6).
+			'mostrador_titulo'        => $t( 'mostrador', __( 'Título', 'anpa-socios' ), __( 'Como comprobar o carné', 'anpa-socios' ), 40, 2 ),
+			'mostrador_paso_1_titulo' => $t( 'mostrador', __( 'Paso 1: título', 'anpa-socios' ), __( 'Pide o carné de socio/a', 'anpa-socios' ), 40, 2 ),
+			'mostrador_paso_1_texto'  => $t( 'mostrador', __( 'Paso 1: texto', 'anpa-socios' ), __( 'A familia ensínao no móbil ou impreso.', 'anpa-socios' ), 100, 3 ),
+			'mostrador_paso_2_titulo' => $t( 'mostrador', __( 'Paso 2: título', 'anpa-socios' ), __( 'Escanea o código QR', 'anpa-socios' ), 40, 2 ),
+			'mostrador_paso_2_texto'  => $t( 'mostrador', __( 'Paso 2: texto', 'anpa-socios' ), __( 'Coa cámara do teu móbil. Non hai que instalar nada.', 'anpa-socios' ), 100, 3 ),
+			'mostrador_paso_3_titulo' => $t( 'mostrador', __( 'Paso 3: título', 'anpa-socios' ), __( 'Aplica a vantaxe', 'anpa-socios' ), 40, 2 ),
+			/* translators: %s: «Familia socia válida», what the till shows for a valid card */
+			'mostrador_paso_3_texto'  => $t( 'mostrador', __( 'Paso 3: texto', 'anpa-socios' ), sprintf( __( 'Só se na pantalla sae «%s».', 'anpa-socios' ), __( 'Familia socia válida', 'anpa-socios' ) ), 100, 3 ),
+			'mostrador_nota_1'        => $t( 'mostrador', __( 'Nota 1', 'anpa-socios' ), __( 'Non verás nomes nin datos da familia: é así a propósito.', 'anpa-socios' ), 160, 3 ),
+			'mostrador_nota_2'        => $t( 'mostrador', __( 'Nota 2', 'anpa-socios' ), __( 'Se o carné non é válido, non apliques a vantaxe. A familia pode abrir o seu carné actual na área de socios.', 'anpa-socios' ), 160, 3 ),
+			/* translators: %s: «Aplicar», the button of the till */
+			'mostrador_nota_3'        => $t( 'mostrador', __( 'Nota 3', 'anpa-socios' ), sprintf( __( 'Se a túa vantaxe ten límite de usos, abre antes a caixa co teu QR privado e preme «%s».', 'anpa-socios' ), __( 'Aplicar', 'anpa-socios' ) ), 160, 3 ),
+			'mostrador_nota_4'        => $t( 'mostrador', __( 'Nota 4', 'anpa-socios' ), __( 'Para cambiar a vantaxe ou os teus datos, entra no teu panel co teu correo.', 'anpa-socios' ), 160, 3 ),
+			'mostrador_dubidas'       => $t( 'mostrador', __( 'Texto antes do correo de contacto, ao pé', 'anpa-socios' ), __( 'Dúbidas:', 'anpa-socios' ), 30, 1 ),
+		);
+	}
+
+	/**
+	 * A text as it is kept: plain (no tags, no control characters, one
+	 * space between words) and at most `$max` characters.
+	 *
+	 * @param  mixed $raw Raw value.
+	 * @param  int   $max Longest text.
+	 * @return string
+	 */
+	public static function limpar_texto( $raw, int $max ): string {
+		if ( ! is_scalar( $raw ) ) {
+			return '';
+		}
+		$t = sanitize_text_field( (string) $raw );
+		$t = (string) preg_replace( '/[\x00-\x1F\x7F]+/u', ' ', $t );
+		$t = trim( (string) preg_replace( '/\s+/u', ' ', $t ) );
+
+		return trim( mb_substr( $t, 0, max( 1, $max ) ) );
+	}
+
+	/**
+	 * The texts the junta changed, cleaned again on reading (an unknown key,
+	 * an empty value or one equal to the plugin's text is left out).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function textos_gardados(): array {
+		return self::limpar_envio( get_option( self::OPT_TEXTOS, array() ) );
+	}
+
+	/**
+	 * What is kept from a set of texts (the posted form, the stored option):
+	 * only the keys of the catalogue whose cleaned text is not empty and
+	 * differs from the plugin's own.
+	 *
+	 * @param  mixed $in Key => raw text.
+	 * @return array<string,string>
+	 */
+	public static function limpar_envio( $in ): array {
+		$out = array();
+		if ( ! is_array( $in ) ) {
+			return $out;
+		}
+		foreach ( self::catalogo() as $k => $d ) {
+			if ( ! array_key_exists( $k, $in ) ) {
+				continue;
+			}
+			$t = self::limpar_texto( $in[ $k ], $d['max'] );
+			if ( '' !== $t && $t !== $d['defecto'] ) {
+				$out[ $k ] = $t;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Every text of the materials as it is drawn: the junta's one or else the
+	 * plugin's.
+	 *
+	 * @param  array<string,string>|null $gardados Changed texts (null = the stored ones).
+	 * @return array<string,string>
+	 */
+	public static function valores( ?array $gardados = null ): array {
+		$gardados = null === $gardados ? self::textos_gardados() : self::limpar_envio( $gardados );
+		$out      = array();
+		foreach ( self::catalogo() as $k => $d ) {
+			$out[ $k ] = $gardados[ $k ] ?? $d['defecto'];
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Saves the texts (capability + nonce; PRG back to the block).
+	 *
+	 * @return void
+	 */
+	public static function handle_textos(): void {
+		self::gardia( self::ACCION_TEXTOS );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- nonce checked in gardia(); every value is cleaned by limpar_envio().
+		$in = isset( $_POST['textos'] ) && is_array( $_POST['textos'] ) ? wp_unslash( $_POST['textos'] ) : array();
+		update_option( self::OPT_TEXTOS, self::limpar_envio( (array) $in ), false );
+		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'materiais', 'colab_materiais_textos' );
+		wp_safe_redirect( add_query_arg( 'colab_msg', self::AVISO_TEXTOS, ANPA_Socios_Colab_Admin::url( 'axustes' ) ) . '#' . self::ANCORA_TEXTOS );
+		exit;
+	}
+
+	/**
+	 * Its notice in the page (filter `anpa_colab_admin_avisos`).
+	 *
+	 * @param  mixed $avisos Extra notices.
+	 * @return array<string,array{0:string,1:string}>
+	 */
+	public static function avisos( $avisos ): array {
+		$avisos                       = is_array( $avisos ) ? $avisos : array();
+		$avisos[ self::AVISO_TEXTOS ] = array( 'success', __( 'Textos dos materiais gardados.', 'anpa-socios' ) );
+
+		return $avisos;
+	}
+
+	/**
+	 * Capability + nonce, and nothing while the module is off.
+	 *
+	 * @param  string $accion Nonce action.
+	 * @return void
+	 */
+	private static function gardia( string $accion ): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			wp_die( esc_html__( 'Non tes permiso para facer isto.', 'anpa-socios' ) );
+		}
+		check_admin_referer( $accion );
+		ANPA_Socios_Colab_Admin::rexeitar_se_apagado( $accion );
+	}
+
+	/** @return string Email of the signed-in admin (audit actor). */
+	private static function actor(): string {
+		$u = wp_get_current_user();
+		return ( $u instanceof WP_User ) ? strtolower( (string) $u->user_email ) : '';
+	}
+
+	/**
+	 * «Textos dos materiais» in Colaboradores → Axustes (called there while
+	 * the module is on): one field per text, grouped by piece, the plugin's
+	 * text shown under each one; an empty field means the plugin's text.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	public static function render_textos( string $post ): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$gardados = self::textos_gardados();
+		$catalogo = self::catalogo();
+
+		echo '<h2 id="' . esc_attr( self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Textos dos materiais', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		echo '<p>' . esc_html__( 'Os textos do distintivo, do cartel de captación, da imaxe para redes e da folla de mostrador (pestana Materiais). Debaixo de cada campo está o texto de fábrica: se deixas o campo baleiro, úsase ese. Só texto, sen formato; se un texto non cabe no seu oco, sae máis pequeno e, se aínda así non cabe, recórtase con «…».', 'anpa-socios' ) . '</p>';
+		echo '<p>' . esc_html__( 'O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné» (máis arriba): non se escriben aquí, porque cada material ten o seu sitio para eles.', 'anpa-socios' )
+			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( self::VISTA ) ) . '">' . esc_html__( 'Ver os materiais', 'anpa-socios' ) . '</a></p>';
+		echo '</div>';
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_TEXTOS ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( self::ACCION_TEXTOS );
+		foreach ( self::pezas() as $peza => $titulo ) {
+			echo '<h3>' . esc_html( $titulo ) . '</h3><table class="form-table" role="presentation"><tbody>';
+			foreach ( $catalogo as $k => $d ) {
+				if ( $peza !== $d['peza'] ) {
+					continue;
+				}
+				$id    = 'colab-material-' . str_replace( '_', '-', $k );
+				$valor = $gardados[ $k ] ?? '';
+				$comun = ' id="' . esc_attr( $id ) . '" name="textos[' . esc_attr( $k ) . ']" maxlength="' . (int) $d['max'] . '" placeholder="' . esc_attr( $d['defecto'] ) . '" aria-describedby="' . esc_attr( $id . '-axuda' ) . '"';
+				echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $d['etiqueta'] ) . '</label></th><td>';
+				if ( $d['max'] > 60 ) {
+					echo '<textarea' . $comun . ' rows="2" class="large-text">' . esc_textarea( $valor ) . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every part escaped above.
+				} else {
+					echo '<input type="text"' . $comun . ' class="regular-text" value="' . esc_attr( $valor ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every part escaped above.
+				}
+				/* translators: 1: the plugin's text, 2: most characters */
+				echo '<p class="description" id="' . esc_attr( $id . '-axuda' ) . '">' . esc_html( sprintf( __( 'De fábrica: «%1$s». Ata %2$d caracteres.', 'anpa-socios' ), $d['defecto'], (int) $d['max'] ) ) . '</p></td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+		submit_button( __( 'Gardar os textos', 'anpa-socios' ), 'primary', 'submit', false );
+		echo '</form>';
+	}
+
 	// ── Configuration of the engine ───────────────────────────────────
 
 	/**
@@ -107,18 +390,21 @@ final class ANPA_Socios_Colab_Materiais {
 	}
 
 	/**
-	 * The translated texts the engine draws or shows. The badge texts are
-	 * fixed: the badge carries no data of any shop or family.
+	 * The translated texts the engine draws or shows. The badge carries no
+	 * data of any shop or family. 1.118.0: its four texts are the editable
+	 * ones (catalogo(), «Textos dos materiais» in Axustes).
 	 *
-	 * @param  string $contexto 'admin' (Materiais) or 'panel' (the shop's panel).
+	 * @param  string                    $contexto 'admin' (Materiais) or 'panel' (the shop's panel).
+	 * @param  array<string,string>|null $valores  Texts of the materials (null = the site's, valores()).
 	 * @return array<string,string>
 	 */
-	public static function textos( string $contexto = 'admin' ): array {
+	public static function textos( string $contexto = 'admin', ?array $valores = null ): array {
+		$v = self::valores( $valores );
 		$t = array(
-			'titular'         => __( 'Establecemento colaborador', 'anpa-socios' ),
-			'vantaxes'        => __( 'Vantaxes para as familias socias da ANPA', 'anpa-socios' ),
-			'carne'           => __( 'Amosa o teu carné de socio/a', 'anpa-socios' ),
-			'consulta'        => __( 'Consulta aquí as vantaxes', 'anpa-socios' ),
+			'titular'         => (string) ( $v['distintivo_titular'] ?? '' ),
+			'vantaxes'        => (string) ( $v['distintivo_vantaxes'] ?? '' ),
+			'carne'           => (string) ( $v['distintivo_carne'] ?? '' ),
+			'consulta'        => (string) ( $v['distintivo_consulta'] ?? '' ),
 			'a5'              => __( 'A5 vertical (148 × 210 mm)', 'anpa-socios' ),
 			'cadrado'         => __( 'Adhesivo cadrado (12 × 12 cm)', 'anpa-socios' ),
 			'png'             => __( 'Descargar PNG', 'anpa-socios' ),
@@ -152,9 +438,10 @@ final class ANPA_Socios_Colab_Materiais {
 	 * @param  string $url         Address the badge QR opens (the public directory).
 	 * @param  string $dominio     Website host printed under the QR.
 	 * @param  string $contexto    'admin' or 'panel'.
+	 * @param  array<string,string>|null $valores 1.118.0: texts of the materials (null = the site's).
 	 * @return array<string,mixed>
 	 */
-	public static function config( string $asociacion, string $logo, string $url, string $dominio, string $contexto = 'admin' ): array {
+	public static function config( string $asociacion, string $logo, string $url, string $dominio, string $contexto = 'admin', ?array $valores = null ): array {
 		$panel = 'panel' === $contexto;
 
 		return array(
@@ -166,24 +453,187 @@ final class ANPA_Socios_Colab_Materiais {
 			'qr_px'      => self::QR_PX_MIN,
 			'boton'      => $panel ? 'anpa-colab-boton anpa-colab-boton--secundario' : 'button',
 			'aviso'      => $panel ? 'anpa-colab-aviso' : 'notice notice-warning inline',
-			'textos'     => self::textos( $contexto ),
+			'textos'     => self::textos( $contexto, $valores ),
 		);
 	}
 
 	/**
-	 * The configuration with the site's values.
+	 * The configuration with the site's values. 1.118.0: in the shop panel it
+	 * also carries the counter sheet (`mostrador`, config_pezas()).
 	 *
 	 * @param  string $contexto 'admin' or 'panel'.
 	 * @return array<string,mixed>
 	 */
 	public static function config_actual( string $contexto = 'admin' ): array {
-		return self::config(
+		$config = self::config(
 			ANPA_Socios_Config::association_name(),
 			ANPA_Socios_Colab_Service::logo_carne_url(),
 			ANPA_Socios_Colab_Page::url_directorio(),
 			self::dominio( home_url( '/' ) ),
 			$contexto
 		);
+		if ( 'panel' === $contexto ) {
+			$config['mostrador'] = self::config_pezas_actual( 'panel' );
+		}
+
+		return $config;
+	}
+
+	/**
+	 * 1.118.0: the address the poster QR opens: «Quero colaborar» or, while
+	 * that page does not exist, the public directory ('' = neither).
+	 *
+	 * @param  string $adhesion   URL of «Quero colaborar».
+	 * @param  string $directorio URL of the public directory.
+	 * @return string
+	 */
+	public static function url_cartel( string $adhesion, string $directorio ): string {
+		foreach ( array( $adhesion, $directorio ) as $u ) {
+			if ( 1 === preg_match( '#^https?://#i', trim( $u ) ) ) {
+				return trim( $u );
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * 1.118.0: an address as it is printed for typing it by hand: host and
+	 * path, no scheme and no final slash (`anpa.gal/colaboradores`); only the
+	 * host when the path has other characters ('' without a host).
+	 *
+	 * @param  string $url URL.
+	 * @return string
+	 */
+	public static function enderezo_curto( string $url ): string {
+		$host = self::dominio( $url );
+		if ( '' === $host ) {
+			return '';
+		}
+		$ruta = parse_url( trim( $url ), PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url -- plain path, no WP context needed.
+		$ruta = is_string( $ruta ) ? rtrim( $ruta, '/' ) : '';
+
+		return ( '' !== $ruta && 1 === preg_match( '#^(/[A-Za-z0-9._~\-]+)+$#', $ruta ) ) ? $host . $ruta : $host;
+	}
+
+	/**
+	 * 1.118.0: the URLs of the illustrations (key => URL).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function imaxes_url(): array {
+		$out = array();
+		foreach ( self::IMAXES as $k => $f ) {
+			$out[ $k ] = plugins_url( 'assets/img/colab/materiais/' . $f, ANPA_SOCIOS_PLUGIN_FILE );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.118.0: the engine configuration of the poster, the counter sheet and
+	 * the image for networks (pure: every value is given). The contact data
+	 * are the settings' ones, never a text of the materials.
+	 *
+	 * @param  string               $asociacion Association name.
+	 * @param  string               $logo       Logo URL ('' = none).
+	 * @param  string               $url        Address the poster QR opens ('' = none).
+	 * @param  string               $dominio    Website host.
+	 * @param  string               $correo     Contact email ('' = none).
+	 * @param  array<string,string> $imaxes     Illustration URLs by key (IMAXES).
+	 * @param  array<string,string> $valores    Texts of the materials (valores()).
+	 * @param  string               $contexto   'admin' or 'panel' (the panel only gets the counter sheet).
+	 * @return array<string,mixed>
+	 */
+	public static function config_pezas( string $asociacion, string $logo, string $url, string $dominio, string $correo, array $imaxes, array $valores, string $contexto = 'admin' ): array {
+		$panel  = 'panel' === $contexto;
+		$correo = trim( $correo );
+		$segura = static function ( $u ): string {
+			return is_string( $u ) && 1 === preg_match( '#^https?://#i', $u ) ? $u : '';
+		};
+		$imx = array();
+		foreach ( array_keys( self::IMAXES ) as $k ) {
+			if ( $panel && 0 !== strpos( $k, 'icona_' ) ) {
+				continue;
+			}
+			$imx[ $k ] = $segura( $imaxes[ $k ] ?? '' );
+		}
+		$textos = array();
+		foreach ( self::catalogo() as $k => $d ) {
+			if ( $panel && 'mostrador' !== $d['peza'] && 'captacion_rede' !== $k ) {
+				continue;
+			}
+			$textos[ $k ] = (string) ( $valores[ $k ] ?? $d['defecto'] );
+		}
+		$url = $panel ? '' : $segura( $url );
+
+		return array(
+			'asociacion' => trim( $asociacion ),
+			'logo'       => $segura( $logo ),
+			'url'        => $url,
+			'enderezo'   => self::enderezo_curto( $url ),
+			'dominio'    => $dominio,
+			'correo'     => false !== filter_var( $correo, FILTER_VALIDATE_EMAIL ) ? $correo : '',
+			'imaxes'     => $imx,
+			'formatos'   => $panel ? array_intersect_key( self::FORMATOS_PEZAS, array( 'mostrador' => 1 ) ) : self::FORMATOS_PEZAS,
+			'boton'      => $panel ? 'anpa-colab-boton anpa-colab-boton--secundario' : 'button',
+			'aviso'      => $panel ? 'anpa-colab-aviso' : 'notice notice-warning inline',
+			'textos'     => array_merge( $textos, self::textos_pezas( $contexto ) ),
+		);
+	}
+
+	/**
+	 * 1.118.0: the configuration of the pieces with the site's values.
+	 *
+	 * @param  string $contexto 'admin' or 'panel'.
+	 * @return array<string,mixed>
+	 */
+	public static function config_pezas_actual( string $contexto = 'admin' ): array {
+		return self::config_pezas(
+			ANPA_Socios_Config::association_name(),
+			ANPA_Socios_Colab_Service::logo_carne_url(),
+			self::url_cartel( ANPA_Socios_Colab_Page::url_adhesion(), ANPA_Socios_Colab_Page::url_directorio() ),
+			self::dominio( home_url( '/' ) ),
+			ANPA_Socios_Config::contact_email(),
+			self::imaxes_url(),
+			self::valores(),
+			$contexto
+		);
+	}
+
+	/**
+	 * 1.118.0: the interface texts of the pieces (buttons, formats, notices).
+	 *
+	 * @param  string $contexto 'admin' or 'panel'.
+	 * @return array<string,string>
+	 */
+	public static function textos_pezas( string $contexto = 'admin' ): array {
+		$t = array(
+			'png'                        => __( 'Descargar PNG', 'anpa-socios' ),
+			'svg'                        => __( 'Descargar SVG', 'anpa-socios' ),
+			'imprimir'                   => __( 'Imprimir', 'anpa-socios' ),
+			'preparando'                 => __( 'Preparando a vista previa…', 'anpa-socios' ),
+			'formato_cartel_a4'          => __( 'A4 (210 × 297 mm)', 'anpa-socios' ),
+			'formato_cartel_a3'          => __( 'A3 (297 × 420 mm)', 'anpa-socios' ),
+			'formato_mostrador'          => __( 'A6 (105 × 148 mm)', 'anpa-socios' ),
+			'formato_redes'              => __( '1080 × 1350 px (Instagram e Facebook)', 'anpa-socios' ),
+			'vista_cartel'               => __( 'Vista previa do cartel de captación de establecementos', 'anpa-socios' ),
+			'vista_mostrador'            => __( 'Vista previa da folla de mostrador para comprobar o carné', 'anpa-socios' ),
+			'vista_redes'                => __( 'Vista previa da imaxe para redes sociais', 'anpa-socios' ),
+			'titulo_impresion_cartel'    => __( 'Cartel de captación de establecementos', 'anpa-socios' ),
+			'titulo_impresion_mostrador' => __( 'Folla de mostrador', 'anpa-socios' ),
+			'sen_logo'                   => __( 'Non se puido cargar o logo da ANPA, así que sae sen el. Revisa o «Logo do carné» en Colaboradores → Axustes.', 'anpa-socios' ),
+			'sen_imaxe'                  => __( 'Non se puido cargar a ilustración, así que sae sen ela.', 'anpa-socios' ),
+			'erro_qr'                    => __( 'Non se puido xerar o código QR neste navegador.', 'anpa-socios' ),
+			'erro_png'                   => __( 'Non se puido preparar a imaxe neste navegador. Proba a descargar o SVG.', 'anpa-socios' ),
+			'erro_imprimir'              => __( 'Non se puido abrir a impresión. Descarga o PNG ou o SVG e imprímeo dende o ordenador.', 'anpa-socios' ),
+		);
+		if ( 'panel' === $contexto ) {
+			$t['sen_logo']     = __( 'Non se puido cargar o logo da ANPA, así que sae sen el.', 'anpa-socios' );
+			$t['bloque_axuda'] = __( 'Para o persoal do teu establecemento: explica en tres pasos como comprobar o carné das familias socias. Imprímea en A6 (105 × 148 mm) ao 100 % de escala e déixaa xunto á caixa.', 'anpa-socios' );
+		}
+
+		return $t;
 	}
 
 	/**
@@ -234,6 +684,11 @@ final class ANPA_Socios_Colab_Materiais {
 			echo '<p>' . esc_html( $texto ) . '</p>';
 		};
 
+		// 1.118.0: where the texts and the contact data come from.
+		echo '<div class="notice notice-info inline" style="max-width:860px"><p>'
+			. esc_html__( 'Os textos de todos os materiais cámbianse en Colaboradores → Axustes («Textos dos materiais»). O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné».', 'anpa-socios' )
+			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Cambiar os textos', 'anpa-socios' ) . '</a></p></div>';
+
 		echo '<h2>' . esc_html__( 'Distintivo «Establecemento colaborador»', 'anpa-socios' ) . '</h2>';
 		echo '<div style="max-width:860px">';
 		$p( __( 'O distintivo é un cartel igual para todos os establecementos da Rede. Imprímese e entrégase a cada establecemento cando entra na Rede, para que o poña á vista (no escaparate, na porta ou xunto á caixa): así as familias socias saben que alí teñen vantaxes.', 'anpa-socios' ) );
@@ -248,6 +703,9 @@ final class ANPA_Socios_Colab_Materiais {
 		} else {
 			echo '<div class="anpa-colab-distintivo" data-anpa-distintivo="distintivo" data-config="' . self::atributo( $config ) . '" style="margin:16px 0"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
 		}
+
+		// 1.118.0: the poster, the counter sheet and the image for networks.
+		self::render_pezas( $url_adh, $url_dir );
 
 		echo '<h2>' . esc_html__( 'Só os códigos QR', 'anpa-socios' ) . '</h2>';
 		$p( __( 'Para compoñer carteis, follas ou publicacións propias fóra do plugin: o QR solto, en PNG (para imprimir ou para redes) e en SVG (vectorial, para a imprenta).', 'anpa-socios' ) );
@@ -280,6 +738,59 @@ final class ANPA_Socios_Colab_Materiais {
 			echo '<p><label for="' . esc_attr( $id ) . '">' . esc_html__( 'Enderezo ao que leva o QR', 'anpa-socios' ) . '</label><br>'
 				. '<input type="text" id="' . esc_attr( $id ) . '" class="large-text code" readonly value="' . esc_attr( $url ) . '" style="max-width:640px"></p>';
 			echo '<div data-anpa-distintivo="qr" data-qr-url="' . esc_attr( $url ) . '" data-qr-ficheiro="' . esc_attr( $q[3] ) . '" data-config="' . self::atributo( $config ) . '" style="margin:8px 0 20px"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
+		}
+	}
+
+	/**
+	 * 1.118.0: the recruiting poster (A4 and A3), the counter sheet (A6) and
+	 * the image for networks, each with its preview and buttons. The poster
+	 * and the image need «Quero colaborar» or, failing it, the public
+	 * directory; without either, a notice takes the place of the buttons.
+	 *
+	 * @param  string $url_adh URL of «Quero colaborar» ('' = none).
+	 * @param  string $url_dir URL of the public directory ('' = none).
+	 * @return void
+	 */
+	private static function render_pezas( string $url_adh, string $url_dir ): void {
+		$pezas = self::config_pezas_actual( 'admin' );
+		$p     = static function ( string $texto ): void {
+			echo '<p>' . esc_html( $texto ) . '</p>';
+		};
+		$host  = static function ( string $peza, array $pezas ): void {
+			echo '<div class="anpa-colab-material" data-anpa-distintivo="peza" data-peza="' . esc_attr( $peza ) . '" data-config="' . self::atributo( $pezas ) . '" style="margin:16px 0"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
+		};
+		/* translators: %s: shortcode */
+		$falta = __( 'O QR do cartel leva ao formulario «Quero colaborar» ou, se aínda non existe, á páxina pública de establecementos colaboradores, e aínda non hai ningunha das dúas. Crea unha páxina co shortcode %s e volve aquí.', 'anpa-socios' );
+		$sen_adhesion = '' === self::url_cartel( $url_adh, '' ) && '' !== $pezas['url'];
+
+		echo '<h2 id="colab-material-cartel">' . esc_html__( 'Cartel de captación de establecementos', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		$p( __( 'Para pór en tendas, bares e locais da contorna e convidalos a entrar na Rede. O seu QR leva ao formulario «Quero colaborar» e na franxa verde saen a web e o correo de contacto da ANPA.', 'anpa-socios' ) );
+		$p( __( 'Hai dous tamaños, A4 e A3: o PNG do A4 sae a 300 ppp e o do A3 a 250 ppp (2923 × 4134 px, o máis grande que admiten todos os navegadores); para a imprenta, mellor o SVG, que é vectorial. Ao imprimir, escolle ese tamaño de papel e o 100 % de escala.', 'anpa-socios' ) );
+		echo '</div>';
+		if ( '' === $pezas['url'] ) {
+			self::aviso_falta( ANPA_Socios_Colab_Page::SC_ADHESION, $falta );
+		} else {
+			if ( $sen_adhesion ) {
+				echo '<div class="notice notice-info inline" style="max-width:860px"><p>' . esc_html__( 'Aínda non hai páxina «Quero colaborar», así que o QR do cartel e o enderezo da imaxe para redes levan á páxina de establecementos colaboradores.', 'anpa-socios' ) . '</p></div>';
+			}
+			$host( 'cartel', $pezas );
+		}
+
+		echo '<h2 id="colab-material-mostrador">' . esc_html__( 'Folla de mostrador «Como comprobar o carné»', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		$p( __( 'Para o persoal de cada establecemento: explica en tres pasos como comprobar o carné das familias socias, con notas ao pé e o correo de contacto da ANPA para as dúbidas. É unha folla A6 (105 × 148 mm) para deixar xunto á caixa; cada establecemento pode descargala tamén dende o seu panel.', 'anpa-socios' ) );
+		echo '</div>';
+		$host( 'mostrador', $pezas );
+
+		echo '<h2 id="colab-material-redes">' . esc_html__( 'Imaxe para redes sociais', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		$p( __( 'Unha imaxe de 1080 × 1350 px (o formato vertical de Instagram e Facebook) para anunciar nas redes que se buscan establecementos colaboradores. Leva o enderezo da páxina «Quero colaborar» para escribilo a man; na publicación, pon tamén a ligazón.', 'anpa-socios' ) );
+		echo '</div>';
+		if ( '' === $pezas['url'] ) {
+			self::aviso_falta( ANPA_Socios_Colab_Page::SC_ADHESION, $falta );
+		} else {
+			$host( 'redes', $pezas );
 		}
 	}
 

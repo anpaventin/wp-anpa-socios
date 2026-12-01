@@ -23,6 +23,19 @@
  * <div data-anpa-distintivo="qr" data-qr-url="…" data-qr-ficheiro="…"
  * data-config="…">. The panel calls window.AnpaColabDistintivo.montar().
  *
+ * 1.118.0: the same engine draws three more pieces over the illustrations
+ * of assets/img/colab/materiais/ — the recruiting poster (A4 and A3, QR to
+ * «Quero colaborar»), the counter sheet «Como comprobar o carné» (A6) and
+ * the image for networks (1080 × 1350 px): <div data-anpa-distintivo="peza"
+ * data-peza="cartel|mostrador|redes" data-config="…"> (configuration from
+ * ANPA_Socios_Colab_Materiais::config_pezas()); the panel calls
+ * montarPeza(). Every text is editable by the junta, so every text place is
+ * fitted: split into its few lines, smaller down to a readable minimum and,
+ * only then, cut with «…»; when the whole stack still does not fit its area,
+ * every size goes down together (axustar()). Illustrations are embedded as
+ * data URIs like the logo; one that cannot be read leaves the piece without
+ * it and a notice says so. Text, logo and QR are vector shapes above them.
+ *
  * Needs window.qrcode (assets/js/vendor/qrcode-generator.js).
  *
  * @since  1.115.0
@@ -46,6 +59,9 @@
 		texto: '#1f1f1f',
 		branco: '#ffffff',
 		borde: '#cfe3d8',
+		// 1.118.0: the poster, the counter sheet and the image for networks.
+		verdeEscuro: '#123f28',
+		crema: '#fdf6e9',
 	};
 	var ORDE = ['a5', 'cadrado'];
 	var LOGO_MAX = 3 * 1024 * 1024;
@@ -171,24 +187,74 @@
 		if (linhas.length > maxLinhas) {
 			linhas = linhas.slice(0, maxLinhas - 1).concat([linhas.slice(maxLinhas - 1).join(' ')]);
 		}
-		return {
-			linhas: linhas.map(function (x) { return recortar(x, max, tamMin, peso); }),
-			tam: tamMin,
-		};
+		linhas = linhas.map(function (x) { return recortar(x, max, tamMin, peso); });
+		// 1.118.0: counted, so axustar() prefers smaller texts to cut ones.
+		var cortado = linhas.join(' ') !== palabras.join(' ');
+		if (cortado) { cortes += 1; }
+		return { linhas: linhas, tam: tamMin, cortado: cortado };
+	}
+
+	/** 1.118.0: texts cut with «…» since axustar() last reset it. */
+	var cortes = 0;
+
+	/**
+	 * 1.118.0: a paragraph (notes, the text of a step): at size `tam` on
+	 * as many lines as it needs up to `maxLinhas`, so paragraphs side by side
+	 * keep one size; only a longer one goes through partir() (smaller, then «…»).
+	 */
+	function parrafo(t, max, tam, tamMin, maxLinhas, peso) {
+		var palabras = String(t || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+		if (!palabras.length) { return { linhas: [], tam: tam }; }
+		var l = encher(palabras, max, tam, peso);
+		if (l.length <= maxLinhas && l.every(function (x) { return cabe(x, max, tam, peso); })) {
+			return { linhas: equilibrar(l, max, tam, peso), tam: tam };
+		}
+		return partir(t, max, tam, tamMin, maxLinhas, peso);
 	}
 
 	/**
 	 * <text> lines centred on `centro` (vertical middle of the block).
-	 * `ancla`: 'middle' (x = centre) or 'start' (x = left edge).
+	 * `ancla`: 'middle' (x = centre), 'start' (x = left edge) or 'end'
+	 * (x = right edge). `extra`: more attributes, only constants of this file.
 	 */
-	function linhasTexto(b, x, centro, cor, peso, ancla, alto) {
+	function linhasTexto(b, x, centro, cor, peso, ancla, alto, extra) {
 		if (!b.linhas.length) { return ''; }
 		var lh = b.tam * (alto || 1.16);
 		var y0 = centro - (lh * (b.linhas.length - 1)) / 2 + b.tam * 0.35;
 		return b.linhas.map(function (l, i) {
 			return '<text x="' + n(x) + '" y="' + n(y0 + i * lh) + '" font-size="' + n(b.tam) + '" font-weight="' + peso + '"'
-				+ ' fill="' + cor + '" text-anchor="' + ancla + '">' + escXml(l) + '</text>';
+				+ ' fill="' + cor + '"' + (extra || '') + ' text-anchor="' + ancla + '">' + escXml(l) + '</text>';
 		}).join('');
+	}
+
+	/** The same lines, from `arriba` down (returns the SVG; the height is altoLinhas()). */
+	function linhasDende(b, x, arriba, cor, peso, ancla, alto, extra) {
+		return linhasTexto(b, x, arriba + altoLinhas(b, alto) / 2, cor, peso, ancla, alto, extra);
+	}
+
+	/** A size `v` scaled by `s`, never below `min`. */
+	function mx(v, min, s) {
+		return Math.max(min, v * s);
+	}
+
+	/**
+	 * Draws with `debuxo(s)` (which returns { svg, cabe }) at full size and,
+	 * while it does not fit, or it cuts more texts with «…» than the
+	 * smallest drawing does, with every size a little smaller, down to `min`
+	 * of it. Each text keeps its own readable minimum, so at the end the
+	 * stack is the one the longest allowed texts were measured for.
+	 */
+	function axustar(debuxo, min) {
+		var sMin = min || 0.5;
+		cortes = 0;
+		var pequeno = debuxo(sMin);
+		var cortesMin = cortes;
+		for (var s = 1; s > sMin + 1e-9; s -= 0.04) {
+			cortes = 0;
+			var r = debuxo(s);
+			if (r.cabe && cortes <= cortesMin) { return r.svg; }
+		}
+		return pequeno.svg;
 	}
 
 	/* ── QR ───────────────────────────────────────────────────────── */
@@ -327,6 +393,11 @@
 	 * are 7 mm or more (capital letters about 5 mm), readable at 1–2 m.
 	 */
 	function corpoA5(cfg, q, logo, ids) {
+		// 1.118.0: the texts are editable; long ones make every size a little smaller (down to 75 %).
+		return axustar(function (s) { return debuxoA5(cfg, q, logo, ids, s); }, 0.75);
+	}
+
+	function debuxoA5(cfg, q, logo, ids, s) {
 		var W = 148;
 		var H = 210;
 		var m = 5;
@@ -335,21 +406,22 @@
 		var max = W - 2 * m - 10;
 		o += cabeceiraNome(cfg, logo, ids, W, m, altoCab, 10.5, 6, 4.2);
 
-		var bT = partir(texto(cfg, 'titular'), max, 10.5, 8.5, 2, 800);
-		var bV = partir(texto(cfg, 'vantaxes'), max, 7.4, 7, 2, 600);
-		var bP = partir(texto(cfg, 'carne'), max - 8, 7.2, 6.8, 2, 700);
-		var bC = partir(texto(cfg, 'consulta'), max, 7.6, 7, 1, 700);
+		var bT = partir(texto(cfg, 'titular'), max, 10.5 * s, 8.5 * s, 2, 800);
+		var bV = partir(texto(cfg, 'vantaxes'), max, 7.4 * s, 7 * s, 2, 600);
+		var bP = partir(texto(cfg, 'carne'), max - 8, 7.2 * s, 6.8 * s, 2, 700);
+		var bC = partir(texto(cfg, 'consulta'), max, 7.6 * s, 7 * s, 1, 700);
 		var bD = partir(String(cfg.dominio || ''), max, 7.2, 6, 1, 600);
 		var hT = altoLinhas(bT, 1.08);
 		var hV = altoLinhas(bV);
 		var hP = altoPilula(bP);
 		var hC = altoLinhas(bC);
 		var hD = altoLinhas(bD);
-		var g = 2.6;
+		var g = 2.6 * s;
 		var arriba = m + altoCab + 3;
 		var abaixo = H - m - 4;
 		// QR box: what is left, between 60 and 80 mm (modules ≥ 30 mm for any URL).
-		var lado = Math.max(60, Math.min(80, abaixo - arriba - hT - hV - hP - hC - hD - 6 * g));
+		var resto = abaixo - arriba - hT - hV - hP - hC - hD - 6 * g;
+		var lado = Math.max(60, Math.min(80, resto));
 		var y = arriba;
 		o += linhasTexto(bT, W / 2, y + hT / 2, COR.textoVerde, 800, 'middle', 1.08);
 		y += hT + g;
@@ -362,7 +434,7 @@
 		o += linhasTexto(bC, W / 2, y + hC / 2, COR.textoVerde, 700, 'middle');
 		y += hC + 1;
 		o += linhasTexto(bD, W / 2, y + hD / 2, COR.textoAzul, 600, 'middle');
-		return o;
+		return { svg: o, cabe: resto >= 60 };
 	}
 
 	/**
@@ -372,6 +444,11 @@
 	 * address. Texts below the header are at least 5 mm (capitals ≈ 3.5 mm).
 	 */
 	function corpoCadrado(cfg, q, logo, ids) {
+		// 1.118.0: as corpoA5(), long texts make every size a little smaller (down to 75 %).
+		return axustar(function (s) { return debuxoCadrado(cfg, q, logo, ids, s); }, 0.75);
+	}
+
+	function debuxoCadrado(cfg, q, logo, ids, s) {
 		var W = 120;
 		var m = 4;
 		var altoCab = 16;
@@ -379,18 +456,19 @@
 		var max = W - 2 * m - 8;
 		o += cabeceiraNome(cfg, logo, ids, W, m, altoCab, 6.4, 4.4, 3);
 
-		var bT = partir(texto(cfg, 'titular'), max, 7.2, 5.6, 2, 800);
-		var bV = partir(texto(cfg, 'vantaxes'), max, 5.4, 5, 2, 600);
-		var bC = partir(texto(cfg, 'consulta'), max, 5.6, 5, 1, 700);
+		var bT = partir(texto(cfg, 'titular'), max, 7.2 * s, 5.6 * s, 2, 800);
+		var bV = partir(texto(cfg, 'vantaxes'), max, 5.4 * s, 5 * s, 2, 600);
+		var bC = partir(texto(cfg, 'consulta'), max, 5.6 * s, 5 * s, 1, 700);
 		var bD = partir(String(cfg.dominio || ''), max, 5.4, 4.6, 1, 600);
 		var hT = altoLinhas(bT, 1.08);
 		var hV = altoLinhas(bV);
 		var hC = altoLinhas(bC);
 		var hD = altoLinhas(bD);
-		var g = 2.4;
+		var g = 2.4 * s;
 		var arriba = m + altoCab + 3;
 		var abaixo = W - m - 2.5;
-		var lado = Math.max(45, Math.min(52, abaixo - arriba - hT - hV - hC - hD - 4 * g - 1));
+		var resto = abaixo - arriba - hT - hV - hC - hD - 4 * g - 1;
+		var lado = Math.max(45, Math.min(52, resto));
 		var y = arriba;
 		o += linhasTexto(bT, W / 2, y + hT / 2, COR.textoVerde, 800, 'middle', 1.08);
 		y += hT + g;
@@ -400,12 +478,12 @@
 		var qx = W - m - 4 - lado;
 		o += caixaQr(q, qx, y, lado, 1.5);
 		var colAncho = qx - (m + 4) - 4;
-		o += pilulaSvg(partir(texto(cfg, 'carne'), colAncho - 8, 5.4, 5, 3, 700), m + 4 + colAncho / 2, y + lado / 2, colAncho);
+		o += pilulaSvg(partir(texto(cfg, 'carne'), colAncho - 8, 5.4 * s, Math.min(4.6, 5 * s), 3, 700), m + 4 + colAncho / 2, y + lado / 2, colAncho);
 		y += lado + g;
 		o += linhasTexto(bC, W / 2, y + hC / 2, COR.textoVerde, 700, 'middle');
 		y += hC + 1;
 		o += linhasTexto(bD, W / 2, y + hD / 2, COR.textoAzul, 600, 'middle');
-		return o;
+		return { svg: o, cabe: resto >= 45 };
 	}
 
 	/**
@@ -435,6 +513,366 @@
 				+ '<rect width="' + t + '" height="' + t + '" fill="#ffffff"/>'
 				+ '<path transform="translate(4 4)" d="' + caminoQr(q) + '" fill="#000000" shape-rendering="crispEdges"/></svg>',
 		};
+	}
+
+	/* ── 1.118.0: the poster, the counter sheet and the image for networks ── */
+
+	/**
+	 * An embedded illustration (nothing unless it is an image data URI). Only
+	 * xlink:href, which every browser and drawing program reads: the data
+	 * URI is large and is not written twice.
+	 */
+	function ilustracion(img, x, y, w, h, aspecto) {
+		if (!img || !DATA_LOGO.test(img.src)) { return ''; }
+		var href = escXml(img.src);
+		return '<image x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '"'
+			+ ' preserveAspectRatio="' + (aspecto || 'xMidYMid slice') + '" xlink:href="' + href + '"/>';
+	}
+
+	/** A rounded box with one line of text centred in it. */
+	function caixaTexto(b, x, y, w, h, fondo, cor, peso) {
+		return '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '" rx="' + n(h / 2) + '" fill="' + fondo + '"/>'
+			+ linhasTexto(b, x + w / 2, y + h / 2, cor, peso, 'middle');
+	}
+
+	/**
+	 * Labels as pills in rows aligned to the right edge `dir`, no row wider
+	 * than `max` (a label too long for a row alone is made smaller or cut).
+	 */
+	function filaPilulas(textos, dir, arriba, max, tam, tamMin, padX, padY, oco) {
+		var medir = function (t2) {
+			return textos.map(function (t) {
+				var b = partir(t, max - 2 * padX, t2, Math.min(tamMin, t2), 1, 700);
+				var w = b.linhas.length ? Math.min(max, ancho(b.linhas[0], b.tam, 700) * MARXE_TEXTO + 2 * padX) : 0;
+				return { b: b, w: w, h: b.tam * 1.16 + 2 * padY };
+			}).filter(function (p) { return p.w > 0; });
+		};
+		// One row when a slightly smaller size (down to tamMin) is enough; else rows.
+		var antes = cortes;
+		var ps = medir(tam);
+		for (var t2 = tam - 0.2; t2 >= tamMin - 1e-9; t2 -= 0.2) {
+			var total = ps.reduce(function (a, p) { return a + p.w; }, 0) + oco * Math.max(0, ps.length - 1);
+			if (total <= max) { break; }
+			ps = medir(t2);
+		}
+		var unha = ps.reduce(function (a, p) { return a + p.w; }, 0) + oco * Math.max(0, ps.length - 1) <= max;
+		if (!unha) { ps = medir(tam); }
+		// Only the labels drawn count as cut, not the sizes tried.
+		cortes = antes + ps.filter(function (p) { return p.b.cortado; }).length;
+		var filas = [];
+		ps.forEach(function (p) {
+			var f = filas[filas.length - 1];
+			if (f && f.w + oco + p.w <= max) {
+				f.ps.push(p);
+				f.w += oco + p.w;
+				f.h = Math.max(f.h, p.h);
+			} else {
+				filas.push({ ps: [p], w: p.w, h: p.h });
+			}
+		});
+		var o = '';
+		var y = arriba;
+		filas.forEach(function (f, i) {
+			if (i) { y += oco * 0.8; }
+			var x = dir - f.w;
+			f.ps.forEach(function (p) {
+				o += caixaTexto(p.b, x, y + (f.h - p.h) / 2, p.w, p.h, COR.pilula, COR.verdeEscuro, 700);
+				x += p.w + oco;
+			});
+			y += f.h;
+		});
+		return { svg: o, alto: y - arriba };
+	}
+
+	/**
+	 * The association name and the «Rede de colaboradores» line, right
+	 * aligned beside the round logo (poster and image for networks).
+	 * Returns the SVG and the bottom of the block.
+	 */
+	function cabeceiraDereita(cfg, logo, ids, dir, esq, arriba, r, oco, tN, tNmin, tR, tRmin) {
+		var cy = arriba + r;
+		var xT = logo ? dir - 2 * r - oco : dir;
+		var bN = partir(String(cfg.asociacion || ''), xT - esq, tN, tNmin, 2, 700);
+		var bR = partir(texto(cfg, 'captacion_rede'), xT - esq, tR, tRmin, 1, 400);
+		var hN = altoLinhas(bN, 1.25);
+		var hR = altoLinhas(bR, 1.25);
+		var top = Math.max(arriba, cy - (hN + hR) / 2);
+		var o = logo ? logoSvg(logo, dir - r, cy, r, ids.logo) : '';
+		o += linhasDende(bN, xT, top, COR.verdeEscuro, 700, 'end', 1.25);
+		o += linhasDende(bR, xT, top + hN, COR.verde, 400, 'end', 1.25);
+		return { svg: o, abaixo: Math.max(logo ? arriba + 2 * r : arriba, top + hN + hR) };
+	}
+
+	/** Blocks stacked from `arriba` ([block, colour, weight, line height, gap before, extra]). */
+	function pila(bloques, x, arriba, ancla) {
+		var o = '';
+		var y = arriba;
+		var primeiro = true;
+		bloques.forEach(function (k) {
+			if (!k[0].linhas.length) { return; }
+			if (!primeiro) { y += k[4]; }
+			primeiro = false;
+			o += linhasDende(k[0], x, y, k[1], k[2], ancla, k[3], k[5]);
+			y += altoLinhas(k[0], k[3]);
+		});
+		return { svg: o, alto: y - arriba };
+	}
+
+	/** Height pila() would take. */
+	function altoPila(bloques) {
+		var h = 0;
+		var primeiro = true;
+		bloques.forEach(function (k) {
+			if (!k[0].linhas.length) { return; }
+			if (!primeiro) { h += k[4]; }
+			primeiro = false;
+			h += altoLinhas(k[0], k[3]);
+		});
+		return h;
+	}
+
+	/**
+	 * Recruiting poster, drawn on A4 (210 × 297 mm; the A3 one is the same
+	 * drawing, larger). The illustration (2:3) fills the width from the top
+	 * and is covered from 252 mm down by the green band with the QR. Top
+	 * right: name, title, subtitle and labels, which must end above the
+	 * houses (100 mm); in the band, the call, the line, the website and
+	 * the email, and the note.
+	 */
+	function debuxoCartel(cfg, q, rec, ids, s) {
+		var W = 210;
+		var H = 297;
+		var dir = 198;
+		var esq = 44;
+		var max = dir - esq;
+		var g = Math.max(0.6, s);
+		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.crema + '"/>'
+			+ ilustracion(rec.imx.cartel, 0, 0, W, 315, 'none');
+		var cab = cabeceiraDereita(cfg, rec.logo, ids, dir, esq, 9, 8.5, 3.5, mx(4.2, 3.4, s), 3.4, mx(3.6, 3, s), 3);
+		o += cab.svg;
+		var halo = ' stroke="' + COR.crema + '" stroke-width="' + n(1.2 * g) + '" stroke-linejoin="round" paint-order="stroke"';
+		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(13.6, 10, s), 10, 2, 800);
+		var bS = partir(texto(cfg, 'cartel_subtitulo'), max, mx(6.3, 5, s), 5, 3, 600);
+		var arriba = pila([
+			[bT, COR.verde, 800, 1.08, 0, halo],
+			[bS, COR.verdeEscuro, 600, 1.22, 3.2 * g, halo],
+		], dir, cab.abaixo + 5.5 * g, 'end');
+		o += arriba.svg;
+		var y = cab.abaixo + 5.5 * g + arriba.alto;
+		var etiquetas = [1, 2, 3].map(function (k) { return texto(cfg, 'cartel_etiqueta_' + k); }).filter(Boolean);
+		if (etiquetas.length) {
+			var et = filaPilulas(etiquetas, dir, y + 4.2 * g, max, mx(4.4, 3.6, s), 3.6, 4, 1.6, 3);
+			o += et.svg;
+			y += 4.2 * g + et.alto;
+		}
+
+		// The green band: QR on the left, the texts beside it.
+		var pe = 252;
+		var lado = 36;
+		o += '<rect x="0" y="' + pe + '" width="' + W + '" height="' + (H - pe) + '" fill="' + COR.verde + '"/>';
+		o += caixaQr(q, 14, pe + (H - pe - lado) / 2, lado, 1);
+		var x0 = 14 + lado + 8;
+		var w = W - 14 - x0;
+		var contacto = [String(cfg.dominio || ''), String(cfg.correo || '')].filter(Boolean).join(' · ');
+		var franxa = [
+			[partir(texto(cfg, 'cartel_chamada'), w, mx(9.5, 7, s), 7, 1, 800), COR.branco, 800, 1.25, 0],
+			[partir(texto(cfg, 'cartel_escanea'), w, mx(4.6, 3.6, s), 3.6, 1, 600), COR.branco, 600, 1.25, 1.2 * g],
+			[partir(contacto, w, mx(4.6, 3.4, s), 3.4, 2, 400), COR.branco, 400, 1.25, 0.6 * g],
+			[partir(texto(cfg, 'cartel_condicions'), w, mx(3.7, 3, s), 3, 2, 400), COR.branco, 400, 1.25, 2.2 * g, ' fill-opacity="0.92"'],
+		];
+		var hF = altoPila(franxa);
+		o += pila(franxa, x0, pe + (H - pe - hF) / 2, 'start').svg;
+		return { svg: o, cabe: y <= 100 && hF <= H - pe - 5 };
+	}
+
+	/**
+	 * Image for networks, 1080 × 1350 px (units: px): the illustration fills
+	 * it; top right, the name, title, subtitle and the address in a green
+	 * pill, all above the houses (640 px).
+	 */
+	function debuxoRedes(cfg, rec, ids, s) {
+		var W = 1080;
+		var H = 1350;
+		var dir = 1016;
+		var esq = 300;
+		var max = dir - esq;
+		var g = Math.max(0.6, s);
+		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.crema + '"/>'
+			+ ilustracion(rec.imx.redes, 0, 0, W, H);
+		var cab = cabeceiraDereita(cfg, rec.logo, ids, dir, esq, 70, 46, 18, mx(25, 20, s), 20, mx(22, 18, s), 18);
+		o += cab.svg;
+		// The title has room for a third line here (the poster keeps two).
+		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(84, 48, s), 48, 3, 800);
+		var bS = partir(texto(cfg, 'redes_subtitulo'), max, mx(36, 28, s), 28, 3, 600);
+		var p = pila([
+			[bT, COR.verde, 800, 1.06, 0],
+			[bS, COR.verdeEscuro, 600, 1.25, 24 * g],
+		], dir, cab.abaixo + 44 * g, 'end');
+		o += p.svg;
+		var y = cab.abaixo + 44 * g + p.alto;
+		// A cut address is useless: an address too long for the pill gives way to the website.
+		var c0 = cortes;
+		var bU = partir(String(cfg.enderezo || ''), max - 68, mx(32, 22, s), 22, 1, 700);
+		if (bU.cortado) {
+			cortes = c0;
+			bU = partir(String(cfg.dominio || ''), max - 68, mx(32, 22, s), 22, 1, 700);
+		}
+		if (bU.linhas.length) {
+			var wU = Math.min(max, ancho(bU.linhas[0], bU.tam, 700) * MARXE_TEXTO + 68);
+			var hU = bU.tam * 1.16 + 28;
+			y += 30 * g;
+			o += caixaTexto(bU, dir - wU, y, wU, hU, COR.verde, COR.branco, 700);
+			y += hU;
+		}
+		return { svg: o, cabe: y <= 640 };
+	}
+
+	/**
+	 * Counter sheet, A6 105 × 148 mm (units: mm): green header with the
+	 * logo, the title and «association · Rede de colaboradores»; three steps
+	 * (icon, number, title and text); a rule and the notes; and a blue foot
+	 * with «Dúbidas:» and the contact email (or the website without one).
+	 */
+	function debuxoMostrador(cfg, rec, ids, s) {
+		var W = 105;
+		var H = 148;
+		var m = 6;
+		var altoCab = 20;
+		var pe = 140;
+		var g = Math.max(0.6, s);
+		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.branco + '"/>'
+			+ '<rect width="' + W + '" height="' + altoCab + '" fill="' + COR.verde + '"/>';
+
+		// Header.
+		var xT = rec.logo ? m + 14 + 3 : m;
+		if (rec.logo) { o += logoSvg(rec.logo, m + 7, altoCab / 2, 7, ids.logo); }
+		// «Association · Rede de colaboradores» on one line when it fits; else one line each.
+		var wT = W - m - xT;
+		var tSub = mx(3.2, 2.6, s);
+		var nome = String(cfg.asociacion || '');
+		var rede = texto(cfg, 'captacion_rede');
+		var xunto = [nome, rede].filter(Boolean).join(' · ');
+		var bTitulo = partir(texto(cfg, 'mostrador_titulo'), wT, mx(5.3, 4, s), 4, 2, 800);
+		var cabeceira = [[bTitulo, COR.branco, 800, 1.2, 0]];
+		if (cabe(xunto, wT, tSub, 400)) {
+			cabeceira.push([partir(xunto, wT, tSub, tSub, 1, 400), COR.branco, 400, 1.2, 0.4 * g]);
+		} else {
+			// A long name gets a second line while the title takes one.
+			cabeceira.push([partir(nome, wT, tSub, 2.6, bTitulo.linhas.length > 1 ? 1 : 2, 400), COR.branco, 400, 1.2, 0.4 * g]);
+			cabeceira.push([partir(rede, wT, tSub, 2.6, 1, 400), COR.branco, 400, 1.2, 0]);
+		}
+		var hCab = altoPila(cabeceira);
+		o += pila(cabeceira, xT, (altoCab - hCab) / 2, 'start').svg;
+
+		// Steps.
+		var y = altoCab + 3 * g;
+		var ic = mx(22, 16, s);
+		var nd = mx(6.2, 4.8, s);
+		var colX = m + ic + 4;
+		var colW = W - m - colX;
+		['icona_carne', 'icona_escanear', 'icona_desconto'].forEach(function (k, i) {
+			var bTi = partir(texto(cfg, 'mostrador_paso_' + (i + 1) + '_titulo'), colW - nd - 1.6, mx(4.6, 3.5, s), 3.5, 2, 800);
+			var bTx = parrafo(texto(cfg, 'mostrador_paso_' + (i + 1) + '_texto'), colW, mx(3.5, 2.8, s), 2.8, 3, 400);
+			// The number circle sits on the first line of the title.
+			var lh1 = bTi.linhas.length ? bTi.tam * 1.2 : 0;
+			var off = Math.max(0, (nd - lh1) / 2);
+			var hTi = altoLinhas(bTi, 1.2) + 2 * off;
+			var hTx = altoLinhas(bTx, 1.25);
+			var hTexto = hTi + (hTx ? 0.8 * g + hTx : 0);
+			var alto = Math.max(ic, hTexto);
+			o += ilustracion(rec.imx[k], m, y + (alto - ic) / 2, ic, ic, 'xMidYMid meet');
+			var t0 = y + (alto - hTexto) / 2;
+			var cy = t0 + off + (lh1 ? lh1 / 2 : nd / 2 - off);
+			o += '<circle cx="' + n(colX + nd / 2) + '" cy="' + n(cy) + '" r="' + n(nd / 2) + '" fill="' + COR.verde + '"/>'
+				+ linhasTexto({ linhas: [String(i + 1)], tam: nd * 0.62 }, colX + nd / 2, cy, COR.branco, 800, 'middle');
+			o += linhasDende(bTi, colX + nd + 1.6, t0 + off, COR.verde, 800, 'start', 1.2);
+			o += linhasDende(bTx, colX, t0 + hTi + 0.8 * g, COR.verdeEscuro, 400, 'start', 1.25);
+			y += alto + 2.2 * g;
+		});
+
+		// Rule and notes.
+		y += 0.8 * g;
+		o += '<line x1="' + m + '" y1="' + n(y) + '" x2="' + (W - m) + '" y2="' + n(y) + '" stroke="' + COR.verde + '" stroke-width="0.35"/>';
+		y += 2.2 * g;
+		[1, 2, 3, 4].forEach(function (k) {
+			var b = parrafo(texto(cfg, 'mostrador_nota_' + k), W - 2 * m - 2.6, mx(2.9, 2.4, s), 2.4, 3, 400);
+			if (!b.linhas.length) { return; }
+			o += linhasTexto({ linhas: ['•'], tam: b.tam }, m, y + b.tam * 1.36 / 2, COR.verdeEscuro, 400, 'start');
+			o += linhasDende(b, m + 2.6, y, COR.verdeEscuro, 400, 'start', 1.36);
+			y += altoLinhas(b, 1.36) + 0.5 * g;
+		});
+
+		// Foot: «Dúbidas:» and the contact email from the settings.
+		o += '<rect x="0" y="' + pe + '" width="' + W + '" height="' + (H - pe) + '" fill="' + COR.pilula + '"/>';
+		var contacto = String(cfg.correo || cfg.dominio || '');
+		if (contacto) {
+			// One line; else the email alone on the second one.
+			var bP = partir([texto(cfg, 'mostrador_dubidas'), contacto].filter(Boolean).join(' '), W - 2 * m, mx(3.1, 2.4, s), 2.4, 2, 700);
+			o += linhasTexto(bP, W / 2, pe + (H - pe) / 2, COR.verdeEscuro, 700, 'middle', 1.12);
+		}
+		return { svg: o, cabe: y <= pe - 1 && hCab <= altoCab - 2 };
+	}
+
+	/** What each piece needs: illustrations, formats, files, preview width. */
+	var PEZAS = {
+		cartel: {
+			imaxes: ['cartel'],
+			formatos: ['cartel_a4', 'cartel_a3'],
+			ficheiros: { cartel_a4: 'cartel-captacion-a4', cartel_a3: 'cartel-captacion-a3' },
+			qr: true,
+			vista: 'vista_cartel',
+			titulo: 'titulo_impresion_cartel',
+			ancho: '320px',
+		},
+		mostrador: {
+			imaxes: ['icona_carne', 'icona_escanear', 'icona_desconto'],
+			formatos: ['mostrador'],
+			ficheiros: { mostrador: 'folla-mostrador-a6' },
+			qr: false,
+			vista: 'vista_mostrador',
+			titulo: 'titulo_impresion_mostrador',
+			ancho: '280px',
+		},
+		redes: {
+			imaxes: ['redes'],
+			formatos: ['redes'],
+			ficheiros: { redes: 'imaxe-redes-1080x1350' },
+			qr: false,
+			vista: 'vista_redes',
+			titulo: '',
+			ancho: '300px',
+		},
+	};
+
+	/** The definition of a piece, or null (only the three own keys). */
+	function definicion(tipo) {
+		return Object.prototype.hasOwnProperty.call(PEZAS, String(tipo)) ? PEZAS[String(tipo)] : null;
+	}
+
+	/**
+	 * A piece as an SVG string ('' when it cannot be made). `rec`: the
+	 * loaded logo and illustrations ({ logo, imx }). `px` ({w, h}) sizes it
+	 * in pixels for the PNG; without it the size is the format's in mm.
+	 */
+	function svgPeza(tipo, formato, cfg, rec, px) {
+		var f = cfg && cfg.formatos && Object.prototype.hasOwnProperty.call(cfg.formatos, formato) ? cfg.formatos[formato] : null;
+		if (!f || !definicion(tipo)) { return ''; }
+		rec = rec || { logo: null, imx: {} };
+		rec.imx = rec.imx || {};
+		seq += 1;
+		var ids = { logo: 'anpa-mat-logo-' + seq };
+		if (tipo === 'cartel') {
+			var q = matrizQr(cfg.url);
+			if (!q) { return ''; }
+			return cabeceiraSvg(f.ancho_mm, f.alto_mm, '210 297', px)
+				+ axustar(function (s) { return debuxoCartel(cfg, q, rec, ids, s); }) + '</svg>';
+		}
+		if (tipo === 'mostrador') {
+			return cabeceiraSvg(f.ancho_mm, f.alto_mm, '105 148', px)
+				+ axustar(function (s) { return debuxoMostrador(cfg, rec, ids, s); }) + '</svg>';
+		}
+		return cabeceiraSvg(0, 0, '1080 1350', px || { w: f.ancho_px, h: f.alto_px })
+			+ axustar(function (s) { return debuxoRedes(cfg, rec, ids, s); }) + '</svg>';
 	}
 
 	/* ── Logo as a data URI ───────────────────────────────────────── */
@@ -515,7 +953,12 @@
 
 	/** Adds a pHYs chunk (300 dpi) after the IHDR of a PNG; the blob as it was on any doubt. */
 	function con300ppp(blob) {
-		if (!blob || typeof blob.arrayBuffer !== 'function') { return Promise.resolve(blob); }
+		return conPpp(blob, 300);
+	}
+
+	/** 1.118.0: the same with any resolution (the A3 poster goes at 250 dpi). */
+	function conPpp(blob, ppp) {
+		if (!blob || typeof blob.arrayBuffer !== 'function' || !(ppp > 0)) { return Promise.resolve(blob); }
 		return blob.arrayBuffer().then(function (buf) {
 			var b = new Uint8Array(buf);
 			// Signature (8) + IHDR chunk (4 length + 4 type + 13 data + 4 CRC) = 33.
@@ -528,7 +971,7 @@
 				if (tipo === 'IDAT' || tipo === 'IEND') { break; }
 				pos += 12 + lido.getUint32(pos);
 			}
-			var ppm = 11811; // 300 dpi in pixels per metre.
+			var ppm = Math.round(ppp / 0.0254); // Pixels per metre (300 dpi = 11811).
 			var chunk = new Uint8Array(21);
 			var dv = new DataView(chunk.buffer);
 			dv.setUint32(0, 9);
@@ -799,6 +1242,97 @@
 		return true;
 	}
 
+	/**
+	 * 1.118.0: a piece (poster, counter sheet, image for networks): one
+	 * preview and, per format, «Descargar PNG», «Descargar SVG» and
+	 * «Imprimir» (the image for networks only has the PNG). Waits for the
+	 * logo and the illustrations; whatever cannot be read is left out with
+	 * a notice. Does nothing without a QR address when the piece has a QR.
+	 */
+	function montarPeza(host, cfg, tipo) {
+		var def = definicion(tipo);
+		if (!host || !cfg || !def || (def.qr && !urlSegura(cfg.url))) { return false; }
+		host.textContent = '';
+		var avisos = elemento('div', 'anpa-distintivo-avisos');
+		avisos.setAttribute('role', 'status');
+		avisos.setAttribute('aria-live', 'polite');
+		avisos.hidden = true;
+		var estado = elemento('p', 'anpa-distintivo-preparando', texto(cfg, 'preparando'));
+		host.appendChild(avisos);
+		host.appendChild(estado);
+		if (def.qr && !matrizQr(cfg.url)) {
+			estado.hidden = true;
+			aviso(avisos, cfg, texto(cfg, 'erro_qr'));
+			return false;
+		}
+		var imaxes = cfg.imaxes || {};
+		var cargas = [cargarLogo(cfg.logo)].concat(def.imaxes.map(function (k) { return cargarLogo(imaxes[k]); }));
+		Promise.all(cargas).then(function (res) {
+			estado.hidden = true;
+			var rec = { logo: res[0], imx: {} };
+			var falta = false;
+			def.imaxes.forEach(function (k, i) {
+				rec.imx[k] = res[i + 1];
+				if (!res[i + 1]) { falta = true; }
+			});
+			var notas = [];
+			if (urlSegura(cfg.logo) && !rec.logo) { notas.push(texto(cfg, 'sen_logo')); }
+			if (falta) { notas.push(texto(cfg, 'sen_imaxe')); }
+			aviso(avisos, cfg, notas.join(' '));
+			var vista = svgPeza(tipo, def.formatos[0], cfg, rec, null);
+			if (!vista) {
+				aviso(avisos, cfg, texto(cfg, 'erro_qr'));
+				return;
+			}
+			var tarxeta = elemento('figure', 'anpa-distintivo-formato');
+			tarxeta.style.margin = '0';
+			tarxeta.style.width = def.ancho;
+			tarxeta.style.maxWidth = '100%';
+			tarxeta.appendChild(imaxeSvg(vista, texto(cfg, def.vista), '100%'));
+			def.formatos.forEach(function (k) {
+				var f = cfg.formatos && cfg.formatos[k];
+				if (!f) { return; }
+				var pe = elemento('figcaption', '', texto(cfg, 'formato_' + k));
+				pe.style.marginTop = '10px';
+				pe.style.fontWeight = '600';
+				tarxeta.appendChild(pe);
+				var accions = fila();
+				accions.style.marginTop = '6px';
+				var ficheiro = def.ficheiros[k];
+				var bPng = boton(cfg, texto(cfg, 'png'));
+				bPng.addEventListener('click', function () {
+					bPng.disabled = true;
+					pngDeSvg(svgPeza(tipo, k, cfg, rec, { w: f.ancho_px, h: f.alto_px }), f.ancho_px, f.alto_px)
+						.then(function (b) { return f.ppp ? conPpp(b, f.ppp) : b; })
+						.then(function (b) { descargar(b, ficheiro + '.png'); })
+						.catch(function () { aviso(avisos, cfg, texto(cfg, 'erro_png')); })
+						.then(function () { bPng.disabled = false; });
+				});
+				accions.appendChild(bPng);
+				if (f.ancho_mm) {
+					var bSvg = boton(cfg, texto(cfg, 'svg'));
+					bSvg.addEventListener('click', function () {
+						descargarSvg(svgPeza(tipo, k, cfg, rec, null), ficheiro + '.svg');
+					});
+					var bImp = boton(cfg, texto(cfg, 'imprimir'));
+					bImp.addEventListener('click', function () {
+						var ok = false;
+						try { ok = imprimir(svgPeza(tipo, k, cfg, rec, null), f.ancho_mm, f.alto_mm, texto(cfg, def.titulo)); } catch (_) { ok = false; }
+						if (!ok) { aviso(avisos, cfg, texto(cfg, 'erro_imprimir')); }
+					});
+					accions.appendChild(bSvg);
+					accions.appendChild(bImp);
+				}
+				tarxeta.appendChild(accions);
+			});
+			host.appendChild(tarxeta);
+		}).catch(function () {
+			estado.hidden = true;
+			aviso(avisos, cfg, texto(cfg, 'erro_png'));
+		});
+		return true;
+	}
+
 	function lerConfig(s) {
 		try {
 			var c = JSON.parse(String(s || ''));
@@ -818,6 +1352,8 @@
 				montar(nodo, cfg);
 			} else if (tipo === 'qr') {
 				montarQr(nodo, cfg, nodo.getAttribute('data-qr-url'), nodo.getAttribute('data-qr-ficheiro'));
+			} else if (tipo === 'peza') {
+				montarPeza(nodo, cfg, nodo.getAttribute('data-peza'));
 			}
 		});
 	}
@@ -826,7 +1362,9 @@
 		con300ppp: con300ppp,
 		montar: montar,
 		montarQr: montarQr,
+		montarPeza: montarPeza,
 		svgDistintivo: svgDistintivo,
+		svgPeza: svgPeza,
 		svgQr: svgQr,
 		escXml: escXml,
 	};

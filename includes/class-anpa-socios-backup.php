@@ -77,7 +77,13 @@ final class ANPA_Socios_Backup {
 		'anpa_colab_msg_rexeitamento',
 		'anpa_colab_curso_correo',
 		'anpa_colab_curso_avisado',
+		// 1.118.0: the edited texts of the printable materials (an array, carried as JSON).
+		'anpa_colab_materiais_textos',
 	);
+
+	/** 1.118.0: the only array among OPCIONS_COLAB, and the most texts it may carry. */
+	const OPCION_TEXTOS_MATERIAIS     = 'anpa_colab_materiais_textos';
+	const OPCION_TEXTOS_MATERIAIS_MAX = 64;
 
 	/**
 	 * 1.110.0: what a v9 restore writes to the publication settings: off, and
@@ -245,6 +251,10 @@ final class ANPA_Socios_Backup {
 		$colab = array();
 		foreach ( self::OPCIONS_COLAB as $key ) {
 			$value = get_option( $key, null );
+			// 1.118.0: an array setting (the texts of the materials) travels as JSON.
+			if ( is_array( $value ) ) {
+				$value = array() !== $value ? (string) wp_json_encode( $value ) : null;
+			}
 			if ( null !== $value && false !== $value && is_scalar( $value ) ) {
 				$colab[ $key ] = (string) $value;
 			}
@@ -288,6 +298,25 @@ final class ANPA_Socios_Backup {
 				$value = trim( strip_tags( $value ) );
 				$value = function_exists( 'mb_substr' ) ? mb_substr( $value, 0, self::OPCION_TEXTO_MAX ) : substr( $value, 0, self::OPCION_TEXTO_MAX );
 				return '' !== $value ? $value : null;
+			case self::OPCION_TEXTOS_MATERIAIS:
+				// JSON of key => plain text; the module checks every key and
+				// length again against its catalogue when it reads them.
+				$in  = json_decode( $value, true );
+				$out = array();
+				foreach ( is_array( $in ) ? $in : array() as $k => $t ) {
+					if ( count( $out ) >= self::OPCION_TEXTOS_MATERIAIS_MAX ) {
+						break;
+					}
+					if ( ! is_string( $k ) || 1 !== preg_match( '/^[a-z0-9_]{1,40}$/', $k ) || ! is_scalar( $t ) ) {
+						continue;
+					}
+					$t = trim( (string) preg_replace( '/\s+/u', ' ', strip_tags( (string) $t ) ) );
+					$t = function_exists( 'mb_substr' ) ? mb_substr( $t, 0, self::OPCION_TEXTO_MAX ) : substr( $t, 0, self::OPCION_TEXTO_MAX );
+					if ( '' !== $t ) {
+						$out[ $k ] = $t;
+					}
+				}
+				return array() !== $out ? (string) wp_json_encode( $out ) : null;
 		}
 
 		return null;
@@ -349,7 +378,13 @@ final class ANPA_Socios_Backup {
 		// 1.110.0: the collaborators settings, only when the backup carries them (v9).
 		if ( isset( $options['colab'] ) && is_array( $options['colab'] ) ) {
 			foreach ( self::OPCIONS_COLAB as $key ) {
-				if ( ! self::write_option( $key, $options['colab'][ $key ] ?? null, 'no' ) ) {
+				$value = $options['colab'][ $key ] ?? null;
+				// 1.118.0: the texts of the materials came as JSON and are kept as an array.
+				if ( self::OPCION_TEXTOS_MATERIAIS === $key && null !== $value ) {
+					$value = json_decode( (string) $value, true );
+					$value = is_array( $value ) ? $value : null;
+				}
+				if ( ! self::write_option( $key, $value, 'no' ) ) {
 					return false;
 				}
 			}
@@ -371,12 +406,12 @@ final class ANPA_Socios_Backup {
 	 * Writes (or, with null, deletes) one option with plain SQL, so it is part
 	 * of the restore transaction, and drops the cached copies.
 	 *
-	 * @param  string      $key      Option name.
-	 * @param  string|null $value    Value, or null to delete it.
-	 * @param  string      $autoload 'yes' or 'no'.
+	 * @param  string                  $key      Option name.
+	 * @param  string|array<mixed>|null $value   Value, or null to delete it (1.118.0: an array is serialized).
+	 * @param  string                  $autoload 'yes' or 'no'.
 	 * @return bool
 	 */
-	private static function write_option( string $key, ?string $value, string $autoload ): bool {
+	private static function write_option( string $key, $value, string $autoload ): bool {
 		global $wpdb;
 
 		if ( null === $value ) {
@@ -1116,6 +1151,8 @@ final class ANPA_Socios_Backup {
 			'anpa_colab_pub_campanas',
 			'anpa_colab_pub_textos',
 			'anpa_colab_pub_correo_mes',
+			// 1.118.0: the edited texts of the printable materials.
+			self::OPCION_TEXTOS_MATERIAIS,
 			'anpa_socios_db_version',
 			'anpa_socios_banking_pubkey',
 			'anpa_socios_banking_seckey_wrapped',

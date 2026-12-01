@@ -20,6 +20,8 @@ final class Test_ANPA_Socios_Colab_Modulo_Apagado extends TestCase {
 		'includes/class-anpa-socios-colab-admin.php',
 		'includes/class-anpa-socios-colab-captacion-admin.php',
 		'includes/class-anpa-socios-colab-publicacion.php',
+		// 1.118.0: «Textos dos materiais» (only printed while the module is on).
+		'includes/class-anpa-socios-colab-materiais.php',
 	);
 
 	private function src( string $rel ): string {
@@ -77,7 +79,7 @@ final class Test_ANPA_Socios_Colab_Modulo_Apagado extends TestCase {
 
 	public function test_every_handler_is_known_and_the_allowed_ones_exist(): void {
 		$accions = $this->accions();
-		$this->assertCount( 30, $accions, 'a new handler must be added here (and decide whether it works while off)' );
+		$this->assertCount( 31, $accions,'a new handler must be added here (and decide whether it works while off)' );
 		foreach ( ANPA_Socios_Colab::ACCIONS_CON_MODULO_APAGADO as $a ) {
 			$this->assertArrayHasKey( $a, $accions, $a );
 		}
