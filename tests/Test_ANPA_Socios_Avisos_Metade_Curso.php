@@ -180,7 +180,7 @@ final class Test_ANPA_Socios_Avisos_Metade_Curso extends TestCase {
 		$this->assertStringContainsString( "'<select name=\"' . esc_attr( \$name . '_dia' ) . '\" id=\"' . esc_attr( \$id ) . '\"", $set );
 		$this->assertStringContainsString( 'ANPA_Socios_Oferta_Publica::data_no_curso( self::dia_mes_actividades( $option ),', $cfg );
 		// Isolated handler: only the posted fields are touched, empty deletes.
-		$this->assertStringContainsString( "if ( ! array_key_exists( \$field . '_dia', \$_POST ) && ! array_key_exists( \$field . '_mes', \$_POST ) ) {", $set );
+		$this->assertStringContainsString( "if ( ! array_key_exists( \$field . '_dia', \$post ) && ! array_key_exists( \$field . '_mes', \$post ) ) {", $set );
 		$this->assertStringContainsString( 'update_option( $option, $md );', $set );
 		$this->assertStringContainsString( "'data_invalida'", $set );
 		$this->assertStringContainsString( "'datainicioactividades' => ANPA_Socios_Config::data_inicio_actividades()", $this->src( 'includes/class-anpa-socios-admin-management-page.php' ) );

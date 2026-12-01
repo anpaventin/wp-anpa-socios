@@ -32,6 +32,14 @@
  *                text — always the setter the settings screen uses — or
  *                APLICAR_MODULO for a module switch (ANPA_Socios_Modulos::cambiar()).
  *                Without it the wizard only opens the screen of `onde`.
+ * - campo        1.114.0 (optional) id of the field of a settings form that
+ *                the wizard prints inside the step (the very same row of
+ *                that screen, ANPA_Socios_Admin_Settings::render_campo())
+ *                and saves through that screen's own writer when the step is
+ *                saved. An entry with `aplicar` keeps its choices instead.
+ *
+ * 1.114.0: an entry with neither opens its screen in a floating window over
+ * the wizard (the same screen, embedded: ANPA_Socios_Incrustado).
  *
  * @since   1.112.0
  * @package ANPA_Socios
@@ -55,7 +63,7 @@ final class ANPA_Socios_Asistente {
 	const CLAVES = array( 'clave', 'grupo', 'etiqueta', 'axuda', 'tipo', 'valor', 'recomendado', 'motivo', 'onde', 'obrigatorio', 'desde' );
 
 	/** 1.113.0: keys an entry may have. */
-	const OPCIONAIS = array( 'opcions', 'paso', 'aplicar' );
+	const OPCIONAIS = array( 'opcions', 'paso', 'aplicar', 'campo' );
 
 	/** Kinds of setting. */
 	const TIPOS = array( 'interruptor', 'texto', 'correo', 'numero', 'seleccion', 'paxina', 'accion' );
@@ -148,6 +156,9 @@ final class ANPA_Socios_Asistente {
 		if ( isset( $e['aplicar'] ) && ! self::aplicar_valido( $e['aplicar'] ) ) {
 			return 'aplicar';
 		}
+		if ( isset( $e['campo'] ) && ( ! is_string( $e['campo'] ) || 1 !== preg_match( self::PATRON_ID, $e['campo'] ) ) ) {
+			return 'campo';
+		}
 
 		return '';
 	}
@@ -203,7 +214,7 @@ final class ANPA_Socios_Asistente {
 			if ( 'seleccion' === $e['tipo'] && isset( $e['opcions'] ) ) {
 				$limpa['opcions'] = $e['opcions'];
 			}
-			foreach ( array( 'paso', 'aplicar' ) as $k ) {
+			foreach ( array( 'paso', 'aplicar', 'campo' ) as $k ) {
 				if ( isset( $e[ $k ] ) ) {
 					$limpa[ $k ] = $e[ $k ];
 				}
@@ -477,13 +488,72 @@ final class ANPA_Socios_Asistente {
 
 	/**
 	 * 'aplicar' when the wizard can change the entry in place (through its
-	 * `aplicar`), 'pantalla' when it only opens the screen where it is edited.
+	 * `aplicar`); 1.114.0: 'campo' when the wizard prints the field of its
+	 * settings form inside the step (`campo`); 'pantalla' when it opens the
+	 * screen where it is edited (in a floating window).
 	 *
 	 * @param  array<string,mixed> $e Valid entry.
 	 * @return string
 	 */
 	public static function modo( array $e ): string {
-		return isset( $e['aplicar'] ) && self::aplicar_valido( $e['aplicar'] ) ? 'aplicar' : 'pantalla';
+		if ( isset( $e['aplicar'] ) && self::aplicar_valido( $e['aplicar'] ) ) {
+			return 'aplicar';
+		}
+
+		return isset( $e['campo'] ) && is_string( $e['campo'] ) && 1 === preg_match( self::PATRON_ID, $e['campo'] ) ? 'campo' : 'pantalla';
+	}
+
+	/**
+	 * 1.114.0: the fields of a step printed inside it (the `campo` of its
+	 * entries in mode 'campo', each once, in order).
+	 *
+	 * @param  array<string,mixed> $paso Step.
+	 * @return array<int,string>
+	 */
+	public static function campos( array $paso ): array {
+		$out = array();
+		foreach ( isset( $paso['entradas'] ) && is_array( $paso['entradas'] ) ? $paso['entradas'] : array() as $e ) {
+			if ( is_array( $e ) && 'campo' === self::modo( $e ) && ! in_array( $e['campo'], $out, true ) ) {
+				$out[] = (string) $e['campo'];
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.114.0: what changed in the fields of a step once it was saved — each
+	 * entry in mode 'campo' whose value differs, with its value before and
+	 * after as the junta reads them.
+	 *
+	 * @param  array<string,mixed>            $antes   The step before saving.
+	 * @param  array<int,array<string,mixed>> $despois The entries read again after saving.
+	 * @return array<int,array{etiqueta:string,antes:string,despois:string}>
+	 */
+	public static function cambios_campos( array $antes, array $despois ): array {
+		$novo = array();
+		foreach ( $despois as $e ) {
+			if ( is_array( $e ) && isset( $e['clave'] ) && is_string( $e['clave'] ) ) {
+				$novo[ $e['clave'] ] = $e;
+			}
+		}
+		$out = array();
+		foreach ( isset( $antes['entradas'] ) && is_array( $antes['entradas'] ) ? $antes['entradas'] : array() as $e ) {
+			if ( ! is_array( $e ) || 'campo' !== self::modo( $e ) || ! isset( $novo[ $e['clave'] ] ) ) {
+				continue;
+			}
+			$agora = $novo[ $e['clave'] ]['valor'] ?? null;
+			if ( self::igual( $e, $e['valor'], $agora ) || ( self::baleiro( $e['valor'] ) && self::baleiro( $agora ) ) ) {
+				continue;
+			}
+			$out[] = array(
+				'etiqueta' => (string) $e['etiqueta'],
+				'antes'    => self::texto_valor( $e, $e['valor'] ),
+				'despois'  => self::texto_valor( $e, $agora ),
+			);
+		}
+
+		return $out;
 	}
 
 	/**
@@ -804,6 +874,97 @@ final class ANPA_Socios_Asistente {
 		return 'admin.php' === $pagenow && 1 === preg_match( '/^anpa-socios(-[a-z0-9-]+)?$/', $page );
 	}
 
+	// ── 1.114.0: the WordPress plugins the site needs ──────────────────
+
+	/** 1.114.0: id of the first step (the WordPress plugins). */
+	const PASO_PLUGINS = 'plugins';
+
+	/** 1.114.0: how much a plugin matters. */
+	const PLUGIN_NECESARIO   = 'necesario';
+	const PLUGIN_RECOMENDADO = 'recomendado';
+
+	/** 1.114.0: the state of a plugin on this site. */
+	const PLUGIN_FALTA          = 'falta';
+	const PLUGIN_INACTIVO       = 'inactivo';
+	const PLUGIN_SEN_CONFIGURAR = 'sen_configurar';
+	const PLUGIN_LISTO          = 'listo';
+
+	/**
+	 * 1.114.0: the WordPress plugins the wizard checks first, each with:
+	 * - id            stable id,
+	 * - nome          name as it shows in Plugins,
+	 * - ficheiro      its main file (folder/file.php),
+	 * - alternativas  other plugins that do the same job (file => name):
+	 *                 with one of them active the need is covered,
+	 * - nivel         PLUGIN_NECESARIO or PLUGIN_RECOMENDADO,
+	 * - para          one plain sentence: why the site needs it,
+	 * - como          the steps to install and set it up,
+	 * - buscar        what to type in Plugins → Engadir novo,
+	 * - axustes       its settings screen («admin.php?…»), or ''.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function plugins_wp(): array {
+		return array(
+			array(
+				'id'           => 'smtp',
+				'nome'         => 'WP Mail SMTP',
+				'ficheiro'     => 'wp-mail-smtp/wp_mail_smtp.php',
+				'alternativas' => array(
+					'post-smtp/postman-smtp.php'    => 'Post SMTP',
+					'fluent-smtp/fluent-smtp.php'   => 'FluentSMTP',
+					'easy-wp-smtp/easy-wp-smtp.php' => 'Easy WP SMTP',
+				),
+				'nivel'        => self::PLUGIN_NECESARIO,
+				'para'         => __( 'A web envía por correo os códigos para entrar, as altas e os avisos á xunta. Sen un servizo de correo (SMTP) moitos deses correos acaban no spam ou non chegan.', 'anpa-socios' ),
+				'como'         => array(
+					__( 'Instálao e actívao (Plugins → Engadir novo → busca «WP Mail SMTP»).', 'anpa-socios' ),
+					__( 'En WP Mail SMTP → Axustes escribe o correo remitente (o da ANPA) e o nome, e escolle o servizo: «Outro SMTP» cos datos do provedor do correo (servidor, porto, usuario e contrasinal da conta).', 'anpa-socios' ),
+					__( 'En WP Mail SMTP → Ferramentas → Proba de correo envía un correo a ti mesmo e comproba que chega á caixa de entrada.', 'anpa-socios' ),
+				),
+				'buscar'       => 'WP Mail SMTP',
+				'axustes'      => 'admin.php?page=wp-mail-smtp',
+			),
+		);
+	}
+
+	/**
+	 * 1.114.0: the state of a plugin from what WordPress says about it.
+	 *
+	 * @param  bool      $instalado   Its files are on the site.
+	 * @param  bool      $activo      It is active.
+	 * @param  bool|null $configurado Whether it is set up (null = the wizard cannot tell).
+	 * @return string One of the PLUGIN_* states.
+	 */
+	public static function estado_plugin( bool $instalado, bool $activo, ?bool $configurado ): string {
+		if ( ! $instalado ) {
+			return self::PLUGIN_FALTA;
+		}
+		if ( ! $activo ) {
+			return self::PLUGIN_INACTIVO;
+		}
+
+		return false === $configurado ? self::PLUGIN_SEN_CONFIGURAR : self::PLUGIN_LISTO;
+	}
+
+	/**
+	 * 1.114.0: the needed plugins that are not ready yet.
+	 *
+	 * @param  array<int,array<string,mixed>> $plugins plugins_wp().
+	 * @param  array<string,string>           $estados State by plugin id.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function plugins_pendentes( array $plugins, array $estados ): array {
+		$out = array();
+		foreach ( $plugins as $p ) {
+			if ( self::PLUGIN_NECESARIO === ( $p['nivel'] ?? '' ) && self::PLUGIN_LISTO !== ( $estados[ $p['id'] ] ?? self::PLUGIN_FALTA ) ) {
+				$out[] = $p;
+			}
+		}
+
+		return $out;
+	}
+
 	// ── 1.113.0: the summary ───────────────────────────────────────────
 
 	/**
@@ -907,20 +1068,27 @@ final class ANPA_Socios_Asistente {
 		$cor    = __( 'Correos e avisos', 'anpa-socios' );
 		$seg    = __( 'Seguridade e copias', 'anpa-socios' );
 		$setter = array( 'ANPA_Socios_Admin_Settings', 'aplicar_axuste' );
-		$en     = static function ( string $paso, array $e, bool $aplicar = false ) use ( $setter ): array {
-			return self::con( $e, $aplicar ? array( 'paso' => $paso, 'aplicar' => $setter ) : array( 'paso' => $paso ) );
+		// 1.114.0: $campo names the row of the settings form the wizard prints in the step.
+		$en     = static function ( string $paso, array $e, bool $aplicar = false, string $campo = '' ) use ( $setter ): array {
+			$extra = array( 'paso' => $paso );
+			if ( $aplicar ) {
+				$extra['aplicar'] = $setter;
+			} elseif ( '' !== $campo ) {
+				$extra['campo'] = $campo;
+			}
+			return self::con( $e, $extra );
 		};
 
 		return array(
-			$en( 'asociacion', self::entrada( 'anpa_socios_association_name', $asoc, __( 'Nome da asociación', 'anpa-socios' ), __( 'Sae nos correos, nos avisos e nas páxinas da web.', 'anpa-socios' ), 'texto', $g( 'association_name' ), null, __( 'Escribe o nome co que vos coñecen as familias; non hai un valor recomendado.', 'anpa-socios' ), $tab( 'asociacion' ), true ) ),
-			$en( 'asociacion', self::entrada( 'anpa_socios_master_email', $asoc, __( 'Correo do equipo administrador', 'anpa-socios' ), __( 'É a conta raíz protexida e a que recibe os avisos á xunta.', 'anpa-socios' ), 'correo', $g( 'master_email' ), null, __( 'Mellor unha conta da xunta que pase dunha xunta á seguinte, non o correo persoal de alguén.', 'anpa-socios' ), $tab( 'asociacion' ), true ) ),
-			$en( 'asociacion', self::entrada( 'anpa_socios_menu_name', $asoc, __( 'Nome do menú', 'anpa-socios' ), __( 'O texto da entrada do plugin no menú de administración.', 'anpa-socios' ), 'texto', $g( 'menu_name' ), null, __( 'Só cambia o que ve a xunta no menú; se queda baleiro úsase «Xestión ANPA».', 'anpa-socios' ), $tab( 'asociacion' ) ) ),
-			$en( 'asociacion', self::entrada( 'anpa_socios_default_town', $asoc, __( 'Localidade por defecto', 'anpa-socios' ), __( 'Énchese de antemán nos formularios das familias (con país, provincia e código postal).', 'anpa-socios' ), 'texto', $g( 'default_town' ), null, __( 'Pon a localidade onde vive a maioría das familias: aforra traballo ao encher os datos.', 'anpa-socios' ), $tab( 'asociacion' ) ) ),
-			$en( 'socios', self::entrada( 'anpa_socios_landing_page_id', $soc, __( 'Páxina de socios', 'anpa-socios' ), __( 'A páxina onde as familias se dan de alta e entran na súa área.', 'anpa-socios' ), 'paxina', $g( 'landing_page_url' ), null, __( 'Sen esta páxina as familias non teñen onde entrar. O asistente de instalación créaa; aquí pódese escoller outra.', 'anpa-socios' ), $tab( 'socios' ), true ) ),
+			$en( 'asociacion', self::entrada( 'anpa_socios_association_name', $asoc, __( 'Nome da asociación', 'anpa-socios' ), __( 'Sae nos correos, nos avisos e nas páxinas da web.', 'anpa-socios' ), 'texto', $g( 'association_name' ), null, __( 'Escribe o nome co que vos coñecen as familias; non hai un valor recomendado.', 'anpa-socios' ), $tab( 'asociacion' ), true ), false, 'association_name' ),
+			$en( 'asociacion', self::entrada( 'anpa_socios_master_email', $asoc, __( 'Correo do equipo administrador', 'anpa-socios' ), __( 'É a conta raíz protexida e a que recibe os avisos á xunta.', 'anpa-socios' ), 'correo', $g( 'master_email' ), null, __( 'Mellor unha conta da xunta que pase dunha xunta á seguinte, non o correo persoal de alguén.', 'anpa-socios' ), $tab( 'asociacion' ), true ), false, 'master_email' ),
+			$en( 'asociacion', self::entrada( 'anpa_socios_menu_name', $asoc, __( 'Nome do menú', 'anpa-socios' ), __( 'O texto da entrada do plugin no menú de administración.', 'anpa-socios' ), 'texto', $g( 'menu_name' ), null, __( 'Só cambia o que ve a xunta no menú; se queda baleiro úsase «Xestión ANPA».', 'anpa-socios' ), $tab( 'asociacion' ) ), false, 'menu_name' ),
+			$en( 'asociacion', self::entrada( 'anpa_socios_default_town', $asoc, __( 'Localidade por defecto', 'anpa-socios' ), __( 'Énchese de antemán nos formularios das familias (con país, provincia e código postal).', 'anpa-socios' ), 'texto', $g( 'default_town' ), null, __( 'Pon a localidade onde vive a maioría das familias: aforra traballo ao encher os datos.', 'anpa-socios' ), $tab( 'asociacion' ) ), false, 'localizacion' ),
+			$en( 'socios', self::entrada( 'anpa_socios_landing_page_id', $soc, __( 'Páxina de socios', 'anpa-socios' ), __( 'A páxina onde as familias se dan de alta e entran na súa área.', 'anpa-socios' ), 'paxina', $g( 'landing_page_url' ), null, __( 'Sen esta páxina as familias non teñen onde entrar. O asistente de instalación créaa; aquí pódese escoller outra.', 'anpa-socios' ), $tab( 'socios' ), true ), false, 'landing_page_id' ),
 			$en( 'socios', self::entrada( 'anpa_socios_require_approval', $soc, __( 'Aprobación de socios novos', 'anpa-socios' ), __( 'Cada alta nova espera a que a xunta a aprobe.', 'anpa-socios' ), 'interruptor', $g( 'require_approval' ), true, __( 'Así a xunta comproba que cada familia é do centro antes de que poida matricular ou ter o carné.', 'anpa-socios' ), $tab( 'socios' ) ), true ),
-			$en( 'socios', self::entrada( 'anpa_socios_google_contacts_email', $soc, __( 'Conta de Google da xunta', 'anpa-socios' ), __( 'Só serve para que o botón da Lista Gmail abra esa conta.', 'anpa-socios' ), 'correo', $g( 'google_contacts_email' ), null, __( 'Útil só se a xunta usa a Lista Gmail e ten varias contas de Google abertas.', 'anpa-socios' ), $tab( 'socios' ) ) ),
-			$en( 'socios', self::entrada( 'anpa_socios_instrucions_url', $soc, __( 'Entrada coas instrucións para as familias', 'anpa-socios' ), __( 'A ligazón que vai no correo de inicio de curso.', 'anpa-socios' ), 'texto', $g( 'instrucions_url' ), null, __( 'Se queda baleira, o correo leva á área de socios; unha entrada con instrucións axuda ás familias novas.', 'anpa-socios' ), $tab( 'socios' ) ) ),
-			$en( 'correos', self::entrada( 'anpa_socios_email_signature', $cor, __( 'Firma dos correos', 'anpa-socios' ), __( 'O texto que vai ao final de todos os correos da web.', 'anpa-socios' ), 'texto', $g( 'email_signature' ), null, __( 'Pon como contactar coa xunta; non hai un texto recomendado.', 'anpa-socios' ), $tab( 'correos' ) ) ),
+			$en( 'socios', self::entrada( 'anpa_socios_google_contacts_email', $soc, __( 'Conta de Google da xunta', 'anpa-socios' ), __( 'Só serve para que o botón da Lista Gmail abra esa conta.', 'anpa-socios' ), 'correo', $g( 'google_contacts_email' ), null, __( 'Útil só se a xunta usa a Lista Gmail e ten varias contas de Google abertas.', 'anpa-socios' ), $tab( 'socios' ) ), false, 'google_contacts_email' ),
+			$en( 'socios', self::entrada( 'anpa_socios_instrucions_url', $soc, __( 'Entrada coas instrucións para as familias', 'anpa-socios' ), __( 'A ligazón que vai no correo de inicio de curso.', 'anpa-socios' ), 'texto', $g( 'instrucions_url' ), null, __( 'Se queda baleira, o correo leva á área de socios; unha entrada con instrucións axuda ás familias novas.', 'anpa-socios' ), $tab( 'socios' ) ), false, 'instrucions_url' ),
+			$en( 'correos', self::entrada( 'anpa_socios_email_signature', $cor, __( 'Firma dos correos', 'anpa-socios' ), __( 'O texto que vai ao final de todos os correos da web.', 'anpa-socios' ), 'texto', $g( 'email_signature' ), null, __( 'Pon como contactar coa xunta; non hai un texto recomendado.', 'anpa-socios' ), $tab( 'correos' ) ), false, 'email_signature' ),
 			$en( 'correos', self::entrada( 'anpa_socios_avisos_xunta_canles', $cor, __( 'Avisos á xunta', 'anpa-socios' ), __( 'Por onde chega á xunta cada aviso: correo, Telegram ou os dous.', 'anpa-socios' ), 'accion', $g( 'avisos_xunta_gardados' ), null, __( 'Os valores de fábrica xa avisan de todo o que hai que aprobar; revísaos se a xunta recibe demasiados correos.', 'anpa-socios' ), $tab( 'correos' ) ) ),
 			$en( 'correos', self::entrada( 'anpa_socios_telegram_chat_id', $cor, __( 'Avisos por Telegram', 'anpa-socios' ), __( 'Un chat de Telegram que recibe unha liña curta de cada aviso, sen nomes.', 'anpa-socios' ), 'accion', $g( 'telegram_configurado' ), null, __( 'Opcional. Pesa se a xunta mira antes Telegram ca o correo; Telegram non é un provedor contratado pola ANPA, por iso nunca leva datos das familias.', 'anpa-socios' ), $tab( 'correos' ) ) ),
 			$en( 'seguridade', self::entrada( 'clave_bancaria', $seg, __( 'Clave bancaria', 'anpa-socios' ), __( 'Protexe os IBAN; sen ela non se poden gardar nin ler os datos bancarios.', 'anpa-socios' ), 'accion', $g( 'clave_bancaria' ), true, __( 'Xérase unha soa vez no asistente de instalación. Garda a frase fóra da web, onde só a xunta a poida ler.', 'anpa-socios' ), $tab( 'seguranza' ), true ) ),

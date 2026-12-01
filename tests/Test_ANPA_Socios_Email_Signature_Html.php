@@ -44,7 +44,9 @@ final class Test_ANPA_Socios_Email_Signature_Html extends TestCase {
 
 	public function test_settings_save_through_the_signature_sanitizer_in_both_forms(): void {
 		$s = $this->src( 'includes/class-anpa-socios-admin-settings.php' );
-		$this->assertSame( 2, substr_count( $s, 'ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $_POST[\'email_signature\'] ) )' ), 'wizard + Axustes → Xeral' );
+		$this->assertSame( 1, substr_count( $s, 'ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $_POST[\'email_signature\'] ) )' ), 'first-install wizard' );
+		// 1.114.0: Axustes → Correos and the setup wizard share gardar_axustes().
+		$this->assertSame( 1, substr_count( $s, 'ANPA_Socios_Email::sanitize_signature( (string) wp_unslash( $post[\'email_signature\'] ) )' ), 'Axustes → Correos e avisos + setup wizard' );
 		$this->assertStringNotContainsString( "sanitize_textarea_field( (string) wp_unslash( \$_POST['email_signature'] ) )", $s );
 	}
 

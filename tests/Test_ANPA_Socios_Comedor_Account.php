@@ -111,10 +111,10 @@ final class Test_ANPA_Socios_Comedor_Account extends TestCase {
 	public function test_settings_field_saves_with_ownership_check_and_ui_switches_to_canteen_mode(): void {
 		$settings = $this->src( 'includes/class-anpa-socios-admin-settings.php' );
 		$this->assertStringContainsString( 'name="comedor_email"', $settings );
-		$this->assertStringContainsString( "array_key_exists( 'comedor_email', \$_POST )", $settings );
+		$this->assertStringContainsString( "array_key_exists( 'comedor_email', \$post )", $settings );
 		$this->assertStringContainsString( "ANPA_Socios_Email_Ownership::socio_por_email( \$comedor )", $settings );
 		$this->assertStringContainsString( "'comedor_email_conflict'", $settings );
-		$this->assertStringContainsString( "self::redirect_msg( \$msg );", $settings );
+		$this->assertStringContainsString( "self::redirect_msg( self::gardar_axustes( \$_POST ) );", $settings );
 
 		$tpl = $this->src( 'includes/class-anpa-socios-area-page.php' );
 		$this->assertStringContainsString( 'data-empresa-titulo', $tpl );

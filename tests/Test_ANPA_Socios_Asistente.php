@@ -299,9 +299,29 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 		);
 		// Never in place: a secret, a file, several fields or a decision with consequences.
 		$c = $this->catalogos( true );
-		foreach ( array( 'clave_bancaria', 'copia_seguridade', 'anpa_socios_telegram_chat_id', 'anpa_socios_avisos_xunta_canles', 'anpa_socios_landing_page_id', 'anpa_socios_master_email' ) as $k ) {
+		foreach ( array( 'clave_bancaria', 'copia_seguridade', 'anpa_socios_telegram_chat_id', 'anpa_socios_avisos_xunta_canles' ) as $k ) {
 			$this->assertSame( 'pantalla', ANPA_Socios_Asistente::modo( $this->por( $c['xeral'], $k ) ), $k );
 		}
+		// 1.114.0: the simple fields of the general steps are printed in the step (their form's own row).
+		$campos = array();
+		foreach ( $c['xeral'] as $e ) {
+			if ( 'campo' === ANPA_Socios_Asistente::modo( $e ) ) {
+				$campos[ $e['clave'] ] = $e['campo'];
+			}
+		}
+		$this->assertSame(
+			array(
+				'anpa_socios_association_name'      => 'association_name',
+				'anpa_socios_master_email'          => 'master_email',
+				'anpa_socios_menu_name'             => 'menu_name',
+				'anpa_socios_default_town'          => 'localizacion',
+				'anpa_socios_landing_page_id'       => 'landing_page_id',
+				'anpa_socios_google_contacts_email' => 'google_contacts_email',
+				'anpa_socios_instrucions_url'       => 'instrucions_url',
+				'anpa_socios_email_signature'       => 'email_signature',
+			),
+			$campos
+		);
 		foreach ( array( 'colab_acordo', 'anpa_colab_adhesion_aberta', 'anpa_colab_pub_modo', 'anpa_colab_curso_correo' ) as $k ) {
 			$this->assertSame( 'pantalla', ANPA_Socios_Asistente::modo( $this->por( $c['colaboradores'], $k ) ), $k );
 		}

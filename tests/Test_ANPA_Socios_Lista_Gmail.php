@@ -93,7 +93,7 @@ final class Test_ANPA_Socios_Lista_Gmail extends TestCase {
 		$this->assertStringContainsString( "'https://contacts.google.com/' . ( '' !== \$account ? '?authuser=' . rawurlencode( \$account ) : '' )", $h );
 		$settings = $this->src( 'includes/class-anpa-socios-admin-settings.php' );
 		$this->assertStringContainsString( 'name="google_contacts_email"', $settings );
-		$this->assertStringContainsString( "array_key_exists( 'google_contacts_email', \$_POST )", $settings );
+		$this->assertStringContainsString( "array_key_exists( 'google_contacts_email', \$post )", $settings );
 		$this->assertStringContainsString( "'google_email_invalid'", $settings );
 	}
 
