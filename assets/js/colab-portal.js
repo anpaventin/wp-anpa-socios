@@ -1559,6 +1559,22 @@
 		} catch (_) {
 			return null;
 		}
+		// 1.118.0: the counter sheet «Como comprobar o carné» for the shop's staff.
+		var folla = distintivo.mostrador;
+		var tf = folla && folla.textos;
+		if (tf && typeof motor.montarPeza === 'function') {
+			var titulo = el('h4', { text: String(tf.mostrador_titulo || '') });
+			var axuda = tf.bloque_axuda ? el('p', { class: 'anpa-colab-axuda', text: String(tf.bloque_axuda) }) : null;
+			var hostFolla = el('div', { class: 'anpa-colab-distintivo-mostrador' });
+			sec.appendChild(titulo);
+			if (axuda) { sec.appendChild(axuda); }
+			sec.appendChild(hostFolla);
+			var montada = false;
+			try { montada = motor.montarPeza(hostFolla, folla, 'mostrador'); } catch (_) { montada = false; }
+			if (!montada) {
+				[titulo, axuda, hostFolla].forEach(function (x) { if (x && x.parentNode) { x.parentNode.removeChild(x); } });
+			}
+		}
 		return sec;
 	}
 

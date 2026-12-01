@@ -1145,6 +1145,11 @@ final class ANPA_Socios_Colab_Admin {
 		// 1.109.0: the course-start email to the shops.
 		self::render_curso( $post );
 
+		// 1.118.0: the texts of the printable materials (the «Materiais» tab).
+		if ( class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
+			ANPA_Socios_Colab_Materiais::render_textos( $post );
+		}
+
 		// ── Pages the module needs ─────────────────────────────────────
 		echo '<h2>' . esc_html__( 'Páxinas', 'anpa-socios' ) . '</h2><table class="widefat striped" style="max-width:860px"><tbody>';
 		$paxinas = array(

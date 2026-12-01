@@ -201,7 +201,9 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$this->assertStringContainsString( "if ( ! current_user_can( self::CAP ) ) {\n\t\t\treturn;", $r, 'same capability as the other tabs' );
 		$this->assertSame( 'manage_options', ANPA_Socios_Colab_Materiais::CAP );
 		$this->assertSame( ANPA_Socios_Colab_Admin::CAP, ANPA_Socios_Colab_Materiais::CAP );
-		$this->assertStringNotContainsString( 'admin_post_', $this->src( self::MATERIAIS ), 'nothing is saved from this tab' );
+		// 1.118.0: the texts are saved from Axustes («Textos dos materiais»), never from this tab.
+		$this->assertStringNotContainsString( '<form', $r, 'nothing is saved from this tab' );
+		$this->assertStringNotContainsString( '<form', $this->fn( self::MATERIAIS, 'render_pezas' ) );
 	}
 
 	public function test_formats_and_300_dpi_sizes(): void {
@@ -320,21 +322,27 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$js = $this->src( self::MOTOR );
 		// QR boxes: 60–80 mm in A5 and 45–52 mm in the square, so the modules
 		// are at least 30 mm (A5) and 28 mm (square) for any URL.
-		$a5 = $this->fn( self::MOTOR, 'corpoA5' );
-		$this->assertStringContainsString( 'var lado = Math.max(60, Math.min(80,', $a5 );
+		// 1.118.0: the texts are editable, so the drawing is fitted (corpoA5/corpoCadrado
+		// call axustar() with sizes scaled by `s`, never below 75 %).
+		$this->assertStringContainsString( 'return axustar(function (s) { return debuxoA5(cfg, q, logo, ids, s); }, 0.75);', $this->fn( self::MOTOR, 'corpoA5' ) );
+		$this->assertStringContainsString( 'return axustar(function (s) { return debuxoCadrado(cfg, q, logo, ids, s); }, 0.75);', $this->fn( self::MOTOR, 'corpoCadrado' ) );
+		$a5 = $this->fn( self::MOTOR, 'debuxoA5' );
+		$this->assertStringContainsString( 'var lado = Math.max(60, Math.min(80, resto));', $a5 );
 		$this->assertStringContainsString( 'o += caixaQr(q, (W - lado) / 2, y, lado, 2);', $a5 );
-		$cad = $this->fn( self::MOTOR, 'corpoCadrado' );
-		$this->assertStringContainsString( 'var lado = Math.max(45, Math.min(52,', $cad );
+		$this->assertStringContainsString( 'return { svg: o, cabe: resto >= 60 };', $a5 );
+		$cad = $this->fn( self::MOTOR, 'debuxoCadrado' );
+		$this->assertStringContainsString( 'var lado = Math.max(45, Math.min(52, resto));', $cad );
 		$this->assertStringContainsString( 'o += caixaQr(q, qx, y, lado, 1.5);', $cad );
+		$this->assertStringContainsString( 'return { svg: o, cabe: resto >= 45 };', $cad );
 		foreach ( array( 21, 25, 29, 33, 41, 57 ) as $n ) {
 			$this->assertGreaterThanOrEqual( 30.0, $n * ( 60 - 4 ) / ( $n + 8 ), 'A5, ' . $n . ' modules' );
 			$this->assertGreaterThanOrEqual( 28.0, $n * ( 45 - 3 ) / ( $n + 8 ), 'square, ' . $n . ' modules' );
 		}
-		// Readable texts: A5 ≥ 6 mm below the header, square ≥ 4.6 mm.
-		foreach ( array( "'vantaxes'), max, 7.4, 7, 2, 600)", "'carne'), max - 8, 7.2, 6.8, 2, 700)", "'consulta'), max, 7.6, 7, 1, 700)", "String(cfg.dominio || ''), max, 7.2, 6, 1, 600)" ) as $t ) {
+		// Readable texts: A5 ≥ 6 mm below the header at full size (≥ 4.5 mm at 75 %), square ≥ 4.6 mm.
+		foreach ( array( "'vantaxes'), max, 7.4 * s, 7 * s, 2, 600)", "'carne'), max - 8, 7.2 * s, 6.8 * s, 2, 700)", "'consulta'), max, 7.6 * s, 7 * s, 1, 700)", "String(cfg.dominio || ''), max, 7.2, 6, 1, 600)" ) as $t ) {
 			$this->assertStringContainsString( $t, $a5, $t );
 		}
-		foreach ( array( "'vantaxes'), max, 5.4, 5, 2, 600)", "'consulta'), max, 5.6, 5, 1, 700)", "String(cfg.dominio || ''), max, 5.4, 4.6, 1, 600)" ) as $t ) {
+		foreach ( array( "'vantaxes'), max, 5.4 * s, 5 * s, 2, 600)", "'consulta'), max, 5.6 * s, 5 * s, 1, 700)", "String(cfg.dominio || ''), max, 5.4, 4.6, 1, 600)" ) as $t ) {
 			$this->assertStringContainsString( $t, $cad, $t );
 		}
 		$this->assertStringContainsString( 'var mod = interior / (q.n + 8);', $this->fn( self::MOTOR, 'caixaQr' ), 'quiet zone of four modules' );
@@ -342,7 +350,9 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$this->assertStringContainsString( "'@page{size:' + w + ' ' + h + ';margin:0}'", $p );
 		$this->assertStringContainsString( "<title>' + escXml(titulo) + '</title>", $p );
 		$this->assertStringContainsString( 'pngDeSvg(svgDistintivo(k, cfg, logo, { w: f.ancho_px, h: f.alto_px }), f.ancho_px, f.alto_px)', $js, 'PNG at the size given by PHP' );
-		$this->assertStringContainsString( 'var ppm = 11811; // 300 dpi', $this->fn( self::MOTOR, 'con300ppp' ) );
+		$this->assertStringContainsString( 'return conPpp(blob, 300);', $this->fn( self::MOTOR, 'con300ppp' ) );
+		$this->assertStringContainsString( 'var ppm = Math.round(ppp / 0.0254);', $this->fn( self::MOTOR, 'conPpp' ) );
+		$this->assertSame( 11811, (int) round( 300 / 0.0254 ), '300 dpi in pixels per metre' );
 		$l = $this->fn( self::MOTOR, 'cargarLogo' );
 		$this->assertStringContainsString( ".catch(function () { return null; });", $l, 'a logo that fails never breaks the badge' );
 		$this->assertStringContainsString( "credentials: mesma ? 'same-origin' : 'omit'", $l );
@@ -368,6 +378,6 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 	public function test_help_mentions_the_materials(): void {
 		$h = $this->fn( self::MODULO, 'render_axuda' );
 		$this->assertStringContainsString( 'Usos e consultas, Materiais e Axustes', $h );
-		$this->assertStringContainsString( "Materiais: o distintivo «Establecemento colaborador»", $h );
+		$this->assertStringContainsString( 'Materiais: distintivo, cartel, folla de mostrador e imaxe para redes', $h );
 	}
 }
