@@ -79,6 +79,8 @@ final class ANPA_Socios_Backup {
 		'anpa_colab_curso_avisado',
 		// 1.118.0: the edited texts of the printable materials (an array, carried as JSON).
 		'anpa_colab_materiais_textos',
+		// 1.118.0: the text with {{variables}} of the agreement in force (a JSON string).
+		'anpa_colab_acordo_modelo',
 	);
 
 	/** 1.118.0: the only array among OPCIONS_COLAB, and the most texts it may carry. */
@@ -317,6 +319,10 @@ final class ANPA_Socios_Backup {
 					}
 				}
 				return array() !== $out ? (string) wp_json_encode( $out ) : null;
+			case 'anpa_colab_acordo_modelo':
+				// {"hash","modelo"}: read and cleaned again by the same rule the module uses.
+				$m = class_exists( 'ANPA_Socios_Colab' ) ? ANPA_Socios_Colab::acordo_modelo_ler( $value ) : null;
+				return null !== $m ? ANPA_Socios_Colab::acordo_modelo_gardar( $m['hash'], $m['modelo'] ) : null;
 		}
 
 		return null;
@@ -1153,6 +1159,8 @@ final class ANPA_Socios_Backup {
 			'anpa_colab_pub_correo_mes',
 			// 1.118.0: the edited texts of the printable materials.
 			self::OPCION_TEXTOS_MATERIAIS,
+			// 1.118.0: the text with variables of the agreement in force.
+			'anpa_colab_acordo_modelo',
 			'anpa_socios_db_version',
 			'anpa_socios_banking_pubkey',
 			'anpa_socios_banking_seckey_wrapped',
@@ -1165,6 +1173,9 @@ final class ANPA_Socios_Backup {
 			ANPA_Socios_Config::OPTION_APPROVAL,
 			ANPA_Socios_Config::OPTION_CONTACT_EMAIL,
 			ANPA_Socios_Config::OPTION_ADDRESS,
+			// 1.118.0.
+			ANPA_Socios_Config::OPTION_NIF,
+			ANPA_Socios_Config::OPTION_REGISTRY,
 			ANPA_Socios_Config::OPTION_FEE,
 			ANPA_Socios_Config::OPTION_COUNTRY,
 			ANPA_Socios_Config::OPTION_PROVINCE,

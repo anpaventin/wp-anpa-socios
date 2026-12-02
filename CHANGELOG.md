@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.118.0] - 2026-12-02
+
+### Added
+
+- **Texto de fábrica do acordo de colaboración.** Se aínda non hai acordo publicado, Colaboradores → Axustes →
+  «Acordo de colaboración» vén cuberto cun texto proposto (título, introdución e 12 cláusulas), que se pode cambiar
+  antes de publicalo. «Restablecer o texto orixinal» volve poñelo no formulario en calquera momento (pregunta antes
+  se hai cambios e non publica nada; tamén funciona sen JavaScript). O formulario «Quero colaborar» segue pechado
+  ata que a xunta publica un acordo.
+- **Datos da ANPA no acordo.** O texto admite `{{anpa_nome}}`, `{{anpa_correo}}`, `{{anpa_nif}}`,
+  `{{anpa_enderezo}}`, `{{anpa_rexistro}}` e `{{anpa_datos}}` (NIF, rexistro e enderezo nunha frase). Debaixo do
+  texto están os botóns de cada variable co seu valor actual, e «Ver como quedará» amósaas xa substituídas. Os
+  datos substitúense **ao publicar**: cada versión queda co texto dese día, que é o que aceptan os
+  establecementos. Non se publica se falta un dato que usa o texto (co texto de fábrica, o NIF e o enderezo) ou se
+  hai unha variable que non existe, e a pantalla avisa se os datos cambiaron dende a versión en vigor.
+- **Axustes xerais → Asociación:** o enderezo (antes só no asistente de instalación), o **NIF** (gárdase en
+  maiúsculas e sen espazos nin guións; se non ten a forma habitual gárdase igual, cun aviso) e os **datos de
+  rexistro** (opcionais). Tamén no paso «Asociación» do asistente de configuración.
+- **Correo de contacto en Axustes xerais → Asociación** (antes só no asistente de instalación): é o que ven familias e
+  establecementos nos avisos, no acordo (`{{anpa_correo}}`) e nos materiais; un correo non válido non se garda e,
+  baleiro, úsase o do administrador raíz. O borrado total bórraos; a
+  copia `.anpabak` non os leva, coma o nome e o enderezo.
+
 ## [1.117.1] - 2026-12-01
 
 ### Fixed

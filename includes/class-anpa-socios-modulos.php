@@ -514,6 +514,11 @@ final class ANPA_Socios_Modulos {
 	private static function valores_xerais(): array {
 		return array(
 			'association_name'                  => ANPA_Socios_Config::association_name(),
+			// 1.118.0 (the contact email: only the saved one, '' = the root admin's).
+			'contact_email'                     => (string) get_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, '' ),
+			'association_address'               => ANPA_Socios_Config::association_address(),
+			'association_nif'                   => ANPA_Socios_Config::association_nif(),
+			'association_registry'              => ANPA_Socios_Config::association_registry(),
 			'master_email'                      => ANPA_Socios_Config::master_email(),
 			'menu_name'                         => (string) get_option( ANPA_Socios_Config::OPTION_MENU_NAME, '' ),
 			'default_town'                      => ANPA_Socios_Config::default_town(),

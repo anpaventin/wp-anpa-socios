@@ -1383,6 +1383,257 @@ final class ANPA_Socios_Colab {
 		return implode( "\n", $out );
 	}
 
+	// ── 1.118.0: factory text and variables of the agreement ─────────
+
+	/**
+	 * 1.118.0: the variables an agreement text may carry => the datum each one
+	 * takes ('' = {{anpa_datos}}, composed from the NIF, registry and address).
+	 */
+	const ACORDO_VARIABLES = array(
+		'anpa_nome'     => 'nome',
+		'anpa_correo'   => 'correo',
+		'anpa_nif'      => 'nif',
+		'anpa_enderezo' => 'enderezo',
+		'anpa_rexistro' => 'rexistro',
+		'anpa_datos'    => '',
+	);
+
+	/** 1.118.0: what {{anpa_datos}} needs to be published (the registry entry is optional). */
+	const ACORDO_DATOS_OBRIGATORIOS = array( 'nif', 'enderezo' );
+
+	/** 1.118.0: longest value of one variable. */
+	const ACORDO_VALOR_MAX = 200;
+
+	/** 1.118.0: a variable as written in the text (mirrored in colab-acordo.js). */
+	const ACORDO_RE_VARIABLE = '/\{\{([^{}\n]*)\}\}/';
+
+	/**
+	 * 1.118.0: the agreement the plugin proposes, with its variables
+	 * unresolved. One translatable string per block (title, introduction,
+	 * each clause and the contact line), joined by an empty line.
+	 *
+	 * @return string
+	 */
+	public static function acordo_fabrica(): string {
+		// Translators: keep every {{…}} exactly as it is; they are replaced by the association's data on publishing.
+		$b = array(
+			__( 'Acordo de colaboración coa Rede de colaboradores da {{anpa_nome}}', 'anpa-socios' ),
+			__( 'Este acordo regula a colaboración entre a {{anpa_nome}}{{anpa_datos}} (a ANPA) e o establecemento que solicita sumarse á súa Rede de colaboradores (o establecemento).', 'anpa-socios' ),
+			__( '1. Obxecto. O establecemento **ofrece unha ou varias vantaxes ás familias socias** da ANPA. A ANPA **dá a coñecer o establecemento e as súas vantaxes** entre as familias.', 'anpa-socios' ),
+			__( '2. Alta. Pode sumarse calquera establecemento da contorna. O establecemento solicita a alta pola web da ANPA. **A xunta directiva revisa a solicitude e decide en última instancia**: pode aprobala, pedir correccións ou, se non a considera adecuada, denegala; en todo caso comunícallo ao establecemento.', 'anpa-socios' ),
+			__( '3. Vantaxes. **O establecemento decide libremente as súas vantaxes e condicións**, e pode cambialas ou retiralas cando queira dende o seu panel. Os cambios publícanse despois de que a ANPA os revise. Mentres unha vantaxe estea publicada, **o establecemento comprométese a aplicala** ás familias socias.', 'anpa-socios' ),
+			__( '4. Ofertas non acumulables. As vantaxes **non se acumulan** a outras ofertas, rebaixas ou promocións, salvo que o establecemento indique o contrario.', 'anpa-socios' ),
+			__( '5. Comprobación da familia. A familia identifícase co **carné de socia da ANPA**. O establecemento compróbao escaneando o código do carné: a web indica se a familia é socia. O establecemento **pode non aplicar a vantaxe se a familia non presenta un carné válido**.', 'anpa-socios' ),
+			__( '6. Difusión. A ANPA publica na súa web o nome, o logo, os datos de contacto e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.', 'anpa-socios' ),
+			__( '7. Sen custo. **A adhesión é gratuíta. Non hai cotas, comisións nin achegas económicas** entre as partes.', 'anpa-socios' ),
+			__( '8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, enderezo, teléfono, web, descrición e vantaxes). **Os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.', 'anpa-socios' ),
+			__( '9. Responsabilidade. **Cada establecemento responde dos seus produtos, servizos e vantaxes.** A ANPA non intervén nas vendas nin garante un número de clientes. Este acordo **non supón exclusividade** nin relación laboral ou mercantil entre as partes.', 'anpa-socios' ),
+			__( '10. Duración e baixa. **O acordo non ten data de fin**, salvo que a xunta directiva ou o establecemento indiquen a data na que remata a colaboración. **O establecemento pode darse de baixa en calquera momento, sen custo**, dende o seu panel ou por correo. A ANPA pode dar de baixa un establecemento que deixe de aplicar as vantaxes publicadas ou incumpra este acordo: comunicaralle os motivos por correo e as súas vantaxes deixarán de estar dispoñibles. A cada comezo de curso, a ANPA avisa por correo a cada establecemento de que segue na Rede e das vantaxes que ten publicadas, e convídao a crear outras novas. O establecemento pode deixar de recibir ese correo dende o seu panel. Se a colaboración xa rematou por decisión do establecemento ou pola data de fin, o correo pregúntalle se quere volver colaborar.', 'anpa-socios' ),
+			__( '11. Dúbidas e cambios. A xunta directiva resolve as dúbidas sobre a aplicación deste acordo. **Se a ANPA modifica o texto, avisará os establecementos**, que poderán darse de baixa se non están conformes.', 'anpa-socios' ),
+			__( '12. Aceptación. O acordo pode aceptarse **na web**, ao enviar a solicitude, ou **en papel**, asinándoo. Quen o acepta declara que pode actuar en nome do establecemento. Quedan rexistradas a versión aceptada, a data e a persoa que a aceptou. Se se asina en papel, a ANPA pode gardar unha copia do documento asinado, que non se publica.', 'anpa-socios' ),
+			__( 'Contacto da ANPA: {{anpa_correo}}', 'anpa-socios' ),
+		);
+
+		return implode( "\n\n", $b );
+	}
+
+	/**
+	 * 1.118.0: one value as it may go into the agreement: one plain line,
+	 * without tags, «*», «{» or «}», ACORDO_VALOR_MAX characters at most.
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return string
+	 */
+	public static function acordo_valor( $v ): string {
+		$s = is_scalar( $v ) ? strip_tags( (string) $v ) : '';
+		$s = str_replace( array( '*', '{', '}' ), '', $s );
+		$s = trim( (string) preg_replace( '/[\s\x00-\x1F\x7F]+/u', ' ', $s ) );
+
+		return trim( function_exists( 'mb_substr' ) ? mb_substr( $s, 0, self::ACORDO_VALOR_MAX ) : substr( $s, 0, self::ACORDO_VALOR_MAX ) );
+	}
+
+	/**
+	 * 1.118.0: the phrase of {{anpa_datos}} with the data there are, ready to
+	 * follow the name: «, con NIF X», «, inscrita no Rexistro…» (or
+	 * «, inscrita: Y» when the text does not start with «Rexistro») and
+	 * «, con enderezo en Z», joined with «e» (two) or «, e» (three). '' when
+	 * there is none.
+	 *
+	 * @param  string $nif      Cleaned NIF.
+	 * @param  string $rexistro Cleaned registry entry.
+	 * @param  string $enderezo Cleaned address.
+	 * @return string
+	 */
+	public static function acordo_frase_datos( string $nif, string $rexistro, string $enderezo ): string {
+		$p = array();
+		if ( '' !== $nif ) {
+			/* translators: %s: tax id of the association */
+			$p[] = sprintf( __( 'con NIF %s', 'anpa-socios' ), $nif );
+		}
+		if ( '' !== $rexistro ) {
+			$p[] = 0 === stripos( $rexistro, 'rexistro' )
+				/* translators: %s: registry entry, starting with «Rexistro…» */
+				? sprintf( __( 'inscrita no %s', 'anpa-socios' ), $rexistro )
+				/* translators: %s: registry entry */
+				: sprintf( __( 'inscrita: %s', 'anpa-socios' ), $rexistro );
+		}
+		if ( '' !== $enderezo ) {
+			/* translators: %s: postal address of the association */
+			$p[] = sprintf( __( 'con enderezo en %s', 'anpa-socios' ), $enderezo );
+		}
+		switch ( count( $p ) ) {
+			case 0:
+				return '';
+			case 1:
+				return ', ' . $p[0];
+			case 2:
+				/* translators: 1, 2: two pieces of data of the association */
+				return ', ' . sprintf( __( '%1$s e %2$s', 'anpa-socios' ), $p[0], $p[1] );
+			default:
+				/* translators: 1, 2, 3: three pieces of data of the association */
+				return ', ' . sprintf( __( '%1$s, %2$s, e %3$s', 'anpa-socios' ), $p[0], $p[1], $p[2] );
+		}
+	}
+
+	/**
+	 * 1.118.0: the value of every variable from the association's data
+	 * (nome, correo, nif, enderezo, rexistro), each one cleaned. Only the ones
+	 * with a value; anpa_datos when there is at least one datum for it.
+	 *
+	 * @param  array<string,mixed> $datos Data of the association.
+	 * @return array<string,string> Variable name => value.
+	 */
+	public static function acordo_valores( array $datos ): array {
+		$d = array();
+		foreach ( array( 'nome', 'correo', 'nif', 'enderezo', 'rexistro' ) as $k ) {
+			$d[ $k ] = self::acordo_valor( $datos[ $k ] ?? '' );
+		}
+		$out = array();
+		foreach ( self::ACORDO_VARIABLES as $var => $k ) {
+			$v = '' === $k ? self::acordo_frase_datos( $d['nif'], $d['rexistro'], $d['enderezo'] ) : $d[ $k ];
+			if ( '' !== $v ) {
+				$out[ $var ] = $v;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.118.0: puts the values in the text. A variable is «{{name}}» (spaces
+	 * around the name allowed, any case); one without a value, or unknown,
+	 * stays as it is. Mirrored by resolver() in assets/js/colab-acordo.js
+	 * (tests/fixtures/acordo-variables.json).
+	 *
+	 * @param  string               $texto   Text with variables.
+	 * @param  array<string,string> $valores Variable name => value (acordo_valores()).
+	 * @return string
+	 */
+	public static function acordo_substituir( string $texto, array $valores ): string {
+		return (string) preg_replace_callback(
+			self::ACORDO_RE_VARIABLE,
+			static function ( array $m ) use ( $valores ): string {
+				$nome = strtolower( (string) preg_replace( '/^[ \t]+|[ \t]+$/', '', $m[1] ) );
+				$v    = $valores[ $nome ] ?? '';
+
+				return isset( self::ACORDO_VARIABLES[ $nome ] ) && is_string( $v ) && '' !== $v ? $v : $m[0];
+			},
+			$texto
+		);
+	}
+
+	/**
+	 * 1.118.0: the text with the association's data in place of its
+	 * variables (what is published and frozen in a version).
+	 *
+	 * @param  string              $texto Text with variables.
+	 * @param  array<string,mixed> $datos Data of the association (nome, correo, nif, enderezo, rexistro).
+	 * @return string
+	 */
+	public static function acordo_resolver( string $texto, array $datos ): string {
+		return self::acordo_substituir( $texto, self::acordo_valores( $datos ) );
+	}
+
+	/**
+	 * 1.118.0: what stops the text from being published: the data its
+	 * variables need and are empty ('nome', 'correo', 'nif', 'enderezo',
+	 * 'rexistro'; {{anpa_datos}} needs ACORDO_DATOS_OBRIGATORIOS) and the
+	 * unknown variables, written as they are («{{x}}»). Empty = it can go.
+	 *
+	 * @param  string              $texto Text with variables.
+	 * @param  array<string,mixed> $datos Data of the association.
+	 * @return array<int,string>
+	 */
+	public static function acordo_faltan( string $texto, array $datos ): array {
+		$out = array();
+		if ( false === preg_match_all( self::ACORDO_RE_VARIABLE, $texto, $m, PREG_SET_ORDER ) ) {
+			return $out;
+		}
+		foreach ( $m as $x ) {
+			$nome = strtolower( (string) preg_replace( '/^[ \t]+|[ \t]+$/', '', $x[1] ) );
+			if ( ! isset( self::ACORDO_VARIABLES[ $nome ] ) ) {
+				$out[] = $x[0];
+				continue;
+			}
+			$precisa = '' === self::ACORDO_VARIABLES[ $nome ] ? self::ACORDO_DATOS_OBRIGATORIOS : array( self::ACORDO_VARIABLES[ $nome ] );
+			foreach ( $precisa as $k ) {
+				if ( '' === self::acordo_valor( $datos[ $k ] ?? '' ) ) {
+					$out[] = $k;
+				}
+			}
+		}
+
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * 1.118.0: whether a text carries any variable.
+	 *
+	 * @param  string $texto Text.
+	 * @return bool
+	 */
+	public static function acordo_ten_variables( string $texto ): bool {
+		return 1 === preg_match( self::ACORDO_RE_VARIABLE, $texto );
+	}
+
+	/**
+	 * 1.118.0: the stored model of the agreement in force: the text with
+	 * variables it came from and the hash of the version it produced, as a
+	 * JSON string (so that it travels in the backup as one plain value).
+	 *
+	 * @param  string $hash   sha256 of the published text.
+	 * @param  string $modelo Text with variables.
+	 * @return string|null Null when there is nothing to keep.
+	 */
+	public static function acordo_modelo_gardar( string $hash, string $modelo ): ?string {
+		$modelo = self::parrafo( $modelo, self::ACORDO_MAX );
+		if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $hash ) || ! self::acordo_ten_variables( $modelo ) ) {
+			return null;
+		}
+		$j = json_encode( array( 'hash' => $hash, 'modelo' => $modelo ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+
+		return is_string( $j ) ? $j : null;
+	}
+
+	/**
+	 * 1.118.0: reads a stored model (see acordo_modelo_gardar()).
+	 *
+	 * @param  mixed $raw Stored value.
+	 * @return array{hash:string,modelo:string}|null
+	 */
+	public static function acordo_modelo_ler( $raw ): ?array {
+		$d = is_string( $raw ) ? json_decode( $raw, true ) : null;
+		if ( ! is_array( $d ) || ! is_string( $d['hash'] ?? null ) || ! is_string( $d['modelo'] ?? null ) ) {
+			return null;
+		}
+		$modelo = self::parrafo( $d['modelo'], self::ACORDO_MAX );
+		if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $d['hash'] ) || ! self::acordo_ten_variables( $modelo ) ) {
+			return null;
+		}
+
+		return array( 'hash' => $d['hash'], 'modelo' => $modelo );
+	}
+
 	/**
 	 * 1.117.0: a clause line «N. Title. rest» as a block, or null.
 	 *

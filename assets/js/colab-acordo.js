@@ -14,6 +14,12 @@
  * from strings. Used by «Quero colaborar» (colab-adhesion.js) and by the
  * «Ver como quedará» preview in Colaboradores → Axustes.
  *
+ * 1.118.0: the {{variables}} of the agreement (resolver(), twin of
+ * ANPA_Socios_Colab::acordo_substituir(); tests/fixtures/acordo-variables.json).
+ * The preview shows them with today's data (data-anpa-acordo-valores, built
+ * on the server); the buttons [data-anpa-acordo-var] write one at the cursor
+ * and [data-anpa-acordo-orixinal] puts the factory text back in the textarea.
+ *
  * @since  1.117.0
  * @package ANPA_Socios
  */
@@ -31,6 +37,8 @@
 	'use strict';
 
 	var TITULO_CLAUSULA_MAX = 80;
+	var VARIABLES = ['anpa_nome', 'anpa_correo', 'anpa_nif', 'anpa_enderezo', 'anpa_rexistro', 'anpa_datos'];
+	var RE_VARIABLE = /\{\{([^{}\n]*)\}\}/g;
 	var RE_CLAUSULA = /^(\d{1,3})\.[ \t]+([^.]+)\.(?:[ \t]+([\s\S]*))?$/u;
 	var RE_LETRA = /\p{L}/u;
 
@@ -146,6 +154,24 @@
 		}).join('\n');
 	}
 
+	/**
+	 * The text with the values in place of its variables. A variable is
+	 * «{{name}}» (spaces around the name allowed, any case); one without a
+	 * value, or unknown, stays as it is.
+	 *
+	 * @param  {string} texto
+	 * @param  {Object<string,string>} valores Variable name => value.
+	 * @return {string}
+	 */
+	function resolver(texto, valores) {
+		valores = valores || {};
+		return String(texto || '').replace(RE_VARIABLE, function (todo, dentro) {
+			var nome = String(dentro).replace(/^[ \t]+|[ \t]+$/g, '').toLowerCase();
+			var v = Object.prototype.hasOwnProperty.call(valores, nome) ? valores[nome] : '';
+			return VARIABLES.indexOf(nome) >= 0 && typeof v === 'string' && v !== '' ? v : todo;
+		});
+	}
+
 	/** Appends text to a node, a <br> for each line break. */
 	function engadirTexto(doc, nodo, texto) {
 		texto.split('\n').forEach(function (parte, n) {
@@ -207,6 +233,68 @@
 	 * «Ver como quedará» (admin): a <details data-anpa-acordo-vista="<textarea id>">
 	 * with a [data-anpa-acordo-saida] inside shows the textarea as it will look.
 	 */
+	function lerValores(det) {
+		var raw = det.getAttribute('data-anpa-acordo-valores');
+		if (!raw) { return {}; }
+		try {
+			var v = JSON.parse(raw);
+			return v && typeof v === 'object' ? v : {};
+		} catch (e) {
+			return {};
+		}
+	}
+
+	function avisarCambio(doc, area) {
+		var ev;
+		try {
+			ev = new Event('input', { bubbles: true });
+		} catch (e) {
+			ev = doc.createEvent('Event');
+			ev.initEvent('input', true, true);
+		}
+		area.dispatchEvent(ev);
+	}
+
+	/** Writes a text at the cursor of a textarea (replacing the selection). */
+	function inserir(doc, area, texto) {
+		var ini = typeof area.selectionStart === 'number' ? area.selectionStart : area.value.length;
+		var fin = typeof area.selectionEnd === 'number' ? area.selectionEnd : ini;
+		area.focus();
+		if (typeof area.setRangeText === 'function') {
+			area.setRangeText(texto, ini, fin, 'end');
+		} else {
+			area.value = area.value.substring(0, ini) + texto + area.value.substring(fin);
+			area.setSelectionRange(ini + texto.length, ini + texto.length);
+		}
+		avisarCambio(doc, area);
+	}
+
+	/** 1.118.0: the variable buttons and «Restablecer o texto orixinal». */
+	function conectarEditor(doc) {
+		Array.prototype.forEach.call(doc.querySelectorAll('[data-anpa-acordo-var]'), function (b) {
+			b.addEventListener('click', function () {
+				var area = doc.getElementById(b.getAttribute('data-anpa-acordo-campo'));
+				if (area) {
+					inserir(doc, area, '{' + '{' + b.getAttribute('data-anpa-acordo-var') + '}' + '}');
+				}
+			});
+		});
+		Array.prototype.forEach.call(doc.querySelectorAll('[data-anpa-acordo-orixinal]'), function (b) {
+			b.addEventListener('click', function (ev) {
+				var area = doc.getElementById(b.getAttribute('data-anpa-acordo-orixinal'));
+				var texto = b.getAttribute('data-anpa-acordo-texto');
+				if (!area || texto === null) { return; } // The form posts it instead.
+				ev.preventDefault();
+				if (area.value === texto) { return; }
+				var pregunta = b.getAttribute('data-anpa-acordo-confirmar') || '';
+				if (area.value !== area.defaultValue && pregunta !== '' && !(doc.defaultView || window).confirm(pregunta)) { return; }
+				area.value = texto;
+				area.focus();
+				avisarCambio(doc, area);
+			});
+		});
+	}
+
 	function conectarVistas(doc) {
 		if (!doc || !doc.querySelectorAll) { return; }
 		var iniciar = function () {
@@ -214,15 +302,17 @@
 				var area = doc.getElementById(det.getAttribute('data-anpa-acordo-vista'));
 				var saida = det.querySelector('[data-anpa-acordo-saida]');
 				if (!area || !saida) { return; }
+				var valores = lerValores(det);
 				var refrescar = function () {
 					if (!det.open) { return; }
 					while (saida.firstChild) { saida.removeChild(saida.firstChild); }
-					saida.appendChild(pintar(area.value, doc));
+					saida.appendChild(pintar(resolver(area.value, valores), doc));
 				};
 				det.addEventListener('toggle', refrescar);
 				area.addEventListener('input', refrescar);
 				refrescar();
 			});
+			conectarEditor(doc);
 		};
 		if (doc.readyState === 'loading') {
 			doc.addEventListener('DOMContentLoaded', iniciar);
@@ -231,5 +321,5 @@
 		}
 	}
 
-	return { bloques: bloques, senMarcas: senMarcas, pintar: pintar, conectarVistas: conectarVistas };
+	return { bloques: bloques, senMarcas: senMarcas, resolver: resolver, pintar: pintar, conectarVistas: conectarVistas };
 }));

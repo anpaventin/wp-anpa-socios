@@ -1,17 +1,17 @@
 {
   "name": "ANPA Socios",
   "slug": "anpa-socios",
-  "version": "1.117.1",
-  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.117.1/wp-anpa-socios-1.117.1.zip",
+  "version": "1.118.0",
+  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.118.0/wp-anpa-socios-1.118.0.zip",
   "homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "author": "ANPA Socios",
   "author_homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "requires": "6.0",
   "tested": "6.7",
   "requires_php": "7.4",
-  "last_updated": "2026-12-01T23:55:00+01:00",
+  "last_updated": "2026-12-02T10:30:00+01:00",
   "sections": {
     "description": "Member management for parents associations (ANPA/AMPA) on WordPress: passwordless member area, children and extracurricular enrolment, encrypted SEPA banking, season lifecycle, native WordPress admin screens, and self-hosted updates from GitHub. PRERELEASE (beta) channel: only installs that opted in under Axustes → Actualizacións receive these builds.",
-    "changelog": "<h4>1.117.1</h4><ul><li>1.117.1: na páxina de establecementos colaboradores os cadros de aviso xa van separados e o botón «Quero colaborar» lese (texto en branco).</li><li>Seguridade: a alta xa non pode borrar unha familia allea en baixa a través do correo do 2º proxenitor; a entrada non di se un correo é de socio/a ata verificar o código; a reactivación esixe o código; límites de intentos máis axustados; a recuperación dunha copia só acepta campos que existen.</li><li>Ollo, cambia a entrada: calquera correo recibe un código e, despois de escribilo, a web leva a cada quen ao seu sitio (área, alta, reactivación, empresa ou comedor). Convén probar a entrada despois de actualizar.</li><li>«Quero colaborar»: o acordo lese mellor (título, cláusulas e **negra** con dous asteriscos) e o formulario ten máis defensas contra bots e spam (tope de solicitudes por hora e día, filtro de ligazóns e HTML).</li><li>Colaboradores → Materiais: cartel de captación (A4 e A3), folla de mostrador (A6) e imaxe para redes, ademais do distintivo. Todos os textos son editables en Colaboradores → Axustes; o nome, o correo de contacto, a web e o logo saen dos axustes que xa existen.</li><li>Arranxos: vantaxes con data de inicio futura que nunca se anunciaban, plantillas marcadas como editadas sen selo, contactos que seguían como «Colaborador» tras a baixa, e a volta dun establecemento por «Quero colaborar».</li><li>Inclúe o das versións 1.115.0 e 1.116.0 (distintivo e Axuda ao día).</li></ul>"
+    "changelog": "<h4>1.118.0</h4><ul><li>Acordo de colaboración de fábrica: o texto vén dentro do plugin e pódese editar ou restablecer ao orixinal (Colaboradores → Axustes). Os datos da ANPA colócanse sós ao publicar e cada versión queda conxelada con eles; a pantalla avisa se despois cambian.</li><li>Axustes xerais → Asociación: agora edítanse alí o enderezo, o NIF, os datos de rexistro (opcional) e o correo de contacto. Sen NIF ou enderezo, o acordo de fábrica non se publica e di que dato falta.</li><li>Vista previa do acordo cos datos reais e lista das variables dispoñibles co seu valor.</li><li>Os sitios que xa remataron o asistente de configuración verán o aviso de opcións novas polos campos de Asociación.</li><li>Inclúe a 1.117.1 (cadros separados e botón lexible na páxina de establecementos) e a 1.117.0 (seguridade, acordo con negra, antispam e materiais editables).</li></ul>"
   }
 }

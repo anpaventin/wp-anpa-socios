@@ -928,7 +928,8 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<input type="hidden" name="tab" value="asociacion">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<table class="form-table" role="presentation"><tbody>';
-		foreach ( array( 'master_email', 'association_name', 'menu_name' ) as $campo ) {
+		// 1.118.0: the contact email and the address (until now only in the install wizard), the NIF and the registry entry.
+		foreach ( array( 'master_email', 'association_name', 'contact_email', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) as $campo ) {
 			self::fila_campo( $campo );
 		}
 		echo '</tbody></table>';
@@ -1482,7 +1483,12 @@ final class ANPA_Socios_Admin_Settings {
 	const CAMPOS = array(
 		'master_email'          => array( 'axustes', array( 'master_email' ) ),
 		'association_name'      => array( 'axustes', array( 'association_name' ) ),
-		'menu_name'             => array( 'axustes', array( 'menu_name' ) ),
+		// 1.118.0.
+		'contact_email'         => array( 'axustes', array( 'contact_email' ) ),
+		'association_address'   => array( 'axustes', array( 'association_address' ) ),
+		'association_nif'       => array( 'axustes', array( 'association_nif' ) ),
+		'association_registry'  => array( 'axustes', array( 'association_registry' ) ),
+		'menu_name'           => array( 'axustes', array( 'menu_name' ) ),
 		'localizacion'          => array( 'localizacion', array( 'country', 'default_province', 'default_town', 'default_postal_code' ) ),
 		'google_contacts_email' => array( 'axustes', array( 'google_contacts_email' ) ),
 		'instrucions_url'       => array( 'axustes', array( 'instrucions_url' ) ),
@@ -1538,6 +1544,46 @@ final class ANPA_Socios_Admin_Settings {
 					esc_html__( 'Nome da asociación', 'anpa-socios' ),
 					esc_attr( ANPA_Socios_Config::association_name() ),
 					esc_html__( 'Úsase en toda a app (correos, avisos) no canto dun valor fixo.', 'anpa-socios' )
+				);
+				break;
+			case 'contact_email':
+				// 1.118.0: also here, not only in the install wizard. Empty = the root admin's.
+				printf(
+					'<tr><th scope="row"><label for="cfg-contact">%s</label></th><td><input name="contact_email" id="cfg-contact" type="email" class="regular-text" placeholder="%s" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Correo de contacto', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::master_email() ),
+					esc_attr( (string) get_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, '' ) ),
+					esc_html__( 'É o correo que ven as familias e os establecementos nos avisos, no acordo e nos materiais. Se o deixas baleiro úsase o do administrador raíz.', 'anpa-socios' )
+				);
+				break;
+			case 'association_address':
+				// 1.118.0: also here, not only in the install wizard.
+				printf(
+					'<tr><th scope="row"><label for="cfg-addr">%s</label></th><td><input name="association_address" id="cfg-addr" type="text" class="regular-text" placeholder="%s" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Enderezo da asociación', 'anpa-socios' ),
+					esc_attr__( 'Rúa Exemplo, 1, 00000 Localidade', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::association_address() ),
+					esc_html__( 'Enderezo postal completo nunha liña. Sae no aviso de protección de datos do formulario de alta e nos documentos da asociación que o precisan, como os acordos.', 'anpa-socios' )
+				);
+				break;
+			case 'association_nif':
+				printf(
+					'<tr><th scope="row"><label for="cfg-nif">%s</label></th><td><input name="association_nif" id="cfg-nif" type="text" class="regular-text" maxlength="%d" autocomplete="off" spellcheck="false" placeholder="%s" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'NIF da asociación', 'anpa-socios' ),
+					(int) ANPA_Socios_Config::NIF_MAX,
+					esc_attr__( 'G00000000', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::association_nif() ),
+					esc_html__( 'Sae nos documentos da asociación que o precisan, como os acordos. Gárdase en maiúsculas e sen espazos nin guións.', 'anpa-socios' )
+				);
+				break;
+			case 'association_registry':
+				printf(
+					'<tr><th scope="row"><label for="cfg-registry">%s</label></th><td><input name="association_registry" id="cfg-registry" type="text" class="large-text" maxlength="%d" placeholder="%s" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Datos de rexistro', 'anpa-socios' ),
+					(int) ANPA_Socios_Config::REGISTRY_MAX,
+					esc_attr__( 'Rexistro de Asociacións da Xunta de Galicia, número 0000/000000-0', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::association_registry() ),
+					esc_html__( 'Opcional. Onde está inscrita a asociación e co número de inscrición. Se empeza por «Rexistro», nos documentos lese «inscrita no Rexistro…».', 'anpa-socios' )
 				);
 				break;
 			case 'menu_name':
@@ -2707,6 +2753,33 @@ final class ANPA_Socios_Admin_Settings {
 				update_option( ANPA_Socios_Config::OPTION_ASSOCIATION, $assoc );
 			}
 		}
+		// 1.118.0: address, NIF and registry entry (empty clears them). A NIF with
+		// an unexpected shape is still saved, with a warning.
+		// 1.118.0: the public contact email (empty = the root admin's; an invalid one is not saved).
+		if ( array_key_exists( 'contact_email', $post ) ) {
+			$escrito  = trim( (string) wp_unslash( $post['contact_email'] ) );
+			$contacto = strtolower( sanitize_email( $escrito ) );
+			if ( '' === $escrito ) {
+				delete_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL );
+			} elseif ( '' === $contacto || ! is_email( $contacto ) ) {
+				$msg = 'contact_email_invalid';
+			} else {
+				update_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, $contacto );
+			}
+		}
+		if ( array_key_exists( 'association_address', $post ) ) {
+			update_option( ANPA_Socios_Config::OPTION_ADDRESS, sanitize_text_field( (string) wp_unslash( $post['association_address'] ) ) );
+		}
+		if ( array_key_exists( 'association_nif', $post ) ) {
+			$nif = ANPA_Socios_Config::limpar_nif( sanitize_text_field( (string) wp_unslash( $post['association_nif'] ) ) );
+			update_option( ANPA_Socios_Config::OPTION_NIF, $nif );
+			if ( '' !== $nif && ! ANPA_Socios_Config::nif_formato_valido( $nif ) && 'settings_saved' === $msg ) {
+				$msg = 'nif_formato';
+			}
+		}
+		if ( array_key_exists( 'association_registry', $post ) ) {
+			update_option( ANPA_Socios_Config::OPTION_REGISTRY, ANPA_Socios_Config::limpar_rexistro( sanitize_text_field( (string) wp_unslash( $post['association_registry'] ) ) ) );
+		}
 		if ( array_key_exists( 'menu_name', $post ) ) {
 			$menu_name = trim( wp_strip_all_tags( (string) wp_unslash( $post['menu_name'] ) ) );
 			if ( function_exists( 'mb_substr' ) ) {
@@ -3518,6 +3591,8 @@ final class ANPA_Socios_Admin_Settings {
 			'telegram_token_invalid' => array( 'error', __( 'O token de Telegram non ten o formato de BotFather («número:código») e non se gardou; o resto da configuración gardouse.', 'anpa-socios' ) ),
 			'telegram_chat_invalid'  => array( 'error', __( 'O ID do chat de Telegram ten que ser un número (os grupos e canles empezan por -100) ou o @nome dunha canle pública; non se gardou. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'telegram_proba_ok'      => array( 'success', __( 'Mensaxe de proba enviada a Telegram. Comproba que chegou ao chat.', 'anpa-socios' ) ),
+			'contact_email_invalid'  => array( 'error', __( 'O correo de contacto non é válido e non se gardou (segue o que había); o resto da configuración gardouse.', 'anpa-socios' ) ),
+			'nif_formato'            => array( 'warning', __( 'Configuración gardada, pero o NIF non ten a forma habitual (unha letra, sete números e un número ou letra de control, ou oito números e unha letra). Revísao por se tes un erro.', 'anpa-socios' ) ),
 			'url_invalid'            => array( 'error', __( 'Unha das URL (entrada de instrucións ou páxina de extraescolares) non é válida: ten que empezar por http:// ou https://. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'pw_ok'          => array( 'success', __( 'Contrasinal de admin actualizado.', 'anpa-socios' ) ),
 			'pw_bad'         => array( 'error', __( 'O contrasinal non cumpre os requisitos (mín. 8 caracteres, unha maiúscula e un símbolo).', 'anpa-socios' ) ),
@@ -3605,7 +3680,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<p id="asistente">' . esc_html__( 'Asistente de configuración: repasa a configuración nun paso por tema (Plugins de WordPress, Asociación, Socios, Correos e avisos, Seguridade e copias, Módulos e un paso por cada módulo activo). O paso «Asociación» inclúe tamén os cargos da xunta directiva (os de Contidos da web → Xunta directiva), que se cobren nunha xanela sen saír do asistente. O primeiro paso comproba os plugins que precisa a web (o servizo de correo) e explica como instalalos e configuralos. En cada opción di que fai, o valor que ten agora e o recomendado co porqué; vén marcado «Deixar como está» e só cambia o que se escolla con «Aplicar o recomendado». Os campos sinxelos (nomes, correos, ligazóns, a firma, a localidade) cámbianse no propio paso e gárdanse con «Gardar e seguir». O que leva un segredo, un ficheiro ou unha decisión importante (a clave bancaria, o acordo de colaboración, as copias) ábrese na súa pantalla, nunha xanela enriba do asistente; ao gardar alí e pechar, o asistente amosa o valor novo. Pódese saltar calquera paso, e ao final un resumo di que se cambiou e que falta do obrigatorio. Nunha instalación nova ábrese só despois de crear a clave bancaria; nun sitio que se actualiza só aparece nas pantallas do plugin un aviso discreto, que se pode descartar, e despois dunha actualización que traia opcións novas, outro que ofrece repasar só esas. Lánzase a man en Axustes xerais → Estado e actualizacións ou → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
 		// 1.112.0: the one place of the module switches.
 		echo '<p>' . esc_html__( 'Axustes xerais → Módulos: os socios e socias son a base do plugin e o resto son módulos que a asociación usa ou non. Cada módulo ten unha tarxeta co que fai, se está activo, a recomendación e o porqué e, se se pode apagar, un botón para activalo ou apagalo. Un módulo apagado desaparece do menú, as súas páxinas públicas din «Esta sección non está dispoñible agora.» e os seus avisos non chegan, pero os seus datos consérvanse: ao activalo de novo está todo como estaba. Colaboradores vén apagado; Extraescolares está sempre activo.', 'anpa-socios' ) . '</p><ol>';
-		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú e correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións). Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );
+		$li( __( 'Axustes xerais → Asociación: nome da asociación e do menú, correo do equipo administrador (recibe os avisos de altas, baixas e reactivacións), correo de contacto, enderezo, NIF e datos de rexistro. O correo de contacto é o que ven as familias e os establecementos nos avisos, nos documentos e nos materiais; se queda baleiro úsase o do administrador raíz. O enderezo sae no aviso de protección de datos do formulario de alta; o enderezo, o NIF e os datos de rexistro (opcionais) saen tamén nos documentos da asociación que os precisan, como os acordos. O NIF gárdase en maiúsculas e sen espazos nin guións; se non ten a forma habitual gárdase igual, cun aviso. Axustes xerais → Socios: aprobación de altas, conta de Google da Lista Gmail, entrada coas instrucións e páxina da área de socios. Axustes xerais → Correos e avisos: firma, avisos á xunta por correo e Telegram e plantillas dos correos.', 'anpa-socios' ) );
 		$li( __( 'Extraescolares → Axustes: aprobación automática das inscricións (e as horas de espera), conta do comedor, páxina pública de extraescolares e datas de comezo e remate das actividades (só día e mes: o ano tómase do curso activo, así que non hai que cambialas cada ano).', 'anpa-socios' ) );
 		$li( __( 'Axustes xerais → Asociación (Localización e idioma): país, provincia, poboación e código postal por defecto que se prefillan nos formularios das familias.', 'anpa-socios' ) );
 		$li( __( 'Clave bancaria: xérase unha soa vez desde Axustes. A frase gárdase fóra da web, accesible só á xunta; sen ela non se poden ler nin exportar os IBAN. Non a envíes por correo nin a pegues en chats.', 'anpa-socios' ) );

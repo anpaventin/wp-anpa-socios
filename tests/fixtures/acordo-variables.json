@@ -1,0 +1,193 @@
+[
+    {
+        "nome": "sen_variables",
+        "texto": "Acordo\n\n1. Obxecto. Texto sen datos.",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "Acordo\n\n1. Obxecto. Texto sen datos."
+    },
+    {
+        "nome": "todas",
+        "texto": "A {{anpa_nome}}{{anpa_datos}} (a ANPA). NIF {{anpa_nif}}, enderezo {{anpa_enderezo}}, rexistro {{anpa_rexistro}}, correo {{anpa_correo}}.",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "A ANPA As Brañas, con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín (a ANPA). NIF G15140486, enderezo CEP de Ventín, Rúa da Escola 1, 15000 Ventín, rexistro Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, correo xunta@example.org."
+    },
+    {
+        "nome": "dous_datos",
+        "texto": "A {{anpa_nome}}{{anpa_datos}} (a ANPA).",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "Rúa 1",
+            "anpa_datos": ", con NIF G15140486 e con enderezo en Rúa 1"
+        },
+        "resultado": "A ANPA As Brañas, con NIF G15140486 e con enderezo en Rúa 1 (a ANPA)."
+    },
+    {
+        "nome": "sen_valor_queda",
+        "texto": "Rexistro: {{anpa_rexistro}}. NIF: {{anpa_nif}}.",
+        "valores": {
+            "anpa_nif": "G1"
+        },
+        "resultado": "Rexistro: {{anpa_rexistro}}. NIF: G1."
+    },
+    {
+        "nome": "valor_baleiro_queda",
+        "texto": "NIF: {{anpa_nif}}.",
+        "valores": {
+            "anpa_nif": ""
+        },
+        "resultado": "NIF: {{anpa_nif}}."
+    },
+    {
+        "nome": "descoñecida_queda",
+        "texto": "Hola {{anpa_presidenta}} e {{x}}.",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "Hola {{anpa_presidenta}} e {{x}}."
+    },
+    {
+        "nome": "espazos_e_maiusculas",
+        "texto": "{{ ANPA_Nome }} / {{\tanpa_nif\t}} / {{anpa nome}}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "ANPA As Brañas / G15140486 / {{anpa nome}}"
+    },
+    {
+        "nome": "salto_dentro_queda",
+        "texto": "{{anpa_\nnome}}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "{{anpa_\nnome}}"
+    },
+    {
+        "nome": "baleira_queda",
+        "texto": "{{}} {{ }}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "{{}} {{ }}"
+    },
+    {
+        "nome": "chaves_extra",
+        "texto": "{{{anpa_nome}}} {{{{anpa_nif}}}}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "{ANPA As Brañas} {{G15140486}}"
+    },
+    {
+        "nome": "sen_pechar",
+        "texto": "{{anpa_nome} e {anpa_nif}}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "{{anpa_nome} e {anpa_nif}}"
+    },
+    {
+        "nome": "varias_veces",
+        "texto": "{{anpa_nome}}, {{anpa_nome}}, {{anpa_nome}}.",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "ANPA As Brañas, ANPA As Brañas, ANPA As Brañas."
+    },
+    {
+        "nome": "proto",
+        "texto": "{{__proto__}} {{constructor}} {{toString}} {{hasOwnProperty}}",
+        "valores": {
+            "__proto__": "x",
+            "constructor": "y",
+            "toString": "z"
+        },
+        "resultado": "{{__proto__}} {{constructor}} {{toString}} {{hasOwnProperty}}"
+    },
+    {
+        "nome": "valor_non_texto",
+        "texto": "{{anpa_nif}} {{anpa_nome}}",
+        "valores": {
+            "anpa_nif": 15,
+            "anpa_nome": true
+        },
+        "resultado": "{{anpa_nif}} {{anpa_nome}}"
+    },
+    {
+        "nome": "valor_con_simbolos",
+        "texto": "{{anpa_nome}}",
+        "valores": {
+            "anpa_nome": "A & B <c> $1 \\1 $& \"d\""
+        },
+        "resultado": "A & B <c> $1 \\1 $& \"d\""
+    },
+    {
+        "nome": "sen_valores",
+        "texto": "{{anpa_nome}}{{anpa_datos}}",
+        "valores": {},
+        "resultado": "{{anpa_nome}}{{anpa_datos}}"
+    },
+    {
+        "nome": "fabrica",
+        "texto": "Acordo de colaboración coa Rede de colaboradores da {{anpa_nome}}\n\nEste acordo regula a colaboración entre a {{anpa_nome}}{{anpa_datos}} (a ANPA) e o establecemento que solicita sumarse á súa Rede de colaboradores (o establecemento).\n\n1. Obxecto. O establecemento **ofrece unha ou varias vantaxes ás familias socias** da ANPA. A ANPA **dá a coñecer o establecemento e as súas vantaxes** entre as familias.\n\n2. Alta. Pode sumarse calquera establecemento da contorna. O establecemento solicita a alta pola web da ANPA. **A xunta directiva revisa a solicitude e decide en última instancia**: pode aprobala, pedir correccións ou, se non a considera adecuada, denegala; en todo caso comunícallo ao establecemento.\n\n3. Vantaxes. **O establecemento decide libremente as súas vantaxes e condicións**, e pode cambialas ou retiralas cando queira dende o seu panel. Os cambios publícanse despois de que a ANPA os revise. Mentres unha vantaxe estea publicada, **o establecemento comprométese a aplicala** ás familias socias.\n\n4. Ofertas non acumulables. As vantaxes **non se acumulan** a outras ofertas, rebaixas ou promocións, salvo que o establecemento indique o contrario.\n\n5. Comprobación da familia. A familia identifícase co **carné de socia da ANPA**. O establecemento compróbao escaneando o código do carné: a web indica se a familia é socia. O establecemento **pode non aplicar a vantaxe se a familia non presenta un carné válido**.\n\n6. Difusión. A ANPA publica na súa web o nome, o logo, os datos de contacto e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.\n\n7. Sen custo. **A adhesión é gratuíta. Non hai cotas, comisións nin achegas económicas** entre as partes.\n\n8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, enderezo, teléfono, web, descrición e vantaxes). **Os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.\n\n9. Responsabilidade. **Cada establecemento responde dos seus produtos, servizos e vantaxes.** A ANPA non intervén nas vendas nin garante un número de clientes. Este acordo **non supón exclusividade** nin relación laboral ou mercantil entre as partes.\n\n10. Duración e baixa. **O acordo non ten data de fin**, salvo que a xunta directiva ou o establecemento indiquen a data na que remata a colaboración. **O establecemento pode darse de baixa en calquera momento, sen custo**, dende o seu panel ou por correo. A ANPA pode dar de baixa un establecemento que deixe de aplicar as vantaxes publicadas ou incumpra este acordo: comunicaralle os motivos por correo e as súas vantaxes deixarán de estar dispoñibles. A cada comezo de curso, a ANPA avisa por correo a cada establecemento de que segue na Rede e das vantaxes que ten publicadas, e convídao a crear outras novas. O establecemento pode deixar de recibir ese correo dende o seu panel. Se a colaboración xa rematou por decisión do establecemento ou pola data de fin, o correo pregúntalle se quere volver colaborar.\n\n11. Dúbidas e cambios. A xunta directiva resolve as dúbidas sobre a aplicación deste acordo. **Se a ANPA modifica o texto, avisará os establecementos**, que poderán darse de baixa se non están conformes.\n\n12. Aceptación. O acordo pode aceptarse **na web**, ao enviar a solicitude, ou **en papel**, asinándoo. Quen o acepta declara que pode actuar en nome do establecemento. Quedan rexistradas a versión aceptada, a data e a persoa que a aceptou. Se se asina en papel, a ANPA pode gardar unha copia do documento asinado, que non se publica.\n\nContacto da ANPA: {{anpa_correo}}",
+        "valores": {
+            "anpa_nome": "ANPA As Brañas",
+            "anpa_correo": "xunta@example.org",
+            "anpa_nif": "G15140486",
+            "anpa_enderezo": "CEP de Ventín, Rúa da Escola 1, 15000 Ventín",
+            "anpa_rexistro": "Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1",
+            "anpa_datos": ", con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín"
+        },
+        "resultado": "Acordo de colaboración coa Rede de colaboradores da ANPA As Brañas\n\nEste acordo regula a colaboración entre a ANPA As Brañas, con NIF G15140486, inscrita no Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1, e con enderezo en CEP de Ventín, Rúa da Escola 1, 15000 Ventín (a ANPA) e o establecemento que solicita sumarse á súa Rede de colaboradores (o establecemento).\n\n1. Obxecto. O establecemento **ofrece unha ou varias vantaxes ás familias socias** da ANPA. A ANPA **dá a coñecer o establecemento e as súas vantaxes** entre as familias.\n\n2. Alta. Pode sumarse calquera establecemento da contorna. O establecemento solicita a alta pola web da ANPA. **A xunta directiva revisa a solicitude e decide en última instancia**: pode aprobala, pedir correccións ou, se non a considera adecuada, denegala; en todo caso comunícallo ao establecemento.\n\n3. Vantaxes. **O establecemento decide libremente as súas vantaxes e condicións**, e pode cambialas ou retiralas cando queira dende o seu panel. Os cambios publícanse despois de que a ANPA os revise. Mentres unha vantaxe estea publicada, **o establecemento comprométese a aplicala** ás familias socias.\n\n4. Ofertas non acumulables. As vantaxes **non se acumulan** a outras ofertas, rebaixas ou promocións, salvo que o establecemento indique o contrario.\n\n5. Comprobación da familia. A familia identifícase co **carné de socia da ANPA**. O establecemento compróbao escaneando o código do carné: a web indica se a familia é socia. O establecemento **pode non aplicar a vantaxe se a familia non presenta un carné válido**.\n\n6. Difusión. A ANPA publica na súa web o nome, o logo, os datos de contacto e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.\n\n7. Sen custo. **A adhesión é gratuíta. Non hai cotas, comisións nin achegas económicas** entre as partes.\n\n8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, enderezo, teléfono, web, descrición e vantaxes). **Os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a xunta@example.org; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.\n\n9. Responsabilidade. **Cada establecemento responde dos seus produtos, servizos e vantaxes.** A ANPA non intervén nas vendas nin garante un número de clientes. Este acordo **non supón exclusividade** nin relación laboral ou mercantil entre as partes.\n\n10. Duración e baixa. **O acordo non ten data de fin**, salvo que a xunta directiva ou o establecemento indiquen a data na que remata a colaboración. **O establecemento pode darse de baixa en calquera momento, sen custo**, dende o seu panel ou por correo. A ANPA pode dar de baixa un establecemento que deixe de aplicar as vantaxes publicadas ou incumpra este acordo: comunicaralle os motivos por correo e as súas vantaxes deixarán de estar dispoñibles. A cada comezo de curso, a ANPA avisa por correo a cada establecemento de que segue na Rede e das vantaxes que ten publicadas, e convídao a crear outras novas. O establecemento pode deixar de recibir ese correo dende o seu panel. Se a colaboración xa rematou por decisión do establecemento ou pola data de fin, o correo pregúntalle se quere volver colaborar.\n\n11. Dúbidas e cambios. A xunta directiva resolve as dúbidas sobre a aplicación deste acordo. **Se a ANPA modifica o texto, avisará os establecementos**, que poderán darse de baixa se non están conformes.\n\n12. Aceptación. O acordo pode aceptarse **na web**, ao enviar a solicitude, ou **en papel**, asinándoo. Quen o acepta declara que pode actuar en nome do establecemento. Quedan rexistradas a versión aceptada, a data e a persoa que a aceptou. Se se asina en papel, a ANPA pode gardar unha copia do documento asinado, que non se publica.\n\nContacto da ANPA: xunta@example.org"
+    }
+]

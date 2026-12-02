@@ -108,6 +108,11 @@ final class ANPA_Socios_Config {
 	const OPTION_APPROVAL      = 'anpa_socios_require_approval';
 	const OPTION_CONTACT_EMAIL = 'anpa_socios_contact_email';
 	const OPTION_ADDRESS       = 'anpa_socios_association_address';
+	// 1.118.0: tax id and registry entry of the association (Axustes xerais → Asociación).
+	const OPTION_NIF           = 'anpa_socios_association_nif';
+	const OPTION_REGISTRY      = 'anpa_socios_association_registry';
+	const NIF_MAX              = 12;
+	const REGISTRY_MAX         = 160;
 	const OPTION_FEE           = 'anpa_socios_membership_fee';
 	// 1.83.0: data retention (Axustes xerais → Seguridade e copias).
 	const OPTION_MESES_BAIXA     = 'anpa_socios_meses_retencion_baixa';
@@ -444,6 +449,66 @@ final class ANPA_Socios_Config {
 	 */
 	public static function association_address(): string {
 		return trim( (string) get_option( self::OPTION_ADDRESS, '' ) );
+	}
+
+	/**
+	 * 1.118.0: the association's tax id (NIF), already cleaned. Empty by
+	 * default. Used by the collaboration agreement and other documents.
+	 *
+	 * @return string
+	 */
+	public static function association_nif(): string {
+		return self::limpar_nif( (string) get_option( self::OPTION_NIF, '' ) );
+	}
+
+	/**
+	 * 1.118.0: the association's registry entry (free text, optional), e.g.
+	 * «Rexistro de Asociacións da Xunta de Galicia, número 1985/001574-1».
+	 *
+	 * @return string
+	 */
+	public static function association_registry(): string {
+		return self::limpar_rexistro( (string) get_option( self::OPTION_REGISTRY, '' ) );
+	}
+
+	/**
+	 * 1.118.0: a NIF as it is stored: upper case, without spaces, hyphens or
+	 * dots, NIF_MAX characters at most.
+	 *
+	 * @param  string $nif Raw value.
+	 * @return string
+	 */
+	public static function limpar_nif( string $nif ): string {
+		$nif = strtoupper( (string) preg_replace( '/[\s.\-]+/u', '', strip_tags( $nif ) ) );
+		$nif = (string) preg_replace( '/[^A-Z0-9]/', '', $nif );
+
+		return substr( $nif, 0, self::NIF_MAX );
+	}
+
+	/**
+	 * 1.118.0: whether a cleaned NIF has the Spanish shape: a letter, seven
+	 * digits and a control digit or letter (entities), or eight digits and a
+	 * letter (people). Only the shape: the control character is not checked,
+	 * and a value that does not match is still saved (with a warning).
+	 *
+	 * @param  string $nif Cleaned NIF.
+	 * @return bool
+	 */
+	public static function nif_formato_valido( string $nif ): bool {
+		return 1 === preg_match( '/^(?:[A-Z]\d{7}[0-9A-Z]|\d{8}[A-Z])$/', $nif );
+	}
+
+	/**
+	 * 1.118.0: the registry text as it is stored: one plain line,
+	 * REGISTRY_MAX characters at most.
+	 *
+	 * @param  string $texto Raw value.
+	 * @return string
+	 */
+	public static function limpar_rexistro( string $texto ): string {
+		$texto = trim( (string) preg_replace( '/\s+/u', ' ', strip_tags( $texto ) ) );
+
+		return trim( function_exists( 'mb_substr' ) ? mb_substr( $texto, 0, self::REGISTRY_MAX ) : substr( $texto, 0, self::REGISTRY_MAX ) );
 	}
 
 	/**

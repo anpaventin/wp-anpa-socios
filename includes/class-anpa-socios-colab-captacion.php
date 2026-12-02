@@ -45,6 +45,9 @@ final class ANPA_Socios_Colab_Captacion {
 	/** 1.109.0: the junta's own standard rejection message ('' / missing = the default). */
 	const OPTION_REXEITAMENTO = 'anpa_colab_msg_rexeitamento';
 
+	/** 1.118.0: the text with {{variables}} of the agreement in force (ANPA_Socios_Colab::acordo_modelo_gardar()). */
+	const OPTION_MODELO = 'anpa_colab_acordo_modelo';
+
 	/** 1.117.0: '1' once the contacts of shops that had left were set back to «Contactado». */
 	const OPTION_CONTACTOS_1117 = 'anpa_colab_contactos_1117';
 
@@ -148,6 +151,127 @@ final class ANPA_Socios_Colab_Captacion {
 		ANPA_Socios_Colab_Service::limpar_cache(); // The directory shows «Quero colaborar» only with an agreement.
 
 		return $version;
+	}
+
+	/**
+	 * 1.118.0: the association's data the agreement variables take, from
+	 * Axustes xerais → Asociación.
+	 *
+	 * @return array{nome:string,correo:string,nif:string,enderezo:string,rexistro:string}
+	 */
+	public static function datos_acordo(): array {
+		return array(
+			'nome'     => ANPA_Socios_Config::association_name(),
+			'correo'   => ANPA_Socios_Config::contact_email(),
+			'nif'      => ANPA_Socios_Config::association_nif(),
+			'enderezo' => ANPA_Socios_Config::association_address(),
+			'rexistro' => ANPA_Socios_Config::association_registry(),
+		);
+	}
+
+	/**
+	 * 1.118.0: publishes a text that may carry {{variables}}. They are
+	 * resolved now, with today's data, and the version keeps that text: a
+	 * later change of the data does not touch it (a new version does). Nothing
+	 * is published while a variable lacks its datum or is unknown. The text
+	 * with variables is kept (OPTION_MODELO) next to the version it made.
+	 *
+	 * @param  string $modelo Raw text, with or without variables.
+	 * @param  string $por    Email of the person who publishes it.
+	 * @return int|WP_Error New version.
+	 */
+	public static function publicar_modelo( string $modelo, string $por ) {
+		$r = ANPA_Socios_Colab::limpar_acordo( $modelo );
+		if ( '' !== $r['erro'] ) {
+			return new WP_Error( 'anpa_colab_acordo_curto', $r['erro'], array( 'status' => 400 ) );
+		}
+		$datos  = self::datos_acordo();
+		$faltan = ANPA_Socios_Colab::acordo_faltan( $r['texto'], $datos );
+		if ( array() !== $faltan ) {
+			return new WP_Error( 'anpa_colab_acordo_faltan', self::mensaxe_faltan( $faltan ), array( 'status' => 400, 'faltan' => $faltan ) );
+		}
+		$texto = ANPA_Socios_Colab::acordo_resolver( $r['texto'], $datos );
+		if ( ANPA_Socios_Colab::acordo_ten_variables( $texto ) ) {
+			return new WP_Error( 'anpa_colab_acordo_faltan', __( 'Non se publicou: o texto aínda ten algunha variable {{…}} sen substituír.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$lonxitude = function_exists( 'mb_strlen' ) ? mb_strlen( $texto ) : strlen( $texto );
+		if ( $lonxitude > ANPA_Socios_Colab::ACORDO_MAX ) {
+			/* translators: %d: most characters of the agreement */
+			return new WP_Error( 'anpa_colab_acordo_longo', sprintf( __( 'Non se publicou: cos datos da ANPA, o texto pasa de %d caracteres.', 'anpa-socios' ), ANPA_Socios_Colab::ACORDO_MAX ), array( 'status' => 400 ) );
+		}
+		$v = self::publicar_acordo( $texto, $por );
+		// The same text as the one in force: nothing new, but it now has its model.
+		if ( ! is_wp_error( $v ) || 'anpa_colab_acordo_igual' === $v->get_error_code() ) {
+			$vix   = self::acordo_vixente();
+			$model = is_array( $vix ) ? ANPA_Socios_Colab::acordo_modelo_gardar( $vix['hash'], $r['texto'] ) : null;
+			if ( null !== $model ) {
+				update_option( self::OPTION_MODELO, $model, false );
+			} elseif ( ! is_wp_error( $v ) ) {
+				delete_option( self::OPTION_MODELO );
+			}
+		}
+
+		return $v;
+	}
+
+	/**
+	 * 1.118.0: the text with variables the agreement in force came from, or
+	 * null (none kept, or it belongs to another version).
+	 *
+	 * @param  array<string,mixed>|null $vixente The agreement in force (acordo_vixente()).
+	 * @return string|null
+	 */
+	public static function modelo_vixente( ?array $vixente ): ?string {
+		if ( ! is_array( $vixente ) ) {
+			return null;
+		}
+		$m = ANPA_Socios_Colab::acordo_modelo_ler( get_option( self::OPTION_MODELO, null ) );
+
+		return null !== $m && hash_equals( $m['hash'], (string) ( $vixente['hash'] ?? '' ) ) ? $m['modelo'] : null;
+	}
+
+	/**
+	 * 1.118.0: what is missing to publish, in words (see
+	 * ANPA_Socios_Colab::acordo_faltan()).
+	 *
+	 * @param  array<int,string> $faltan Missing data and unknown variables.
+	 * @param  bool              $antes  True: said before publishing (the form); false: after a refused publication.
+	 * @return string
+	 */
+	public static function mensaxe_faltan( array $faltan, bool $antes = false ): string {
+		$nomes = array(
+			'nome'     => __( 'o nome da asociación', 'anpa-socios' ),
+			'correo'   => __( 'o correo de contacto', 'anpa-socios' ),
+			'nif'      => __( 'o NIF', 'anpa-socios' ),
+			'enderezo' => __( 'o enderezo', 'anpa-socios' ),
+			'rexistro' => __( 'os datos de rexistro', 'anpa-socios' ),
+		);
+		$datos = array();
+		$vars  = array();
+		foreach ( $faltan as $f ) {
+			if ( isset( $nomes[ $f ] ) ) {
+				$datos[] = $nomes[ $f ];
+			} else {
+				$vars[] = (string) $f;
+			}
+		}
+		$out = array();
+		if ( array() !== $datos ) {
+			$out[] = $antes
+				/* translators: %s: list of missing data («o NIF, o enderezo») */
+				? sprintf( __( 'Para publicar este texto faltan datos da ANPA: %s. Cóbreos en Axustes xerais → Asociación.', 'anpa-socios' ), implode( ', ', $datos ) )
+				/* translators: %s: list of missing data («o NIF, o enderezo») */
+				: sprintf( __( 'Non se publicou: o texto usa datos da ANPA que están sen cubrir (%s). Cóbreos en Axustes xerais → Asociación e volve publicar.', 'anpa-socios' ), implode( ', ', $datos ) );
+		}
+		if ( array() !== $vars ) {
+			$out[] = $antes
+				/* translators: %s: list of unknown variables («{{x}}») */
+				? sprintf( __( 'O texto ten variables que non existen (%s): corríxeas ou bórraas antes de publicar.', 'anpa-socios' ), implode( ', ', $vars ) )
+				/* translators: %s: list of unknown variables («{{x}}») */
+				: sprintf( __( 'Non se publicou: o texto ten variables que non existen (%s). Corríxeas ou bórraas.', 'anpa-socios' ), implode( ', ', $vars ) );
+		}
+
+		return implode( ' ', $out );
 	}
 
 	/**

@@ -503,17 +503,24 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	 */
 	public static function handle_acordo(): void {
 		self::gardar( 'anpa_colab_acordo' );
+		$chave = 'anpa_colab_acordo_form_' . get_current_user_id();
+		// 1.118.0: «Restablecer o texto orixinal» without JavaScript: the factory
+		// text goes back into the form; nothing is published.
+		if ( ! empty( $_POST['orixinal'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by gardar().
+			set_transient( $chave, ANPA_Socios_Colab::acordo_fabrica(), 5 * MINUTE_IN_SECONDS );
+			self::aviso( 'info', __( 'O formulario ten de novo o texto orixinal do acordo. Aínda non se publicou nada: revísao e preme «Publicar».', 'anpa-socios' ), 'axustes', array(), '#colab-acordo' );
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); cleaned by limpar_acordo().
 		$texto = isset( $_POST['texto'] ) && is_scalar( $_POST['texto'] ) ? (string) wp_unslash( $_POST['texto'] ) : '';
 		$r     = ANPA_Socios_Colab::limpar_acordo( $texto );
 		$limpo = (string) ( $r['texto'] ?? '' );
 		$erro  = (string) ( $r['erro'] ?? '' );
-		$chave = 'anpa_colab_acordo_form_' . get_current_user_id();
 		if ( '' !== $erro ) {
 			set_transient( $chave, '' !== $limpo ? $limpo : sanitize_textarea_field( $texto ), 5 * MINUTE_IN_SECONDS );
 			self::aviso( 'error', $erro, 'axustes', array(), '#colab-acordo' );
 		}
-		$v = ANPA_Socios_Colab_Captacion::publicar_acordo( $limpo, self::actor() );
+		// 1.118.0: the {{variables}} take the data of Axustes xerais → Asociación now, on publishing.
+		$v = ANPA_Socios_Colab_Captacion::publicar_modelo( $limpo, self::actor() );
 		if ( is_wp_error( $v ) ) {
 			set_transient( $chave, $limpo, 5 * MINUTE_IN_SECONDS );
 			self::fallo( $v, 'axustes', array(), '#colab-acordo' );
@@ -1149,25 +1156,56 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		}
 		self::estilos_acordo();
 
+		// 1.118.0: the data of the association the {{variables}} take, and the
+		// text with variables the version in force came from (when it had any).
+		$datos   = ANPA_Socios_Colab_Captacion::datos_acordo();
+		$valores = ANPA_Socios_Colab::acordo_valores( $datos );
+		$modelo  = ANPA_Socios_Colab_Captacion::modelo_vixente( $a );
+		$fabrica = ANPA_Socios_Colab::acordo_fabrica();
+		$url_asoc = admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Settings::SETTINGS_SLUG . '&tab=asociacion' );
+		if ( is_array( $a ) && null !== $modelo ) {
+			$hoxe = ANPA_Socios_Colab::limpar_acordo( ANPA_Socios_Colab::acordo_resolver( $modelo, $datos ) );
+			if ( $hoxe['texto'] !== (string) ( $a['texto'] ?? '' ) ) {
+				echo '<div class="notice notice-warning inline" style="max-width:860px"><p>' . esc_html__( 'Os datos da ANPA cambiaron dende que se publicou este acordo. Se queres que o acordo os recolla, publica unha versión nova.', 'anpa-socios' ) . '</p></div>';
+			}
+		}
+
 		// Publish a new version (after an error, what was typed comes back).
+		// 1.118.0: otherwise the text with variables of the version in force,
+		// its published text or, with no agreement yet, the factory text.
 		$chave = 'anpa_colab_acordo_form_' . get_current_user_id();
 		$texto = get_transient( $chave );
 		if ( is_string( $texto ) ) {
 			delete_transient( $chave );
+		} elseif ( null !== $modelo ) {
+			$texto = $modelo;
 		} else {
-			$texto = is_array( $a ) ? (string) ( $a['texto'] ?? '' ) : '';
+			$texto = is_array( $a ) ? (string) ( $a['texto'] ?? '' ) : $fabrica;
+		}
+		if ( ! is_array( $a ) && $texto === $fabrica ) {
+			echo '<div class="notice notice-info inline" style="max-width:860px"><p>' . esc_html__( 'Este é o texto proposto para o acordo. Podes cambialo como queiras antes de publicalo. Os datos da ANPA ({{anpa_nome}} e os demais) cóllense de Axustes xerais → Asociación no momento de publicar.', 'anpa-socios' ) . '</p></div>';
+		}
+		$faltan = ANPA_Socios_Colab::acordo_faltan( ANPA_Socios_Colab::limpar_acordo( $texto )['texto'], $datos );
+		if ( array() !== $faltan ) {
+			echo '<div class="notice notice-warning inline" style="max-width:860px"><p>' . esc_html( ANPA_Socios_Colab_Captacion::mensaxe_faltan( $faltan, true ) ) . ' <a href="' . esc_url( $url_asoc ) . '">' . esc_html__( 'Ir a Axustes xerais → Asociación', 'anpa-socios' ) . '</a></p></div>';
 		}
 		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_acordo">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_acordo' );
-		echo '<p><label for="colab-acordo-texto"><strong>' . esc_html( is_array( $a ) ? __( 'Publicar unha versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ) ) . '</strong></label><br><textarea id="colab-acordo-texto" name="texto" rows="14" class="large-text" style="max-width:860px" required aria-describedby="colab-acordo-formato">' . esc_textarea( $texto ) . '</textarea></p>';
+		echo '<p><label for="colab-acordo-texto"><strong>' . esc_html( is_array( $a ) ? __( 'Publicar unha versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ) ) . '</strong></label><br><textarea id="colab-acordo-texto" name="texto" rows="14" class="large-text" style="max-width:860px" required aria-describedby="colab-acordo-formato colab-acordo-vars-axuda">' . esc_textarea( $texto ) . '</textarea></p>';
 		// 1.117.0: the only formatting there is, and a preview drawn by colab-acordo.js.
 		echo '<p class="description" id="colab-acordo-formato" style="max-width:860px">' . esc_html__( 'Para resaltar algo, ponlle dous asteriscos a cada lado: **así**. A primeira liña é o título e cada cláusula empeza por “1. Título.”', 'anpa-socios' ) . '</p>';
-		echo '<details class="anpa-acordo-vista" data-anpa-acordo-vista="colab-acordo-texto" style="max-width:860px;margin:8px 0"><summary>' . esc_html__( 'Ver como quedará', 'anpa-socios' ) . '</summary><div class="anpa-acordo-caixa" data-anpa-acordo-saida aria-live="polite"><p>' . esc_html__( 'A vista previa precisa JavaScript.', 'anpa-socios' ) . '</p></div></details>';
+		self::render_variables_acordo( $datos, $valores, $url_asoc );
+		// 1.118.0: the preview shows the variables with today's data (passed to colab-acordo.js).
+		echo '<details class="anpa-acordo-vista" data-anpa-acordo-vista="colab-acordo-texto" data-anpa-acordo-valores="' . esc_attr( (string) wp_json_encode( (object) $valores ) ) . '" style="max-width:860px;margin:8px 0"><summary>' . esc_html__( 'Ver como quedará', 'anpa-socios' ) . '</summary><div class="anpa-acordo-caixa" data-anpa-acordo-saida aria-live="polite"><p>' . esc_html__( 'A vista previa precisa JavaScript.', 'anpa-socios' ) . '</p></div></details>';
 		if ( class_exists( 'ANPA_Socios_Colab_Page' ) ) {
 			wp_enqueue_script( ANPA_Socios_Colab_Page::registrar_acordo() );
 		}
 		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Os saltos de liña consérvanse e non se admite HTML. Ao publicar créase unha versión nova: os comercios que xa aceptaron unha versión anterior consérvana e non se lles pide aceptala de novo; as solicitudes que cheguen dende agora aceptan a nova.', 'anpa-socios' ) . '</p>';
 		submit_button( is_array( $a ) ? __( 'Publicar a versión nova', 'anpa-socios' ) : __( 'Publicar o acordo', 'anpa-socios' ), 'secondary', 'submit', false );
+		// 1.118.0: back to the factory text, in the form only. With JavaScript it
+		// is filled in place (asking first if the text was changed); without it,
+		// the handler puts it back in the form. Nothing is published.
+		echo ' <button type="submit" name="orixinal" value="1" class="button" formnovalidate data-anpa-acordo-orixinal="colab-acordo-texto" data-anpa-acordo-texto="' . esc_attr( $fabrica ) . '" data-anpa-acordo-confirmar="' . esc_attr__( 'Vas substituír o texto do formulario polo texto orixinal e perderás os cambios que non publicaches. Non se publica nada ata que premas «Publicar». Seguir?', 'anpa-socios' ) . '">' . esc_html__( 'Restablecer o texto orixinal', 'anpa-socios' ) . '</button>';
 		echo '</form>';
 
 		// Older versions.
@@ -1204,6 +1242,57 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		}
 
 		self::render_rexeitamento( $post );
+	}
+
+	/**
+	 * 1.118.0: the variables the agreement can carry, each one with its value
+	 * today (or «sen cubrir» and the way to Axustes xerais → Asociación). The
+	 * buttons write the variable at the cursor (colab-acordo.js; without it
+	 * they do nothing and the list still says what there is).
+	 *
+	 * @param  array<string,string> $datos    Data of the association (datos_acordo()).
+	 * @param  array<string,string> $valores  Variable name => value (acordo_valores()).
+	 * @param  string               $url_asoc Axustes xerais → Asociación.
+	 * @return void
+	 */
+	private static function render_variables_acordo( array $datos, array $valores, string $url_asoc ): void {
+		$etiquetas = array(
+			'anpa_nome'     => __( 'Nome da asociación', 'anpa-socios' ),
+			'anpa_correo'   => __( 'Correo de contacto', 'anpa-socios' ),
+			'anpa_nif'      => __( 'NIF', 'anpa-socios' ),
+			'anpa_enderezo' => __( 'Enderezo', 'anpa-socios' ),
+			'anpa_rexistro' => __( 'Datos de rexistro (opcional)', 'anpa-socios' ),
+			'anpa_datos'    => __( 'NIF, rexistro e enderezo nunha frase, detrás do nome', 'anpa-socios' ),
+		);
+		echo '<p class="description" id="colab-acordo-vars-axuda" style="max-width:860px">' . esc_html__( 'Datos da ANPA que podes poñer no texto (preme un para escribilo onde está o cursor). Ao publicar substitúense polo seu valor en Axustes xerais → Asociación, e a versión publicada queda con eses datos aínda que despois cambien:', 'anpa-socios' ) . '</p>';
+		echo '<ul class="anpa-acordo-vars" style="max-width:860px;margin:4px 0 8px">';
+		foreach ( $etiquetas as $var => $etiqueta ) {
+			$chave = '{{' . $var . '}}';
+			$valor = (string) ( $valores[ $var ] ?? '' );
+			// {{anpa_datos}} needs the NIF and the address; the registry entry is optional.
+			$falta = '' === $valor;
+			if ( 'anpa_datos' === $var ) {
+				foreach ( ANPA_Socios_Colab::ACORDO_DATOS_OBRIGATORIOS as $k ) {
+					$falta = $falta || '' === ANPA_Socios_Colab::acordo_valor( $datos[ $k ] ?? '' );
+				}
+			}
+			/* translators: 1: label of the datum, 2: {{name}} */
+			$aria = sprintf( __( 'Engadir %1$s (%2$s)', 'anpa-socios' ), $etiqueta, $chave );
+			echo '<li><button type="button" class="button button-small" data-anpa-acordo-var="' . esc_attr( $var ) . '" data-anpa-acordo-campo="colab-acordo-texto" aria-label="' . esc_attr( $aria ) . '"><code>' . esc_html( $chave ) . '</code></button> ' . esc_html( $etiqueta ) . ' → ';
+			if ( '' !== $valor ) {
+				echo '<span>' . esc_html( 'anpa_datos' === $var ? '«' . $valor . '»' : $valor ) . '</span>';
+			} else {
+				echo '<em>' . esc_html__( '(sen cubrir)', 'anpa-socios' ) . '</em>';
+			}
+			if ( $falta ) {
+				echo ' <a href="' . esc_url( $url_asoc ) . '">' . esc_html__( 'Cubrir en Axustes xerais → Asociación', 'anpa-socios' ) . '</a>';
+			} elseif ( 'anpa_correo' === $var && '' === trim( (string) get_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, '' ) ) ) {
+				// 1.118.0: no contact email of its own: the root admin's is used.
+				echo ' <em>' . esc_html__( '(o do administrador raíz)', 'anpa-socios' ) . '</em> <a href="' . esc_url( $url_asoc . '#cfg-contact' ) . '">' . esc_html__( 'Pór un correo de contacto en Axustes xerais → Asociación', 'anpa-socios' ) . '</a>';
+			}
+			echo '</li>';
+		}
+		echo '</ul>';
 	}
 
 	/**

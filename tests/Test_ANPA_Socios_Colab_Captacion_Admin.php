@@ -174,7 +174,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertLessThan( strpos( $c, 'ANPA_Socios_Colab_Captacion::duplicados(' ), strpos( $c, 'gardar_contacto(' ), 'saved first, then warned' );
 		$a = $this->fn( 'handle_acordo' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab::limpar_acordo( $texto )', $a );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::publicar_acordo( $limpo, self::actor() )', $a );
+		// 1.118.0: through publicar_modelo(), which resolves the {{variables}} and calls publicar_acordo().
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::publicar_modelo( $limpo, self::actor() )', $a );
 		$h = $this->fn( 'handle_adhesion' );
 		$this->assertLessThan( strpos( $h, 'update_option(' ), strpos( $h, 'null === ANPA_Socios_Colab_Captacion::acordo_vixente()' ), 'cannot open without an agreement' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::OPTION_ABERTO', $h );

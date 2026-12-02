@@ -270,7 +270,10 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		// 1.117.0: + the one-time flag of the contacts fix (an anpa_* option: the
 		// wipe's final sweep and the uninstall remove it).
 		$this->assertSame( 1, substr_count( $c, "get_option( self::OPTION_CONTACTOS_1117, '' )" ) );
-		$this->assertSame( 3, substr_count( $c, 'get_option(' ) - substr_count( $c, 'get_option( ANPA_Socios_Colab_DB::VERSION_OPTION' ) );
+		// 1.118.0: + the text with variables of the agreement in force (wiped and carried by the backup).
+		$this->assertSame( 1, substr_count( $c, 'get_option( self::OPTION_MODELO, null )' ) );
+		$this->assertStringContainsString( "'anpa_colab_acordo_modelo',", $b );
+		$this->assertSame( 4, substr_count( $c, 'get_option(' ) - substr_count( $c, 'get_option( ANPA_Socios_Colab_DB::VERSION_OPTION' ) );
 
 		$m = $this->src( 'anpa-socios.php' );
 		$this->assertStringContainsString( "require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion.php';", $m );
