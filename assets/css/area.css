@@ -29,7 +29,9 @@
 	/* Neutral by default: respect the active theme's content width so a site that
 	   wants a 720px column keeps it. Any site-specific widening of #anpa-area is
 	   done in the active (child) theme, NOT hardcoded here. */
-	--anpa-content-width: var(--theme-content-width, 100%);
+	/* 1.119.0: without a theme content width, the width of the page text
+	   (Blocksy's block width), so the area lines up with the paragraphs. */
+	--anpa-content-width: var(--theme-content-width, var(--theme-block-max-width, 100%));
 	--anpa-gap: clamp(0.65rem, 1.4vw, 1.1rem);
 	--anpa-measure: 34rem; /* readable width for form controls */
 

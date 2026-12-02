@@ -115,23 +115,29 @@ final class ANPA_Socios_Colab_Plantillas {
 			'destinatarios' => __( 'Ese correo (o do establecemento).', 'anpa-socios' ),
 			'descricion'    => __( 'Avisa de que xa é colaborador e leva a ligazón ao seu panel.', 'anpa-socios' ),
 		);
+		// 1.119.0: no version number for the shop («Aceptaches o acordo de
+		// colaboración»); the agreement goes attached as a PDF. The variables
+		// keep their order (a template the junta edited still renders), so the
+		// text takes them by position (%1$s, %3$s). A template nobody edited
+		// takes the new text by itself; an edited one stays as it is.
+		$grazas = str_replace( '%s', '%1$s', __( 'Grazas! A solicitude de %s para ser establecemento colaborador xa está na xunta directiva. Revisarémola e responderémosche por correo.', 'anpa-socios' ) );
 		$d['colab_solicitude_recibida'] = array(
 			'subject'       => array( __( 'Recibimos a túa solicitude', 'anpa-socios' ) . ' — %s', array( 'association_name' ) ),
 			'html'          => array(
 				'<h2>' . __( 'Recibimos a túa solicitude', 'anpa-socios' ) . '</h2>'
-				. '<p>' . __( 'Grazas! A solicitude de %s para ser establecemento colaborador xa está na xunta directiva. Revisarémola e responderémosche por correo.', 'anpa-socios' ) . '</p>'
-				. '<p>' . __( 'Aceptaches a versión %s do acordo de colaboración.', 'anpa-socios' ) . '</p>'
-				. $dubida,
+				. '<p>' . $grazas . '</p>'
+				. '<p>' . __( 'Aceptaches o acordo de colaboración.', 'anpa-socios' ) . '</p>'
+				. str_replace( '%s', '%3$s', $dubida ),
 				array( 'comercio', 'acordo_version', 'contact_email' ),
 			),
 			'text'          => array(
-				__( 'Grazas! A solicitude de %s para ser establecemento colaborador xa está na xunta directiva. Revisarémola e responderémosche por correo.', 'anpa-socios' ) . "\n\n" . __( 'Aceptaches a versión %s do acordo de colaboración.', 'anpa-socios' ) . "\n\n" . $dubida_t,
+				$grazas . "\n\n" . __( 'Aceptaches o acordo de colaboración.', 'anpa-socios' ) . "\n\n" . str_replace( '%s', '%3$s', $dubida_t ),
 				array( 'comercio', 'acordo_version', 'contact_email' ),
 			),
 			'titulo'        => __( 'Solicitude para colaborar recibida', 'anpa-socios' ),
 			'cando'         => __( 'Cando un establecemento confirma co código a súa solicitude de «Quero colaborar».', 'anpa-socios' ),
 			'destinatarios' => $soli,
-			'descricion'    => __( 'Confirma que a solicitude chegou á xunta e que versión do acordo aceptou.', 'anpa-socios' ),
+			'descricion'    => __( 'Confirma que a solicitude chegou á xunta e leva adxunto, en PDF, o acordo que aceptou.', 'anpa-socios' ),
 			'obrigatorias'  => array( 'html' => array( 'comercio' ) ),
 		);
 		$d['colab_solicitude_correccions'] = array(
@@ -184,31 +190,38 @@ final class ANPA_Socios_Colab_Plantillas {
 				__( 'Cando a xunta dá de alta un establecemento a partir dun contacto ou dun acordo en papel.', 'anpa-socios' ),
 			),
 		) as $id => $v ) {
+			// 1.119.0: shorter, with the three first steps and the link to the
+			// step-by-step help of the panel («Axuda», axuda_html).
 			$d[ $id ] = array(
 				'subject'       => array( __( 'Benvida á rede de establecementos colaboradores', 'anpa-socios' ) . ' — %s', array( 'association_name' ) ),
 				'html'          => array(
 					'<h2>' . __( 'Benvida á rede de establecementos colaboradores', 'anpa-socios' ) . '</h2>'
 					. '<p>' . $v[0] . '</p>'
-					. '<h3>' . __( '1. Entra no teu panel', 'anpa-socios' ) . '</h3>'
-					. '<p>' . __( 'Entra co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ) . '</p>'
+					. '<p>' . __( 'A Rede de Colaboradores dá a coñecer o teu establecemento ás familias socias da ANPA: ti ofreces unha vantaxe e elas ensinan o seu carné de socio/a para usala.', 'anpa-socios' ) . '</p>'
+					. '<h3>' . __( 'Como entrar', 'anpa-socios' ) . '</h3>'
+					. '<p>' . __( 'Entra no teu panel co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ) . '</p>'
 					. '%s'
-					. '<h3>' . __( '2. Crea a túa vantaxe', 'anpa-socios' ) . '</h3>'
-					. '<p>' . __( 'O primeiro paso é crear no panel a vantaxe que ofreces ás familias socias. A xunta revisaraa e, cando estea aprobada, aparecerá na web. No panel tamén podes engadir o logo do teu establecemento.', 'anpa-socios' ) . '</p>'
+					. '<h3>' . __( 'Os tres primeiros pasos', 'anpa-socios' ) . '</h3>'
+					. '<ol><li>' . __( 'Completa os datos do teu establecemento e o logo.', 'anpa-socios' ) . '</li>'
+					. '<li>' . __( 'Crea a túa primeira vantaxe para as familias socias.', 'anpa-socios' ) . '</li>'
+					. '<li>' . __( 'Agarda a aprobación: a xunta revísaa e avísate por correo.', 'anpa-socios' ) . '</li></ol>'
 					. '<p>%s</p>'
-					. '<h3>' . __( '3. Como se comproba o carné', 'anpa-socios' ) . '</h3>'
-					. '<p>' . __( 'Cada familia socia ten un carné cun QR. Escanéao co teu móbil: a web dirache se é dunha familia socia e que vantaxes lle quedan no teu establecemento.', 'anpa-socios' ) . '</p>'
+					. '<p>' . __( 'No teu panel tes a axuda paso a paso: como comprobar o carné no mostrador, o distintivo para o escaparate e todo o demais.', 'anpa-socios' ) . '</p>'
+					. '%s'
 					. '<p>' . __( 'O QR de caixa que tes no panel é privado: é a clave do teu establecemento. Non o publiques nin o compartas fóra do teu persoal.', 'anpa-socios' ) . '</p>'
 					. $dubida,
-					array( 'comercio', 'email_comercio', 'panel_html', 'proposta_frase', 'contact_email' ),
+					array( 'comercio', 'email_comercio', 'panel_html', 'proposta_frase', 'axuda_html', 'contact_email' ),
 				),
 				'text'          => array(
-					$v[0] . "\n\n" . __( 'Entra co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ) . "\n\n%s\n\n%s\n\n" . $dubida_t,
-					array( 'comercio', 'email_comercio', 'panel_html', 'proposta_frase', 'contact_email' ),
+					$v[0] . "\n\n" . __( 'Entra no teu panel co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', 'anpa-socios' ) . "\n\n%s\n\n"
+					. __( 'Os tres primeiros pasos: completa os datos do teu establecemento e o logo; crea a túa primeira vantaxe; agarda a aprobación da xunta.', 'anpa-socios' ) . "\n\n%s\n\n"
+					. __( 'No teu panel tes a axuda paso a paso:', 'anpa-socios' ) . "\n%s\n\n" . $dubida_t,
+					array( 'comercio', 'email_comercio', 'panel_html', 'proposta_frase', 'axuda_html', 'contact_email' ),
 				),
 				'titulo'        => $v[1],
 				'cando'         => $v[2],
 				'destinatarios' => $a_quen,
-				'descricion'    => __( 'Como entrar no panel, que o primeiro paso é crear a vantaxe, como se comproba o carné e que o QR de caixa é privado.', 'anpa-socios' ),
+				'descricion'    => __( 'Que é a Rede, como entrar no panel, os tres primeiros pasos, a ligazón á axuda do panel e que o QR de caixa é privado.', 'anpa-socios' ),
 				'obrigatorias'  => array( 'html' => array( 'email_comercio', 'panel_html' ) ),
 			);
 		}
@@ -304,6 +317,37 @@ final class ANPA_Socios_Colab_Plantillas {
 			'cando'         => __( 'Cando a xunta retira da web unha vantaxe dun establecemento.', 'anpa-socios' ),
 			'destinatarios' => $a_quen,
 			'descricion'    => __( 'Di que vantaxe se retirou, co motivo se a xunta o escribiu.', 'anpa-socios' ),
+			'obrigatorias'  => array( 'html' => array( 'oferta' ) ),
+		);
+		// 1.120.0: the changes a shop sent to an offer in force.
+		$d['colab_oferta_cambios_aprobados'] = array(
+			'subject'       => array( __( 'Os cambios da túa vantaxe están aprobados', 'anpa-socios' ) . ' — %s', array( 'association_name' ) ),
+			'html'          => array(
+				'<h2>' . __( 'Os cambios da túa vantaxe están aprobados', 'anpa-socios' ) . '</h2>'
+				. '<p>' . __( 'A xunta directiva aprobou os cambios que enviaches na vantaxe «%s». Desde agora as familias xa a ven cos datos novos.', 'anpa-socios' ) . '</p>'
+				. $dubida,
+				array( 'oferta', 'contact_email' ),
+			),
+			'text'          => array( __( 'A xunta directiva aprobou os cambios que enviaches na vantaxe «%s». Desde agora as familias xa a ven cos datos novos.', 'anpa-socios' ) . "\n\n" . $dubida_t, array( 'oferta', 'contact_email' ) ),
+			'titulo'        => __( 'Cambios dunha vantaxe aprobados', 'anpa-socios' ),
+			'cando'         => __( 'Cando a xunta aproba os cambios que un establecemento fixo nunha vantaxe en vigor (ou se aproban sós polo prazo).', 'anpa-socios' ),
+			'destinatarios' => $a_quen,
+			'descricion'    => __( 'Di que os cambios xa son os que ven as familias.', 'anpa-socios' ),
+			'obrigatorias'  => array( 'html' => array( 'oferta' ) ),
+		);
+		$d['colab_oferta_cambios_rexeitados'] = array(
+			'subject'       => array( __( 'Os cambios da túa vantaxe non se aprobaron', 'anpa-socios' ) . ' — %s', array( 'association_name' ) ),
+			'html'          => array(
+				'<h2>' . __( 'Os cambios da túa vantaxe non se aprobaron', 'anpa-socios' ) . '</h2>'
+				. '<p>' . __( 'A xunta directiva revisou os cambios que enviaches na vantaxe «%s» e non os aprobou. A vantaxe segue en vigor como estaba. Podes corrixir os cambios ou descartalos desde o teu panel.', 'anpa-socios' ) . '</p>'
+				. '<p>%s</p>' . $dubida,
+				array( 'oferta', 'motivo_frase', 'contact_email' ),
+			),
+			'text'          => array( __( 'A xunta directiva revisou os cambios que enviaches na vantaxe «%s» e non os aprobou. A vantaxe segue en vigor como estaba. Podes corrixir os cambios ou descartalos desde o teu panel.', 'anpa-socios' ) . "\n\n%s\n\n" . $dubida_t, array( 'oferta', 'motivo_frase', 'contact_email' ) ),
+			'titulo'        => __( 'Cambios dunha vantaxe non aprobados', 'anpa-socios' ),
+			'cando'         => __( 'Cando a xunta non aproba os cambios que un establecemento fixo nunha vantaxe en vigor.', 'anpa-socios' ),
+			'destinatarios' => $a_quen,
+			'descricion'    => __( 'Di que a vantaxe segue como estaba, co motivo se a xunta o escribiu.', 'anpa-socios' ),
 			'obrigatorias'  => array( 'html' => array( 'oferta' ) ),
 		);
 
@@ -518,6 +562,7 @@ final class ANPA_Socios_Colab_Plantillas {
 				'intro'           => 'Estas son as vantaxes dos establecementos colaboradores para este mes.',
 				'codigo'          => '482915',
 				'panel_html'      => '<p><a href="' . $panel . '">' . __( 'Entrar no panel do establecemento', 'anpa-socios' ) . '</a></p>',
+				'axuda_html'      => '<p><a href="' . $panel . '#axuda">' . __( 'Ver a axuda do panel', 'anpa-socios' ) . '</a></p>',
 				'mensaxe_html'    => '<p>' . __( 'Grazas polo voso interese. Polo momento a rede está completa na vosa actividade.', 'anpa-socios' ) . '</p>',
 				'vantaxes_html'   => '<p>' . __( 'Estas son as vantaxes que tes en vigor para as familias socias:', 'anpa-socios' ) . '</p><ul><li><strong>Desconto en material escolar</strong> — 10 %</li></ul>',
 				'boton_html'      => self::boton( $panel, __( 'Ir ao meu panel', 'anpa-socios' ) ),
@@ -542,6 +587,7 @@ final class ANPA_Socios_Colab_Plantillas {
 				'titulo'          => __( 'Título da publicación', 'anpa-socios' ),
 				'intro'           => __( 'Introdución da publicación', 'anpa-socios' ),
 				'panel_html'      => __( 'Ligazón ao panel do establecemento (bloque)', 'anpa-socios' ),
+				'axuda_html'      => __( 'Ligazón á axuda do panel (bloque)', 'anpa-socios' ),
 				'mensaxe_html'    => __( 'Mensaxe da xunta (bloque)', 'anpa-socios' ),
 				'vantaxes_html'   => __( 'Lista das vantaxes en vigor (bloque)', 'anpa-socios' ),
 				'boton_html'      => __( 'Botón (bloque)', 'anpa-socios' ),
@@ -600,15 +646,16 @@ final class ANPA_Socios_Colab_Plantillas {
 	 * @param  array{0:string,1:array<string,string>}  $par           Template id and values.
 	 * @param  string[]                                $extra_headers Extra headers (Bcc batch).
 	 * @param  string                                  $prefixo       Subject prefix (test sends).
+	 * @param  string[]                                $adxuntos      1.119.0: paths of files to attach.
 	 * @return bool
 	 */
-	public static function enviar( string $to, array $par, array $extra_headers = array(), string $prefixo = '' ): bool {
+	public static function enviar( string $to, array $par, array $extra_headers = array(), string $prefixo = '', array $adxuntos = array() ): bool {
 		try {
 			$m = self::render( $par );
 			if ( '' === trim( $m['subject'] ) || '' === trim( $m['html'] ) ) {
 				return false;
 			}
-			return ANPA_Socios_Email::enviar_simple( $to, $prefixo . $m['subject'], $m['html'], $extra_headers );
+			return ANPA_Socios_Email::enviar_simple( $to, $prefixo . $m['subject'], $m['html'], $extra_headers, $adxuntos );
 		} catch ( \Throwable $e ) {
 			return false;
 		}
@@ -714,6 +761,8 @@ final class ANPA_Socios_Colab_Plantillas {
 				'panel_html'     => self::ligazon_html( $url, __( 'Entrar no panel do establecemento', 'anpa-socios' ) ),
 				/* translators: %s: what the shop proposed to offer */
 				'proposta_frase' => '' !== $vantaxe ? sprintf( __( 'Na solicitude propuxeches: «%s».', 'anpa-socios' ), $vantaxe ) : '',
+				// 1.119.0: the «Axuda» tab of the panel (colab-portal.js opens #axuda).
+				'axuda_html'     => self::ligazon_html( '' !== $url ? explode( '#', $url, 2 )[0] . '#axuda' : '', __( 'Ver a axuda do panel', 'anpa-socios' ) ),
 			),
 		);
 	}
@@ -764,6 +813,21 @@ final class ANPA_Socios_Colab_Plantillas {
 			return array( 'colab_oferta_aprobada', $ctx + array( 'anuncio' => $anuncio ) );
 		}
 		return array( 'rexeitada' === $estado ? 'colab_oferta_rexeitada' : 'colab_oferta_retirada', $ctx );
+	}
+
+	/**
+	 * 1.120.0: what happened to the changes a shop sent to an offer in force.
+	 *
+	 * @param  bool   $aprobar Approved.
+	 * @param  string $oferta  Offer title.
+	 * @param  string $motivo  Reason (rejections).
+	 * @return array{0:string,1:array<string,string>}
+	 */
+	public static function oferta_cambios( bool $aprobar, string $oferta, string $motivo ): array {
+		if ( $aprobar ) {
+			return array( 'colab_oferta_cambios_aprobados', array( 'oferta' => $oferta ) );
+		}
+		return array( 'colab_oferta_cambios_rexeitados', array( 'oferta' => $oferta, 'motivo_frase' => self::motivo_frase( $motivo ) ) );
 	}
 
 	/**

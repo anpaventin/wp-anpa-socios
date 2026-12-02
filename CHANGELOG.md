@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.120.0] - 2026-12-02
+
+### Added
+
+- **Cambios dunha vantaxe en vigor, pendentes de revisión.** Cando un establecemento edita unha vantaxe xa
+  aprobada, os cambios quedan pendentes e a vantaxe aprobada segue publicada tal como estaba ata que a xunta
+  aproba ou rexeita os cambios (en Vantaxes, só a versión que se está a ver; tamén se aproban sós polo prazo
+  de aprobación automática, salvo os dun establecemento ao que xa se lle rexeitaron cambios, que agardan por
+  unha persoa). O establecemento pode seguir retirando a vantaxe vella. Dous correos novos, editables en
+  Plantillas: «Cambios dunha vantaxe aprobados» e «Cambios dunha vantaxe non aprobados» (co motivo).
+- **Teléfono de contacto da ANPA** (opcional) en Axustes xerais → Asociación e no asistente de configuración
+  (opción nova desde 1.120.0). Os establecementos ven no seu panel e na caixa o correo de contacto e, se o
+  hai, este teléfono. Un número que non sexa español de 9 cifras gárdase igual, cun aviso. Bórrase co
+  borrado completo de datos.
+- **Colaboradores → Usos e consultas: «Anular este uso».** Cada uso do rexistro amosa o seu estado (conta,
+  desfeito na caixa ou anulado por quen e cando) e, mentres conta, o botón «Anular este uso», cun paso de
+  confirmación e un motivo opcional: a familia recupera ese uso e o uso queda anotado como anulado.
+
+### Changed
+
+- **Materiais: deseño da campaña «Rede de colaboradores · Rúa de Ames».** O cartel de captación e a imaxe para
+  redes levan a ilustración nova da rúa con comercios de Ames, e as pezas xeradas usan as cores da campaña
+  (crema e verde escuro). Os textos editables e os QR non cambian.
+- O prazo para «Desfacer» un uso na caixa pasa de 10 a 15 minutos; despois, a caixa indica que se lle pida á
+  ANPA que o anule e amosa o contacto.
+- Esquema da base de datos dos colaboradores 1.6.0: columnas novas para os cambios pendentes das vantaxes, a
+  anulación dun uso e o uso ao que se refire cada fila do rexistro (só se engaden columnas, con valores por
+  defecto).
+
 ## [1.119.0] - 2026-12-02
 
 ### Added

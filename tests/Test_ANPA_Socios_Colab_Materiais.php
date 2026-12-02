@@ -369,7 +369,7 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$this->assertStringContainsString( "' data-distintivo=\"' . ANPA_Socios_Colab_Materiais::atributo( \$config ) . '\"'", $a );
 		$this->assertStringContainsString( '$deps[] = ANPA_Socios_Colab_Materiais::rexistrar_script();', $this->fn( $page, 'enqueue_assets' ) );
 		$portal = $this->src( 'assets/js/colab-portal.js' );
-		$this->assertStringContainsString( 'seccionQr(), seccionDistintivo()]', $portal, 'only in the panel of a signed-in shop' );
+		$this->assertStringContainsString( "{ id: 'qr', sec: seccionQr() },\n\t\t\t{ id: 'materiais', sec: seccionDistintivo() },", $portal, 'only in the panel of a signed-in shop (1.119.0: its own tab)' );
 		$this->assertStringContainsString( 'motor.montar(host, distintivo)', $portal );
 		$this->assertStringContainsString( "JSON.parse(root.dataset.distintivo || 'null')", $portal );
 		$this->assertStringNotContainsString( 'register_rest_route', $this->src( self::MATERIAIS ), 'no new REST route' );

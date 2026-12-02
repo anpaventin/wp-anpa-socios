@@ -60,7 +60,9 @@
 /* ── Public list ─────────────────────────────────────────────────── */
 .anpa-colab-lista {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+	/* 1.120.0: with fewer shops than columns the boxes stay centred, not pushed left. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 24rem));
+	justify-content: center;
 	gap: 1.25rem;
 	margin: 1.5rem 0;
 	padding: 0;
@@ -217,8 +219,12 @@
 .anpa-colab-nota {
 	/* 1.117.1: !important because the theme's constrained layout zeroes the
 	   margins of every direct child of the page content, which left these
-	   boxes stuck to each other. */
-	margin: 1rem 0 !important;
+	   boxes stuck to each other.
+	   1.119.0: only the vertical ones: «margin: 1rem 0» also set the side
+	   margins to 0 and left the boxes stuck to the left of the content
+	   instead of centred like the text (the layout centres with auto). */
+	margin-block: 1rem !important;
+	margin-inline: auto;
 	padding: 0.85rem 1rem;
 	border-radius: var(--anpa-radius);
 	background: var(--anpa-surface-muted);
@@ -229,7 +235,9 @@
 /* ── App shell (panel + till) ────────────────────────────────────── */
 .anpa-colab-app {
 	width: 100%;
-	max-width: 46rem;
+	/* 1.119.0: the width of the page text (Blocksy's block width), so the
+	   panel, the till and the form line up with the paragraph above them. */
+	max-width: var(--theme-block-max-width, 46rem);
 	margin: 1.5rem auto;
 	color: var(--anpa-text);
 	box-sizing: border-box;
@@ -361,6 +369,18 @@
 
 .anpa-colab-app .anpa-colab-opcional {
 	font-weight: 400;
+	color: var(--anpa-text-muted);
+}
+
+/* 1.119.0: required fields of the shop's data (« *») and their legend. */
+.anpa-colab-app .anpa-colab-obrigatorio {
+	font-weight: 700;
+	color: var(--anpa-danger);
+}
+
+.anpa-colab-app .anpa-colab-lenda-obrigatorios {
+	margin: 0;
+	font-size: 0.9rem;
 	color: var(--anpa-text-muted);
 }
 
@@ -631,6 +651,31 @@
 	border-radius: 6px;
 	background: var(--anpa-error-bg);
 	color: var(--anpa-error-text);
+}
+
+/* 1.120.0: the changes of an offer in force, waiting for the junta. */
+.anpa-colab-app .anpa-colab-cambios {
+	margin: 0.75rem 0;
+	padding: 0.75rem 1rem;
+	border-left: 4px solid var(--anpa-warning-border);
+	border-radius: 6px;
+	background: var(--anpa-warning-bg);
+	color: var(--anpa-warning-text);
+}
+
+.anpa-colab-app .anpa-colab-cambios-novo {
+	margin: 0.5rem 0;
+	padding: 0.5rem 0.75rem;
+	border: 1px dashed var(--anpa-warning-border);
+	border-radius: 6px;
+	background: #ffffff;
+	color: #333333;
+}
+
+.anpa-colab-app .anpa-colab-cambios-etiqueta {
+	margin: 0;
+	font-size: 0.85em;
+	font-weight: 600;
 }
 
 .anpa-colab-app .anpa-colab-chip {
@@ -1954,21 +1999,128 @@
 
 /* ── 1.109.0: «Quero colaborar» (colab-adhesion.js) ──────────────── */
 
-/* The collaboration agreement: its own scrollable box. */
+/* 1.119.0: required fields: the asterisk and the line that explains it. */
+.anpa-colab-app .anpa-colab-obrigatorio {
+	color: var(--anpa-danger);
+	font-weight: 700;
+}
+
+.anpa-colab-app .anpa-colab-lenda {
+	margin: 0;
+}
+
+/* The acceptance line (1.119.0: the text of the agreement opens in a dialog). */
 .anpa-colab-app .anpa-colab-acordo {
 	max-width: none;
+	gap: 0.35rem;
+}
+
+.anpa-colab-app .anpa-colab-check-texto label {
+	cursor: pointer;
+}
+
+/* «acordo de colaboración»: a button that reads as a link, inside the sentence. */
+.anpa-colab-app .anpa-colab-ligazon-acordo {
+	display: inline;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--anpa-accent);
+	font: inherit;
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.anpa-colab-app .anpa-colab-ligazon-acordo:hover {
+	color: var(--anpa-accent-hover);
+	text-decoration-thickness: 2px;
+}
+
+.anpa-colab-app .anpa-colab-ligazon-acordo:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+/* 1.119.0: the dialog with the agreement: up to ~720 px wide, the text
+   scrolls inside, a 16 px body on phones. */
+.anpa-colab-app .anpa-colab-dialogo {
+	box-sizing: border-box;
+	width: min(45rem, calc(100vw - 2rem));
+	max-width: 45rem;
+	max-height: calc(100vh - 2rem);
+	max-height: calc(100dvh - 2rem);
+	margin: auto;
+	padding: 0;
+	border: 0;
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface);
+	color: var(--anpa-text);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+	overflow: hidden;
+}
+
+.anpa-colab-app .anpa-colab-dialogo[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.anpa-colab-app .anpa-colab-dialogo::backdrop {
+	background: rgba(0, 0, 0, 0.55);
+}
+
+html.anpa-colab-dialogo-aberto {
+	overflow: hidden;
+}
+
+.anpa-colab-app .anpa-colab-dialogo-cab,
+.anpa-colab-app .anpa-colab-dialogo-pe {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.6rem;
+	flex: 0 0 auto;
+	padding: 0.75rem 1.25rem;
+	background: var(--anpa-surface);
+}
+
+.anpa-colab-app .anpa-colab-dialogo-cab {
+	justify-content: space-between;
+	border-bottom: 1px solid var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-dialogo-pe {
+	justify-content: flex-end;
+	border-top: 1px solid var(--anpa-border);
+}
+
+.anpa-colab-app .anpa-colab-dialogo-titulo {
+	margin: 0;
+	font-size: 1.15rem;
+	line-height: 1.3;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-app .anpa-colab-dialogo-titulo:focus {
+	outline: none;
+}
+
+.anpa-colab-app .anpa-colab-dialogo-titulo:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
 }
 
 /* 1.117.0: the text is drawn by colab-acordo.js (title, clauses, bold);
-   a comfortable measure, more height on wide screens, 16 px body on phones. */
+   a comfortable measure and a 16 px body on phones. */
 .anpa-colab-app .anpa-colab-acordo-texto {
-	max-height: 22rem;
+	flex: 1 1 auto;
+	min-height: 0;
 	overflow-y: auto;
 	padding: 1rem 1.25rem;
-	border: 1px solid #767676;
-	border-radius: 6px;
-	background: var(--anpa-muted-bg);
+	background: var(--anpa-surface);
 	color: var(--anpa-text);
 	font-size: 1rem;
 	line-height: 1.6;
@@ -1979,7 +2131,6 @@
 
 @media (min-width: 782px) {
 	.anpa-colab-app .anpa-colab-acordo-texto {
-		max-height: min(34rem, 65vh);
 		padding: 1.25rem 1.75rem;
 	}
 }
@@ -2018,7 +2169,23 @@
 
 .anpa-colab-app .anpa-colab-acordo-texto:focus-visible {
 	outline: 3px solid var(--anpa-focus-ring);
-	outline-offset: 2px;
+	outline-offset: -3px;
+}
+
+/* Browsers without <dialog>: the same box opens in place, under the line. */
+.anpa-colab-app .anpa-colab-dialogo--enlinha {
+	display: flex;
+	flex-direction: column;
+	width: auto;
+	max-width: none;
+	max-height: none;
+	margin: 0.5rem 0 0;
+	border: 1px solid var(--anpa-muted-border);
+	box-shadow: none;
+}
+
+.anpa-colab-app .anpa-colab-dialogo--enlinha .anpa-colab-acordo-texto {
+	max-height: min(30rem, 65vh);
 }
 
 /* A checkbox with a 44 px target. */
@@ -2185,4 +2352,245 @@
 
 .anpa-colab-app .anpa-colab-volta .anpa-colab-accions {
 	flex-wrap: wrap;
+}
+
+/* ── 1.119.0: shop head (logo · name · category), no phone nor address ── */
+.anpa-colab-lista .anpa-colab-comercio header .anpa-colab-comercio-cab {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin: 0 0 0.5rem;
+}
+
+.anpa-colab-lista .anpa-colab-comercio header .anpa-colab-comercio-cab .anpa-colab-logo {
+	flex: 0 0 auto;
+	display: block;
+	width: 3.5rem;
+	height: 3.5rem;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 3px;
+	border: 1px solid var(--anpa-border);
+	border-radius: 12px;
+	background: #ffffff;
+	object-fit: contain;
+	box-sizing: border-box;
+}
+
+.anpa-colab-lista .anpa-colab-comercio-nome {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.2rem 0.5rem;
+	min-width: 0;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-comercio-nome h3 {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.anpa-colab-lista .anpa-colab-comercio-nome h3 a {
+	color: var(--anpa-accent);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.anpa-colab-lista .anpa-colab-comercio-nome h3 a:hover {
+	color: var(--anpa-accent-hover);
+	text-decoration-thickness: 2px;
+}
+
+/* The category: smaller and quieter than the advantage tags. */
+.anpa-colab-lista .anpa-colab-comercio-nome .anpa-colab-categoria {
+	display: inline-block;
+	margin: 0;
+	padding: 0 0.5rem;
+	border-radius: 999px;
+	background: var(--anpa-muted-bg);
+	color: var(--anpa-text-muted);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0;
+	line-height: 1.6;
+	text-transform: none;
+	white-space: nowrap;
+}
+
+/* Member card list: the shop line. */
+.anpa-carne-ofertas .anpa-carne-oferta-comercio {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.2rem 0.45rem;
+}
+
+.anpa-carne-ofertas .anpa-carne-oferta-logo {
+	flex: 0 0 auto;
+	width: 1.9rem;
+	height: 1.9rem;
+	padding: 2px;
+	border: 1px solid var(--anpa-border);
+	border-radius: 8px;
+	background: #ffffff;
+	object-fit: contain;
+	box-sizing: border-box;
+}
+
+.anpa-carne-ofertas .anpa-carne-oferta-nome {
+	font-weight: 700;
+	color: var(--anpa-text);
+}
+
+.anpa-carne-ofertas a.anpa-carne-oferta-nome {
+	color: var(--anpa-accent);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.anpa-carne-ofertas .anpa-carne-oferta-categoria {
+	padding: 0 0.45rem;
+	border-radius: 999px;
+	background: var(--anpa-muted-bg);
+	color: var(--anpa-text-muted);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+/* ── 1.119.0: tabs of the shop panel ─────────────────────────────── */
+.anpa-colab-app .anpa-colab-pestanas {
+	display: flex;
+	gap: 0.35rem;
+	margin: 0 0 1rem;
+	padding: 0 0 0.35rem;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+	border-bottom: 2px solid var(--anpa-border);
+	-webkit-overflow-scrolling: touch;
+}
+
+.anpa-colab-app .anpa-colab-pestana {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 44px;
+	margin: 0;
+	padding: 0.45rem 0.9rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: 999px;
+	background: var(--anpa-surface);
+	color: var(--anpa-secondary-text);
+	font: inherit;
+	font-size: 0.95rem;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
+	text-transform: none;
+}
+
+.anpa-colab-app .anpa-colab-pestana:hover {
+	background: var(--anpa-secondary-hover-bg);
+	border-color: var(--anpa-secondary-border);
+}
+
+.anpa-colab-app .anpa-colab-pestana[aria-selected="true"] {
+	background: var(--anpa-accent);
+	border-color: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+}
+
+.anpa-colab-app .anpa-colab-pestana:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+.anpa-colab-app .anpa-colab-pestana-conta {
+	padding: 0 0.45rem;
+	border-radius: 999px;
+	background: var(--anpa-warning-bg);
+	color: var(--anpa-warning-text);
+	border: 1px solid var(--anpa-warning-border);
+	font-size: 0.78rem;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+.anpa-colab-app .anpa-colab-pestana-panel:focus {
+	outline: none;
+}
+
+/* ── 1.119.0: «Axuda» of the shop panel ──────────────────────────── */
+.anpa-colab-app .anpa-colab-axuda-pasos {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	counter-reset: none;
+}
+
+.anpa-colab-app .anpa-colab-axuda-pasos > li.anpa-colab-axuda-paso {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	padding: 0.85rem 1rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface);
+}
+
+.anpa-colab-app .anpa-colab-axuda-num {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 50%;
+	background: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+	font-weight: 700;
+}
+
+.anpa-colab-app .anpa-colab-axuda-texto {
+	min-width: 0;
+}
+
+.anpa-colab-app .anpa-colab-axuda-texto h4 {
+	margin: 0.2rem 0 0.3rem;
+	font-size: 1.02rem;
+}
+
+.anpa-colab-app .anpa-colab-axuda-texto p {
+	margin: 0 0 0.35rem;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-app .anpa-colab-axuda-texto .anpa-colab-boton--ligazon {
+	min-height: 44px;
+	padding-left: 0;
+}
+
+.anpa-colab-app .anpa-colab-axuda-contacto {
+	margin: 1rem 0 0;
+	padding: 0.75rem 1rem;
+	border-left: 4px solid var(--anpa-accent);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface-muted);
+}
+
+@media (max-width: 600px) {
+	.anpa-colab-app .anpa-colab-pestanas {
+		margin-inline: -0.25rem;
+		padding-inline: 0.25rem;
+	}
+
+	.anpa-colab-app .anpa-colab-axuda-pasos > li.anpa-colab-axuda-paso {
+		padding: 0.75rem;
+	}
 }

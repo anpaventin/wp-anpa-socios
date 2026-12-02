@@ -155,6 +155,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				'cap_contacto_borrado'   => array( 'success', __( 'Contacto borrado.', 'anpa-socios' ) ),
 				'cap_colaborador'        => array( 'success', __( 'Creouse o establecemento colaborador a partir do contacto, que queda marcado como «Colaborador». Se asinou o acordo, rexístrao na columna «Acordo».', 'anpa-socios' ) ),
 				'cap_colaborador_benvida' => array( 'success', __( 'Creouse o establecemento colaborador a partir do contacto, que queda marcado como «Colaborador», e enviouse o correo de benvida. Se asinou o acordo, rexístrao na columna «Acordo».', 'anpa-socios' ) ),
+				// 1.119.0: the welcome email is asked with a box, and it may fail.
+				'cap_aprobada_sen_benvida'      => array( 'success', __( 'Solicitude aprobada: creouse o establecemento (está en Establecementos). Non se lle enviou o correo de benvida: dálle ti a ligazón da páxina do panel.', 'anpa-socios' ) ),
+				'cap_aprobada_benvida_erro'     => array( 'warning', __( 'Solicitude aprobada: creouse o establecemento (está en Establecementos), pero non se puido enviar o correo de benvida. Revisa o correo do establecemento ou dálle ti a ligazón da páxina do panel.', 'anpa-socios' ) ),
+				'cap_colaborador_benvida_erro'  => array( 'warning', __( 'Creouse o establecemento colaborador a partir do contacto, que queda marcado como «Colaborador», pero non se puido enviar o correo de benvida. Revisa o correo do establecemento ou dálle ti a ligazón da páxina do panel.', 'anpa-socios' ) ),
 				'cap_sen_acordo'         => array( 'error', __( 'Primeiro hai que publicar o acordo de colaboración.', 'anpa-socios' ) ),
 				'cap_aberto'             => array( 'success', __( 'O formulario «Quero colaborar» admite solicitudes pola web.', 'anpa-socios' ) ),
 				'cap_pechado'            => array( 'success', __( 'O formulario «Quero colaborar» está pechado: non se admiten solicitudes pola web.', 'anpa-socios' ) ),
@@ -370,11 +374,14 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			self::volver( 'erro', self::VISTA, array(), '#colab-solicitudes' );
 		}
 		if ( 'aprobar' === $accion ) {
-			$r = ANPA_Socios_Colab_Captacion::aprobar_solicitude( $id, self::actor() );
+			// 1.119.0: the welcome email only when «Enviarlle o correo de benvida» is ticked.
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by gardar().
+			$benvida = ! empty( $_POST['benvida'] );
+			$r       = ANPA_Socios_Colab_Captacion::aprobar_solicitude( $id, self::actor(), $benvida );
 			if ( is_wp_error( $r ) ) {
 				self::fallo( $r, self::VISTA, array(), $ancora );
 			}
-			self::volver( 'cap_aprobada', self::VISTA, array(), '#colab-solicitudes' );
+			self::volver( self::clave_benvida( 'cap_aprobada', $benvida ), self::VISTA, array(), '#colab-solicitudes' );
 		}
 		// 1.109.0: the rejection is the (editable) standard message, longer than a reason.
 		$motivo = self::motivo_post( 'rexeitar' === $accion ? ANPA_Socios_Colab::REXEITAMENTO_MAX : 500 );
@@ -476,8 +483,38 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( is_wp_error( $r ) ) {
 			self::fallo( $r, self::VISTA, array( 'pasar_contacto' => $id ), '#colab-contacto-' . $id );
 		}
-		$msg = $benvida ? 'cap_colaborador_benvida' : 'cap_colaborador';
+		$msg = self::clave_benvida( 'cap_colaborador', $benvida );
 		self::volver( $msg, 'establecementos', array(), '#colab-comercio-' . (int) $r );
+	}
+
+	/**
+	 * 1.119.0: the notice after creating a shop with or without the welcome
+	 * email: `<base>_sen_benvida` (not asked), `<base>_benvida` (sent; the
+	 * approval keeps its old key) or `<base>_benvida_erro` (it failed).
+	 *
+	 * @param  string $base    'cap_aprobada' or 'cap_colaborador'.
+	 * @param  bool   $benvida The welcome email was asked.
+	 * @return string
+	 */
+	public static function clave_benvida( string $base, bool $benvida ): string {
+		if ( ! $benvida ) {
+			return 'cap_colaborador' === $base ? 'cap_colaborador' : $base . '_sen_benvida';
+		}
+		if ( false === ANPA_Socios_Colab_Captacion::ultima_benvida() ) {
+			return $base . '_benvida_erro';
+		}
+		return 'cap_colaborador' === $base ? 'cap_colaborador_benvida' : $base;
+	}
+
+	/**
+	 * 1.119.0: the box «Enviarlle o correo de benvida» (ticked by default) of
+	 * the three ways a shop is created: approving an application, a contact
+	 * and «Engadir comercio».
+	 *
+	 * @return string Escaped HTML.
+	 */
+	public static function casa_benvida(): string {
+		return '<p><label><input type="checkbox" name="benvida" value="1" checked> ' . esc_html__( 'Enviarlle o correo de benvida co acceso ao seu panel e a axuda', 'anpa-socios' ) . '</label></p>';
 	}
 
 	/**
@@ -802,8 +839,9 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 
 		echo '<form method="post" action="' . $post . '" style="margin-top:12px"><input type="hidden" name="action" value="anpa_colab_solicitude"><input type="hidden" name="id" value="' . (int) $id . '"><input type="hidden" name="resolver" value="aprobar">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_solicitude' );
+		echo self::casa_benvida(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- casa_benvida() escapes.
 		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Aprobar', 'anpa-socios' ) . '</button> <a class="button" href="' . esc_url( add_query_arg( 'solicitude', $id, ANPA_Socios_Colab_Admin::url( self::VISTA ) ) . '#colab-solicitude-' . $id ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a></p>';
-		echo '<p class="description">' . esc_html__( 'Ao aprobala créase o establecemento co correo da solicitude e envíaselle o correo de benvida coa ligazón do seu panel. «Editar» serve para corrixir erros antes de aprobar.', 'anpa-socios' ) . '</p></form>';
+		echo '<p class="description">' . esc_html__( 'Ao aprobala créase o establecemento co correo da solicitude. Coa casa marcada recibe o correo de benvida coa ligazón do seu panel e da axuda; se a desmarcas, non se envía e tes que darlle ti a ligazón. «Editar» serve para corrixir erros antes de aprobar.', 'anpa-socios' ) . '</p></form>';
 
 		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_solicitude"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_solicitude' );
@@ -1031,7 +1069,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			. wp_nonce_field( 'anpa_colab_contacto_colaborador', '_wpnonce', true, false )
 			. '<p class="description">' . esc_html__( 'Créase o establecemento cos datos deste contacto e o contacto queda marcado como «Colaborador». Despois, en Establecementos, podes rexistrar que asinou o acordo.', 'anpa-socios' ) . '</p>'
 			. '<p><label for="colab-pasar-email-' . $id . '">' . esc_html__( 'Correo para entrar no panel', 'anpa-socios' ) . '</label><br><input type="email" id="colab-pasar-email-' . $id . '" name="email" value="' . esc_attr( (string) ( $c['email'] ?? '' ) ) . '" maxlength="190" required></p>'
-			. '<p><label><input type="checkbox" name="benvida" value="1" checked> ' . esc_html__( 'Enviarlle o correo de benvida co acceso ao seu panel', 'anpa-socios' ) . '</label></p>'
+			. self::casa_benvida()
 			. '<p><button type="submit" class="button button-small button-primary">' . esc_html__( 'Crear o establecemento', 'anpa-socios' ) . '</button></p></form></details>';
 	}
 

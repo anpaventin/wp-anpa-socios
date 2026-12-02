@@ -107,6 +107,23 @@ final class ANPA_Socios_Colab_Captacion {
 	}
 
 	/**
+	 * 1.119.0: one version of the agreement, or null.
+	 *
+	 * @param  int $version Version.
+	 * @return array{version:int,texto:string,hash:string,creado_ts:int,creado_por:string}|null
+	 */
+	public static function acordo_version( int $version ): ?array {
+		global $wpdb;
+		if ( $version <= 0 || ! self::esquema() ) {
+			return null;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT version, texto, hash, creado_ts, creado_por FROM ' . ANPA_Socios_Colab_DB::acordos() . ' WHERE version = %d', $version ), ARRAY_A );
+
+		return is_array( $row ) ? self::fila_acordo( $row ) : null;
+	}
+
+	/**
 	 * Publishes a new version of the agreement (the junta). Shops that
 	 * accepted an older one are not asked again.
 	 *
@@ -326,7 +343,7 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( null === $acordo || $acordo_version !== $acordo['version'] ) {
 			return new WP_Error( 'anpa_colab_acordo_cambiou', __( 'O acordo de colaboración cambiou. Recarga a páxina e leo de novo antes de envialo.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
-		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe() );
+		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe(), true ); // 1.120.0: the shop's own application: category, phone and address required.
 		if ( array() !== $r['erros'] ) {
 			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
 		}
@@ -511,7 +528,7 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( ! array_key_exists( 'colabora_ata', $datos ) ) {
 			$datos['colabora_ata'] = ANPA_Socios_Colab::colaboracion_rematada( (string) $s['colabora_ata'], ANPA_Socios_Colab_Service::hoxe() ) ? '' : (string) $s['colabora_ata'];
 		}
-		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe() );
+		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe(), false ); // 1.120.0: the junta's correction: an older application may lack the phone, the address or the category.
 		if ( array() !== $r['erros'] ) {
 			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
 		}
@@ -535,11 +552,15 @@ final class ANPA_Socios_Colab_Captacion {
 	 * statement, so two clicks at once never create two shops; when the shop
 	 * cannot be created the application goes back to where it was.
 	 *
-	 * @param  int    $id  Application id.
-	 * @param  string $por Email of the person.
+	 * 1.119.0: the welcome email only when the junta leaves «Enviarlle o
+	 * correo de benvida» ticked (ultima_benvida() says whether it went).
+	 *
+	 * @param  int    $id      Application id.
+	 * @param  string $por     Email of the person.
+	 * @param  bool   $benvida Send the welcome email.
 	 * @return int|WP_Error Shop id.
 	 */
-	public static function aprobar_solicitude( int $id, string $por ) {
+	public static function aprobar_solicitude( int $id, string $por, bool $benvida = true ) {
 		global $wpdb;
 		$s = self::solicitude( $id );
 		if ( null === $s ) {
@@ -626,8 +647,14 @@ final class ANPA_Socios_Colab_Captacion {
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::contactos() . " SET estado = 'colaborador', comercio_id = %d, solicitude_id = %d, actualizado_ts = %d WHERE id = %d", $comercio, $id, time(), $contacto ) );
 		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_aprobada' );
-		self::avisar_benvida( $s );
-		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'Novo establecemento colaborador', 'anpa-socios' ), __( 'A xunta aprobou unha solicitude: o establecemento recibiu o correo de benvida.', 'anpa-socios' ), 'establecementos' );
+		$enviada = false;
+		if ( $benvida ) {
+			$enviada = self::avisar_benvida( $s );
+		}
+		$linha = $enviada
+			? __( 'A xunta aprobou unha solicitude: o establecemento recibiu o correo de benvida.', 'anpa-socios' )
+			: __( 'A xunta aprobou unha solicitude: o establecemento aínda non recibiu o correo de benvida.', 'anpa-socios' );
+		ANPA_Socios_Colab_Service::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_BAIXAS, '', '', __( 'Novo establecemento colaborador', 'anpa-socios' ), $linha, 'establecementos' );
 
 		return $comercio;
 	}
@@ -1831,7 +1858,43 @@ final class ANPA_Socios_Colab_Captacion {
 	 */
 	private static function avisar_solicitante_recibida( array $s ): void {
 		// 1.114.0 (paso 3): template colab_solicitude_recibida.
-		ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::solicitude_recibida( $s ) );
+		// 1.119.0: with the agreement it accepted attached as a PDF; the
+		// temporary file is deleted after the sending, whatever happens, and
+		// without a PDF the email goes anyway.
+		$pdf = '';
+		try {
+			$pdf = self::pdf_acordo_solicitude( $s );
+		} catch ( \Throwable $e ) {
+			$pdf = '';
+		}
+		ANPA_Socios_Acordo_Pdf::con_adxunto(
+			$pdf,
+			static function ( array $adxuntos ) use ( $s ) {
+				return ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::solicitude_recibida( $s ), array(), '', $adxuntos );
+			}
+		);
+	}
+
+	/**
+	 * 1.119.0: the PDF of the agreement an application accepted (the text of
+	 * its version, only when its hash still matches) with who accepted it,
+	 * when and for which shop; '' when it cannot be made.
+	 *
+	 * @param  array<string,mixed> $s Application.
+	 * @return string PDF bytes or ''.
+	 */
+	public static function pdf_acordo_solicitude( array $s ): string {
+		$a = self::acordo_version( (int) ( $s['acordo_version'] ?? 0 ) );
+		if ( null === $a || ! hash_equals( $a['hash'], (string) ( $s['acordo_hash'] ?? '' ) ) ) {
+			return '';
+		}
+		$ts   = (int) ( $s['aceptado_ts'] ?? 0 );
+		$data = $ts > 0 ? ( function_exists( 'wp_date' ) ? (string) wp_date( 'd/m/Y', $ts ) : gmdate( 'd/m/Y', $ts ) ) : '';
+
+		return ANPA_Socios_Acordo_Pdf::xerar(
+			$a['texto'],
+			ANPA_Socios_Acordo_Pdf::frase_aceptacion( $data, self::texto_persoa( (string) ( $s['responsable'] ?? '' ), (string) ( $s['cargo'] ?? '' ) ), (string) ( $s['nome'] ?? '' ) )
+		);
 	}
 
 	/**
@@ -1856,9 +1919,29 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @param  array<string,mixed> $s Application.
 	 * @return void
 	 */
-	private static function avisar_benvida( array $s ): void {
+	public static function avisar_benvida( array $s ): bool {
 		// 1.114.0 (paso 3): templates colab_benvida (application approved) and
 		// colab_benvida_xunta (added by the junta).
-		ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::benvida( $s, ANPA_Socios_Colab_Page::url_acceso() ) );
+		// 1.119.0: public (also the direct «Engadir comercio»); says whether it went.
+		$ok             = ANPA_Socios_Colab_Plantillas::enviar( (string) $s['email'], ANPA_Socios_Colab_Plantillas::benvida( $s, ANPA_Socios_Colab_Page::url_acceso() ) );
+		self::$benvida = $ok;
+		return $ok;
+	}
+
+	/**
+	 * 1.119.0: whether the last welcome email of this request went out
+	 * (null = none was tried), for the notice after approving or creating.
+	 *
+	 * @var bool|null
+	 */
+	private static $benvida = null;
+
+	/**
+	 * 1.119.0: the result of the last welcome email of this request.
+	 *
+	 * @return bool|null True sent, false failed, null not tried.
+	 */
+	public static function ultima_benvida(): ?bool {
+		return self::$benvida;
 	}
 }

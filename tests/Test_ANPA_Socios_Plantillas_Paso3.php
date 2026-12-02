@@ -258,7 +258,8 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 
 	public function test_every_merged_template_has_catalogue_samples_and_valid_required_data(): void {
 		$ids = array_keys( ANPA_Socios_Email_Template_Store::get_all_defaults() );
-		$this->assertCount( 44 + 23, $ids, '44 core + 23 of the collaborators' );
+		// 1.120.0: + the two answers to a shop's changes of an offer in force.
+		$this->assertCount( 44 + 25, $ids, '44 core + 25 of the collaborators' );
 		foreach ( $ids as $id ) {
 			$f = ANPA_Socios_Plantillas_Catalogo::ficha( $id );
 			$this->assertNotSame( 'outros', $f['grupo'], $id );
@@ -276,7 +277,10 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 					$this->assertContains( $o, $vars[ $campo ], $id . '.' . $campo . ' requires a variable it has' );
 				}
 				$d = ANPA_Socios_Email_Template_Store::get_default( $id )[ $campo ];
-				$this->assertSame( count( $vars[ $campo ] ), preg_match_all( '/%(?:\d+\$)?s/', $d ), $id . '.' . $campo . ' placeholders' );
+				// 1.120.0: the shop is no longer told the agreement version, but the
+				// variable keeps its place (templates the junta edited still render).
+				$sen = ( 'colab_solicitude_recibida' === $id && 'subject' !== $campo ) ? array( 'acordo_version' ) : array();
+				$this->assertSame( count( array_diff( $vars[ $campo ], $sen ) ), preg_match_all( '/%(?:\d+\$)?s/', $d ), $id . '.' . $campo . ' placeholders' );
 			}
 		}
 		foreach ( ANPA_Socios_Plantillas_Codigo::ids() as $id ) {
@@ -304,7 +308,7 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 			$this->assertSame( 0, preg_match( '/%(?:\d+\$)?[sd]|ANPABLOQUE/', $m['subject'] . $m['html'] ), $id );
 			$this->assertNotSame( '', trim( $m['subject'] ), $id );
 		}
-		$this->assertSame( 69, $n );
+		$this->assertSame( 75, $n, '25 colab templates x 3 fields' );
 	}
 
 	// ── Collaborators: snapshots against the 1.113.0 builders ─────────
@@ -340,11 +344,14 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 		$c = array();
 		foreach ( array( 'url' => $url, 'sen_url' => '' ) as $k => $u ) {
 			$c[ 'xa_colaborador_' . $k ] = array( $o::avisar_xa_colaborador( $u ), $p::xa_colaborador( $u ) );
-			$c[ 'benvida_' . $k ]        = array( $o::avisar_benvida( $s, $u ), $p::benvida( $s, $u ) );
-			$c[ 'benvida_xunta_' . $k ]  = array( $o::avisar_benvida( $s0, $u ), $p::benvida( $s0, $u ) );
+			// 1.119.0: the welcome email changed on purpose (intro, three first
+			// steps, link to the panel's «Axuda»): checked against benvida_119().
+			$c[ 'benvida_' . $k ]        = array( $this->benvida_119( $s, $u ), $p::benvida( $s, $u ) );
+			$c[ 'benvida_xunta_' . $k ]  = array( $this->benvida_119( $s0, $u ), $p::benvida( $s0, $u ) );
 		}
-		$c['recibida']        = array( $o::avisar_solicitante_recibida( $s ), $p::solicitude_recibida( $s ) );
-		$c['recibida_int']    = array( $o::avisar_solicitante_recibida( $s0 ), $p::solicitude_recibida( $s0 ) );
+		// 1.120.0: the only requested change: the shop is no longer told the version.
+		$c['recibida']        = array( $this->sen_version( $o::avisar_solicitante_recibida( $s ), 3 ), $p::solicitude_recibida( $s ) );
+		$c['recibida_int']    = array( $this->sen_version( $o::avisar_solicitante_recibida( $s0 ), 1 ), $p::solicitude_recibida( $s0 ) );
 		$c['correccions']     = array( $o::avisar_resolucion( $s, true, $mot ), $p::resolucion_solicitude( true, $mot ) );
 		$c['correccions_sen'] = array( $o::avisar_resolucion( $s, true, '' ), $p::resolucion_solicitude( true, '' ) );
 		$c['rexeitada']       = array( $o::avisar_resolucion( $s, false, '' ), $p::resolucion_solicitude( false, '' ) );
@@ -377,9 +384,91 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 			$c[ 'curso_volver_' . $i ] = array( array( $o::asunto( 'volver', '2026/2027' ), $o::html_volver( $com, '2026/2027', '2026-10-01', $v[0], $v[1], $v[2], 30 ) ), $p::curso_volver( $com, '2026/2027', '2026-10-01', $v[0], $v[1], $v[2], 30 ) );
 		}
 		foreach ( array( array( 'https://t.me/canle', 'https://example.com/area/' ), array( '', '' ), array( '', 'https://example.com/area/?a=1&b=2' ) ) as $i => $v ) {
-			$c[ 'difusion_' . $i ] = array( $o::correo_html( $grupos, $cal, 2027, $v[0], $v[1] ), $p::difusion( ANPA_Socios_Colab_Publicacion::ofertas_html( $grupos, 2027 ), $cal, $v[0], ANPA_Socios_Colab_Publicacion::url_segura( $v[1] ) ) );
+			// 1.119.0: the shop head changed on purpose (logo next to the linked
+			// name, category tag, no address): the email must still be the
+			// fixture's wrapper around what the post builder renders now.
+			$vello                 = $o::correo_html( $grupos, $cal, 2027, $v[0], $v[1] );
+			$vello[1]              = '<h1 style="font-size:22px">' . esc_html( (string) $cal['titulo'] ) . '</h1>' . ANPA_Socios_Colab_Publicacion::contido_html( $grupos, $cal, 2027, $v[0], true, $v[1] );
+			$c[ 'difusion_' . $i ] = array( $vello, $p::difusion( ANPA_Socios_Colab_Publicacion::ofertas_html( $grupos, 2027 ), $cal, $v[0], ANPA_Socios_Colab_Publicacion::url_segura( $v[1] ) ) );
 		}
 		return $c;
+	}
+
+	/**
+	 * 1.120.0: the 1.113.0 «recibida» email with its version sentence as it
+	 * is now («Aceptaches o acordo de colaboración.»); the rest byte for byte.
+	 *
+	 * @param  array{0:string,1:string} $vello Old subject and HTML.
+	 * @param  int                      $v     Version the old email named.
+	 * @return array{0:string,1:string}
+	 */
+	private function sen_version( array $vello, int $v ): array {
+		$antes = '<p>Aceptaches a versión ' . $v . ' do acordo de colaboración.</p>';
+		$this->assertSame( 1, substr_count( (string) $vello[1], $antes ), 'the old email named the version' );
+		$vello[1] = str_replace( $antes, '<p>Aceptaches o acordo de colaboración.</p>', (string) $vello[1] );
+		return $vello;
+	}
+
+	/**
+	 * 1.119.0: the welcome email as it is sent now (what avisar_benvida() of
+	 * the frozen 1.113.0 fixture built, rewritten with the new content).
+	 *
+	 * @return array{0:string,1:string} Subject and HTML.
+	 */
+	private function benvida_119( array $s, string $url ): array {
+		$titulo = 'Benvida á rede de establecementos colaboradores';
+		$html   = '<h2>' . esc_html( $titulo ) . '</h2>'
+			. '<p>' . esc_html( sprintf( ! empty( $s['id'] ) ? 'A xunta directiva aprobou a solicitude de %s. Xa es establecemento colaborador.' : 'A xunta directiva deu de alta a %s na rede. Xa es establecemento colaborador.', (string) $s['nome'] ) ) . '</p>'
+			. '<p>A Rede de Colaboradores dá a coñecer o teu establecemento ás familias socias da ANPA: ti ofreces unha vantaxe e elas ensinan o seu carné de socio/a para usala.</p>'
+			. '<h3>Como entrar</h3>'
+			. '<p>' . esc_html( sprintf( 'Entra no teu panel co correo %s: cada vez enviámosche un código para entrar, sen contrasinais.', (string) $s['email'] ) ) . '</p>';
+		if ( '' !== $url ) {
+			$html .= '<p><a href="' . esc_url( $url ) . '">Entrar no panel do establecemento</a></p>';
+		}
+		$html .= '<h3>Os tres primeiros pasos</h3>'
+			. '<ol><li>Completa os datos do teu establecemento e o logo.</li>'
+			. '<li>Crea a túa primeira vantaxe para as familias socias.</li>'
+			. '<li>Agarda a aprobación: a xunta revísaa e avísate por correo.</li></ol>';
+		if ( '' !== (string) $s['vantaxe'] ) {
+			$html .= '<p>' . esc_html( sprintf( 'Na solicitude propuxeches: «%s».', (string) $s['vantaxe'] ) ) . '</p>';
+		}
+		$html .= '<p>No teu panel tes a axuda paso a paso: como comprobar o carné no mostrador, o distintivo para o escaparate e todo o demais.</p>';
+		if ( '' !== $url ) {
+			$html .= '<p><a href="' . esc_url( explode( '#', $url, 2 )[0] . '#axuda' ) . '">Ver a axuda do panel</a></p>';
+		}
+		$html .= '<p>O QR de caixa que tes no panel é privado: é a clave do teu establecemento. Non o publiques nin o compartas fóra do teu persoal.</p>'
+			. '<p>' . esc_html( sprintf( 'Para calquera dúbida, escribe a %s.', ANPA_Socios_Config::contact_email() ) ) . '</p>';
+		return array( $titulo . ' — ' . ANPA_Socios_Config::association_name(), $html );
+	}
+
+	public function test_the_welcome_email_links_to_the_panel_and_its_help(): void {
+		$url = 'https://example.org/colaboradores/acceso/';
+		$m   = ANPA_Socios_Colab_Plantillas::render( ANPA_Socios_Colab_Plantillas::benvida( array( 'id' => 0, 'nome' => 'Tenda', 'email' => 'tenda@example.com', 'vantaxe' => '' ), $url ) );
+		$this->assertStringContainsString( '<a href="https://example.org/colaboradores/acceso/">Entrar no panel do establecemento</a>', $m['html'] );
+		$this->assertStringContainsString( '<a href="https://example.org/colaboradores/acceso/#axuda">Ver a axuda do panel</a>', $m['html'] );
+		$this->assertStringContainsString( 'Os tres primeiros pasos', $m['html'] );
+		$sen = ANPA_Socios_Colab_Plantillas::render( ANPA_Socios_Colab_Plantillas::benvida( array( 'id' => 0, 'nome' => 'Tenda', 'email' => 'tenda@example.com', 'vantaxe' => '' ), '' ) );
+		$this->assertStringNotContainsString( '#axuda', $sen['html'], 'no help link without the panel page' );
+		$this->assertStringNotContainsString( '<a ', $sen['html'] );
+	}
+
+	public function test_the_offers_show_the_shop_without_phone_nor_address(): void {
+		$grupos = array(
+			array(
+				'comercio' => array( 'nome' => 'Tenda <b>A</b>', 'logo_url' => 'https://example.com/logo.png', 'url_web' => 'https://tenda.example/', 'enderezo' => 'Rúa & 1', 'telefono' => '600 000 000', 'categoria_texto' => 'Libraría' ),
+				'ofertas'  => array( array( 'titulo' => 'Oferta', 'desconto' => '10 %' ) ),
+			),
+			array( 'comercio' => array( 'nome' => 'Sen web' ), 'ofertas' => array( array( 'titulo' => 'Libros', 'desconto' => '5 %' ) ) ),
+		);
+		$h = ANPA_Socios_Colab_Publicacion::ofertas_html( $grupos, 2027 );
+		$this->assertStringNotContainsString( 'Rúa', $h );
+		$this->assertStringNotContainsString( '600 000 000', $h );
+		$this->assertStringNotContainsString( 'Páxina web', $h );
+		$this->assertStringContainsString( '<a href="https://tenda.example/" rel="noopener noreferrer" target="_blank" style="vertical-align:middle">Tenda &lt;b&gt;A&lt;/b&gt;</a>', $h, 'the name links to the web' );
+		$this->assertStringContainsString( '<img src="https://example.com/logo.png" alt=""', $h, 'the logo next to the name' );
+		$this->assertSame( 1, substr_count( $h, 'https://example.com/logo.png' ), 'the logo is not repeated as the offer image' );
+		$this->assertStringContainsString( 'font-size:12px;font-weight:600;line-height:1.6">Libraría</span>', $h, 'the category as a small tag' );
+		$this->assertStringContainsString( '<span style="vertical-align:middle">Sen web</span>', $h, 'no web: plain name' );
 	}
 
 	public function test_colab_template_defaults_reproduce_the_old_emails_byte_for_byte(): void {
@@ -394,7 +483,27 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 			$usadas[ $par[0] ] = true;
 		}
 		$todas = array_keys( ANPA_Socios_Colab_Plantillas::definicions() );
-		$this->assertSame( array( 'verification_code_colab' ), array_values( array_diff( $todas, array_keys( $usadas ) ) ), 'every colab email but the code is covered' );
+		// 1.120.0: the two answers to a shop's changes are new (no 1.113.0 email to match);
+		// test_the_answers_to_the_changes_of_an_offer_in_force pins them.
+		$this->assertSame( array( 'verification_code_colab', 'colab_oferta_cambios_aprobados', 'colab_oferta_cambios_rexeitados' ), array_values( array_diff( $todas, array_keys( $usadas ) ) ), 'every colab email but the code and the 1.120.0 ones is covered' );
+	}
+
+	/** 1.120.0: the answers to the changes a shop sent to an offer in force. */
+	public function test_the_answers_to_the_changes_of_an_offer_in_force(): void {
+		$p = 'ANPA_Socios_Colab_Plantillas';
+		$this->assertSame( array( 'colab_oferta_cambios_aprobados', array( 'oferta' => 'X' ) ), $p::oferta_cambios( true, 'X', 'ignorado' ) );
+		$this->assertSame( array( 'colab_oferta_cambios_rexeitados', array( 'oferta' => 'X', 'motivo_frase' => 'Motivo: Falta' ) ), $p::oferta_cambios( false, 'X', 'Falta' ) );
+		$correo = esc_html( ANPA_Socios_Config::contact_email() );
+		$si     = ANPA_Socios_Colab_Plantillas::render( $p::oferta_cambios( true, 'Libros & cia', '' ) );
+		$this->assertStringStartsWith( 'Os cambios da túa vantaxe están aprobados — ', $si['subject'] );
+		$this->assertStringContainsString( 'na vantaxe «Libros &amp; cia». Desde agora as familias xa a ven cos datos novos.', $si['html'] );
+		$this->assertStringContainsString( 'Para calquera dúbida, escribe a ' . $correo . '.', $si['html'] );
+		$non = ANPA_Socios_Colab_Plantillas::render( $p::oferta_cambios( false, 'Libros', 'Falta <b>o logo</b>' ) );
+		$this->assertStringStartsWith( 'Os cambios da túa vantaxe non se aprobaron — ', $non['subject'] );
+		$this->assertStringContainsString( 'A vantaxe segue en vigor como estaba.', $non['html'] );
+		$this->assertStringContainsString( '<p>Motivo: Falta &lt;b&gt;o logo&lt;/b&gt;</p>', $non['html'], 'the reason escaped' );
+		$sen = ANPA_Socios_Colab_Plantillas::render( $p::oferta_cambios( false, 'Libros', '' ) );
+		$this->assertStringNotContainsString( 'Motivo:', $sen['html'] );
 	}
 
 	public function test_with_the_module_off_the_built_in_default_is_still_sent_identically(): void {

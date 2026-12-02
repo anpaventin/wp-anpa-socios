@@ -177,6 +177,18 @@ final class ANPA_Socios_Colab_REST {
 			'callback'            => array( __CLASS__, 'handle_retirar_oferta' ),
 			'permission_callback' => $tenda,
 		) );
+		// 1.120.0: the pending changes of an approved offer (cancel them, or
+		// withdraw the version in force and wait for their approval).
+		register_rest_route( self::NS, '/colab/ofertas/(?P<id>\d+)/cambios', array(
+			'methods'             => WP_REST_Server::DELETABLE,
+			'callback'            => array( __CLASS__, 'handle_cancelar_cambios' ),
+			'permission_callback' => $tenda,
+		) );
+		register_rest_route( self::NS, '/colab/ofertas/(?P<id>\d+)/cambios/retirar-actual', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_retirar_actual' ),
+			'permission_callback' => $tenda,
+		) );
 		register_rest_route( self::NS, '/colab/ofertas/(?P<id>\d+)/imaxe', array(
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -664,6 +676,39 @@ final class ANPA_Socios_Colab_REST {
 	}
 
 	/**
+	 * DELETE /colab/ofertas/<id>/cambios — 1.120.0: the shop drops the
+	 * pending changes of an approved offer; it stays as it is in force.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_cancelar_cambios( WP_REST_Request $request ) {
+		$c = (array) $request->get_param( '_anpa_colab_comercio' );
+		if ( ! ANPA_Socios_Colab_Service::cancelar_edicion( (int) $c['id'], (int) $request->get_param( 'id' ) ) ) {
+			return new WP_Error( 'anpa_colab_sen_cambios', __( 'Esta oferta non ten cambios pendentes.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+
+		return new WP_REST_Response( self::panel( (int) $c['id'] ), 200 );
+	}
+
+	/**
+	 * POST /colab/ofertas/<id>/cambios/retirar-actual — 1.120.0: the version
+	 * in force stops being shown now and the pending changes wait for the
+	 * junta as a pending offer (same id, same uses).
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_retirar_actual( WP_REST_Request $request ) {
+		$c = (array) $request->get_param( '_anpa_colab_comercio' );
+		if ( ! ANPA_Socios_Colab_Service::retirar_vixente( (int) $c['id'], (int) $request->get_param( 'id' ) ) ) {
+			return new WP_Error( 'anpa_colab_sen_cambios', __( 'Non se puido retirar: esta oferta xa non ten cambios pendentes ou cambiou de estado. Recarga a páxina.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+
+		return new WP_REST_Response( self::panel( (int) $c['id'] ), 200 );
+	}
+
+	/**
 	 * POST /colab/ofertas/<id>/retirar — the shop withdraws its own offer.
 	 *
 	 * @param  WP_REST_Request $request Request.
@@ -731,7 +776,7 @@ final class ANPA_Socios_Colab_REST {
 		if ( is_wp_error( $uso ) ) {
 			return $uso;
 		}
-		self::rexistrar( $request, 'uso', $familia, (int) $tenda['id'], $oferta, true, 'caixa' );
+		self::rexistrar( $request, 'uso', $familia, (int) $tenda['id'], $oferta, true, 'caixa', (int) $uso );
 
 		return new WP_REST_Response(
 			array(
@@ -745,7 +790,9 @@ final class ANPA_Socios_Colab_REST {
 
 	/**
 	 * POST /colab/caixa/desfacer {codigo, uso_id} — undoes a use this shop
-	 * applied to this family in the last 10 minutes.
+	 * applied to this family in the last ANPA_Socios_Colab::DESFACER_SEGUNDOS
+	 * (1.120.0: 15 minutes). After that, the message says to ask the ANPA to
+	 * cancel it, with its contact email and phone.
 	 *
 	 * @param  WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -758,9 +805,13 @@ final class ANPA_Socios_Colab_REST {
 		}
 		$uso = (int) self::corpo( $request, 'uso_id' );
 		if ( ! ANPA_Socios_Colab_Service::desfacer_uso( (int) $tenda['id'], $familia, $uso ) ) {
-			return new WP_Error( 'anpa_colab_non_desfacer', __( 'Xa non se pode desfacer este uso (pasaron máis de 10 minutos ou xa se desfixo).', 'anpa-socios' ), array( 'status' => 409 ) );
+			$por = ANPA_Socios_Colab_Service::motivo_non_desfacer( (int) $tenda['id'], $familia, $uso );
+			if ( 'desfeito' === $por ) {
+				return new WP_Error( 'anpa_colab_non_desfacer', __( 'Este uso xa estaba desfeito: a familia xa o recuperou.', 'anpa-socios' ), array( 'status' => 409 ) );
+			}
+			return new WP_Error( 'anpa_colab_non_desfacer', self::texto_prazo_desfacer(), array( 'status' => 409 ) );
 		}
-		self::rexistrar( $request, 'desfeito', $familia, (int) $tenda['id'], ANPA_Socios_Colab_Service::oferta_do_uso( (int) $tenda['id'], $uso ), true, 'caixa' );
+		self::rexistrar( $request, 'desfeito', $familia, (int) $tenda['id'], ANPA_Socios_Colab_Service::oferta_do_uso( (int) $tenda['id'], $uso ), true, 'caixa', $uso );
 
 		return new WP_REST_Response(
 			array(
@@ -769,6 +820,25 @@ final class ANPA_Socios_Colab_REST {
 			),
 			200
 		);
+	}
+
+	/**
+	 * 1.120.0: «Xa pasaron 15 minutos. Pídelle á ANPA que anule este uso.»
+	 * with the ANPA's contact email and, when there is one, its phone.
+	 *
+	 * @return string
+	 */
+	public static function texto_prazo_desfacer(): string {
+		$min   = ANPA_Socios_Colab::minutos_desfacer();
+		/* translators: %d: minutes */
+		$texto = sprintf( _n( 'Xa pasou %d minuto. Pídelle á ANPA que anule este uso.', 'Xa pasaron %d minutos. Pídelle á ANPA que anule este uso.', $min, 'anpa-socios' ), $min );
+		$tel   = ANPA_Socios_Config::contact_phone_text();
+
+		return $texto . ' ' . ( '' !== $tel
+			/* translators: 1: contact email, 2: contact phone */
+			? sprintf( __( 'Contacto: %1$s · teléfono %2$s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email(), $tel )
+			/* translators: %s: contact email */
+			: sprintf( __( 'Contacto: %s.', 'anpa-socios' ), ANPA_Socios_Config::contact_email() ) );
 	}
 
 	/**
@@ -898,8 +968,7 @@ final class ANPA_Socios_Colab_REST {
 				'nome'            => (string) $c['nome'],
 				'categoria'       => (string) $c['categoria'],
 				'categoria_texto' => (string) $c['categoria_texto'],
-				'enderezo'        => (string) $c['enderezo'],
-				'telefono'        => (string) $c['telefono'],
+				// 1.119.0: no phone nor address (not public data of the shop).
 				'url_web'         => (string) $c['url_web'],
 				'descricion'      => (string) $c['descricion'],
 				'logo_url'        => (string) $c['logo_url'],
@@ -962,7 +1031,8 @@ final class ANPA_Socios_Colab_REST {
 		if ( ! ANPA_Socios_Colab_Captacion::selo_valido( $body['selo'] ?? '' ) ) {
 			return new WP_Error( 'anpa_colab_adhesion_invalida', __( 'Non se puido enviar a solicitude. Recarga a páxina e téntao de novo.', 'anpa-socios' ), array( 'status' => 422 ) );
 		}
-		$r    = ANPA_Socios_Colab::limpar_solicitude( $body, ANPA_Socios_Colab_Service::hoxe() ); // 1.109.0: optional colabora_ata.
+		// 1.109.0: optional colabora_ata. 1.120.0: category, phone (a Spanish number) and address required.
+		$r    = ANPA_Socios_Colab::limpar_solicitude( $body, ANPA_Socios_Colab_Service::hoxe(), true );
 		// 1.117.0: links, markup, repeated text and odd names, read on the raw fields.
 		$erro = $r['erros'] + ANPA_Socios_Colab::spam_solicitude( $body );
 		if ( true !== ( $body['acepta'] ?? null ) && ! ANPA_Socios_Colab::si( $body['acepta'] ?? false ) ) {
@@ -1099,6 +1169,20 @@ final class ANPA_Socios_Colab_REST {
 			// announced, `sae_o` = when it will be announced (1.107.0: a sentence
 			// without a date when nothing publishes by itself).
 			$publicada = ANPA_Socios_Colab::APROBADA === (string) $o['estado'] && (int) $o['publicada_ts'] > 0;
+			// 1.120.0: the changes waiting for the junta (pending, or not approved with the reason).
+			$ed      = ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ? ANPA_Socios_Colab_Service::edicion( $o ) : null;
+			$cambios = null;
+			if ( null !== $ed ) {
+				$cambios = array(
+					'pendente'   => (int) $o['edicion_ts'] > 0,
+					'campos'     => array_merge( $ed['campos'], array( 'acumulable' => 1 === (int) $ed['campos']['acumulable'], 'permanente' => ANPA_Socios_Colab::permanente( (string) $ed['campos']['valida_ata'] ) ) ),
+					'imaxe_url'  => ANPA_Socios_Colab_Service::imaxe_url( (int) $ed['campos']['imaxe_id'] ),
+					'enviada_ts' => (int) $ed['enviada_ts'],
+					'manual'     => 1 === (int) ( $o['edicion_manual'] ?? 0 ),
+					'motivo'     => (string) ( $o['edicion_motivo'] ?? '' ),
+				);
+				unset( $cambios['campos']['imaxe_id'] );
+			}
 			$ofertas[] = array(
 				'id'           => (int) $o['id'],
 				'titulo'       => (string) $o['titulo'],
@@ -1122,6 +1206,7 @@ final class ANPA_Socios_Colab_REST {
 				'so_manual'    => 1 === (int) ( $o['so_manual'] ?? 0 ),
 				'usos'         => (int) ( $usos[ (int) $o['id'] ]['total'] ?? 0 ),
 				'usos_mes'     => (int) ( $usos[ (int) $o['id'] ]['mes'] ?? 0 ),
+				'cambios'      => $cambios,
 			);
 		}
 		$p        = ANPA_Socios_Colab_Service::proposta( $c );
@@ -1170,6 +1255,11 @@ final class ANPA_Socios_Colab_REST {
 			'max_ofertas'      => ANPA_Socios_Colab::MAX_OFERTAS,
 			'max_descricion'   => ANPA_Socios_Colab::MAX_DESCRICION,
 			'seguinte_envio'   => $lote,
+			// 1.120.0: how to reach the ANPA (the phone only when there is one).
+			'contacto_anpa'    => array(
+				'email'    => ANPA_Socios_Config::contact_email(),
+				'telefono' => ANPA_Socios_Config::contact_phone_text(),
+			),
 		);
 	}
 
@@ -1257,9 +1347,10 @@ final class ANPA_Socios_Colab_REST {
 	 * @param  int             $oferta   Offer (0 = none).
 	 * @param  bool            $valida   The card was valid.
 	 * @param  string          $orixe    'caixa' or 'publica'.
+	 * @param  int             $uso_id   1.120.0: the use of a 'uso' or 'desfeito' row (0 = none).
 	 * @return void
 	 */
-	private static function rexistrar( WP_REST_Request $request, string $tipo, int $familia, int $comercio, int $oferta, bool $valida, string $orixe ): void {
+	private static function rexistrar( WP_REST_Request $request, string $tipo, int $familia, int $comercio, int $oferta, bool $valida, string $orixe, int $uso_id = 0 ): void {
 		ANPA_Socios_Colab_Service::rexistrar_consulta(
 			array(
 				'familia_id'  => $familia,
@@ -1268,6 +1359,7 @@ final class ANPA_Socios_Colab_REST {
 				'tipo'        => $tipo,
 				'resultado'   => $valida ? 'valida' : 'non_valida',
 				'orixe'       => $orixe,
+				'uso_id'      => $uso_id,
 				'disp'        => ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(), (string) $request->get_header( 'user_agent' ) ),
 			)
 		);

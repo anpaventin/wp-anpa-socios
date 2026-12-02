@@ -74,7 +74,7 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 
 	public function test_schema_has_the_link_column(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
 		$this->assertStringContainsString( "acordo_ligazon varchar(500) not null default '',", $db );
 		$this->assertStringContainsString( "LIKE 'acordo_ligazon'", $db, 'the version is recorded only with the column there' );
 		$this->assertStringContainsString( 'if ( null === $col_ligazon ) {', $db );
@@ -188,6 +188,8 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 		$this->assertStringContainsString( 'value="anpa_colab_contacto_colaborador"', $f );
 		$this->assertStringContainsString( "wp_nonce_field( 'anpa_colab_contacto_colaborador'", $f );
 		$this->assertStringContainsString( 'type="email"', $f );
-		$this->assertStringContainsString( 'name="benvida" value="1" checked', $f );
+		// 1.119.0: the same box as approving and «Engadir comercio».
+		$this->assertStringContainsString( '. self::casa_benvida()', $f );
+		$this->assertStringContainsString( 'name="benvida" value="1" checked', $this->fn( 'casa_benvida', self::ADMIN ) );
 	}
 }

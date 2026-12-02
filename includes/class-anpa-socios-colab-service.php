@@ -42,6 +42,12 @@ final class ANPA_Socios_Colab_Service {
 	const META_APROBADA = '_anpa_colab_aprobada';
 
 	/**
+	 * 1.120.0: seconds around a log row logged before 1.120.0 (no use id) in
+	 * which its use is looked for (the use is inserted just before the row).
+	 */
+	const USO_MARXE_SEGUNDOS = 5;
+
+	/**
 	 * Read of the members table #1: is anyone of this family a member right
 	 * now? Read-only, returns nothing but yes or no.
 	 *
@@ -1102,6 +1108,11 @@ final class ANPA_Socios_Colab_Service {
 	 * in the last days: those wait for a person (`so_manual`). A shop may save
 	 * a limited number of times per hour.
 	 *
+	 * 1.120.0: an edit of an APPROVED offer no longer takes it off: the
+	 * version in force stays (public list, card, till, uses) and the changes
+	 * wait apart as «cambios pendentes» (see propor_edicion()). Any other
+	 * offer (pending, not approved) is edited in place as before.
+	 *
 	 * @param  int                      $comercio_id Shop id (from the session, never from the request).
 	 * @param  array<string,string|int> $d           Clean fields (ANPA_Socios_Colab::limpar_oferta).
 	 * @param  int                      $id          Offer to edit (0 = new).
@@ -1127,6 +1138,17 @@ final class ANPA_Socios_Colab_Service {
 			self::vantaxe( $d )
 		);
 		if ( $id > 0 ) {
+			// 1.120.0: an approved offer keeps the version in force; the changes wait apart.
+			$edicion = self::propor_edicion( $comercio_id, $id, $datos );
+			if ( null !== $edicion ) {
+				if ( is_wp_error( $edicion ) ) {
+					return $edicion;
+				}
+				if ( 'sen_cambios' !== $edicion ) {
+					self::avisar_xunta_oferta( $comercio_id, (string) $d['titulo'], true );
+				}
+				return $id;
+			}
 			$fila = self::reabrir_oferta( $comercio_id, $id, $datos );
 			if ( is_wp_error( $fila ) ) {
 				return $fila;
@@ -1179,6 +1201,19 @@ final class ANPA_Socios_Colab_Service {
 	public static function imaxe_oferta( int $comercio_id, int $id, int $attachment_id ) {
 		if ( ! self::contar_gardado( $comercio_id ) ) {
 			return self::erro_limite();
+		}
+		// 1.120.0: on an approved offer the image is one more pending change.
+		$edicion = self::propor_edicion( $comercio_id, $id, array( 'imaxe_id' => max( 0, $attachment_id ) ) );
+		if ( null !== $edicion ) {
+			if ( is_wp_error( $edicion ) ) {
+				return $edicion;
+			}
+			if ( 'sen_cambios' !== $edicion ) {
+				$o = self::oferta_comercio( $comercio_id, $id );
+				$e = null !== $o ? self::edicion( $o ) : null;
+				self::avisar_xunta_oferta( $comercio_id, null !== $e ? (string) $e['campos']['titulo'] : '', true );
+			}
+			return true;
 		}
 		$fila = self::reabrir_oferta( $comercio_id, $id, array( 'imaxe_id' => max( 0, $attachment_id ) ) );
 		if ( is_wp_error( $fila ) ) {
@@ -1259,15 +1294,285 @@ final class ANPA_Socios_Colab_Service {
 	 */
 	public static function retirar_oferta( int $comercio_id, int $id ): bool {
 		global $wpdb;
+		$antes = self::oferta_comercio( $comercio_id, $id );
+		// 1.120.0: a withdrawn offer keeps no pending changes.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; scoped to the shop.
 		$n = $wpdb->update(
 			ANPA_Socios_Colab_DB::ofertas(),
-			array( 'estado' => ANPA_Socios_Colab::RETIRADA, 'resolta_ts' => time(), 'resolta_por' => 'comercio', 'actualizado_en' => current_time( 'mysql' ) ),
+			array( 'estado' => ANPA_Socios_Colab::RETIRADA, 'resolta_ts' => time(), 'resolta_por' => 'comercio', 'edicion' => null, 'edicion_ts' => 0, 'edicion_motivo' => '', 'actualizado_en' => current_time( 'mysql' ) ),
 			array( 'id' => $id, 'comercio_id' => $comercio_id )
 		);
 		self::limpar_cache();
+		if ( false !== $n && $n > 0 && null !== $antes ) {
+			self::soltar_imaxe_edicion( $antes );
+		}
 
 		return false !== $n && $n > 0;
+	}
+
+	// ── 1.120.0: a shop's changes to an approved offer ───────────────────
+
+	/**
+	 * One offer of one shop (any state), or null.
+	 *
+	 * @param  int $comercio_id Shop id.
+	 * @param  int $id          Offer id.
+	 * @return array<string,mixed>|null
+	 */
+	private static function oferta_comercio( int $comercio_id, int $id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; scoped to the shop.
+		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::ofertas() . ' WHERE id = %d AND comercio_id = %d', $id, $comercio_id ), ARRAY_A );
+
+		return is_array( $r ) ? $r : null;
+	}
+
+	/**
+	 * The pending changes of an offer row (pending or not approved), or null.
+	 *
+	 * @param  array<string,mixed> $o Offer row.
+	 * @return array{campos:array<string,string|int|float>,enviada_ts:int}|null
+	 */
+	public static function edicion( array $o ) {
+		return ANPA_Socios_Colab::edicion_ler( $o['edicion'] ?? null, $o );
+	}
+
+	/**
+	 * Approved offers with changes waiting for the junta, oldest first, with
+	 * their shop name.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function edicions_pendentes(): array {
+		global $wpdb;
+		$o = ANPA_Socios_Colab_DB::ofertas();
+		$c = ANPA_Socios_Colab_DB::comercios();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.*, c.nome AS comercio_nome, c.email AS comercio_email, c.estado AS comercio_estado, c.logo_id AS comercio_logo_id FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND o.edicion_ts > 0 ORDER BY o.edicion_ts ASC, o.id ASC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The shop edits an APPROVED offer: the version in force does not change
+	 * (it stays on the public list, on the card, at the till and its uses
+	 * keep counting on the same id) and the changes are stored apart in
+	 * `edicion` until the junta (or the hours rule) approves them. Editing
+	 * again replaces the pending changes and gives them a new version stamp,
+	 * so the junta never approves a version it did not see. Changes equal to
+	 * the version in force drop the pending ones ('sen_cambios').
+	 *
+	 * @param  int                 $comercio_id Shop id (from the session).
+	 * @param  int                 $id          Offer id.
+	 * @param  array<string,mixed> $cambios     Edition fields that change (others keep the pending or current value).
+	 * @return true|string|WP_Error|null Null = the offer is not approved (edit it in place);
+	 *                                   'sen_cambios' = nothing differs from the version in force.
+	 */
+	private static function propor_edicion( int $comercio_id, int $id, array $cambios ) {
+		global $wpdb;
+		$fila = self::oferta_comercio( $comercio_id, $id );
+		if ( null === $fila || ! ANPA_Socios_Colab::edita_con_cambios_pendentes( (string) $fila['estado'] ) ) {
+			return null;
+		}
+		$previa = self::edicion( $fila );
+		$base   = null !== $previa ? $previa['campos'] : ANPA_Socios_Colab::campos_edicion( $fila );
+		$campos = ANPA_Socios_Colab::campos_edicion( array_merge( $base, array_intersect_key( $cambios, array_flip( ANPA_Socios_Colab::CAMPOS_EDICION ) ) ) );
+		$t      = ANPA_Socios_Colab_DB::ofertas();
+		$donde  = array( 'id' => $id, 'comercio_id' => $comercio_id, 'estado' => ANPA_Socios_Colab::APROBADA );
+		if ( array() === ANPA_Socios_Colab::diferenzas_edicion( $fila, $campos ) ) {
+			// Back to what is in force: nothing waits any more.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; scoped to the shop.
+			$n = $wpdb->update( $t, array( 'edicion' => null, 'edicion_ts' => 0, 'edicion_motivo' => '', 'actualizado_en' => current_time( 'mysql' ) ), $donde );
+			if ( false === $n ) {
+				return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+			}
+			self::soltar_imaxe_edicion( $fila );
+			return 'sen_cambios';
+		}
+		// A new version always gets a new stamp (also after a rejection, when edicion_ts is 0).
+		$ts = max( time(), (int) $fila['edicion_ts'] + 1, null !== $previa ? $previa['enviada_ts'] + 1 : 0 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; only from the approved state just read.
+		$n = $wpdb->update( $t, array( 'edicion' => ANPA_Socios_Colab::edicion_json( $campos, $ts ), 'edicion_ts' => $ts, 'edicion_motivo' => '', 'actualizado_en' => current_time( 'mysql' ) ), $donde );
+		if ( false === $n ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		if ( 1 !== (int) $n ) {
+			return new WP_Error( 'anpa_colab_cambiou', __( 'A oferta cambiou de estado mentres a editabas. Recarga a páxina.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		// The image of earlier pending changes, if this one replaces it.
+		$vella = null !== $previa ? (int) $previa['campos']['imaxe_id'] : 0;
+		if ( $vella > 0 && $vella !== (int) $campos['imaxe_id'] && $vella !== (int) $fila['imaxe_id'] ) {
+			self::borrar_imaxe_non_aprobada( $vella );
+		}
+
+		return true;
+	}
+
+	/**
+	 * The shop drops its pending changes (pending or not approved): the
+	 * offer stays as it is in force.
+	 *
+	 * @param  int $comercio_id Shop id (from the session).
+	 * @param  int $id          Offer id.
+	 * @return bool
+	 */
+	public static function cancelar_edicion( int $comercio_id, int $id ): bool {
+		global $wpdb;
+		$fila = self::oferta_comercio( $comercio_id, $id );
+		if ( null === $fila || null === self::edicion( $fila ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; scoped to the shop, only the version read.
+		$n = $wpdb->update(
+			ANPA_Socios_Colab_DB::ofertas(),
+			array( 'edicion' => null, 'edicion_ts' => 0, 'edicion_motivo' => '', 'actualizado_en' => current_time( 'mysql' ) ),
+			array( 'id' => $id, 'comercio_id' => $comercio_id, 'edicion_ts' => (int) $fila['edicion_ts'] )
+		);
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		self::soltar_imaxe_edicion( $fila );
+
+		return true;
+	}
+
+	/**
+	 * «Retirar agora a vantaxe actual e agardar á aprobación»: the version in
+	 * force leaves the public list, the card and the till at once, and the
+	 * pending changes become the offer, pending (as an edit did before
+	 * 1.120.0). When the junta approves it, it is in force again with the new
+	 * data, with the same id and its uses. Its waiting time for the hours
+	 * rule still counts from when the changes were sent.
+	 *
+	 * @param  int $comercio_id Shop id (from the session).
+	 * @param  int $id          Offer id.
+	 * @return bool
+	 */
+	public static function retirar_vixente( int $comercio_id, int $id ): bool {
+		global $wpdb;
+		$fila = self::oferta_comercio( $comercio_id, $id );
+		if ( null === $fila || ANPA_Socios_Colab::APROBADA !== (string) $fila['estado'] || (int) $fila['edicion_ts'] <= 0 ) {
+			return false;
+		}
+		$e = self::edicion( $fila );
+		if ( null === $e ) {
+			return false;
+		}
+		$datos = array_merge(
+			ANPA_Socios_Colab::edicion_columnas( $e['campos'] ),
+			array(
+				'estado'         => ANPA_Socios_Colab::PENDENTE,
+				'motivo'         => '',
+				'enviada_ts'     => (int) $fila['edicion_ts'],
+				'resolta_ts'     => 0,
+				'resolta_por'    => '',
+				'publicada_ts'   => 0,
+				'so_manual'      => 1 === (int) $fila['edicion_manual'] ? 1 : 0,
+				'edicion'        => null,
+				'edicion_ts'     => 0,
+				'edicion_manual' => 0,
+				'edicion_motivo' => '',
+				'actualizado_en' => current_time( 'mysql' ),
+			)
+		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; scoped to the shop, only the version read.
+		$n = $wpdb->update( ANPA_Socios_Colab_DB::ofertas(), $datos, array( 'id' => $id, 'comercio_id' => $comercio_id, 'estado' => ANPA_Socios_Colab::APROBADA, 'edicion_ts' => (int) $fila['edicion_ts'] ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		self::limpar_cache();
+
+		return true;
+	}
+
+	/**
+	 * Approves or rejects the PENDING changes of an approved offer (junta or
+	 * the hours rule), only the version read (one conditional statement, as
+	 * resolver_proposta()).
+	 *
+	 * Approved: the changes become the offer in force at once, with the same
+	 * id. Uses limit rule: approving never renews the uses. They keep
+	 * counting since the last «Renovar usos» and the new limit applies to
+	 * them; a family that already used more than a lower new limit has none
+	 * left until the junta renews them, and a change between «per day» and
+	 * «in total» counts the same uses with the new rule. The announcement
+	 * state does not change (an announced offer is not announced again).
+	 * Rejected: the offer stays as it was in force; the changes stay visible
+	 * to the shop with the reason and any new edit waits for a person.
+	 *
+	 * @param  int    $id      Offer id.
+	 * @param  bool   $aprobar Approve (true) or not (false).
+	 * @param  string $por     An admin email or 'auto'.
+	 * @param  string $motivo  Reason shown to the shop (rejections).
+	 * @param  int    $vista   `edicion_ts` of the version the junta saw (0 = any).
+	 * @return bool True when this call changed the offer.
+	 */
+	public static function resolver_edicion( int $id, bool $aprobar, string $por, string $motivo = '', int $vista = 0 ): bool {
+		global $wpdb;
+		$t = ANPA_Socios_Colab_DB::ofertas();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$fila = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ), ARRAY_A );
+		if ( ! is_array( $fila ) || ANPA_Socios_Colab::APROBADA !== (string) $fila['estado'] || (int) $fila['edicion_ts'] <= 0 ) {
+			return false;
+		}
+		$version = (int) $fila['edicion_ts'];
+		if ( $vista > 0 && $vista !== $version ) {
+			return false;
+		}
+		$e = self::edicion( $fila );
+		if ( null === $e ) {
+			return false;
+		}
+		$motivo = ANPA_Socios_Colab::texto( $motivo, 300 );
+		$agora  = current_time( 'mysql' );
+		if ( $aprobar ) {
+			$datos = array_merge(
+				ANPA_Socios_Colab::edicion_columnas( $e['campos'] ),
+				array(
+					'motivo'         => '',
+					'resolta_ts'     => time(),
+					'resolta_por'    => $por,
+					'edicion'        => null,
+					'edicion_ts'     => 0,
+					'edicion_manual' => 0,
+					'edicion_motivo' => '',
+					'actualizado_en' => $agora,
+				)
+			);
+		} else {
+			$datos = array( 'edicion_ts' => 0, 'edicion_manual' => 1, 'edicion_motivo' => $motivo, 'actualizado_en' => $agora );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table; only from the version read.
+		$n = $wpdb->update( $t, $datos, array( 'id' => $id, 'estado' => ANPA_Socios_Colab::APROBADA, 'edicion_ts' => $version ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		if ( $aprobar ) {
+			self::marcar_imaxe_aprobada( (int) $e['campos']['imaxe_id'] );
+			self::limpar_cache();
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( 'auto' === $por ? 'sistema' : strtolower( $por ), 'auto' === $por ? 'sistema' : 'admin', 'oferta_colab', (string) $id, $aprobar ? 'oferta_cambios_aprobados' : 'oferta_cambios_rexeitados' );
+		self::avisar_comercio_cambios( (int) $fila['comercio_id'], $aprobar ? (string) $e['campos']['titulo'] : (string) $fila['titulo'], $aprobar, $motivo );
+
+		return true;
+	}
+
+	/**
+	 * Deletes the image of an offer's pending changes when it is not the one
+	 * in force (it was never approved).
+	 *
+	 * @param  array<string,mixed> $fila Offer row (before the change).
+	 * @return void
+	 */
+	private static function soltar_imaxe_edicion( array $fila ): void {
+		$e = self::edicion( $fila );
+		if ( null === $e ) {
+			return;
+		}
+		$img = (int) $e['campos']['imaxe_id'];
+		if ( $img > 0 && $img !== (int) $fila['imaxe_id'] ) {
+			self::borrar_imaxe_non_aprobada( $img );
+		}
 	}
 
 	/**
@@ -1295,7 +1600,12 @@ final class ANPA_Socios_Colab_Service {
 		$agora  = current_time( 'mysql' );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		if ( ANPA_Socios_Colab::RETIRADA === $estado ) {
-			$n = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = %s, motivo = %s, resolta_ts = %d, resolta_por = %s, actualizado_en = %s WHERE id = %d AND estado <> %s", $estado, $motivo, time(), $por, $agora, $id, $estado ) );
+			// 1.120.0: a withdrawn offer keeps no pending changes (their image goes after the update).
+			$antes = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ), ARRAY_A );
+			$n     = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET estado = %s, motivo = %s, resolta_ts = %d, resolta_por = %s, edicion = NULL, edicion_ts = 0, edicion_motivo = '', actualizado_en = %s WHERE id = %d AND estado <> %s", $estado, $motivo, time(), $por, $agora, $id, $estado ) );
+			if ( 1 === (int) $n && is_array( $antes ) ) {
+				self::soltar_imaxe_edicion( $antes );
+			}
 		} else {
 			$so_esta = $vista > 0 ? $wpdb->prepare( ' AND enviada_ts = %d', $vista ) : '';
 			$manual  = ANPA_Socios_Colab::APROBADA === $estado ? ', so_manual = 0' : '';
@@ -1320,9 +1630,10 @@ final class ANPA_Socios_Colab_Service {
 
 	/**
 	 * Hourly: approves the pending offers and shop data proposals that waited
-	 * the configured hours (never those that wait for a person).
+	 * the configured hours (never those that wait for a person). 1.120.0: and
+	 * the pending changes of approved offers, by the same rule.
 	 *
-	 * @return int Offers and proposals approved.
+	 * @return int Offers, changes and proposals approved.
 	 */
 	public static function aprobar_vencidas(): int {
 		global $wpdb;
@@ -1341,6 +1652,15 @@ final class ANPA_Socios_Colab_Service {
 		$n    = 0;
 		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
 			if ( ANPA_Socios_Colab::aprobacion_vencida( (int) $r['enviada_ts'], $horas, $agora ) && self::resolver( (int) $r['id'], ANPA_Socios_Colab::APROBADA, 'auto' ) ) {
+				++$n;
+			}
+		}
+		// 1.120.0: changes to an approved offer, the same rule; changes sent again
+		// after a rejection wait for a person (`edicion_manual`).
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		$eds = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.edicion_ts FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND o.edicion_ts > 0 AND o.edicion_manual = 0 AND c.estado = 'activo' AND o.edicion_ts <= %d ORDER BY o.id ASC LIMIT 50", ANPA_Socios_Colab::APROBADA, $agora - $horas * 3600 ), ARRAY_A );
+		foreach ( is_array( $eds ) ? $eds : array() as $r ) {
+			if ( ANPA_Socios_Colab::aprobacion_vencida( (int) $r['edicion_ts'], $horas, $agora ) && self::resolver_edicion( (int) $r['id'], true, 'auto', '', (int) $r['edicion_ts'] ) ) {
 				++$n;
 			}
 		}
@@ -1576,6 +1896,9 @@ final class ANPA_Socios_Colab_Service {
 	 * valor (float), permanente (bool), ilimitada (bool) and usos_periodo
 	 * ('total' or 'dia').
 	 *
+	 * 1.119.0: the shop's phone and address are not read (they are its contact
+	 * with the ANPA, not public), and url_web is only a valid http(s) address.
+	 *
 	 * @return array<int,array{comercio:array<string,mixed>,ofertas:array<int,array<string,mixed>>}>
 	 */
 	public static function publicas(): array {
@@ -1584,7 +1907,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$c = ANPA_Socios_Colab_DB::comercios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.enderezo, c.telefono, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$cats = ANPA_Socios_Colab::categorias();
 		$out  = array();
@@ -1603,9 +1926,9 @@ final class ANPA_Socios_Colab_Service {
 					'comercio' => array(
 						'id'              => $cid,
 						'nome'            => (string) $r['nome'],
-						'url_web'         => (string) $r['url_web'],
-						'enderezo'        => (string) $r['enderezo'],
-						'telefono'        => (string) $r['telefono'],
+						// 1.119.0: only a valid http(s) web; never the phone nor the address
+						// (they are the shop's contact with the ANPA, not public data).
+						'url_web'         => ANPA_Socios_Colab::web_publica( $r['url_web'] ),
 						'descricion'      => (string) $r['comercio_descricion'],
 						'logo_id'         => (int) $r['logo_id'],
 						'logo_url'        => self::imaxe_url( (int) $r['logo_id'] ),
@@ -1672,9 +1995,13 @@ final class ANPA_Socios_Colab_Service {
 					'usados'       => $u,
 					'restan'       => $resta,
 					'disponible'   => null === $resta || $resta > 0,
-					'imaxe_url'    => '' !== (string) $o['imaxe_url'] ? (string) $o['imaxe_url'] : (string) $o['logo_url'],
+					// 1.119.0: the offer's own image only; the shop's logo goes next to
+					// its name, which links to its web. No phone nor address.
+					'imaxe_url'    => (string) $o['imaxe_url'],
 					'comercio'     => (string) $g['comercio']['nome'],
-					'enderezo'     => (string) $g['comercio']['enderezo'],
+					'logo_url'     => (string) $g['comercio']['logo_url'],
+					'web'          => (string) $g['comercio']['url_web'],
+					'categoria'    => (string) $g['comercio']['categoria_texto'],
 				);
 			}
 		}
@@ -1774,19 +2101,111 @@ final class ANPA_Socios_Colab_Service {
 
 	/**
 	 * Undoes a use this same shop applied to this same family in the last
-	 * minutes (the row stays, marked as undone).
+	 * ANPA_Socios_Colab::DESFACER_SEGUNDOS (1.120.0: 15 minutes; the row
+	 * stays, marked as undone).
 	 *
 	 * @param  int $comercio_id Shop id (from the till key).
 	 * @param  int $familia_id  Family id (from the card code).
 	 * @param  int $uso_id      Use id.
+	 * @param  int $agora       1.120.0: reference time (0 = now).
 	 * @return bool
 	 */
-	public static function desfacer_uso( int $comercio_id, int $familia_id, int $uso_id ): bool {
+	public static function desfacer_uso( int $comercio_id, int $familia_id, int $uso_id, int $agora = 0 ): bool {
 		global $wpdb;
+		$agora = $agora > 0 ? $agora : time();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; scoped to the shop and the family.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::usos() . ' SET desfeito_ts = %d WHERE id = %d AND comercio_id = %d AND familia_id = %d AND desfeito_ts = 0 AND creado_ts >= %d', time(), $uso_id, $comercio_id, $familia_id, time() - ANPA_Socios_Colab::DESFACER_SEGUNDOS ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::usos() . ' SET desfeito_ts = %d WHERE id = %d AND comercio_id = %d AND familia_id = %d AND desfeito_ts = 0 AND creado_ts >= %d', $agora, $uso_id, $comercio_id, $familia_id, $agora - ANPA_Socios_Colab::DESFACER_SEGUNDOS ) );
 
 		return 1 === (int) $n;
+	}
+
+	/**
+	 * 1.120.0: why a use of this shop and family could not be undone:
+	 * 'desfeito' (already undone or cancelled), 'prazo' (the time is over)
+	 * or 'non_atopado'. Nothing about the family is read but this use.
+	 *
+	 * @param  int $comercio_id Shop id (from the till key).
+	 * @param  int $familia_id  Family id (from the card code).
+	 * @param  int $uso_id      Use id.
+	 * @param  int $agora       Reference time (0 = now).
+	 * @return string
+	 */
+	public static function motivo_non_desfacer( int $comercio_id, int $familia_id, int $uso_id, int $agora = 0 ): string {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; scoped to the shop and the family.
+		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT creado_ts, desfeito_ts FROM ' . ANPA_Socios_Colab_DB::usos() . ' WHERE id = %d AND comercio_id = %d AND familia_id = %d', $uso_id, $comercio_id, $familia_id ), ARRAY_A );
+		if ( ! is_array( $r ) ) {
+			return 'non_atopado';
+		}
+		if ( (int) $r['desfeito_ts'] > 0 ) {
+			return 'desfeito';
+		}
+
+		return ANPA_Socios_Colab::pode_desfacer( (int) $r['creado_ts'], $agora > 0 ? $agora : time() ) ? '' : 'prazo';
+	}
+
+	/**
+	 * 1.120.0: one use for the junta (the «Anular este uso» confirmation):
+	 * shop, offer, family number and times. Admin only.
+	 *
+	 * @param  int $uso_id Use id.
+	 * @return array{id:int,oferta_id:int,oferta_titulo:string,comercio_id:int,comercio_nome:string,familia_id:int,creado_ts:int,desfeito_ts:int,anulado_por:string,anulado_motivo:string}|null
+	 */
+	public static function uso( int $uso_id ) {
+		global $wpdb;
+		$u = ANPA_Socios_Colab_DB::usos();
+		$o = ANPA_Socios_Colab_DB::ofertas();
+		$c = ANPA_Socios_Colab_DB::comercios();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		$r = $wpdb->get_row( $wpdb->prepare( "SELECT x.*, COALESCE(o.titulo, '') AS oferta_titulo, COALESCE(c.nome, '') AS comercio_nome FROM {$u} x LEFT JOIN {$o} o ON o.id = x.oferta_id LEFT JOIN {$c} c ON c.id = x.comercio_id WHERE x.id = %d", $uso_id ), ARRAY_A );
+		if ( ! is_array( $r ) ) {
+			return null;
+		}
+
+		return array(
+			'id'             => (int) $r['id'],
+			'oferta_id'      => (int) $r['oferta_id'],
+			'oferta_titulo'  => (string) $r['oferta_titulo'],
+			'comercio_id'    => (int) $r['comercio_id'],
+			'comercio_nome'  => (string) $r['comercio_nome'],
+			'familia_id'     => (int) $r['familia_id'],
+			'creado_ts'      => (int) $r['creado_ts'],
+			'desfeito_ts'    => (int) $r['desfeito_ts'],
+			'anulado_por'    => (string) ( $r['anulado_por'] ?? '' ),
+			'anulado_motivo' => (string) ( $r['anulado_motivo'] ?? '' ),
+		);
+	}
+
+	/**
+	 * 1.120.0: the junta cancels a use applied by mistake, with no time
+	 * limit: the family gets that use back (the same mechanics as undoing it
+	 * at the till: the row stays, marked undone) and the row says who
+	 * cancelled it and when. Only a use applied and not undone; one
+	 * statement, so two clicks never cancel twice. Audited. The shop and
+	 * the family are not told (no family data goes anywhere).
+	 *
+	 * @param  int    $uso_id Use id.
+	 * @param  string $por    Admin email.
+	 * @param  string $motivo Optional reason (kept with the use, for the junta only).
+	 * @param  int    $agora  Reference time (0 = now).
+	 * @return bool True when this call cancelled it.
+	 */
+	public static function anular_uso( int $uso_id, string $por, string $motivo = '', int $agora = 0 ): bool {
+		global $wpdb;
+		$por = strtolower( trim( $por ) );
+		if ( $uso_id <= 0 || '' === $por ) {
+			return false;
+		}
+		$agora  = $agora > 0 ? $agora : time();
+		$motivo = ANPA_Socios_Colab::texto( $motivo, ANPA_Socios_Colab::MOTIVO_ANULACION_MAX );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::usos() . ' SET desfeito_ts = %d, anulado_por = %s, anulado_motivo = %s WHERE id = %d AND desfeito_ts = 0', $agora, $por, $motivo, $uso_id ) );
+		if ( 1 !== (int) $n ) {
+			return false;
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( $por, 'admin', 'uso_colab', (string) $uso_id, 'uso_anulado' );
+
+		return true;
 	}
 
 	/**
@@ -1827,7 +2246,8 @@ final class ANPA_Socios_Colab_Service {
 	 * throws nor breaks the request it is called from.
 	 *
 	 * @param  array<string,mixed> $e familia_id, comercio_id, oferta_id, tipo ('consulta' | 'uso' | 'desfeito'),
-	 *                                resultado ('valida' | 'non_valida'), orixe ('publica' | 'caixa'), disp.
+	 *                                resultado ('valida' | 'non_valida'), orixe ('publica' | 'caixa'), disp,
+	 *                                uso_id (1.120.0: the use a 'uso' or 'desfeito' row is about).
 	 * @return void
 	 */
 	public static function rexistrar_consulta( array $e ): void {
@@ -1845,6 +2265,7 @@ final class ANPA_Socios_Colab_Service {
 			$familia   = max( 0, (int) ( $e['familia_id'] ?? 0 ) );
 			$comercio  = max( 0, (int) ( $e['comercio_id'] ?? 0 ) );
 			$oferta    = max( 0, (int) ( $e['oferta_id'] ?? 0 ) );
+			$uso_id    = 'consulta' === $tipo ? 0 : max( 0, (int) ( $e['uso_id'] ?? 0 ) );
 			$agora     = time();
 			$t         = ANPA_Socios_Colab_DB::consultas();
 			$suppress  = $wpdb->suppress_errors( true );
@@ -1860,8 +2281,8 @@ final class ANPA_Socios_Colab_Service {
 			} else {
 				$wpdb->insert(
 					$t,
-					array( 'familia_id' => $familia, 'comercio_id' => $comercio, 'oferta_id' => $oferta, 'tipo' => $tipo, 'resultado' => $resultado, 'orixe' => $orixe, 'disp' => $disp, 'creado_ts' => $agora ),
-					array( '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d' )
+					array( 'familia_id' => $familia, 'comercio_id' => $comercio, 'oferta_id' => $oferta, 'tipo' => $tipo, 'resultado' => $resultado, 'orixe' => $orixe, 'disp' => $disp, 'uso_id' => $uso_id, 'creado_ts' => $agora ),
+					array( '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%d', '%d' )
 				);
 			}
 			// phpcs:enable
@@ -1880,20 +2301,48 @@ final class ANPA_Socios_Colab_Service {
 	 * @param  array<string,mixed> $filtros  familia_id, comercio_id, oferta_id, tipo, resultado, dende_ts, ata_ts (all optional).
 	 * @param  int                 $limite   Rows (1–500).
 	 * @param  int                 $offset   Rows to skip.
-	 * @return array<int,array{id:int,familia_id:int,comercio_id:int,comercio_nome:string,oferta_id:int,oferta_titulo:string,tipo:string,resultado:string,orixe:string,creado_ts:int}>
+	 * 1.120.0: a 'uso' row also carries its use (`uso_id`, 0 = not found) and
+	 * that use's state (`uso_estado`: 'activo', 'desfeito' or 'anulado', ''
+	 * for other rows) with who cancelled it and when. Rows logged before
+	 * 1.120.0 carry no use id: the use of the same offer, shop and family
+	 * applied within USO_MARXE_SEGUNDOS of the row is taken (an active one
+	 * first).
+	 *
+	 * @return array<int,array{id:int,familia_id:int,comercio_id:int,comercio_nome:string,oferta_id:int,oferta_titulo:string,tipo:string,resultado:string,orixe:string,creado_ts:int,uso_id:int,uso_estado:string,anulado_por:string,anulado_ts:int}>
 	 */
 	public static function consultas( array $filtros = array(), int $limite = 50, int $offset = 0 ): array {
 		global $wpdb;
 		$t      = ANPA_Socios_Colab_DB::consultas();
 		$c      = ANPA_Socios_Colab_DB::comercios();
 		$o      = ANPA_Socios_Colab_DB::ofertas();
+		$u      = ANPA_Socios_Colab_DB::usos();
 		$w      = self::filtros_consultas( $filtros );
 		$limite = max( 1, min( 500, $limite ) );
 		$offset = max( 0, $offset );
+		$marxe  = self::USO_MARXE_SEGUNDOS;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own tables; the WHERE is built from placeholders only.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT k.id, k.familia_id, k.comercio_id, COALESCE(c.nome, '') AS comercio_nome, k.oferta_id, COALESCE(o.titulo, '') AS oferta_titulo, k.tipo, k.resultado, k.orixe, k.creado_ts FROM {$t} k LEFT JOIN {$c} c ON c.id = k.comercio_id AND k.comercio_id > 0 LEFT JOIN {$o} o ON o.id = k.oferta_id AND k.oferta_id > 0 WHERE {$w['sql']} ORDER BY k.creado_ts DESC, k.id DESC LIMIT %d OFFSET %d", array_merge( $w['args'], array( $limite, $offset ) ) ), ARRAY_A );
-		$out  = array();
-		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT k.id, k.familia_id, k.comercio_id, COALESCE(c.nome, '') AS comercio_nome, k.oferta_id, COALESCE(o.titulo, '') AS oferta_titulo, k.tipo, k.resultado, k.orixe, k.creado_ts, IF( k.tipo = 'uso', IF( k.uso_id > 0, k.uso_id, COALESCE( ( SELECT x.id FROM {$u} x WHERE x.oferta_id = k.oferta_id AND x.comercio_id = k.comercio_id AND x.familia_id = k.familia_id AND k.familia_id > 0 AND x.creado_ts BETWEEN k.creado_ts - {$marxe} AND k.creado_ts + {$marxe} ORDER BY x.desfeito_ts ASC, ABS( CAST( x.creado_ts AS SIGNED ) - CAST( k.creado_ts AS SIGNED ) ) ASC, x.id ASC LIMIT 1 ), 0 ) ), 0 ) AS uso_ligado FROM {$t} k LEFT JOIN {$c} c ON c.id = k.comercio_id AND k.comercio_id > 0 LEFT JOIN {$o} o ON o.id = k.oferta_id AND k.oferta_id > 0 WHERE {$w['sql']} ORDER BY k.creado_ts DESC, k.id DESC LIMIT %d OFFSET %d", array_merge( $w['args'], array( $limite, $offset ) ) ), ARRAY_A );
+		$rows = is_array( $rows ) ? $rows : array();
+		// The state of the linked uses, in one read.
+		$ids = array_values( array_unique( array_filter( array_map( static function ( $r ) {
+			return (int) ( $r['uso_ligado'] ?? 0 );
+		}, $rows ) ) ) );
+		$estados = array();
+		if ( array() !== $ids ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table; the ids are integers.
+			$us = $wpdb->get_results( 'SELECT id, desfeito_ts, anulado_por FROM ' . $u . ' WHERE id IN ( ' . implode( ',', array_map( 'intval', $ids ) ) . ' )', ARRAY_A );
+			foreach ( is_array( $us ) ? $us : array() as $x ) {
+				$estados[ (int) $x['id'] ] = $x;
+			}
+		}
+		$out = array();
+		foreach ( $rows as $r ) {
+			$uso    = (int) ( $r['uso_ligado'] ?? 0 );
+			$x      = $estados[ $uso ] ?? null;
+			$estado = '';
+			if ( null !== $x ) {
+				$estado = (int) $x['desfeito_ts'] <= 0 ? 'activo' : ( '' !== (string) $x['anulado_por'] ? 'anulado' : 'desfeito' );
+			}
 			$out[] = array(
 				'id'            => (int) $r['id'],
 				'familia_id'    => (int) $r['familia_id'],
@@ -1905,6 +2354,10 @@ final class ANPA_Socios_Colab_Service {
 				'resultado'     => (string) $r['resultado'],
 				'orixe'         => (string) $r['orixe'],
 				'creado_ts'     => (int) $r['creado_ts'],
+				'uso_id'        => null !== $x ? $uso : 0,
+				'uso_estado'    => $estado,
+				'anulado_por'   => 'anulado' === $estado ? (string) $x['anulado_por'] : '',
+				'anulado_ts'    => 'anulado' === $estado ? (int) $x['desfeito_ts'] : 0,
 			);
 		}
 
@@ -2488,9 +2941,10 @@ final class ANPA_Socios_Colab_Service {
 	 *
 	 * @param  int    $comercio_id Shop id.
 	 * @param  string $titulo      Offer title.
+	 * @param  bool   $cambios     1.120.0: changes to an approved offer (it stays in force meanwhile).
 	 * @return void
 	 */
-	private static function avisar_xunta_oferta( int $comercio_id, string $titulo ): void {
+	private static function avisar_xunta_oferta( int $comercio_id, string $titulo, bool $cambios = false ): void {
 		$c     = self::comercio( $comercio_id );
 		$nome  = is_array( $c ) ? (string) $c['nome'] : '';
 		$horas = ANPA_Socios_Colab_DB::horas_aprobacion();
@@ -2502,8 +2956,35 @@ final class ANPA_Socios_Colab_Service {
 			/* translators: 1: shop name, 2: offer title */
 			. '<p>' . esc_html( sprintf( __( '%1$s enviou a oferta «%2$s».', 'anpa-socios' ), $nome, $titulo ) ) . ' ' . esc_html( $prazo ) . '</p>'
 			. '<p><a href="' . esc_url( self::admin_url() ) . '">' . esc_html__( 'Revisar as ofertas pendentes', 'anpa-socios' ) . '</a></p>';
+		if ( $cambios ) {
+			$prazo = $horas > 0
+				/* translators: %d: hours */
+				? sprintf( __( 'Se ninguén os revisa, aprobaranse sós en %d horas.', 'anpa-socios' ), $horas )
+				: __( 'Non se aplicarán ata que alguén da xunta os aprobe.', 'anpa-socios' );
+			$html  = '<h2>' . esc_html__( 'Cambios nunha vantaxe dun comercio colaborador', 'anpa-socios' ) . '</h2>'
+				/* translators: 1: shop name, 2: offer title */
+				. '<p>' . esc_html( sprintf( __( '%1$s enviou cambios na vantaxe «%2$s». Mentres tanto, as familias seguen vendo a vantaxe como estaba.', 'anpa-socios' ), $nome, $titulo ) ) . ' ' . esc_html( $prazo ) . '</p>'
+				. '<p><a href="' . esc_url( add_query_arg( 'vista', 'vantaxes', self::admin_url() ) ) . '">' . esc_html__( 'Revisar os cambios pendentes', 'anpa-socios' ) . '</a></p>';
+		}
 		/* translators: %s: association name */
 		self::avisar_xunta( ANPA_Socios_Colab_Modulo::AVISO_OFERTA, sprintf( __( 'Nova oferta de colaborador pendente — %s', 'anpa-socios' ), ANPA_Socios_Config::association_name() ), $html, __( 'Vantaxe dun establecemento colaborador pendente de aprobar', 'anpa-socios' ), __( 'Hai unha vantaxe nova ou cambiada para revisar.', 'anpa-socios' ), 'vantaxes' );
+	}
+
+	/**
+	 * 1.120.0: tells the shop what happened to its changes to an approved offer.
+	 *
+	 * @param  int    $comercio_id Shop id.
+	 * @param  string $titulo      Offer title (the new one when approved).
+	 * @param  bool   $aprobar     Approved.
+	 * @param  string $motivo      Reason (rejections).
+	 * @return void
+	 */
+	private static function avisar_comercio_cambios( int $comercio_id, string $titulo, bool $aprobar, string $motivo ): void {
+		$c = self::comercio( $comercio_id );
+		if ( ! is_array( $c ) || 'activo' !== (string) $c['estado'] ) {
+			return;
+		}
+		ANPA_Socios_Colab_Plantillas::enviar( (string) $c['email'], ANPA_Socios_Colab_Plantillas::oferta_cambios( $aprobar, $titulo, $motivo ) );
 	}
 
 	/**

@@ -213,7 +213,8 @@ final class Test_ANPA_Socios_Colab_Ciclo_Admin extends TestCase {
 
 	public function test_shop_panel_section(): void {
 		$js = $this->src( 'assets/js/colab-portal.js' );
-		$this->assertStringContainsString( 'seccionOfertas(), seccionColaboracion(), seccionQr()', $js );
+		// 1.119.0: each section is a tab of the panel menu, in this order.
+		$this->assertStringContainsString( "{ id: 'vantaxes', sec: seccionOfertas() },\n\t\t\t{ id: 'colaboracion', sec: seccionColaboracion() },\n\t\t\t{ id: 'qr', sec: seccionQr() },", $js );
 		foreach ( array( 'A túa colaboración', 'Sen data de fin', 'Colaborar ata', 'Darse de baixa da Rede', 'As túas vantaxes deixarán de estar dispoñibles para as familias. Podes volver cando queiras escribindo á ANPA.', 'Si, darme de baixa', "'aria-expanded'", "'aria-controls'" ) as $txt ) {
 			$this->assertStringContainsString( $txt, $js, $txt );
 		}

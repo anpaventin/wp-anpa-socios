@@ -619,30 +619,29 @@ final class ANPA_Socios_Colab_Publicacion {
 			$nome    = (string) ( $c['nome'] ?? '' );
 			$logo    = self::url_segura( (string) ( $c['logo_url'] ?? '' ) );
 			$web     = self::url_segura( (string) ( $c['url_web'] ?? '' ) );
-			$enderezo = trim( (string) ( $c['enderezo'] ?? '' ) );
+			$cat     = trim( (string) ( $c['categoria_texto'] ?? '' ) );
 
+			// 1.119.0: the logo next to the name, the name a link to the shop's
+			// web (when it has one) and the category as a small tag. No phone
+			// nor address: they are the shop's contact with the ANPA.
 			$h .= '<div class="anpa-colab-pub-comercio" style="border-top:2px solid #e5e5e5;margin-top:24px;padding-top:12px">';
-			$h .= '<h2 style="font-size:20px;margin:0 0 6px">';
+			$h .= '<h2 style="font-size:20px;line-height:1.3;margin:0 0 10px">';
 			if ( '' !== $logo ) {
-				$h .= '<img src="' . esc_url( $logo ) . '" alt="' . esc_attr( $nome ) . '" width="48" height="48" style="width:48px;height:48px;object-fit:contain;vertical-align:middle;margin-right:8px"> ';
+				$h .= '<img src="' . esc_url( $logo ) . '" alt="" width="48" height="48" style="width:48px;height:48px;object-fit:contain;vertical-align:middle;margin-right:10px;border-radius:8px;border:1px solid #e5e5e5;background:#ffffff"> ';
 			}
-			$h .= esc_html( $nome ) . '</h2>';
-			$datos = array();
-			if ( '' !== $enderezo ) {
-				$datos[] = esc_html( $enderezo );
+			$h .= '' !== $web
+				? '<a href="' . esc_url( $web ) . '" rel="noopener noreferrer" target="_blank" style="vertical-align:middle">' . esc_html( $nome ) . '</a>'
+				: '<span style="vertical-align:middle">' . esc_html( $nome ) . '</span>';
+			if ( '' !== $cat ) {
+				$h .= ' <span style="display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 8px;border-radius:999px;background:#eef7f2;color:#1f513b;font-size:12px;font-weight:600;line-height:1.6">' . esc_html( $cat ) . '</span>';
 			}
-			if ( '' !== $web ) {
-				$datos[] = '<a href="' . esc_url( $web ) . '" rel="noopener">' . esc_html__( 'Páxina web', 'anpa-socios' ) . '</a>';
-			}
-			if ( array() !== $datos ) {
-				$h .= '<p style="margin:0 0 10px;color:#555">' . implode( ' · ', $datos ) . '</p>';
-			}
+			$h .= '</h2>';
 
 			foreach ( (array) ( $g['ofertas'] ?? array() ) as $o ) {
 				$o      = (array) $o;
 				$titulo = (string) ( $o['titulo'] ?? '' );
+				// 1.119.0: only the offer's own image (the logo is next to the name).
 				$imaxe  = self::url_segura( (string) ( $o['imaxe_url'] ?? '' ) );
-				$imaxe  = '' !== $imaxe ? $imaxe : $logo;
 				$desc   = trim( (string) ( $o['descricion'] ?? '' ) );
 				$cond   = trim( (string) ( $o['condicions'] ?? '' ) );
 				$usos   = isset( $o['usos_familia'] ) ? (int) $o['usos_familia'] : 1;

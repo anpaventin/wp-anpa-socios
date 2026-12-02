@@ -16,7 +16,8 @@
 	--anpa-cifras-text: var(--theme-text-color, #374151);
 	--anpa-cifras-warn: #b45309;
 	--anpa-cifras-full: #b91c1c;
-	margin: 1.5em 0;
+	/* 1.119.0: vertical only; the side margins stay the theme's (centred). */
+	margin-block: 1.5em;
 }
 
 .anpa-cifras-titulo {

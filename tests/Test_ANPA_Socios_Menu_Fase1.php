@@ -109,14 +109,15 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 
 	public function test_every_old_field_has_exactly_one_new_home(): void {
 		// 1.118.0: + the address (until then only in the install wizard), the NIF and the registry entry.
-		$this->assertStringContainsString( "foreach ( array( 'master_email', 'association_name', 'contact_email', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) as \$campo ) {", $this->fn( 'render_config_asociacion' ) );
+		// 1.120.0: + the contact phone, after the contact email.
+		$this->assertStringContainsString( "foreach ( array( 'master_email', 'association_name', 'contact_email', 'contact_phone', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) as \$campo ) {", $this->fn( 'render_config_asociacion' ) );
 		$this->assertStringContainsString( "foreach ( array( 'google_contacts_email', 'instrucions_url', 'landing_page_id' ) as \$campo ) {", $this->fn( 'render_config_socios' ) );
 		$this->assertStringContainsString( "self::fila_campo( 'email_signature' );", $this->fn( 'render_config_correos' ) );
-		$asoc  = $this->campos( $this->fn( 'render_config_asociacion' ) . $this->filas( array( 'master_email', 'association_name', 'contact_email', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) ) );
+		$asoc  = $this->campos( $this->fn( 'render_config_asociacion' ) . $this->filas( array( 'master_email', 'association_name', 'contact_email', 'contact_phone', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) ) );
 		$soc   = $this->campos( $this->fn( 'render_config_socios' ) . $this->filas( array( 'google_contacts_email', 'instrucions_url' ) ) );
 		$cor   = $this->campos( $this->fn( 'render_config_correos' ) . $this->filas( array( 'email_signature' ) ) );
 		$extra = $this->campos( $this->fn( 'render_config_extraescolares' ) );
-		$this->assertSame( array( 'master_email', 'association_name', 'contact_email', 'association_address', 'association_nif', 'association_registry', 'menu_name' ), $asoc );
+		$this->assertSame( array( 'master_email', 'association_name', 'contact_email', 'contact_phone', 'association_address', 'association_nif', 'association_registry', 'menu_name' ), $asoc );
 		$this->assertSame( array( 'require_approval_form', 'require_approval', 'google_contacts_email', 'instrucions_url' ), $soc );
 		$this->assertStringContainsString( "'name'              => 'landing_page_id',", $this->filas( array( 'landing_page_id' ) ), 'the members page too' );
 		$this->assertContains( 'email_signature', $cor );

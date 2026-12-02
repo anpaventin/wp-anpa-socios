@@ -273,13 +273,19 @@ final class Test_ANPA_Socios_Colab_Procedemento extends TestCase {
 		$this->assertStringContainsString( 'return 24;', $this->fn( 'includes/class-anpa-socios-colab-db.php', 'consultas_meses' ) );
 		$this->assertStringContainsString( "const MODO_DEFECTO = 'desactivada';", $this->src( 'includes/class-anpa-socios-colab-publicacion.php' ) );
 		$this->assertStringContainsString( 'Vén «Desactivada»', $h );
-		// The welcome email: always on approval, optional from a contact, never from «Engadir comercio».
-		$this->assertStringContainsString( 'self::avisar_benvida( $s );', $this->src( 'includes/class-anpa-socios-colab-captacion.php' ) );
+		// 1.119.0: the welcome email is asked with a ticked box in the three ways
+		// a shop is created (approval, contact and «Engadir comercio»).
+		$this->assertStringContainsString( "if ( \$benvida ) {\n\t\t\t\$enviada = self::avisar_benvida( \$s );", $this->src( 'includes/class-anpa-socios-colab-captacion.php' ) );
 		$this->assertStringContainsString( '<input type="checkbox" name="benvida" value="1" checked>', $this->src( 'includes/class-anpa-socios-colab-captacion-admin.php' ) );
-		$this->assertStringNotContainsString( 'benvida', $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'handle_comercio' ) );
-		$this->assertStringContainsString( 'Por esta vía non se envía correo de benvida', $h );
-		// 10 minutes to undo, 6-digit code, 12-character card code.
-		$this->assertStringContainsString( "'Se te equivocaches, podes desfacelo ata as %s (10 minutos).'", $this->fontes() );
+		$this->assertStringContainsString( '$benvida = $id <= 0 ? self::benvida_alta( $r[\'datos\'] ) : array();', $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'handle_comercio' ), 'only for a new shop' );
+		$this->assertStringContainsString( "empty( \$_POST['benvida'] )", $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'benvida_alta' ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion_Admin::casa_benvida()', $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'render_comercios' ) );
+		$this->assertStringNotContainsString( 'Por esta vía non se envía correo de benvida', $h );
+		$this->assertStringContainsString( 'coa mesma casa do correo de benvida, marcada', $h );
+		// 1.120.0: 15 minutes to undo (the till takes them from the server); 6-digit code, 12-character card code.
+		$this->assertStringContainsString( "'Se te equivocaches, podes desfacelo ata as %1\$s (%2\$d minutos).'", $this->fontes() );
+		$this->assertSame( 15, ANPA_Socios_Colab::minutos_desfacer() );
+		$this->assertStringContainsString( 'durante 15 minutos', $h );
 		$this->assertStringContainsString( 'o código de 6 cifras', $h );
 		$this->assertStringContainsString( "'Son 12 caracteres, debaixo do QR do carné.'", $this->fontes() );
 	}

@@ -1,5 +1,5 @@
 /* 1.101.0: «Próximos eventos» block and the date box of an event post. */
-.anpa-eventos { margin: 0 0 2rem; }
+.anpa-eventos { margin-block: 0 2rem; } /* 1.119.0: the side margins stay the theme's (centred). */
 .anpa-eventos-titulo { margin: 0 0 0.85rem; font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem); color: #17412f; }
 .anpa-eventos ul.anpa-eventos-lista {
 	display: grid;

@@ -4,7 +4,8 @@
  * Three steps: 1) scan the shop's QR (its key; the device remembers it for
  * the hours the server says, 12 by default), 2) scan the family's card QR,
  * 3) see «valid member family» and that family's offers at this shop, choose
- * one and apply it (with undo for 10 minutes). Unlimited offers are applied
+ * one and apply it (with undo for 15 minutes since 1.120.0; the server sends
+ * the minutes). Unlimited offers are applied
  * directly and never registered.
  *
  * 1.106.0, public card check: on a device with no shop key, a family card
@@ -47,7 +48,6 @@
 	var STORE_KEY = 'anpa_colab_caixa';
 	var HORAS_DEFECTO = 12; // Until GET /colab/caixa says otherwise.
 	var HORA_MS = 3600 * 1000;
-	var DESFACER_MS = 10 * 60 * 1000;
 	var PUBLICAS_MS = 10 * 60 * 1000; // The public advantages list is reused this long.
 	var ALFABETO = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 	var LONX_FAMILIA = 12;
@@ -69,6 +69,24 @@
 		directorio: root.dataset.directorioPaxina || '',
 	};
 	var asociacion = root.dataset.asociacion || '';
+	// 1.120.0: the undo time comes from the server (ANPA_Socios_Colab::DESFACER_SEGUNDOS).
+	var DESFACER_MIN = Math.max(1, parseInt(root.dataset.desfacerMinutos, 10) || 15);
+	var DESFACER_MS = DESFACER_MIN * 60 * 1000;
+	var contacto = { email: root.dataset.contactoEmail || '', telefono: root.dataset.contactoTelefono || '' };
+
+	/** 1.120.0: «Xa pasaron 15 minutos. Pídelle á ANPA que anule este uso.» with the contact. */
+	function textoPrazoDesfacer() {
+		/* translators: %d: minutes */
+		var t = sprintf( _n( 'Xa pasou %d minuto. Pídelle á ANPA que anule este uso.', 'Xa pasaron %d minutos. Pídelle á ANPA que anule este uso.', DESFACER_MIN, 'anpa-socios' ), DESFACER_MIN );
+		if (contacto.email && contacto.telefono) {
+			/* translators: 1: contact email, 2: contact phone */
+			t += ' ' + sprintf( __( 'Contacto: %1$s · teléfono %2$s.', 'anpa-socios' ), contacto.email, contacto.telefono );
+		} else if (contacto.email) {
+			/* translators: %s: contact email */
+			t += ' ' + sprintf( __( 'Contacto: %s.', 'anpa-socios' ), contacto.email );
+		}
+		return t;
+	}
 
 	var memClave = null; // {k, exp} when localStorage is not available.
 	var estado = {
@@ -1269,12 +1287,13 @@
 			if (Date.now() >= fin || !u.id) {
 				desfacerB.disabled = true;
 				delete desfacerB.dataset.colabBusy;
-				nota.textContent = __( 'Xa non se pode desfacer (pasaron 10 minutos).', 'anpa-socios' );
+				nota.textContent = textoPrazoDesfacer();
 				if (desfacerTimer) { window.clearInterval(desfacerTimer); desfacerTimer = null; }
 				return;
 			}
 			/* translators: %s: time */
-			nota.textContent = sprintf( __( 'Se te equivocaches, podes desfacelo ata as %s (10 minutos).', 'anpa-socios' ), hora(fin) );
+			/* translators: 1: time, 2: minutes */
+			nota.textContent = sprintf( __( 'Se te equivocaches, podes desfacelo ata as %1$s (%2$d minutos).', 'anpa-socios' ), hora(fin), DESFACER_MIN );
 		};
 		actualizar();
 		desfacerTimer = window.setInterval(actualizar, 15000);

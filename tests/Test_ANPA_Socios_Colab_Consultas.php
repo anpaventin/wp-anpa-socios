@@ -246,8 +246,8 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 		// The till logs too, with the shop of the till key.
 		$f = $this->tramo( $r, 'public static function handle_caixa_familia', 'public static function handle_caixa_aplicar' );
 		$this->assertStringContainsString( "self::rexistrar( \$request, 'consulta', \$do_cod, (int) \$tenda['id'], 0, \$familia > 0, 'caixa' );", $f );
-		$this->assertStringContainsString( "self::rexistrar( \$request, 'uso', \$familia, (int) \$tenda['id'], \$oferta, true, 'caixa' );", $r );
-		$this->assertStringContainsString( "self::rexistrar( \$request, 'desfeito', \$familia, (int) \$tenda['id'], ANPA_Socios_Colab_Service::oferta_do_uso( (int) \$tenda['id'], \$uso ), true, 'caixa' );", $r );
+		$this->assertStringContainsString( "self::rexistrar( \$request, 'uso', \$familia, (int) \$tenda['id'], \$oferta, true, 'caixa', (int) \$uso );", $r, '1.120.0: the log row carries its use' );
+		$this->assertStringContainsString( "self::rexistrar( \$request, 'desfeito', \$familia, (int) \$tenda['id'], ANPA_Socios_Colab_Service::oferta_do_uso( (int) \$tenda['id'], \$uso ), true, 'caixa', \$uso );", $r );
 		$reg = $this->tramo( $r, 'private static function rexistrar(', "\n\t}\n" );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(),', $reg, 'the device only as a digest' );
 	}
@@ -365,7 +365,7 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
 		$this->assertStringContainsString( "usos_periodo varchar(6) not null default 'total',", $db );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
 
 		foreach ( array( 'public static function ofertas_familia', 'public static function ofertas_caixa' ) as $f ) {
 			$this->assertStringContainsString( "'usos_periodo' =>", $this->tramo( $s, $f, "\n\t}\n" ), $f );

@@ -284,18 +284,23 @@ class ANPA_Socios_Email {
 	 * @param  string $asunto Subject.
 	 * @param  string   $html          Escaped HTML fragment.
 	 * @param  string[] $extra_headers 1.114.0: extra headers (e.g. a Bcc batch).
+	 * @param  string[] $adxuntos      1.119.0: paths of files to attach.
 	 * @return bool
 	 */
-	public static function enviar_simple( string $to, string $asunto, string $html, array $extra_headers = array() ): bool {
+	public static function enviar_simple( string $to, string $asunto, string $html, array $extra_headers = array(), array $adxuntos = array() ): bool {
 		$to = trim( $to );
 		if ( '' === $to || false === filter_var( $to, FILTER_VALIDATE_EMAIL ) ) {
 			return false;
 		}
+		// 1.120.0: the files go to send_from_master() for this send only.
+		self::$adxuntos = array_values( array_filter( array_map( 'strval', $adxuntos ), static function ( string $f ): bool { return '' !== $f; } ) );
 		try {
 			// 1.114.0 (paso 3): extra headers (the Bcc batches of the collaborators' email).
 			return self::send_from_master( $to, $asunto, $html, $extra_headers );
 		} catch ( \Throwable $e ) {
 			return false;
+		} finally {
+			self::$adxuntos = array();
 		}
 	}
 
@@ -637,6 +642,7 @@ class ANPA_Socios_Email {
 	 * @param  string $to      Recipient email.
 	 * @param  string $subject Subject (plain).
 	 * @param  string $body    HTML body (must contain a </body> tag).
+	 * @param  string[] $extra_headers Extra headers.
 	 * @return bool
 	 */
 	private static function send_from_master( string $to, string $subject, string $body, array $extra_headers = array() ): bool {
@@ -649,7 +655,9 @@ class ANPA_Socios_Email {
 		self::$texto_alternativo = true;
 		add_action( 'phpmailer_init', array( __CLASS__, 'engadir_texto_alternativo' ) );
 		try {
-			return wp_mail( $to, wp_specialchars_decode( $subject, ENT_QUOTES ), $body, $headers );
+			// 1.120.0: and the files enviar_simple() was given, if any (an empty
+			// array is wp_mail()'s own default).
+			return wp_mail( $to, wp_specialchars_decode( $subject, ENT_QUOTES ), $body, $headers, self::$adxuntos );
 		} finally {
 			remove_action( 'phpmailer_init', array( __CLASS__, 'engadir_texto_alternativo' ) );
 			self::$texto_alternativo = false;
@@ -663,6 +671,14 @@ class ANPA_Socios_Email {
 	 * @var bool
 	 */
 	private static $texto_alternativo = false;
+
+	/**
+	 * 1.120.0: files to attach to the send in course (set by enviar_simple()
+	 * around its send_from_master(); empty otherwise).
+	 *
+	 * @var string[]
+	 */
+	private static $adxuntos = array();
 
 	/**
 	 * 1.114.0 `phpmailer_init`: the plain-text alternative of the plugin's own

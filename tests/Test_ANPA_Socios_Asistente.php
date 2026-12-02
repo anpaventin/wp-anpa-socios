@@ -104,10 +104,12 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 				$this->assertIsBool( $e['obrigatorio'], $quen );
 				$this->assertStringStartsWith( self::BASE . 'admin.php?page=anpa-socios', $e['onde'], $quen . ': a screen of this plugin' );
 				// 1.113.0: every entry of that day is the baseline of «new options since»;
-				// 1.114.0 added the board roles; 1.118.0 the address, the NIF and the registry entry.
+				// 1.114.0 added the board roles; 1.118.0 the address, the NIF and the registry entry;
+				// 1.120.0 the contact phone.
 				$desde = array(
 					'xeral:anpa_socios_xunta_directiva'       => '1.114.0',
 					'xeral:anpa_socios_contact_email'        => '1.118.0',
+					'xeral:anpa_socios_contact_phone'        => '1.120.0',
 					'xeral:anpa_socios_association_address'  => '1.118.0',
 					'xeral:anpa_socios_association_nif'      => '1.118.0',
 					'xeral:anpa_socios_association_registry' => '1.118.0',
@@ -266,16 +268,18 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 		$nova  = ANPA_Socios_Asistente::entrada( 'anpa_socios_nova', 'Socios', 'Nova', 'A.', 'interruptor', false, true, 'M.', self::BASE . 'admin.php?page=anpa-socios-settings', false, '1.114.0' );
 		$p[1]['entradas'][] = $nova;
 		$todas = ANPA_Socios_Asistente::entradas( $p );
-		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry', 'anpa_socios_xunta_directiva', 'anpa_socios_nova' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.113.0' ), 'clave' ) );
+		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_contact_phone', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry', 'anpa_socios_xunta_directiva', 'anpa_socios_nova' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.113.0' ), 'clave' ) );
 		// 1.118.0: a site that last finished the wizard on 1.114.0 is offered the three new fields.
-		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.114.0' ), 'clave' ) );
-		$this->assertSame( array(), ANPA_Socios_Asistente::novas( $todas, '1.118.0' ) );
+		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_contact_phone', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.114.0' ), 'clave' ) );
+		// 1.120.0: a site that last finished on 1.118.0 is offered only the contact phone.
+		$this->assertSame( array( 'anpa_socios_contact_phone' ), array_column( ANPA_Socios_Asistente::novas( $todas, '1.118.0' ), 'clave' ) );
+		$this->assertSame( array(), ANPA_Socios_Asistente::novas( $todas, '1.120.0' ) );
 		$this->assertCount( count( $todas ), ANPA_Socios_Asistente::novas( $todas, '' ), 'never finished: everything' );
 		$this->assertCount( count( $todas ), ANPA_Socios_Asistente::novas( $todas, 'lixo' ) );
 		$this->assertSame( array(), ANPA_Socios_Asistente::novas( $todas, '1.200.0' ) );
 		$so = ANPA_Socios_Asistente::filtrar_novas( $p, '1.113.0' );
 		$this->assertSame( array( 'asociacion', 'socios' ), array_column( $so, 'id' ), 'only the steps that have a new option' );
-		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry', 'anpa_socios_xunta_directiva' ), array_column( $so[0]['entradas'], 'clave' ), '1.114.0: the board roles; 1.118.0: address, NIF, registry' );
+		$this->assertSame( array( 'anpa_socios_contact_email', 'anpa_socios_contact_phone', 'anpa_socios_association_address', 'anpa_socios_association_nif', 'anpa_socios_association_registry', 'anpa_socios_xunta_directiva' ), array_column( $so[0]['entradas'], 'clave' ), '1.114.0: the board roles; 1.118.0: address, NIF, registry; 1.120.0: phone' );
 		$this->assertSame( array( 'anpa_socios_nova' ), array_column( $so[1]['entradas'], 'clave' ) );
 		$this->assertSame( 0, $so[1]['pendentes'] );
 	}
@@ -325,6 +329,7 @@ final class Test_ANPA_Socios_Asistente extends TestCase {
 				'anpa_socios_association_name'      => 'association_name',
 				'anpa_socios_master_email'          => 'master_email',
 				'anpa_socios_contact_email'         => 'contact_email',
+				'anpa_socios_contact_phone'         => 'contact_phone',
 				'anpa_socios_association_address'   => 'association_address',
 				'anpa_socios_association_nif'       => 'association_nif',
 				'anpa_socios_association_registry'  => 'association_registry',

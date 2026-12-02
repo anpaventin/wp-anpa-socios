@@ -220,7 +220,7 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
 		foreach ( array( 'acordos', 'solicitudes', 'contactos' ) as $t ) {
 			$this->assertStringContainsString( "public static function {$t}(): string {", $db );
 			$this->assertStringContainsString( "return \$wpdb->prefix . 'anpa_colab_{$t}';", $db );
@@ -464,7 +464,8 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$this->assertStringNotContainsString( 'innerHTML', $js );
 		$this->assertStringContainsString( "name: 'web_empresa'", $js );
 		$this->assertStringContainsString( "'aria-live': 'polite'", $js );
-		$this->assertStringContainsString( 'Lin e acepto o acordo de colaboración', $js );
+		// 1.120.0: «Lin e acepto o %s», where %s is the link that opens the agreement.
+		$this->assertStringContainsString( "__( 'Lin e acepto o %s', 'anpa-socios' )", $js );
 		$this->assertStringContainsString( 'Escribe o código de 6 díxitos que che enviamos a %s.', $js );
 		$this->assertStringContainsString( "autocomplete: 'one-time-code'", $js );
 		$this->assertStringNotContainsString( 'FormData', $js, 'no upload in this flow' );

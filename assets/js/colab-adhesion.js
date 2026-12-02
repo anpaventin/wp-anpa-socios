@@ -8,6 +8,10 @@
  * email). Nothing is uploaded here: the shop adds its logo later from its
  * panel.
  *
+ * 1.119.0: the agreement opens in a dialog from the acceptance line (like a
+ * privacy policy), its version is not shown, and the phone (a Spanish
+ * number), the category and the address are required.
+ *
  * Every text from the server or typed by people is put on the page with
  * textContent: this file never builds markup from strings.
  *
@@ -233,8 +237,10 @@
 		var wrap = el('div', { class: 'anpa-colab-campo' });
 		wrap.dataset.campo = opts.name;
 		var etiqueta = el('label', { class: 'anpa-colab-etiqueta', attrs: { for: id }, text: opts.label });
-		if (opts.optional) {
-			etiqueta.appendChild(el('span', { class: 'anpa-colab-opcional', text: ' ' + __( '(opcional)', 'anpa-socios' ) }));
+		// 1.119.0: required fields carry an asterisk (explained above the form);
+		// the others no longer say «(opcional)».
+		if (opts.required) {
+			etiqueta.appendChild(el('span', { class: 'anpa-colab-obrigatorio', text: ' *', attrs: { 'aria-hidden': 'true' } }));
 		}
 		wrap.appendChild(etiqueta);
 		if (opts.hint) {
@@ -281,12 +287,33 @@
 		}
 	}
 
+	/**
+	 * 1.119.0: a Spanish phone number (9 digits starting with 6, 7, 8 or 9;
+	 * spaces, dots, dashes, brackets and the prefix +34 / 0034 allowed) as
+	 * «981 123 456», or null. Twin of ANPA_Socios_Colab::limpar_telefono().
+	 */
+	function telefonoNormal(s) {
+		var t = String(s || '').replace(/[\s.\-()]+/g, '');
+		var m = /^(?:\+|00)34(\d{9})$/.exec(t);
+		if (m) { t = m[1]; }
+		if (!/^[6789]\d{8}$/.test(t)) { return null; }
+		return t.slice(0, 3) + ' ' + t.slice(3, 6) + ' ' + t.slice(6);
+	}
+
 	/** Light checks before sending (the server checks everything again). */
 	function validar(v) {
 		var e = {};
 		if (lonxitude(v.nome) < MINIMOS.nome) { e.nome = __( 'Escribe o nome do comercio.', 'anpa-socios' ); }
+		// 1.119.0: category, phone and address are required.
+		if (!v.categoria) { e.categoria = __( 'Escolle a categoría do establecemento.', 'anpa-socios' ); }
 		if (lonxitude(v.responsable) < MINIMOS.responsable) { e.responsable = __( 'Escribe o nome da persoa de contacto.', 'anpa-socios' ); }
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) { e.email = __( 'O correo non é válido.', 'anpa-socios' ); }
+		if (!v.telefono) {
+			e.telefono = __( 'Escribe o teléfono do establecemento.', 'anpa-socios' );
+		} else if (!telefonoNormal(v.telefono)) {
+			e.telefono = __( 'Escribe un teléfono español de 9 cifras que comece por 6, 7, 8 ou 9 (por exemplo, 981 123 456 ou 600 123 456).', 'anpa-socios' );
+		}
+		if (!v.enderezo) { e.enderezo = __( 'Escribe o enderezo do establecemento.', 'anpa-socios' ); }
 		if (v.url_web && !/^https?:\/\/\S+$/i.test(v.url_web)) { e.url_web = __( 'A web debe comezar por http:// ou https://.', 'anpa-socios' ); }
 		// 1.109.0: the optional end date of the collaboration ('' = no end date).
 		if (v.colabora_ata && !dataValida(v.colabora_ata)) {
@@ -297,6 +324,110 @@
 		if (lonxitude(v.vantaxe) < MINIMOS.vantaxe) { e.vantaxe = __( 'Conta que vantaxe ofrecerías ás familias socias (polo menos 5 caracteres).', 'anpa-socios' ); }
 		if (!v.acepta) { e.acepta = __( 'Para enviar a solicitude tes que ler e aceptar o acordo de colaboración.', 'anpa-socios' ); }
 		return e;
+	}
+
+	/* ── 1.119.0: the agreement in a dialog ─────────────────────────── */
+
+	var DIALOGO_NATIVO = typeof window.HTMLDialogElement === 'function'
+		&& typeof document.createElement('dialog').showModal === 'function';
+
+	/** The agreement text: title, clauses and «**bold**» by colab-acordo.js; plain text without it. */
+	function textoAcordo() {
+		if (window.anpaColabAcordo && typeof window.anpaColabAcordo.pintar === 'function') {
+			return window.anpaColabAcordo.pintar(estado.acordo.texto, document);
+		}
+		return el('div', { class: 'anpa-colab-acordo-texto--plano', text: estado.acordo.texto });
+	}
+
+	/**
+	 * The agreement in a modal <dialog>: a title, «Pechar» above and below,
+	 * «Aceptar e pechar» (calls `aceptar`), Esc and a click outside close it,
+	 * the text scrolls inside and the focus goes back to what opened it.
+	 * Without <dialog>, the same box opens and closes in place under the
+	 * acceptance line. Returns { nodo, nativo, abrir(disparador) }.
+	 */
+	function dialogoAcordo(aceptar) {
+		var id = novoId('acordo-dialogo');
+		var disparador = null;
+		var premido = null;
+		var dlg = el(DIALOGO_NATIVO ? 'dialog' : 'div', {
+			id: id,
+			class: 'anpa-colab-dialogo' + (DIALOGO_NATIVO ? '' : ' anpa-colab-dialogo--enlinha'),
+			attrs: { 'aria-labelledby': id + '-titulo', role: DIALOGO_NATIVO ? null : 'region' },
+		});
+		if (!DIALOGO_NATIVO) { dlg.hidden = true; }
+		var titulo = el('h2', { id: id + '-titulo', class: 'anpa-colab-dialogo-titulo', text: __( 'Acordo de colaboración', 'anpa-socios' ), attrs: { tabindex: '-1' } });
+		var corpo = el('div', { class: 'anpa-colab-dialogo-corpo anpa-colab-acordo-texto' }, [textoAcordo()]);
+		dlg.appendChild(el('div', { class: 'anpa-colab-dialogo-cab' }, [
+			titulo,
+			boton(__( 'Pechar', 'anpa-socios' ), 'secundario', function () { pechar(); }),
+		]));
+		dlg.appendChild(corpo);
+		dlg.appendChild(el('div', { class: 'anpa-colab-dialogo-pe' }, [
+			boton(__( 'Pechar', 'anpa-socios' ), 'secundario', function () { pechar(); }),
+			boton(__( 'Aceptar e pechar', 'anpa-socios' ), '', function () {
+				aceptar();
+				pechar();
+			}),
+		]));
+
+		function aberto() {
+			return DIALOGO_NATIVO ? dlg.open : !dlg.hidden;
+		}
+
+		function abrir(orixe) {
+			disparador = orixe || null;
+			if (!aberto()) {
+				if (DIALOGO_NATIVO) {
+					dlg.showModal();
+					document.documentElement.classList.add('anpa-colab-dialogo-aberto');
+				} else {
+					dlg.hidden = false;
+					if (disparador) { disparador.setAttribute('aria-expanded', 'true'); }
+				}
+			}
+			corpo.scrollTop = 0;
+			enfocar(titulo);
+		}
+
+		function pechar() {
+			if (!aberto()) { return; }
+			if (DIALOGO_NATIVO) {
+				dlg.close(); // The «close» event ends the job.
+			} else {
+				dlg.hidden = true;
+				rematar();
+			}
+		}
+
+		function rematar() {
+			document.documentElement.classList.remove('anpa-colab-dialogo-aberto');
+			if (disparador) {
+				if (!DIALOGO_NATIVO) { disparador.setAttribute('aria-expanded', 'false'); }
+				enfocar(disparador);
+			}
+		}
+
+		if (DIALOGO_NATIVO) {
+			// Esc closes it by itself («cancel» then «close»).
+			dlg.addEventListener('close', rematar);
+			// The content fills the dialog, so a click that both starts and ends
+			// on the <dialog> itself is a click on the backdrop.
+			dlg.addEventListener('pointerdown', function (ev) { premido = ev.target; });
+			dlg.addEventListener('click', function (ev) {
+				if (ev.target === dlg && premido === dlg) { pechar(); }
+				premido = null;
+			});
+		} else {
+			dlg.addEventListener('keydown', function (ev) {
+				if (ev.key === 'Escape' || ev.key === 'Esc') {
+					ev.preventDefault();
+					pechar();
+				}
+			});
+		}
+
+		return { nodo: dlg, nativo: DIALOGO_NATIVO, abrir: abrir };
 	}
 
 	/* ── Step 1: the form ──────────────────────────────────────────── */
@@ -330,16 +461,18 @@
 			opcionsCat.push({ valor: slug, texto: String(estado.categorias[slug]) });
 		});
 
-		campos.nome = campo({ name: 'nome', label: __( 'Nome do establecemento', 'anpa-socios' ), value: d.nome, attrs: { autocomplete: 'organization' } });
-		campos.categoria = campo({ name: 'categoria', label: __( 'Categoría', 'anpa-socios' ), optional: true, opcions: opcionsCat, value: d.categoria });
-		campos.responsable = campo({ name: 'responsable', label: __( 'Persoa de contacto', 'anpa-socios' ), value: d.responsable, attrs: { autocomplete: 'name' } });
+		// 1.119.0: the fields with * are required (said once, above them).
+		form.appendChild(el('p', { class: 'anpa-colab-axuda anpa-colab-lenda', text: __( 'Os campos con * son obrigatorios.', 'anpa-socios' ) }));
+		campos.nome = campo({ name: 'nome', required: true, label: __( 'Nome do establecemento', 'anpa-socios' ), value: d.nome, attrs: { autocomplete: 'organization' } });
+		campos.categoria = campo({ name: 'categoria', required: true, label: __( 'Categoría', 'anpa-socios' ), opcions: opcionsCat, value: d.categoria });
+		campos.responsable = campo({ name: 'responsable', required: true, label: __( 'Persoa de contacto', 'anpa-socios' ), value: d.responsable, attrs: { autocomplete: 'name' } });
 		campos.cargo = campo({ name: 'cargo', label: __( 'Cargo', 'anpa-socios' ), optional: true, hint: __( 'Por exemplo: titular, xerente, encargada.', 'anpa-socios' ), value: d.cargo, attrs: { autocomplete: 'organization-title' } });
-		campos.email = campo({ name: 'email', type: 'email', label: __( 'Correo electrónico', 'anpa-socios' ), hint: __( 'Con este correo entrarás no panel do establecemento.', 'anpa-socios' ), value: d.email, attrs: { autocomplete: 'email', inputmode: 'email', spellcheck: 'false' } });
-		campos.telefono = campo({ name: 'telefono', type: 'tel', label: __( 'Teléfono', 'anpa-socios' ), optional: true, value: d.telefono, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
-		campos.enderezo = campo({ name: 'enderezo', label: __( 'Enderezo', 'anpa-socios' ), optional: true, value: d.enderezo, attrs: { autocomplete: 'street-address' } });
+		campos.email = campo({ name: 'email', type: 'email', required: true, label: __( 'Correo electrónico', 'anpa-socios' ), hint: __( 'Con este correo entrarás no panel do establecemento.', 'anpa-socios' ), value: d.email, attrs: { autocomplete: 'email', inputmode: 'email', spellcheck: 'false' } });
+		campos.telefono = campo({ name: 'telefono', type: 'tel', required: true, label: __( 'Teléfono', 'anpa-socios' ), hint: __( 'Para que a ANPA poida falar contigo. Non se publica.', 'anpa-socios' ), value: d.telefono, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
+		campos.enderezo = campo({ name: 'enderezo', required: true, label: __( 'Enderezo', 'anpa-socios' ), hint: __( 'Non se publica.', 'anpa-socios' ), value: d.enderezo, attrs: { autocomplete: 'street-address' } });
 		campos.url_web = campo({ name: 'url_web', type: 'url', label: __( 'Web', 'anpa-socios' ), optional: true, value: d.url_web, attrs: { autocomplete: 'url', inputmode: 'url', placeholder: 'https://', spellcheck: 'false' } });
 		campos.descricion = campo({ name: 'descricion', multiline: true, label: __( 'Descrición breve do establecemento', 'anpa-socios' ), optional: true, value: d.descricion });
-		campos.vantaxe = campo({ name: 'vantaxe', multiline: true, label: __( 'Que vantaxe ofrecerías', 'anpa-socios' ), hint: __( 'Por exemplo: «10 % de desconto en toda a tenda» ou «un agasallo por compras de máis de 20 €». Despois concretarala no teu panel.', 'anpa-socios' ), value: d.vantaxe });
+		campos.vantaxe = campo({ name: 'vantaxe', multiline: true, required: true, label: __( 'Que vantaxe ofrecerías', 'anpa-socios' ), hint: __( 'Por exemplo: «10 % de desconto en toda a tenda» ou «un agasallo por compras de máis de 20 €». Despois concretarala no teu panel.', 'anpa-socios' ), value: d.vantaxe });
 
 		// 1.109.0: no end date by default; the shop can change it later from its panel.
 		campos.colabora_ata = campo({ name: 'colabora_ata', type: 'date', label: __( 'Colaborar ata', 'anpa-socios' ), optional: true, hint: __( 'Deixao baleiro se non queres pór data de fin. Poderás cambialo despois.', 'anpa-socios' ), value: d.colabora_ata, attrs: { min: hoxe() } });
@@ -348,33 +481,45 @@
 			if (campos[k]) { form.appendChild(campos[k].wrap); }
 		});
 
-		// The agreement: its text in a scrollable box, its version and the acceptance.
-		var acordoId = novoId('acordo');
+		// 1.119.0: the acceptance in one line, as with a privacy policy: «acordo
+		// de colaboración» opens the text in a dialog (its version is not shown;
+		// it still travels with the application). The box can be ticked without
+		// opening it.
 		var acordo = el('div', { class: 'anpa-colab-campo anpa-colab-acordo' });
 		acordo.dataset.campo = 'acepta';
-		acordo.appendChild(el('h3', { id: acordoId + '-titulo', text: __( 'Acordo de colaboración', 'anpa-socios' ) }));
-		/* translators: %d: agreement version */
-		acordo.appendChild(el('p', { class: 'anpa-colab-axuda', text: sprintf( __( 'Versión %d', 'anpa-socios' ), estado.acordo.version ) }));
-		// 1.117.0: drawn with its title, clauses and «**bold**» by colab-acordo.js
-		// (nodes and textContent only); as plain text if that file is missing.
-		var acordoCaixa = el('div', {
-			class: 'anpa-colab-acordo-texto',
-			attrs: { tabindex: '0', role: 'region', 'aria-labelledby': acordoId + '-titulo' },
-		});
-		if (window.anpaColabAcordo && typeof window.anpaColabAcordo.pintar === 'function') {
-			acordoCaixa.appendChild(window.anpaColabAcordo.pintar(estado.acordo.texto, document));
-		} else {
-			acordoCaixa.classList.add('anpa-colab-acordo-texto--plano');
-			acordoCaixa.textContent = estado.acordo.texto;
-		}
-		acordo.appendChild(acordoCaixa);
 		var checkId = novoId('acepta');
-		var check = el('input', { type: 'checkbox', id: checkId, name: 'acepta', attrs: { 'aria-required': 'true', 'aria-describedby': checkId + '-erro' } });
+		var check = el('input', { type: 'checkbox', id: checkId, name: 'acepta', attrs: { 'aria-required': 'true', 'aria-describedby': checkId + '-erro', 'aria-labelledby': checkId + '-texto ' + checkId + '-ligazon' } });
 		check.checked = !!d.acepta;
-		acordo.appendChild(el('label', { class: 'anpa-colab-check', attrs: { for: checkId } }, [check, el('span', { text: __( 'Lin e acepto o acordo de colaboración', 'anpa-socios' ) })]));
 		var checkErro = el('p', { class: 'anpa-colab-erro-campo', id: checkId + '-erro', hidden: true });
-		acordo.appendChild(checkErro);
 		campos.acepta = { wrap: acordo, input: check, erro: checkErro };
+		var dialogo = dialogoAcordo(function () {
+			check.checked = true;
+			marcarErro(campos.acepta, '');
+		});
+		var ligazon = el('button', {
+			type: 'button',
+			id: checkId + '-ligazon',
+			class: 'anpa-colab-ligazon-acordo',
+			text: __( 'acordo de colaboración', 'anpa-socios' ),
+			attrs: dialogo.nativo ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': 'false', 'aria-controls': dialogo.nodo.id },
+		});
+		ligazon.addEventListener('click', function (ev) {
+			ev.preventDefault();
+			dialogo.abrir(ligazon);
+		});
+		/* translators: %s: the link «acordo de colaboración» */
+		var frase = __( 'Lin e acepto o %s', 'anpa-socios' ).split('%s');
+		acordo.appendChild(el('div', { class: 'anpa-colab-check' }, [
+			check,
+			el('span', { class: 'anpa-colab-check-texto' }, [
+				el('label', { id: checkId + '-texto', attrs: { for: checkId }, text: frase[0].replace(/\s+$/, '') }),
+				' ',
+				ligazon,
+				frase.length > 1 && frase[1] !== '' ? el('label', { attrs: { for: checkId }, text: frase.slice(1).join('') }) : null,
+			]),
+		]));
+		acordo.appendChild(checkErro);
+		acordo.appendChild(dialogo.nodo);
 		form.appendChild(acordo);
 
 		// Honeypot: out of sight; a person never fills it.
@@ -429,6 +574,7 @@
 			showMessage(__( 'Revisa os campos marcados.', 'anpa-socios' ), 'error');
 			return;
 		}
+		v.telefono = telefonoNormal(v.telefono) || v.telefono; // 1.119.0: «981 123 456».
 		if (!estado.selo || Date.now() - estado.seloEn > SELO_RENOVAR_MS) {
 			if (!(await cargar())) { return; }
 			if (!estado.acordo) { renderPechada(); return; }

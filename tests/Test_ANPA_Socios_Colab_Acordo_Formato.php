@@ -138,7 +138,8 @@ final class Test_ANPA_Socios_Colab_Acordo_Formato extends TestCase {
 	public function test_public_form_uses_the_renderer(): void {
 		$js = $this->src( 'assets/js/colab-adhesion.js' );
 		$this->assertStringContainsString( 'window.anpaColabAcordo.pintar(estado.acordo.texto, document)', $js );
-		$this->assertStringContainsString( "attrs: { tabindex: '0', role: 'region', 'aria-labelledby': acordoId + '-titulo' }", $js );
+		// 1.120.0: the agreement opens in a dialog labelled by its title.
+		$this->assertStringContainsString( "attrs: { 'aria-labelledby': id + '-titulo', role: DIALOGO_NATIVO ? null : 'region' }", $js );
 		$this->assertStringNotContainsString( 'innerHTML', $js );
 		$page = $this->src( 'includes/class-anpa-socios-colab-page.php' );
 		$this->assertStringContainsString( "self::enqueue_script( 'anpa-colab-adhesion', 'assets/js/colab-adhesion.js', array( self::registrar_acordo() ) );", $page );

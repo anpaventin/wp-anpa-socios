@@ -111,6 +111,9 @@ final class ANPA_Socios_Config {
 	// 1.118.0: tax id and registry entry of the association (Axustes xerais → Asociación).
 	const OPTION_NIF           = 'anpa_socios_association_nif';
 	const OPTION_REGISTRY      = 'anpa_socios_association_registry';
+	// 1.120.0: the association's contact phone (optional; Axustes xerais → Asociación).
+	const OPTION_CONTACT_PHONE = 'anpa_socios_contact_phone';
+	const PHONE_MAX            = 20;
 	const NIF_MAX              = 12;
 	const REGISTRY_MAX         = 160;
 	const OPTION_FEE           = 'anpa_socios_membership_fee';
@@ -483,6 +486,74 @@ final class ANPA_Socios_Config {
 		$nif = (string) preg_replace( '/[^A-Z0-9]/', '', $nif );
 
 		return substr( $nif, 0, self::NIF_MAX );
+	}
+
+	/**
+	 * 1.120.0: the association's contact phone as stored ('' = none): nine
+	 * digits when it is a Spanish number, otherwise what was typed, cleaned.
+	 *
+	 * @return string
+	 */
+	public static function contact_phone(): string {
+		return self::limpar_telefono( (string) get_option( self::OPTION_CONTACT_PHONE, '' ) );
+	}
+
+	/**
+	 * 1.120.0: the contact phone as it is shown («981 234 567»; '' = none).
+	 *
+	 * @return string
+	 */
+	public static function contact_phone_text(): string {
+		return self::telefono_texto( self::contact_phone() );
+	}
+
+	/**
+	 * 1.120.0: a phone as it is stored. Spaces, dots, hyphens, slashes and
+	 * brackets go, and so does the Spanish prefix (+34 or 0034): a Spanish
+	 * number is stored as its nine digits. Anything else keeps only digits
+	 * and a leading «+», PHONE_MAX characters at most.
+	 *
+	 * @param  string $tel Raw value.
+	 * @return string
+	 */
+	public static function limpar_telefono( string $tel ): string {
+		$tel = (string) preg_replace( '/[\s.\-\/()]+/u', '', strip_tags( $tel ) );
+		$mais = 0 === strpos( $tel, '+' );
+		$tel  = (string) preg_replace( '/\D/', '', $tel );
+		if ( $mais && 0 === strpos( $tel, '34' ) && 11 === strlen( $tel ) ) {
+			$tel  = substr( $tel, 2 );
+			$mais = false;
+		} elseif ( ! $mais && 0 === strpos( $tel, '0034' ) && 13 === strlen( $tel ) ) {
+			$tel = substr( $tel, 4 );
+		}
+		if ( '' === $tel ) {
+			return '';
+		}
+
+		return substr( ( $mais ? '+' : '' ) . $tel, 0, self::PHONE_MAX );
+	}
+
+	/**
+	 * 1.120.0: whether a cleaned phone is a Spanish number: nine digits that
+	 * start with 6, 7, 8 or 9. One that does not match is still saved (with
+	 * a warning).
+	 *
+	 * @param  string $tel Cleaned phone.
+	 * @return bool
+	 */
+	public static function telefono_valido( string $tel ): bool {
+		return 1 === preg_match( '/^[6-9]\d{8}$/', $tel );
+	}
+
+	/**
+	 * 1.120.0: a cleaned phone for reading: a Spanish number in groups of
+	 * three («981 234 567»), anything else as it is.
+	 *
+	 * @param  string $tel Cleaned phone.
+	 * @return string
+	 */
+	public static function telefono_texto( string $tel ): string {
+		return self::telefono_valido( $tel ) ? substr( $tel, 0, 3 ) . ' ' . substr( $tel, 3, 3 ) . ' ' . substr( $tel, 6 ) : $tel;
 	}
 
 	/**

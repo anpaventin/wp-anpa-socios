@@ -85,6 +85,25 @@ final class Test_ANPA_Socios_Colab_Admin_1106 extends TestCase {
 		$this->assertStringNotContainsString( "\$args['familia']       = \$familia_txt", $filtros );
 	}
 
+	/** 1.120.0: «Anular este uso» from the log: a confirmation, a nonce, the handler. */
+	public function test_cancel_a_use_from_the_log(): void {
+		$fn = $this->fn( 'render_consultas' );
+		$this->assertStringContainsString( "self::render_anular_uso( \$f['args'], \$base );", $fn );
+		$this->assertStringContainsString( 'self::celda_uso( $c, $base )', $fn );
+		$cel = $this->fn( 'celda_uso' );
+		$this->assertStringContainsString( "if ( 'uso' !== (string) ( \$c['tipo'] ?? '' ) || \$uso <= 0 ) {", $cel, 'only a use row with its use' );
+		$this->assertStringContainsString( "esc_html__( 'Anular este uso', 'anpa-socios' )", $cel );
+		$this->assertSame( 1, substr_count( $cel, "'Anular este uso'" ), 'only while the use still counts' );
+		$conf = $this->fn( 'render_anular_uso' );
+		$this->assertStringContainsString( '<input type="hidden" name="action" value="anpa_colab_anular_uso">', $conf );
+		$this->assertStringContainsString( "wp_nonce_field( 'anpa_colab_anular_uso' );", $conf );
+		$this->assertStringContainsString( "if ( null === \$u || (int) \$u['desfeito_ts'] > 0 ) {", $conf, 'nothing to confirm for an undone use' );
+		$this->assertStringNotContainsString( "['email']", $conf, 'no family email' );
+		$h = $this->fn( 'handle_anular_uso' );
+		$this->assertStringStartsWith( "function handle_anular_uso(): void {\n\t\tself::gardar( 'anpa_colab_anular_uso' );", ltrim( $h ), 'capability and nonce first' );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::anular_uso( $id, self::actor(), $motivo )', $h );
+	}
+
 	public function test_filters_are_whitelisted(): void {
 		$fn = $this->fn( 'filtros_consultas' );
 		$this->assertStringContainsString( "in_array( \$tipo, array( 'consulta', 'uso', 'desfeito' ), true )", $fn );

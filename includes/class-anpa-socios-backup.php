@@ -1176,6 +1176,8 @@ final class ANPA_Socios_Backup {
 			// 1.118.0.
 			ANPA_Socios_Config::OPTION_NIF,
 			ANPA_Socios_Config::OPTION_REGISTRY,
+			// 1.120.0.
+			ANPA_Socios_Config::OPTION_CONTACT_PHONE,
 			ANPA_Socios_Config::OPTION_FEE,
 			ANPA_Socios_Config::OPTION_COUNTRY,
 			ANPA_Socios_Config::OPTION_PROVINCE,

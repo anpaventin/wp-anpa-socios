@@ -250,7 +250,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringNotContainsString( '$wpdb->insert(', $fn, 'no separate check-then-insert' );
 		$this->assertStringContainsString( "'anpa_colab_sen_usos'", $fn );
 		$this->assertStringContainsString( 'AND comercio_id = %d AND familia_id = %d AND desfeito_ts = 0 AND creado_ts >= %d', $s, 'undo: same shop, same family, in time' );
-		$this->assertSame( 600, ANPA_Socios_Colab::DESFACER_SEGUNDOS );
+		$this->assertSame( 900, ANPA_Socios_Colab::DESFACER_SEGUNDOS, '1.120.0: 15 minutes to undo' );
 		$this->assertStringContainsString( 'WHERE comercio_id = %d AND desfeito_ts = 0 GROUP BY oferta_id', $s, 'undone uses do not count' );
 	}
 
@@ -311,15 +311,18 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		// 1.106.0: three more handlers (renew uses, log filter, log CSV), gated like the rest.
 		// 1.109.0: two more (removal with a reason, reactivation), and three for
 		// the start-of-course email (switch, test email, send now).
-		$this->assertSame( 14, substr_count( $a, 'self::gardar( ' ), 'every admin handler checks capability and nonce' );
-		$this->assertSame( 14, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
+		// 1.120.0: one more (the junta cancels a use).
+		$this->assertSame( 15, substr_count( $a, 'self::gardar( ' ), 'every admin handler checks capability and nonce' );
+		$this->assertSame( 15, substr_count( $a, "add_action( 'admin_post_anpa_colab_" ) );
+		$this->assertStringContainsString( "public static function handle_anular_uso(): void {
+		self::gardar( 'anpa_colab_anular_uso' );", $a );
 		$this->assertStringContainsString( "ANPA_Socios_Colab_Service::editar_oferta_xunta( \$id, \$r['datos'], self::actor() )", $a, 'the junta edits through the same cleaning as a shop' );
 		$p = $this->src( 'includes/class-anpa-socios-colab-publicacion.php' );
 		// 1.117.0: «new» = in the post and never announced (ANPA_Socios_Colab::sen_anunciar()).
 		$this->assertStringContainsString( "if ( in_array( \$modo, array( 'semanal', 'pendentes' ), true ) && array() === \$novas ) {", $p, 'a week without new offers publishes and emails nothing' );
 		$this->assertStringNotContainsString( 'name="sempre"', $p, 'no setting brings the empty weekly post back' );
 		$this->assertSame( 5, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication, preview and test email are gated' );
-		$this->assertSame( 14, substr_count( $a, 'public static function handle_' ) );
+		$this->assertSame( 15, substr_count( $a, 'public static function handle_' ) );
 		$this->assertStringContainsString( "do_action( 'anpa_colab_admin_seccions', \$post );", $a );
 		$this->assertStringContainsString( "array_intersect_key( (array) \$in, array( 'nome' => 1, 'email' => 1 ) )", $a, 'the junta only sets name and login email' );
 	}
@@ -347,7 +350,12 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', \$ids ) . ' )'", $s, 'the batch marks the approved offers it announced' );
 		$this->assertStringContainsString( "WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC", $s, '1.106.0: the public list shows the approved offers at once' );
 		$a = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
-		$this->assertSame( 2, substr_count( $a, 'name="enviada" value="' ) );
+		// 1.120.0: the pending changes of an approved offer carry their version too.
+		$this->assertSame( 3, substr_count( $a, 'name="enviada" value="' ) );
+		$this->assertStringContainsString( "name=\"enviada\" value=\"' . (int) \$o['edicion_ts'] . '\">", $a );
+		$this->assertStringContainsString( "if ( \$vista <= 0 || ! ANPA_Socios_Colab_Service::resolver_edicion( \$id, 'aprobar_cambios' === \$accion, self::actor(), \$motivo, \$vista ) ) {", $a, 'changes are resolved only from the version shown' );
+		$this->assertStringContainsString( "array( 'id' => \$id, 'estado' => ANPA_Socios_Colab::APROBADA, 'edicion_ts' => \$version )", $s, 'changes resolved in one statement, only the version read' );
+		$this->assertStringContainsString( "\$datos = array( 'edicion_ts' => 0, 'edicion_manual' => 1, 'edicion_motivo' => \$motivo, 'actualizado_en' => \$agora );", $s, 'rejected changes wait for a person next time' );
 		$this->assertStringContainsString( 'self::actor(), $motivo, $vista )', $a );
 		$this->assertStringContainsString( "'aprobar' === \$accion, self::actor(), \$motivo, \$vista )", $a );
 
@@ -366,7 +374,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: schema of the uses and the family cards. */
 	public function test_schema_keeps_no_secret_and_no_personal_data(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.5.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );
@@ -441,5 +449,110 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		foreach ( $js as $f ) {
 			$this->assertStringNotContainsString( 'innerHTML', (string) file_get_contents( $f ), basename( $f ) . ' builds nodes, never innerHTML' );
 		}
+	}
+
+	// ── 1.119.0: what the public sees of a shop ─────────────────────
+
+	/**
+	 * The text of one file from `$dende` up to (not including) `$ata`.
+	 */
+	private function anaco( string $rel, string $dende, string $ata ): string {
+		$s = $this->src( $rel );
+		$i = strpos( $s, $dende );
+		$this->assertNotFalse( $i, $dende );
+		$j = strpos( $s, $ata, (int) $i + strlen( $dende ) );
+		$this->assertNotFalse( $j, $ata );
+
+		return substr( $s, (int) $i, (int) $j - (int) $i );
+	}
+
+	public function test_public_web_of_a_shop_is_http_only(): void {
+		$this->assertSame( 'https://tenda.example/?x=1&y=2', ANPA_Socios_Colab::web_publica( ' https://tenda.example/?x=1&y=2 ' ) );
+		$this->assertSame( 'http://tenda.example', ANPA_Socios_Colab::web_publica( 'http://tenda.example' ) );
+		foreach ( array( '', 'javascript:alert(1)', 'data:text/html,x', 'tenda.example', 'ftp://tenda.example/', 'https://', 'https://tenda.example/"onclick="x', 'https://tenda.example/ <b>', array( 'https://tenda.example/' ), null ) as $malo ) {
+			$this->assertSame( '', ANPA_Socios_Colab::web_publica( $malo ), is_scalar( $malo ) ? (string) $malo : gettype( $malo ) );
+		}
+	}
+
+	public function test_public_outputs_carry_no_phone_nor_address(): void {
+		$svc = 'includes/class-anpa-socios-colab-service.php';
+		$pub = $this->anaco( $svc, 'public static function publicas(', "\n\t}\n" );
+		$fam = $this->anaco( $svc, 'public static function ofertas_familia(', "\n\t}\n" );
+		foreach ( array( 'c.telefono', 'c.enderezo', "'telefono'", "'enderezo'" ) as $non ) {
+			$this->assertStringNotContainsString( $non, $pub, "publicas() does not read $non" );
+			$this->assertStringNotContainsString( $non, $fam, "the member's card does not get $non" );
+		}
+		$this->assertStringContainsString( "'url_web'         => ANPA_Socios_Colab::web_publica( \$r['url_web'] ),", $pub );
+		foreach ( array( "'logo_url'     => (string) \$g['comercio']['logo_url'],", "'web'          => (string) \$g['comercio']['url_web'],", "'categoria'    => (string) \$g['comercio']['categoria_texto']," ) as $si ) {
+			$this->assertStringContainsString( $si, $fam );
+		}
+		// GET /colab/publicas.
+		$h = $this->anaco( 'includes/class-anpa-socios-colab-rest.php', 'public static function handle_publicas(', "\n\t}\n" );
+		$this->assertStringContainsString( "'url_web'         => (string) \$c['url_web'],", $h );
+		$this->assertStringNotContainsString( "'telefono'", $h );
+		$this->assertStringNotContainsString( "'enderezo'", $h );
+		// The public page: neither shown nor searched.
+		$l = $this->anaco( 'includes/class-anpa-socios-colab-page.php', 'public static function render_lista(', "\n\t}\n" );
+		$this->assertStringNotContainsString( 'enderezo', $l );
+		$this->assertStringNotContainsString( 'telefono', $l );
+		$this->assertStringNotContainsString( 'anpa-colab-datos', $l );
+		$this->assertStringContainsString( "\$texto = array( (string) \$c['nome'], \$cat_texto, (string) \$c['descricion'] );", $l );
+		$this->assertStringContainsString( '$lista .= self::cabeceira_comercio( $c, $cat_texto );', $l );
+		// The member's card.
+		$area = $this->src( 'assets/js/area.js' );
+		$this->assertStringNotContainsString( 'o.enderezo', $area );
+		$this->assertStringNotContainsString( 'o.telefono', $area );
+		$this->assertStringContainsString( "var webTenda = carneUrlSegura(o.web);\n\t\t\t\tvar nomeTenda = document.createElement(webTenda ? 'a' : 'span');", $area );
+		$this->assertStringContainsString( "nomeTenda.rel = 'noopener noreferrer';", $area );
+		$this->assertStringContainsString( "catTenda.className = 'anpa-carne-oferta-categoria';", $area );
+	}
+
+	public function test_shop_head_of_the_public_page(): void {
+		$c = $this->anaco( 'includes/class-anpa-socios-colab-page.php', 'public static function cabeceira_comercio(', "\n\t}\n" );
+		$this->assertStringContainsString( "\$web  = ANPA_Socios_Colab::web_publica( \$c['url_web'] ?? '' );", $c );
+		$this->assertStringContainsString( '<img class="anpa-colab-logo" src="\' . esc_url( $logo ) . \'" alt=""', $c, 'the logo, decorative, next to the name' );
+		$this->assertStringContainsString( "'<a href=\"' . esc_url( \$web, array( 'http', 'https' ) ) . '\" rel=\"noopener noreferrer\" target=\"_blank\"", $c, 'the name links to the web' );
+		$this->assertStringContainsString( ': esc_html( $nome );', $c, 'plain name without a web' );
+		$this->assertStringContainsString( '<span class="anpa-colab-categoria">\' . esc_html( $cat_texto ) . \'</span>', $c, 'the category as a tag' );
+		$this->assertLessThan( strpos( $c, 'anpa-colab-categoria' ), strpos( $c, '</h3>' ), 'the tag after the name' );
+		$css = $this->src( 'assets/css/colab.css' );
+		$this->assertStringContainsString( '.anpa-colab-lista .anpa-colab-comercio header .anpa-colab-comercio-cab {', $css );
+		$this->assertMatchesRegularExpression( '/\.anpa-colab-comercio-nome \.anpa-colab-categoria \{[^}]*font-size: 0\.75rem;/', $css, 'smaller than the name' );
+	}
+
+	public function test_public_boxes_are_centred_with_the_page_text(): void {
+		$css = $this->src( 'assets/css/colab.css' );
+		$this->assertStringContainsString( "\tmargin-block: 1rem !important;\n\tmargin-inline: auto;", $css, 'only the vertical margins are forced' );
+		$this->assertStringNotContainsString( 'margin: 1rem 0 !important;', $css );
+		$this->assertStringContainsString( "\tmax-width: var(--theme-block-max-width, 46rem);\n\tmargin: 1.5rem auto;", $css, 'the app lines up with the page text' );
+		$this->assertStringContainsString( '--anpa-content-width: var(--theme-content-width, var(--theme-block-max-width, 100%));', $this->src( 'assets/css/area.css' ) );
+		$this->assertStringContainsString( 'margin-block: 1.5em;', $this->src( 'assets/css/cifras.css' ) );
+		$this->assertStringContainsString( '.anpa-eventos { margin-block: 0 2rem; }', $this->src( 'assets/css/eventos.css' ) );
+	}
+
+	public function test_shop_panel_has_a_menu_and_a_help_tab(): void {
+		$js = $this->src( 'assets/js/colab-portal.js' );
+		foreach ( array( "role: 'tablist'", "role: 'tab'", "role: 'tabpanel'", "'aria-controls': 'anpa-colab-panel-' + x.id", "'aria-labelledby': 'anpa-colab-pestana-' + x.id", "botons[k].setAttribute('aria-selected', si ? 'true' : 'false');", "ev.key === 'ArrowRight'", "ev.key === 'Home'", "window.addEventListener('hashchange'" ) as $t ) {
+			$this->assertStringContainsString( $t, $js, $t );
+		}
+		$this->assertStringContainsString( "pestana = (panel.ofertas || []).length === 0 && ids.indexOf('axuda') >= 0 ? 'axuda' : ids[0];", $js, 'the help opens by itself while the shop has no offer' );
+		$this->assertStringContainsString( "{ id: 'datos', sec: seccionDatos() },", $js );
+		$this->assertStringContainsString( "{ id: 'axuda', sec: seccionAxuda() },", $js );
+		$this->assertStringContainsString( "JSON.parse(root.dataset.axuda || 'null')", $js );
+		$page = $this->src( 'includes/class-anpa-socios-colab-page.php' );
+		$this->assertStringContainsString( "' data-axuda=\"' . esc_attr( (string) wp_json_encode( self::textos_axuda() ) ) . '\"'", $page );
+		$css = $this->src( 'assets/css/colab.css' );
+		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-pestanas {', $css );
+		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-pestana[aria-selected="true"]', $css );
+	}
+
+	public function test_shop_data_form_marks_the_required_fields(): void {
+		$js = $this->src( 'assets/js/colab-portal.js' );
+		foreach ( array( "engadir({ name: 'nome', obrigatorio: true,", "engadir({ name: 'telefono', type: 'tel', obrigatorio: true,", "engadir({ name: 'enderezo', obrigatorio: true,", "class: 'anpa-colab-obrigatorio', text: ' *', attrs: { 'aria-hidden': 'true' }", "input.setAttribute('aria-required', 'true');", 'Os campos marcados con * son obrigatorios.', 'if (!d.telefono) { erros.telefono =', 'if (!d.enderezo) { erros.enderezo =', 'if (campos.categoria && !d.categoria) { erros.categoria =' ) as $t ) {
+			$this->assertStringContainsString( $t, $js, $t );
+		}
+		$d = $this->anaco( 'assets/js/colab-portal.js', 'function renderDatos(', "\n\t}\n" );
+		$this->assertSame( 1, substr_count( $d, 'optional: true' ), 'only the logo still says «(opcional)»' );
+		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-obrigatorio {', $this->src( 'assets/css/colab.css' ) );
 	}
 }

@@ -134,8 +134,20 @@ final class ANPA_Socios_Colab {
 	/** Longest offer description, in characters. */
 	const MAX_DESCRICION = 300;
 
-	/** Seconds a shop may undo a use it applied. */
-	const DESFACER_SEGUNDOS = 600;
+	/**
+	 * Seconds a shop may undo a use it applied. 1.120.0: 15 minutes (it was
+	 * 10); every text that tells the time is built from this value.
+	 */
+	const DESFACER_SEGUNDOS = 900;
+
+	/** 1.120.0: longest reason the junta writes when it cancels a use. */
+	const MOTIVO_ANULACION_MAX = 300;
+
+	/**
+	 * 1.120.0: the fields of an offer a shop's pending changes carry (the
+	 * approved version stays in force until the junta approves them).
+	 */
+	const CAMPOS_EDICION = array( 'titulo', 'tipo', 'valor', 'desconto', 'descricion', 'condicions', 'valida_dende', 'valida_ata', 'acumulable', 'usos_familia', 'usos_periodo', 'imaxe_id' );
 
 	/**
 	 * 1.106.0: kinds of advantage. 'porcentaxe', 'euros' and 'prezo' carry a
@@ -485,6 +497,11 @@ final class ANPA_Socios_Colab {
 	 * when the input has the key, so a form or a client that does not send it
 	 * never clears the shop's category.
 	 *
+	 * 1.120.0: the phone is kept as typed here (the junta's paths: approving
+	 * an application, a contact that becomes a shop, the shop form), so older
+	 * data never blocks the junta. Where the shop types it («Quero colaborar»
+	 * and its panel) it must be a Spanish number: see telefono_estrito().
+	 *
 	 * @param  array<string,mixed> $in Raw fields.
 	 * @return array{datos:array<string,string>,erros:array<string,string>}
 	 */
@@ -521,6 +538,83 @@ final class ANPA_Socios_Colab {
 		return array( 'datos' => $d, 'erros' => $e );
 	}
 
+	/** 1.119.0: the message of a phone that is not a Spanish number. */
+	const ERRO_TELEFONO = 'Escribe un teléfono español de 9 cifras que comece por 6, 7, 8 ou 9 (por exemplo, 981 123 456 ou 600 123 456).';
+
+	/**
+	 * 1.119.0: a Spanish phone number: 9 digits starting with 6, 7, 8 or 9.
+	 * Spaces, dots, dashes and brackets are allowed, and so is the prefix +34
+	 * or 0034; the number is kept as «981 123 456». '' is no number (whether
+	 * it is required is decided by the caller). Twin of telefonoNormal() in
+	 * assets/js/colab-adhesion.js.
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return array{valor:string,erro:string} On error, `valor` is the cleaned text as typed.
+	 */
+	public static function limpar_telefono( $v ): array {
+		$t = self::texto( $v, 30 );
+		if ( '' === $t ) {
+			return array( 'valor' => '', 'erro' => '' );
+		}
+		$s = (string) preg_replace( '/[\s.\-()\x{00A0}\x{202F}]+/u', '', $t );
+		if ( 1 === preg_match( '/^(?:\+|00)34(\d{9})$/', $s, $m ) ) {
+			$s = $m[1];
+		}
+		if ( 1 !== preg_match( '/^[6789]\d{8}$/', $s ) ) {
+			return array( 'valor' => $t, 'erro' => self::ERRO_TELEFONO );
+		}
+
+		return array( 'valor' => substr( $s, 0, 3 ) . ' ' . substr( $s, 3, 3 ) . ' ' . substr( $s, 6, 3 ), 'erro' => '' );
+	}
+
+	/**
+	 * 1.120.0: where the shop types its phone («Quero colaborar» and its
+	 * panel), a phone that is there must be a Spanish number: `$d['telefono']`
+	 * becomes «981 123 456», or `$e['telefono']` gets ERRO_TELEFONO. An empty
+	 * phone is left alone (whether it is required is decided by the caller).
+	 *
+	 * @param  array<string,string> $d Clean fields (limpar_comercio()).
+	 * @param  array<string,string> $e Errors so far.
+	 * @return array{0:array<string,string>,1:array<string,string>} [datos, erros].
+	 */
+	private static function telefono_estrito( array $d, array $e ): array {
+		if ( ! array_key_exists( 'telefono', $d ) ) {
+			return array( $d, $e );
+		}
+		$tel           = self::limpar_telefono( $d['telefono'] );
+		$d['telefono'] = $tel['valor'];
+		if ( '' !== $tel['erro'] ) {
+			$e['telefono'] = $tel['erro'];
+		}
+
+		return array( $d, $e );
+	}
+
+	/**
+	 * 1.119.0: the shop data that cannot be left empty in «Quero colaborar»:
+	 * the phone (for the ANPA, not published), the address and, when the form
+	 * has it, the category. Only the empty ones: the format of the phone is
+	 * checked by telefono_estrito().
+	 *
+	 * @param  array<string,string> $d             Clean fields.
+	 * @param  bool                 $con_categoria Whether the category is asked.
+	 * @return array<string,string> Field => message.
+	 */
+	public static function obrigatorios_comercio( array $d, bool $con_categoria ): array {
+		$e = array();
+		if ( $con_categoria && '' === (string) ( $d['categoria'] ?? '' ) ) {
+			$e['categoria'] = 'Escolle a categoría do establecemento.';
+		}
+		if ( '' === (string) ( $d['telefono'] ?? '' ) ) {
+			$e['telefono'] = 'Escribe o teléfono do establecemento.';
+		}
+		if ( '' === (string) ( $d['enderezo'] ?? '' ) ) {
+			$e['enderezo'] = 'Escribe o enderezo do establecemento.';
+		}
+
+		return $e;
+	}
+
 	/**
 	 * Fields a shop may propose about itself (never the login email: only the
 	 * junta changes it).
@@ -549,8 +643,11 @@ final class ANPA_Socios_Colab {
 			}
 		}
 		unset( $r['erros']['email'] );
+		// 1.120.0: a phone the shop types must be a Spanish number (it may still
+		// leave it empty here: only «Quero colaborar» requires it).
+		list( $d, $erros ) = self::telefono_estrito( $d, $r['erros'] );
 
-		return array( 'datos' => $d, 'erros' => $r['erros'] );
+		return array( 'datos' => $d, 'erros' => $erros );
 	}
 
 	/**
@@ -568,6 +665,154 @@ final class ANPA_Socios_Colab {
 		}
 
 		return $agora >= $enviada_ts + $horas * 3600;
+	}
+
+	// ── 1.120.0: undoing a use ─────────────────────────────────────────
+
+	/**
+	 * Minutes a shop may undo a use (from DESFACER_SEGUNDOS, for the texts).
+	 *
+	 * @return int
+	 */
+	public static function minutos_desfacer(): int {
+		return max( 1, intdiv( self::DESFACER_SEGUNDOS, 60 ) );
+	}
+
+	/**
+	 * Whether the shop may still undo a use applied at $creado_ts. The same
+	 * rule as the statement of the service (`creado_ts >= agora - prazo`):
+	 * at exactly the limit it may, one second later it may not.
+	 *
+	 * @param  int $creado_ts When the use was applied (Unix).
+	 * @param  int $agora     Reference time (Unix).
+	 * @return bool
+	 */
+	public static function pode_desfacer( int $creado_ts, int $agora ): bool {
+		return $creado_ts > 0 && $creado_ts >= $agora - self::DESFACER_SEGUNDOS;
+	}
+
+	// ── 1.120.0: a shop's changes to an approved offer ─────────────────
+
+	/**
+	 * The values of the edition fields of an offer row (or of clean form
+	 * fields), in the shape they are compared and stored in: strings for the
+	 * texts and dates ('' = none), a float for `valor`, ints for the rest.
+	 *
+	 * @param  array<string,mixed> $o Offer row or clean fields.
+	 * @return array<string,string|int|float>
+	 */
+	public static function campos_edicion( array $o ): array {
+		$out = array();
+		foreach ( self::CAMPOS_EDICION as $k ) {
+			$v = $o[ $k ] ?? null;
+			switch ( $k ) {
+				case 'valor':
+					$out[ $k ] = round( (float) ( is_scalar( $v ) ? $v : 0 ), 2 );
+					break;
+				case 'acumulable':
+					$out[ $k ] = 1 === (int) ( is_scalar( $v ) ? $v : 0 ) ? 1 : 0;
+					break;
+				case 'usos_familia':
+				case 'imaxe_id':
+					$out[ $k ] = max( 0, (int) ( is_scalar( $v ) ? $v : 0 ) );
+					break;
+				case 'valida_dende':
+				case 'valida_ata':
+					$d         = is_scalar( $v ) ? (string) $v : '';
+					$out[ $k ] = ( '' === $d || '0000-00-00' === $d ) ? '' : $d;
+					break;
+				case 'usos_periodo':
+					$out[ $k ] = ( 'dia' === ( is_scalar( $v ) ? (string) $v : '' ) && (int) ( $o['usos_familia'] ?? 0 ) > 0 ) ? 'dia' : 'total';
+					break;
+				default:
+					$out[ $k ] = is_scalar( $v ) ? (string) $v : '';
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Reads the pending changes stored on an offer (`edicion` column). A
+	 * field missing from the stored JSON keeps the value in force.
+	 *
+	 * @param  mixed                $json   Stored JSON (or null).
+	 * @param  array<string,mixed> $actual The offer row in force.
+	 * @return array{campos:array<string,string|int|float>,enviada_ts:int}|null
+	 */
+	public static function edicion_ler( $json, array $actual ): ?array {
+		$j = is_string( $json ) && '' !== $json ? json_decode( $json, true ) : null;
+		if ( ! is_array( $j ) || ! isset( $j['campos'] ) || ! is_array( $j['campos'] ) ) {
+			return null;
+		}
+		$base = self::campos_edicion( $actual );
+		$mix  = array();
+		foreach ( self::CAMPOS_EDICION as $k ) {
+			$mix[ $k ] = array_key_exists( $k, $j['campos'] ) && ( is_scalar( $j['campos'][ $k ] ) || null === $j['campos'][ $k ] ) ? $j['campos'][ $k ] : $base[ $k ];
+		}
+
+		return array(
+			'campos'     => self::campos_edicion( $mix ),
+			'enviada_ts' => max( 0, (int) ( $j['enviada_ts'] ?? 0 ) ),
+		);
+	}
+
+	/**
+	 * The JSON stored for pending changes.
+	 *
+	 * @param  array<string,mixed> $campos Edition fields.
+	 * @param  int                 $ts     When they were sent (their version).
+	 * @return string
+	 */
+	public static function edicion_json( array $campos, int $ts ): string {
+		return (string) json_encode( array( 'campos' => self::campos_edicion( $campos ), 'enviada_ts' => $ts ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+	}
+
+	/**
+	 * The offer columns the approved changes are written to (dates as NULL
+	 * when empty, as the table stores them).
+	 *
+	 * @param  array<string,mixed> $campos Edition fields.
+	 * @return array<string,string|int|float|null>
+	 */
+	public static function edicion_columnas( array $campos ): array {
+		$c = self::campos_edicion( $campos );
+		foreach ( array( 'valida_dende', 'valida_ata' ) as $k ) {
+			$c[ $k ] = '' === $c[ $k ] ? null : $c[ $k ];
+		}
+
+		return $c;
+	}
+
+	/**
+	 * Field by field, what the pending changes change: key => [before, after].
+	 *
+	 * @param  array<string,mixed> $antes   The offer in force (row or fields).
+	 * @param  array<string,mixed> $despois The pending fields.
+	 * @return array<string,array{0:string|int|float,1:string|int|float}>
+	 */
+	public static function diferenzas_edicion( array $antes, array $despois ): array {
+		$a   = self::campos_edicion( $antes );
+		$d   = self::campos_edicion( $despois );
+		$out = array();
+		foreach ( self::CAMPOS_EDICION as $k ) {
+			if ( $a[ $k ] !== $d[ $k ] ) {
+				$out[ $k ] = array( $a[ $k ], $d[ $k ] );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Whether an offer in this state takes a shop's edit as pending changes
+	 * (the approved version stays in force) instead of going back to pending.
+	 *
+	 * @param  string $estado Offer state.
+	 * @return bool
+	 */
+	public static function edita_con_cambios_pendentes( string $estado ): bool {
+		return self::APROBADA === $estado;
 	}
 
 	/**
@@ -851,14 +1096,26 @@ final class ANPA_Socios_Colab {
 	 * 1.109.0: optional `colabora_ata` (last day of the collaboration, '' =
 	 * no end date), checked against `$hoxe` (UTC today when '').
 	 *
-	 * @param  array<string,mixed> $in   Raw fields.
-	 * @param  string              $hoxe Today, YYYY-MM-DD ('' = UTC today).
+	 * 1.120.0: with `$obrigatorios` (what the shop sends from the public
+	 * form) the category, the phone (a Spanish number) and the address are
+	 * required (obrigatorios_comercio(), telefono_estrito()). Without it (the
+	 * junta, correcting an application in Captación) they may be empty and
+	 * the phone is kept as typed, as on the junta's other paths: an older
+	 * application never blocks it.
+	 *
+	 * @param  array<string,mixed> $in           Raw fields.
+	 * @param  string              $hoxe         Today, YYYY-MM-DD ('' = UTC today).
+	 * @param  bool                $obrigatorios Whether category, phone and address are required.
 	 * @return array{datos:array<string,string>,erros:array<string,string>}
 	 */
-	public static function limpar_solicitude( array $in, string $hoxe = '' ): array {
+	public static function limpar_solicitude( array $in, string $hoxe = '', bool $obrigatorios = false ): array {
 		$r = self::limpar_comercio( array_merge( $in, array( 'categoria' => $in['categoria'] ?? '' ) ) );
 		$d = $r['datos'];
 		$e = $r['erros'];
+		if ( $obrigatorios ) {
+			list( $d, $e ) = self::telefono_estrito( $d, $e );
+			$e            += self::obrigatorios_comercio( $d, true );
+		}
 
 		$d['cargo']   = self::texto( $in['cargo'] ?? '', 60 );
 		$d['vantaxe'] = self::parrafo( $in['vantaxe'] ?? '', 400 );
@@ -1424,9 +1681,9 @@ final class ANPA_Socios_Colab {
 			__( '3. Vantaxes. **O establecemento decide libremente as súas vantaxes e condicións**, e pode cambialas ou retiralas cando queira dende o seu panel. Os cambios publícanse despois de que a ANPA os revise. Mentres unha vantaxe estea publicada, **o establecemento comprométese a aplicala** ás familias socias.', 'anpa-socios' ),
 			__( '4. Ofertas non acumulables. As vantaxes **non se acumulan** a outras ofertas, rebaixas ou promocións, salvo que o establecemento indique o contrario.', 'anpa-socios' ),
 			__( '5. Comprobación da familia. A familia identifícase co **carné de socia da ANPA**. O establecemento compróbao escaneando o código do carné: a web indica se a familia é socia. O establecemento **pode non aplicar a vantaxe se a familia non presenta un carné válido**.', 'anpa-socios' ),
-			__( '6. Difusión. A ANPA publica na súa web o nome, o logo, os datos de contacto e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.', 'anpa-socios' ),
+			__( '6. Difusión. A ANPA publica na súa web o nome, o logo, a categoría, a ligazón á web, a descrición e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.', 'anpa-socios' ),
 			__( '7. Sen custo. **A adhesión é gratuíta. Non hai cotas, comisións nin achegas económicas** entre as partes.', 'anpa-socios' ),
-			__( '8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, enderezo, teléfono, web, descrición e vantaxes). **Os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.', 'anpa-socios' ),
+			__( '8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, categoría, web, descrición e vantaxes). **O teléfono, o enderezo e os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.', 'anpa-socios' ),
 			__( '9. Responsabilidade. **Cada establecemento responde dos seus produtos, servizos e vantaxes.** A ANPA non intervén nas vendas nin garante un número de clientes. Este acordo **non supón exclusividade** nin relación laboral ou mercantil entre as partes.', 'anpa-socios' ),
 			__( '10. Duración e baixa. **O acordo non ten data de fin**, salvo que a xunta directiva ou o establecemento indiquen a data na que remata a colaboración. **O establecemento pode darse de baixa en calquera momento, sen custo**, dende o seu panel ou por correo. A ANPA pode dar de baixa un establecemento que deixe de aplicar as vantaxes publicadas ou incumpra este acordo: comunicaralle os motivos por correo e as súas vantaxes deixarán de estar dispoñibles. A cada comezo de curso, a ANPA avisa por correo a cada establecemento de que segue na Rede e das vantaxes que ten publicadas, e convídao a crear outras novas. O establecemento pode deixar de recibir ese correo dende o seu panel. Se a colaboración xa rematou por decisión do establecemento ou pola data de fin, o correo pregúntalle se quere volver colaborar.', 'anpa-socios' ),
 			__( '11. Dúbidas e cambios. A xunta directiva resolve as dúbidas sobre a aplicación deste acordo. **Se a ANPA modifica o texto, avisará os establecementos**, que poderán darse de baixa se non están conformes.', 'anpa-socios' ),
@@ -1947,5 +2204,24 @@ final class ANPA_Socios_Colab {
 	 */
 	private static function lonxitude( string $s ): int {
 		return function_exists( 'mb_strlen' ) ? mb_strlen( $s ) : strlen( $s );
+	}
+
+	/**
+	 * 1.119.0: the shop's website as families and the public see it: an
+	 * http(s) address with a host and without spaces, quotes or angle
+	 * brackets, or '' (then the shop name is shown as plain text).
+	 *
+	 * @param  mixed $u Stored address.
+	 * @return string
+	 */
+	public static function web_publica( $u ): string {
+		$u = is_scalar( $u ) ? trim( (string) $u ) : '';
+		if ( '' === $u || 1 !== preg_match( '#^https?://[^\s<>"\'`]+$#i', $u ) ) {
+			return '';
+		}
+		$esquema = strtolower( (string) parse_url( $u, PHP_URL_SCHEME ) );
+		$host    = (string) parse_url( $u, PHP_URL_HOST );
+
+		return in_array( $esquema, array( 'http', 'https' ), true ) && '' !== $host ? $u : '';
 	}
 }

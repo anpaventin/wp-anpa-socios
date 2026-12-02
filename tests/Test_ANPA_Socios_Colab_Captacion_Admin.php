@@ -162,7 +162,10 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 	public function test_handlers_use_the_service_and_the_pure_rules(): void {
 		$s = $this->fn( 'handle_solicitude' );
 		$this->assertStringContainsString( "array( 'aprobar', 'correccions', 'rexeitar' )", $s, 'whitelisted action' );
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::aprobar_solicitude( $id, self::actor() )', $s );
+		// 1.119.0: the welcome email only with «Enviarlle o correo de benvida» ticked.
+		$this->assertStringContainsString( "\$benvida = ! empty( \$_POST['benvida'] );", $s );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::aprobar_solicitude( $id, self::actor(), $benvida )', $s );
+		$this->assertStringContainsString( "self::clave_benvida( 'cap_aprobada', \$benvida )", $s, 'the notice says whether it went' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::pedir_correccions( $id, $motivo, self::actor() )', $s );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::rexeitar_solicitude( $id, $motivo, self::actor() )', $s );
 		$this->assertLessThan( strpos( $s, 'pedir_correccions' ), strpos( $s, "if ( '' === \$motivo ) {" ), 'reason required before asking or rejecting' );
@@ -335,6 +338,29 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertCount( 5, $fila, 'same shape as the other Resumo lines' );
 		$this->assertSame( 'captacion', $fila[3] );
 		$this->assertIsInt( $fila[1] );
+	}
+
+	public function test_the_notice_says_what_happened_with_the_welcome_email(): void {
+		// 1.119.0: not asked (box unticked): nothing is sent and the notice says so.
+		$this->assertSame( 'cap_aprobada_sen_benvida', ANPA_Socios_Colab_Captacion_Admin::clave_benvida( 'cap_aprobada', false ) );
+		$this->assertSame( 'cap_colaborador', ANPA_Socios_Colab_Captacion_Admin::clave_benvida( 'cap_colaborador', false ), 'the contact keeps its old notice' );
+		$c = $this->fn( 'clave_benvida' );
+		$this->assertStringContainsString( "if ( false === ANPA_Socios_Colab_Captacion::ultima_benvida() ) {\n\t\t\treturn \$base . '_benvida_erro';", $c, 'asked and failed: a warning' );
+		$this->assertStringContainsString( "return 'cap_colaborador' === \$base ? 'cap_colaborador_benvida' : \$base;", $c, 'asked and sent: the old notices' );
+		$m = ANPA_Socios_Colab_Captacion_Admin::avisos( array(), '' );
+		foreach ( array( 'cap_aprobada_sen_benvida' => 'success', 'cap_aprobada_benvida_erro' => 'warning', 'cap_colaborador_benvida_erro' => 'warning' ) as $k => $tipo ) {
+			$this->assertArrayHasKey( $k, $m, $k );
+			$this->assertSame( $tipo, $m[ $k ][0], $k );
+			$this->assertSame( $k, sanitize_key( $k ), $k . ' survives sanitize_key()' );
+			$this->assertStringContainsString( 'correo de benvida', $m[ $k ][1], $k );
+		}
+		// The same ticked box in the three ways a shop is created.
+		$this->assertSame( '<p><label><input type="checkbox" name="benvida" value="1" checked> Enviarlle o correo de benvida co acceso ao seu panel e a axuda</label></p>', ANPA_Socios_Colab_Captacion_Admin::casa_benvida() );
+		$this->assertSame( 3, substr_count( $this->src() . $this->src( 'includes/class-anpa-socios-colab-admin.php' ), '::casa_benvida()' ) );
+		// The service: no email unless asked, and the junta is told which.
+		$cap = $this->src( 'includes/class-anpa-socios-colab-captacion.php' );
+		$this->assertStringContainsString( 'public static function aprobar_solicitude( int $id, string $por, bool $benvida = true )', $cap );
+		$this->assertStringContainsString( "\$enviada = false;\n\t\tif ( \$benvida ) {\n\t\t\t\$enviada = self::avisar_benvida( \$s );\n\t\t}", $cap );
 	}
 
 	public function test_notices_extend_but_never_replace_the_core_ones(): void {

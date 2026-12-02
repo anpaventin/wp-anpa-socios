@@ -1444,9 +1444,36 @@
 				}
 				var corpo = document.createElement('div');
 				corpo.className = 'anpa-carne-oferta-corpo';
-				var tenda = document.createElement('p');
+				// 1.119.0: the shop's logo next to its name (a link to its web when
+				// it has one) and its category as a small tag. No address.
+				var tenda = document.createElement('div');
 				tenda.className = 'anpa-carne-oferta-comercio';
-				tenda.textContent = String(o.comercio || '') + (o.enderezo ? ' · ' + String(o.enderezo) : '');
+				var logoTenda = carneUrlSegura(o.logo_url);
+				if (logoTenda) {
+					var li2 = document.createElement('img');
+					li2.src = logoTenda;
+					li2.alt = '';
+					li2.loading = 'lazy';
+					li2.decoding = 'async';
+					li2.className = 'anpa-carne-oferta-logo';
+					tenda.appendChild(li2);
+				}
+				var webTenda = carneUrlSegura(o.web);
+				var nomeTenda = document.createElement(webTenda ? 'a' : 'span');
+				nomeTenda.className = 'anpa-carne-oferta-nome';
+				nomeTenda.textContent = String(o.comercio || '');
+				if (webTenda) {
+					nomeTenda.href = webTenda;
+					nomeTenda.target = '_blank';
+					nomeTenda.rel = 'noopener noreferrer';
+				}
+				tenda.appendChild(nomeTenda);
+				if (o.categoria) {
+					var catTenda = document.createElement('span');
+					catTenda.className = 'anpa-carne-oferta-categoria';
+					catTenda.textContent = String(o.categoria);
+					tenda.appendChild(catTenda);
+				}
 				corpo.appendChild(tenda);
 				var tit = document.createElement('p');
 				tit.className = 'anpa-carne-oferta-titulo';

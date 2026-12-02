@@ -209,11 +209,11 @@ final class ANPA_Socios_Colab_Procedemento {
 		$out .= $li( __( 'Envía o formulario «Quero colaborar»: os seus datos, a vantaxe que ofrecería e a aceptación do acordo.', 'anpa-socios' ) );
 		$out .= $li( __( 'Confirma o seu correo cun código. Ata entón a xunta non ve nada; unha solicitude sen confirmar bórrase ás 48 horas.', 'anpa-socios' ) );
 		$out .= $li( __( 'A solicitude chega a Colaboradores → Captación → Solicitudes. A xunta pode «Editar» (corrixir un dato), «Aprobar», «Pedir correccións» (escribindo que hai que corrixir) ou «Rexeitar a solicitude» coa mensaxe estándar, que se pode cambiar antes de enviala.', 'anpa-socios' ), $a( 'solicitudes', __( 'Ir a Solicitudes', 'anpa-socios' ) ) );
-		$out .= $li( __( 'Ao aprobala créase o establecemento e recibe sempre o correo de benvida coa ligazón do seu panel.', 'anpa-socios' ) );
+		$out .= $li( __( 'Ao aprobala créase o establecemento. A casa «Enviarlle o correo de benvida co acceso ao seu panel e a axuda» vén marcada: o correo leva a ligazón ao panel e á súa «Axuda» paso a paso. Se se desmarca, non se envía e hai que darlle a ligazón da páxina do panel.', 'anpa-socios' ) );
 		$out .= '</ol>';
 		$out .= $h4( __( 'Vía B: a xunta dá de alta o establecemento', 'anpa-socios' ) ) . '<ol>';
-		$out .= $li( __( 'Dende Captación → Contactos, «Pasar a establecemento colaborador»: créase o establecemento cos datos do contacto. A casa «Enviarlle o correo de benvida co acceso ao seu panel» vén marcada; se se desmarca, non se envía.', 'anpa-socios' ), $a( 'contactos', __( 'Ir a Contactos', 'anpa-socios' ) ) );
-		$out .= $li( __( 'Ou dende Colaboradores → Establecementos, «Engadir comercio» (nome, correo de acceso e categoría). Por esta vía non se envía correo de benvida: hai que darlle ao establecemento a ligazón da páxina do panel.', 'anpa-socios' ), $a( 'establecementos', __( 'Ir a Establecementos', 'anpa-socios' ) ) );
+		$out .= $li( __( 'Dende Captación → Contactos, «Pasar a establecemento colaborador»: créase o establecemento cos datos do contacto. A mesma casa do correo de benvida vén marcada; se se desmarca, non se envía.', 'anpa-socios' ), $a( 'contactos', __( 'Ir a Contactos', 'anpa-socios' ) ) );
+		$out .= $li( __( 'Ou dende Colaboradores → Establecementos, «Engadir comercio» (nome, correo de acceso e categoría), coa mesma casa do correo de benvida, marcada. Despois de gardar, o aviso di se o correo se enviou.', 'anpa-socios' ), $a( 'establecementos', __( 'Ir a Establecementos', 'anpa-socios' ) ) );
 		$out .= $li( __( 'Se asinou o acordo en papel, na ficha márcase «Asinou o acordo en papel» coa persoa e a data, e súbese o documento (PDF, JPG ou PNG) ou pégase a ligazón onde está gardado. Tamén se pode facer despois con «Rexistrar aceptación» na columna «Acordo».', 'anpa-socios' ) );
 		$out .= '</ol>';
 		$out .= $p( __( 'Nas dúas vías, a colaboración non ten data de fin. Só se se pon unha data en «Colabora ata» (na solicitude, no panel do establecemento ou na súa ficha) o establecemento sae da Rede ao pasar ese día.', 'anpa-socios' ) );
@@ -221,7 +221,7 @@ final class ANPA_Socios_Colab_Procedemento {
 		// 6. Step 3.
 		$out .= $h3( 'colab-proc-paso-3' ) . '<ol>';
 		$out .= $li( __( 'O establecemento entra no seu panel: escribe o seu correo, preme «Enviar código», escribe o código de 6 cifras que lle chega e preme «Entrar».', 'anpa-socios' ) );
-		$out .= $li( __( 'A primeira vez completa os seus datos (persoa de contacto, teléfono, enderezo, web, descrición e categoría) e o logo, e envíaos con «Enviar para aprobación».', 'anpa-socios' ) );
+		$out .= $li( __( 'A primeira vez completa os seus datos (persoa de contacto, teléfono, enderezo, web, descrición e categoría) e o logo, e envíaos con «Enviar para aprobación». A persoa de contacto, o teléfono e o enderezo son só para a ANPA: non se publican. Na web sae o logo ao lado do nome, e o nome leva á súa web. Se ten dúbidas, no panel ten a pestana «Axuda».', 'anpa-socios' ) );
 		$out .= $li( __( 'En «As túas ofertas» preme «Nova oferta»: escolle o tipo (porcentaxe de desconto, desconto en euros, prezo especial, agasallo ou outra vantaxe), a cantidade ou o texto, un título e unha descrición curta. En «Máis opcións» pode poñer datas (sen datas, a vantaxe é permanente), un límite de usos por familia (un uso ao día ou un número en total), se é acumulable, condicións e unha imaxe.', 'anpa-socios' ) );
 		$out .= $li( __( 'A xunta aproba os datos en Colaboradores → Establecementos («Aprobar os datos» ou «Non aprobar», cun motivo) e as vantaxes en Colaboradores → Vantaxes («Aprobar» ou «Non aprobar», cun motivo). Se ninguén os revisa, apróbanse sós ás horas da «Aprobación automática»; a pantalla avisa cando un caso ten que esperar pola xunta.', 'anpa-socios' ), $a( 'vantaxes', __( 'Ir a Vantaxes', 'anpa-socios' ) ) );
 		$out .= $li( __( 'Unha vantaxe está en vigor dende que se aproba: xa se pode usar no establecemento e sae na páxina de establecementos colaboradores.', 'anpa-socios' ) );
@@ -274,7 +274,8 @@ final class ANPA_Socios_Colab_Procedemento {
 		$out .= $h4( __( 'Vantaxe con límite de usos', 'anpa-socios' ) ) . '<ol>';
 		$out .= $li( __( 'O establecemento abre a caixa escaneando o QR privado do seu panel. Queda aberta nese dispositivo as horas fixadas en Axustes (12 por defecto).', 'anpa-socios' ) );
 		$out .= $li( __( 'Escanea o carné da familia, escolle a oferta e preme «Aplicar»: réstase un uso.', 'anpa-socios' ) );
-		$out .= $li( __( 'Se se equivocou, pode «Desfacer» durante 10 minutos.', 'anpa-socios' ) );
+		/* translators: %d: minutes to undo a use */
+		$out .= $li( sprintf( __( 'Se se equivocou, pode «Desfacer» durante %d minutos. Despois, a xunta pode anular ese uso en Usos e consultas.', 'anpa-socios' ), ANPA_Socios_Colab::minutos_desfacer() ) );
 		$out .= '</ol><ul>';
 		$out .= $li( __( 'O establecemento nunca ve nomes nin datos da familia: só se o carné é válido e, coa caixa aberta, os usos que lle quedan das súas vantaxes.', 'anpa-socios' ) );
 		$out .= $li( __( 'Cada comprobación queda rexistrada en Usos e consultas, que só ve a xunta, como «Consulta do carné (posible uso)»; tamén os usos aplicados e desfeitos.', 'anpa-socios' ), $a( 'consultas', __( 'Ir a Usos e consultas', 'anpa-socios' ) ) );
@@ -290,8 +291,9 @@ final class ANPA_Socios_Colab_Procedemento {
 				array( __( 'O móbil non abre a cámara ou non le o QR', 'anpa-socios' ), __( 'Na páxina da caixa hai «Escanear o carné» e, se o navegador non deixa usar a cámara, «Ou escribe o código do carné»: os 12 caracteres que hai debaixo do QR do carné.', 'anpa-socios' ) ),
 				array( __( 'O establecemento non recibe o código', 'anpa-socios' ), __( 'Chega en poucos minutos ao correo de acceso: que mire o correo lixo. Se o correo está mal, a xunta corríxeo en Establecementos («Editar», «Correo de acceso»).', 'anpa-socios' ) ),
 				array( __( 'Alguén ensina un carné que non é seu', 'anpa-socios' ), __( 'O carné acredita que a familia é socia, non quen o leva: pódese ensinar dende outro móbil ou nunha foto. Se a familia cre que alguén usa o seu carné, que prema «Renovar carné» e o anterior deixa de valer.', 'anpa-socios' ) ),
-				array( __( 'Restouse un uso por erro', 'anpa-socios' ), __( 'Durante 10 minutos, «Desfacer» na caixa. Despois xa non se pode desfacer; se fai falta, «Renovar usos» en Vantaxes devolve os usos desa vantaxe a todas as familias, sen borrar o historial.', 'anpa-socios' ) ),
-				array( __( 'O establecemento quere cambiar a vantaxe', 'anpa-socios' ), __( 'Edítaa no seu panel («Editar»): volve a quedar pendente e deixa de verse ata que se aproba de novo. Ou a xunta corríxea en Vantaxes («Corrixir») e queda aprobada ao momento.', 'anpa-socios' ) ),
+				/* translators: %d: minutes to undo a use */
+				array( __( 'Restouse un uso por erro', 'anpa-socios' ), sprintf( __( 'Durante %d minutos, «Desfacer» na caixa. Despois, o establecemento pídello á ANPA (a caixa amosa o correo e o teléfono de contacto) e a xunta busca o uso en Usos e consultas e preme «Anular este uso»: a familia recupera ese uso e queda anotado quen o anulou e cando. «Renovar usos» en Vantaxes devolve os usos desa vantaxe a todas as familias, sen borrar o historial.', 'anpa-socios' ), ANPA_Socios_Colab::minutos_desfacer() ) ),
+				array( __( 'O establecemento quere cambiar a vantaxe', 'anpa-socios' ), __( 'Edítaa no seu panel («Editar»): se está en vigor, segue véndose como estaba e os cambios quedan pendentes ata que a xunta os aproba en Vantaxes («Cambios pendentes de aprobación»); o establecemento pode retirala xa mentres agarda. Ou a xunta corríxea en Vantaxes («Corrixir») e queda aprobada ao momento.', 'anpa-socios' ) ),
 				array( __( 'Perdeuse o distintivo', 'anpa-socios' ), __( 'Imprímese outro en Materiais, ou descárgao o establecemento no seu panel. É igual para todos e non caduca.', 'anpa-socios' ) ),
 				array( __( 'Chega spam polo formulario', 'anpa-socios' ), __( 'Pechar o formulario desmarcando «Admitir solicitudes pola web» en Colaboradores → Axustes ata que pase. Se chegan demasiadas solicitudes seguidas, o formulario ponse en pausa só e a xunta recibe un aviso.', 'anpa-socios' ) ),
 			)

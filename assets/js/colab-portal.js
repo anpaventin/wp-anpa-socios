@@ -545,6 +545,7 @@
 		if (opts.optional) {
 			etiqueta.appendChild(el('span', { class: 'anpa-colab-opcional', text: ' ' + __( '(opcional)', 'anpa-socios' ) }));
 		}
+		marcaObrigatorio(etiqueta, opts);
 		wrap.appendChild(etiqueta);
 		var axuda = null;
 		if (opts.hint) {
@@ -558,6 +559,7 @@
 		Object.keys(opts.attrs || {}).forEach(function (a) { input.setAttribute(a, opts.attrs[a]); });
 		if (opts.max) { input.maxLength = opts.max; }
 		if (opts.placeholder) { input.placeholder = opts.placeholder; }
+		if (opts.obrigatorio) { input.required = true; input.setAttribute('aria-required', 'true'); }
 		input.value = opts.value || '';
 		wrap.appendChild(input);
 
@@ -632,6 +634,7 @@
 		if (opts.optional) {
 			etiqueta.appendChild(el('span', { class: 'anpa-colab-opcional', text: ' ' + __( '(opcional)', 'anpa-socios' ) }));
 		}
+		marcaObrigatorio(etiqueta, opts);
 		wrap.appendChild(etiqueta);
 		if (opts.hint) {
 			var axuda = el('p', { class: 'anpa-colab-axuda', id: id + '-axuda', text: opts.hint });
@@ -644,12 +647,22 @@
 			o.selected = String(op.valor) === String(opts.value);
 			input.appendChild(o);
 		});
+		if (opts.obrigatorio) { input.required = true; input.setAttribute('aria-required', 'true'); }
 		wrap.appendChild(input);
 		var erro = el('p', { class: 'anpa-colab-erro-campo', id: id + '-erro', hidden: true });
 		wrap.appendChild(erro);
 		describedby.push(erro.id);
 		input.setAttribute('aria-describedby', describedby.join(' '));
 		return { wrap: wrap, input: input, erro: erro };
+	}
+
+	/**
+	 * 1.119.0: a required field: a visible « *» after the label (hidden from
+	 * screen readers, which hear aria-required on the control instead).
+	 */
+	function marcaObrigatorio(etiqueta, opts) {
+		if (!opts.obrigatorio) { return; }
+		etiqueta.appendChild(el('span', { class: 'anpa-colab-obrigatorio', text: ' *', attrs: { 'aria-hidden': 'true' } }));
 	}
 
 	function marcarErro(c, texto) {
@@ -683,6 +696,7 @@
 		if (opts.optional) {
 			etiqueta.appendChild(el('span', { class: 'anpa-colab-opcional', text: ' ' + __( '(opcional)', 'anpa-socios' ) }));
 		}
+		marcaObrigatorio(etiqueta, opts);
 		wrap.appendChild(etiqueta);
 		var axuda = el('p', { class: 'anpa-colab-axuda', id: id + '-axuda', text: opts.hint || '' });
 		wrap.appendChild(axuda);
@@ -900,8 +914,188 @@
 		});
 		var topo = el('div', { class: 'anpa-colab-panel-topo' }, [h, sair]);
 
-		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, seccionDatos(), seccionOfertas(), seccionColaboracion(), seccionQr(), seccionDistintivo()]));
+		// 1.119.0: one section at a time, chosen in the tab bar (montarPestanas).
+		vista.appendChild(el('div', { class: 'anpa-colab-panel' }, [topo, montarPestanas([
+			{ id: 'datos', sec: seccionDatos() },
+			{ id: 'vantaxes', sec: seccionOfertas() },
+			{ id: 'colaboracion', sec: seccionColaboracion() },
+			{ id: 'qr', sec: seccionQr() },
+			{ id: 'materiais', sec: seccionDistintivo() },
+			{ id: 'axuda', sec: seccionAxuda() },
+		])]));
 		if (focus) { enfocar(h); }
+	}
+
+	/* ── 1.119.0: tabs of the panel and «Axuda» ────────────────────── */
+
+	/** Tab ids, in order; also the address fragment (#vantaxes, #axuda…). */
+	var PESTANAS = ['datos', 'vantaxes', 'colaboracion', 'qr', 'materiais', 'axuda'];
+
+	/** The tab named in the address (#axuda from the welcome email), or ''. */
+	function pestanaDoEnderezo() {
+		var h = '';
+		try { h = String(window.location.hash || ''); } catch (_) {}
+		var m = /^#([a-z]+)$/.exec(h);
+		return m && PESTANAS.indexOf(m[1]) >= 0 ? m[1] : '';
+	}
+
+	/** The tab shown; kept when the panel is drawn again after saving. */
+	var pestana = pestanaDoEnderezo();
+	var pestanaSel = null; // function (id, focus) of the tab bar on screen.
+
+	/** Short tab names (the section headings, shortened). */
+	function nomesPestanas() {
+		return {
+			datos: __( 'Os meus datos', 'anpa-socios' ),
+			vantaxes: __( 'As túas ofertas', 'anpa-socios' ),
+			colaboracion: __( 'Colaboración', 'anpa-socios' ),
+			qr: __( 'QR da caixa', 'anpa-socios' ),
+			materiais: __( 'Materiais', 'anpa-socios' ),
+			axuda: __( 'Axuda', 'anpa-socios' ),
+		};
+	}
+
+	/** What waits in a section, in words ('' = nothing). */
+	function pendentesPestana(id) {
+		if (id === 'datos') {
+			return panel.proposta && panel.proposta.estado === 'pendente' ? __( 'pendente', 'anpa-socios' ) : '';
+		}
+		if (id === 'vantaxes') {
+			var n = (panel.ofertas || []).filter(function (o) { return o.estado === 'pendente'; }).length;
+			/* translators: %d: offers waiting for approval */
+			return n === 1 ? __( '1 pendente', 'anpa-socios' ) : (n > 1 ? sprintf( __( '%d pendentes', 'anpa-socios' ), n ) : '');
+		}
+		return '';
+	}
+
+	/**
+	 * The tab bar (role tablist; arrows, Home and End move between tabs) and
+	 * one panel per section. The chosen tab goes in the address (#id) so a
+	 * link can open it. A section that is not there (no badge) has no tab.
+	 */
+	function montarPestanas(lista) {
+		var seccions = lista.filter(function (x) { return x.sec; });
+		var ids = seccions.map(function (x) { return x.id; });
+		if (ids.indexOf(pestana) < 0) {
+			// First visit without offers: the help is open; otherwise the first tab.
+			pestana = (panel.ofertas || []).length === 0 && ids.indexOf('axuda') >= 0 ? 'axuda' : ids[0];
+		}
+		var nomes = nomesPestanas();
+		var barra = el('div', { class: 'anpa-colab-pestanas', attrs: { role: 'tablist', 'aria-label': __( 'Seccións do panel', 'anpa-socios' ) } });
+		var corpo = el('div', { class: 'anpa-colab-pestanas-corpo' });
+		var botons = {};
+		var paneis = {};
+		seccions.forEach(function (x) {
+			var conta = pendentesPestana(x.id);
+			var b = el('button', {
+				type: 'button',
+				id: 'anpa-colab-pestana-' + x.id,
+				class: 'anpa-colab-pestana',
+				attrs: { role: 'tab', 'aria-controls': 'anpa-colab-panel-' + x.id, 'data-pestana': x.id },
+			}, [
+				el('span', { text: nomes[x.id] || x.id }),
+				conta ? ' ' : null,
+				conta ? el('span', { class: 'anpa-colab-pestana-conta', text: conta }) : null,
+			]);
+			b.addEventListener('click', function () { escoller(x.id, false); });
+			botons[x.id] = b;
+			barra.appendChild(b);
+			paneis[x.id] = el('div', {
+				id: 'anpa-colab-panel-' + x.id,
+				class: 'anpa-colab-pestana-panel',
+				attrs: { role: 'tabpanel', 'aria-labelledby': 'anpa-colab-pestana-' + x.id, tabindex: '-1' },
+			}, [x.sec]);
+			corpo.appendChild(paneis[x.id]);
+		});
+		barra.addEventListener('keydown', function (ev) {
+			var i = ids.indexOf(pestana);
+			var j = -1;
+			if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { j = (i + 1) % ids.length; }
+			else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { j = (i - 1 + ids.length) % ids.length; }
+			else if (ev.key === 'Home') { j = 0; }
+			else if (ev.key === 'End') { j = ids.length - 1; }
+			if (j < 0) { return; }
+			ev.preventDefault();
+			escoller(ids[j], true);
+		});
+
+		/** Shows one tab; `persoa`: chosen now (address and scroll follow). */
+		function escoller(id, foco, persoa) {
+			if (!botons[id]) { return; }
+			pestana = id;
+			ids.forEach(function (k) {
+				var si = k === id;
+				botons[k].setAttribute('aria-selected', si ? 'true' : 'false');
+				botons[k].tabIndex = si ? 0 : -1;
+				botons[k].classList.toggle('is-active', si);
+				paneis[k].hidden = !si;
+			});
+			if (foco) { enfocar(botons[id]); }
+			if (persoa === false) { return; }
+			try { botons[id].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
+			try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + id); } catch (_) {}
+		}
+		pestanaSel = escoller;
+		escoller(pestana, false, false);
+		// A help button to a section that is not there (no badge) is hidden.
+		Array.prototype.forEach.call(corpo.querySelectorAll('[data-ir]'), function (b) {
+			if (!botons[b.getAttribute('data-ir')]) { b.hidden = true; }
+		});
+		return el('div', { class: 'anpa-colab-pestanas-wrap' }, [barra, corpo]);
+	}
+
+	// A link to another section of the panel (#vantaxes) while it is open.
+	window.addEventListener('hashchange', function () {
+		var id = pestanaDoEnderezo();
+		if (id && pestanaSel && vista.querySelector('#anpa-colab-pestana-' + id)) { pestanaSel(id, true); }
+	});
+
+	/** Help texts (data-axuda, translated by the server), or null. */
+	function textosAxuda() {
+		var t = null;
+		try { t = JSON.parse(root.dataset.axuda || 'null'); } catch (_) { t = null; }
+		return t && Array.isArray(t.pasos) && t.pasos.length ? t : null;
+	}
+
+	/** «Axuda»: how the panel works, step by step, with a button to each section. */
+	function seccionAxuda() {
+		var t = textosAxuda();
+		if (!t) { return null; }
+		var nomes = nomesPestanas();
+		var sec = el('section', { class: 'anpa-colab-seccion anpa-colab-axuda-panel' });
+		sec.appendChild(el('h3', { text: String(t.titulo || nomes.axuda) }));
+		if (t.intro) { sec.appendChild(el('p', { class: 'anpa-colab-intro', text: String(t.intro) })); }
+		var ol = el('ol', { class: 'anpa-colab-pasos anpa-colab-axuda-pasos' });
+		t.pasos.forEach(function (p, i) {
+			if (!p || !p.titulo) { return; }
+			var ir = p.ir && nomes[p.ir] ? String(p.ir) : '';
+			ol.appendChild(el('li', { class: 'anpa-colab-axuda-paso' }, [
+				el('span', { class: 'anpa-colab-axuda-num', text: String(i + 1), attrs: { 'aria-hidden': 'true' } }),
+				el('div', { class: 'anpa-colab-axuda-texto' }, [
+					el('h4', { text: String(p.titulo) }),
+					p.texto ? el('p', { text: String(p.texto) }) : null,
+					ir ? boton(
+						/* translators: %s: name of a section of the panel */
+						sprintf( __( 'Ir a «%s»', 'anpa-socios' ), nomes[ir] ),
+						'ligazon',
+						function () {
+							if (!pestanaSel || !vista.querySelector('#anpa-colab-pestana-' + ir)) { return; }
+							pestanaSel(ir, true);
+						},
+						{ attrs: { 'data-ir': ir } }
+					) : null,
+				]),
+			]));
+		});
+		sec.appendChild(ol);
+		if (contacto) {
+			sec.appendChild(el('p', { class: 'anpa-colab-axuda-contacto' }, [
+				el('strong', { text: __( 'Dúbidas?', 'anpa-socios' ) + ' ' }),
+				/* translators: %s: ANPA contact email */
+				sprintf( __( 'Escribe á ANPA a %s.', 'anpa-socios' ), contacto ),
+			]));
+		}
+		return sec;
 	}
 
 	/* ── c1. «Os meus datos» ───────────────────────────────────────── */
@@ -1012,6 +1206,8 @@
 		var logo = imaxe(c.logo_url, __( 'Logo do comercio', 'anpa-socios' ), 'anpa-colab-logo-panel');
 		if (logo) { aprobados.appendChild(logo); }
 		aprobados.appendChild(fichaDatos(c, true));
+		// 1.119.0: what of it is not public.
+		aprobados.appendChild(el('p', { class: 'anpa-colab-nota-datos', text: __( 'O teléfono, o enderezo, a persoa de contacto e o correo de acceso só os ve a ANPA: non se publican.', 'anpa-socios' ) }));
 		aprobados.appendChild(el('p', {
 			class: 'anpa-colab-nota-datos',
 			text: contacto
@@ -1081,6 +1277,10 @@
 				: __( 'Calquera cambio queda pendente ata que o aprobe a xunta directiva. Mentres, a web segue amosando os datos aprobados.', 'anpa-socios' ),
 		}));
 
+		// 1.119.0: the phone, the address and the category are required (the
+		// ANPA needs them to talk to the shop); the legend explains the « *».
+		corpo.appendChild(el('p', { class: 'anpa-colab-lenda-obrigatorios', text: __( 'Os campos marcados con * son obrigatorios.', 'anpa-socios' ) }));
+
 		var campos = {};
 		function engadir(opts) {
 			opts.value = base[opts.name];
@@ -1091,9 +1291,9 @@
 			campos[opts.name] = cc;
 			corpo.appendChild(cc.wrap);
 		}
-		engadir({ name: 'nome', hint: __( 'Como queres que apareza na web.', 'anpa-socios' ), min: 2, attrs: { autocomplete: 'organization', required: 'required' } });
+		engadir({ name: 'nome', obrigatorio: true, hint: __( 'Como queres que apareza na web.', 'anpa-socios' ), min: 2, attrs: { autocomplete: 'organization' } });
 		if (conCategorias) {
-			var opcionsCat = [{ valor: '', texto: __( 'Sen categoría', 'anpa-socios' ) }];
+			var opcionsCat = [{ valor: '', texto: __( 'Escolle unha categoría', 'anpa-socios' ) }];
 			Object.keys(listaCategorias).forEach(function (slug) {
 				opcionsCat.push({ valor: slug, texto: String(listaCategorias[slug] || slug) });
 			});
@@ -1104,7 +1304,7 @@
 			var cCat = campoSelect({
 				name: 'categoria',
 				label: __( 'Categoría', 'anpa-socios' ),
-				optional: true,
+				obrigatorio: true,
 				hint: __( 'Axuda ás familias a atopar o teu comercio na web.', 'anpa-socios' ),
 				value: base.categoria,
 				opcions: opcionsCat,
@@ -1113,11 +1313,13 @@
 			campos.categoria = cCat;
 			corpo.appendChild(cCat.wrap);
 		}
-		engadir({ name: 'responsable', optional: true, hint: __( 'A persoa coa que pode falar a ANPA.', 'anpa-socios' ), attrs: { autocomplete: 'name' } });
-		engadir({ name: 'telefono', type: 'tel', optional: true, counter: false, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
-		engadir({ name: 'url_web', type: 'url', optional: true, counter: false, hint: __( 'Ten que comezar por https:// ou http://.', 'anpa-socios' ), placeholder: 'https://', attrs: { autocomplete: 'url', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } });
-		engadir({ name: 'enderezo', optional: true, attrs: { autocomplete: 'street-address' } });
-		engadir({ name: 'descricion', multiline: true, rows: 4, optional: true, hint: __( 'Que fas, horario, o que queiras contar ás familias.', 'anpa-socios' ) });
+		engadir({ name: 'responsable', hint: __( 'A persoa coa que pode falar a ANPA.', 'anpa-socios' ), attrs: { autocomplete: 'name' } });
+		// 1.119.0: the phone and the address are for the ANPA only; the web is
+		// the link of the shop's name in the public list.
+		engadir({ name: 'telefono', type: 'tel', obrigatorio: true, counter: false, hint: __( 'Só o ve a ANPA, para falar contigo: non se publica.', 'anpa-socios' ), attrs: { autocomplete: 'tel', inputmode: 'tel' } });
+		engadir({ name: 'url_web', type: 'url', counter: false, hint: __( 'Ten que comezar por https:// ou http://. Na web, o nome do teu comercio leva a ela.', 'anpa-socios' ), placeholder: 'https://', attrs: { autocomplete: 'url', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } });
+		engadir({ name: 'enderezo', obrigatorio: true, hint: __( 'Só o ve a ANPA: non se publica.', 'anpa-socios' ), attrs: { autocomplete: 'street-address' } });
+		engadir({ name: 'descricion', multiline: true, rows: 4, hint: __( 'Que fas, horario, o que queiras contar ás familias.', 'anpa-socios' ) });
 
 		var logoActual = (p && p.logo_url) || c.logo_url || '';
 		var cLogo = selectorImaxe({
@@ -1150,6 +1352,9 @@
 			if (campos.categoria) { d.categoria = campos.categoria.input.value; }
 			var erros = {};
 			if (lonxitude(d.nome) < 2) { erros.nome = __( 'Escribe o nome do comercio.', 'anpa-socios' ); }
+			if (!d.telefono) { erros.telefono = __( 'Escribe o teléfono de contacto.', 'anpa-socios' ); }
+			if (!d.enderezo) { erros.enderezo = __( 'Escribe o enderezo do comercio.', 'anpa-socios' ); }
+			if (campos.categoria && !d.categoria) { erros.categoria = __( 'Escolle a categoría do comercio.', 'anpa-socios' ); }
 			if (d.url_web && !/^https?:\/\/\S+$/i.test(d.url_web)) { erros.url_web = __( 'A web debe comezar por http:// ou https://.', 'anpa-socios' ); }
 			if (marcarErros(campos, erros)) { return; }
 
@@ -1311,6 +1516,13 @@
 			]));
 		}
 
+		// 1.120.0: changes to an offer in force wait for the junta; the approved
+		// version keeps showing meanwhile.
+		var cambios = o.estado === 'aprobada' && o.cambios ? o.cambios : null;
+		if (cambios) {
+			li.appendChild(bloqueCambios(o, cambios));
+		}
+
 		var accions = el('div', { class: 'anpa-colab-accions' });
 		// A withdrawn offer is not edited back to life here: that would skip the
 		// limit of offers, which the server only checks on creation.
@@ -1324,6 +1536,88 @@
 		}
 		if (accions.firstChild) { li.appendChild(accions); }
 		return li;
+	}
+
+	/** 1.120.0: the ANPA contact (email and, when there is one, phone) as text nodes. */
+	function contactoAnpa() {
+		var c = (panel && panel.contacto_anpa) || {};
+		var email = String(c.email || contacto || '');
+		var tel = String(c.telefono || '');
+		if (!email && !tel) { return null; }
+		return el('p', { class: 'anpa-colab-cambios-contacto' }, [
+			el('strong', { text: __( 'Se precisas falar coa ANPA:', 'anpa-socios' ) + ' ' }),
+			email ? email : null,
+			email && tel ? ' · ' : null,
+			/* translators: %s: ANPA contact phone */
+			tel ? sprintf( __( 'teléfono %s', 'anpa-socios' ), tel ) : null,
+		]);
+	}
+
+	/** 1.120.0: the box of the changes of an offer in force. */
+	function bloqueCambios(o, cambios) {
+		var campos = cambios.campos || {};
+		var caixa = el('div', { class: 'anpa-colab-cambios' + (cambios.pendente ? '' : ' anpa-colab-cambios--rexeitados') });
+		if (cambios.pendente) {
+			caixa.appendChild(el('p', { class: 'anpa-colab-cambios-titulo' }, [
+				el('strong', { text: __( 'Tes cambios pendentes de revisión.', 'anpa-socios' ) }),
+				' ',
+				__( 'Mentres a xunta non os revisa, as familias seguen vendo a versión aprobada que tes enriba.', 'anpa-socios' ),
+			]));
+		} else {
+			caixa.appendChild(el('p', { class: 'anpa-colab-cambios-titulo' }, [
+				el('strong', { text: __( 'A xunta non aprobou os teus últimos cambios.', 'anpa-socios' ) }),
+				' ',
+				__( 'Segue publicada a versión aprobada.', 'anpa-socios' ),
+			]));
+			if (cambios.motivo) {
+				caixa.appendChild(el('p', { class: 'anpa-colab-motivo' }, [
+					el('strong', { text: __( 'Motivo:', 'anpa-socios' ) + ' ' }),
+					String(cambios.motivo),
+				]));
+			}
+		}
+		var novo = el('div', { class: 'anpa-colab-cambios-novo' }, [
+			el('p', { class: 'anpa-colab-cambios-etiqueta', text: __( 'Versión nova:', 'anpa-socios' ) }),
+			el('h5', { class: 'anpa-colab-tarxeta-titulo', text: String(campos.titulo || '') }),
+			campos.desconto ? el('p', { class: 'anpa-colab-tarxeta-vantaxe', text: String(campos.desconto) }) : null,
+			campos.descricion ? el('p', { class: 'anpa-colab-texto', text: String(campos.descricion) }) : null,
+			campos.condicions ? el('p', { class: 'anpa-colab-condicions', text: String(campos.condicions) }) : null,
+		]);
+		caixa.appendChild(novo);
+		if (cambios.pendente) {
+			caixa.appendChild(el('p', { class: 'anpa-colab-axuda', text: __( 'Se prefires que a versión antiga deixe de verse xa, retíraa: a vantaxe queda sen publicar mentres a xunta revisa os cambios. Ou descarta os cambios e segue a versión aprobada.', 'anpa-socios' ) }));
+			var id = encodeURIComponent(String(parseInt(o.id, 10)));
+			caixa.appendChild(el('div', { class: 'anpa-colab-accions' }, [
+				boton(__( 'Retirar a versión antiga', 'anpa-socios' ), 'secundario', function () {
+					accionCambios('POST', urls.ofertas + '/' + id + '/cambios/retirar-actual',
+						__( 'A versión antiga deixará de verse na web e na caixa ata que a xunta aprobe os cambios. Seguir?', 'anpa-socios' ),
+						__( 'Versión antiga retirada. Os cambios seguen pendentes de aprobación.', 'anpa-socios' ));
+				}, { attrs: { 'aria-label': sprintf( /* translators: %s: offer title */ __( 'Retirar a versión antiga de «%s»', 'anpa-socios' ), o.titulo || '' ) } }),
+				boton(__( 'Descartar os cambios', 'anpa-socios' ), 'ligazon', function () {
+					accionCambios('DELETE', urls.ofertas + '/' + id + '/cambios',
+						__( 'Seguro que queres descartar os cambios? A web seguirá amosando os datos aprobados.', 'anpa-socios' ),
+						__( 'Cambios descartados.', 'anpa-socios' ));
+				}, { attrs: { 'aria-label': sprintf( /* translators: %s: offer title */ __( 'Descartar os cambios de «%s»', 'anpa-socios' ), o.titulo || '' ) } }),
+			]));
+		}
+		var ct = contactoAnpa();
+		if (ct) { caixa.appendChild(ct); }
+		return caixa;
+	}
+
+	/** 1.120.0: one call on the changes of an offer in force, after a confirmation. */
+	async function accionCambios(metodo, url, pregunta, feito) {
+		if (busyDepth > 0) { return; }
+		if (!window.confirm(pregunta)) { return; }
+		var res = await api(metodo, url, metodo === 'POST' ? {} : undefined, true);
+		if (!res) { return; }
+		if (!esPanel(res)) {
+			showMessage(errorMessage(res), 'error');
+			return;
+		}
+		panel = res.data;
+		renderPanel(true);
+		showMessage(feito, 'success');
 	}
 
 	async function retirar(o) {
@@ -2055,8 +2349,10 @@
 		if (editando && a.estado === 'aprobada') {
 			corpo.appendChild(el('p', {
 				class: 'anpa-colab-aviso',
-				text: __( 'Ao gardar os cambios, a oferta deixa de estar publicada ata que se aprobe de novo.', 'anpa-socios' ),
+				text: __( 'Ao gardar os cambios, as familias seguen vendo a versión aprobada ata que a xunta aprobe os cambios.', 'anpa-socios' ),
 			}));
+			var ctx = contactoAnpa();
+			if (ctx) { corpo.appendChild(ctx); }
 		}
 
 		var enviar = el('button', { type: 'submit', class: 'anpa-colab-boton anpa-colab-boton--primario', text: editando ? __( 'Gardar os cambios', 'anpa-socios' ) : __( 'Enviar a oferta', 'anpa-socios' ) });
@@ -2135,7 +2431,9 @@
 			return;
 		}
 		showMessage(editando
-			? __( 'Cambios gardados. A xunta directiva revisará a oferta.', 'anpa-socios' )
+			? (a.estado === 'aprobada'
+				? __( 'Cambios gardados. Mentres a xunta directiva non os revisa, segue véndose a versión aprobada.', 'anpa-socios' )
+				: __( 'Cambios gardados. A xunta directiva revisará a oferta.', 'anpa-socios' ))
 			: __( 'Oferta enviada. A xunta directiva revisaraa en breve.', 'anpa-socios' ), 'success');
 	}
 

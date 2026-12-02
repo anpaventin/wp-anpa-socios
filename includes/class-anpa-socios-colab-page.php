@@ -142,7 +142,7 @@ final class ANPA_Socios_Colab_Page {
 				$usadas[ $categoria ] = $cat_texto;
 			}
 			// Everything the client-side search looks at, lower case and without accents.
-			$texto = array( (string) $c['nome'], $cat_texto, (string) $c['enderezo'], (string) $c['descricion'] );
+			$texto = array( (string) $c['nome'], $cat_texto, (string) $c['descricion'] );
 			foreach ( $g['ofertas'] as $o ) {
 				$texto[] = (string) $o['titulo'];
 				$texto[] = (string) $o['desconto'];
@@ -150,32 +150,16 @@ final class ANPA_Socios_Colab_Page {
 				$texto[] = (string) $o['condicions'];
 			}
 			$lista .= '<article class="anpa-colab-comercio" data-categoria="' . esc_attr( '' !== $cat_texto ? $categoria : '' ) . '" data-texto="' . esc_attr( self::texto_busca( implode( ' ', $texto ) ) ) . '"><header>';
-			if ( '' !== $c['logo_url'] ) {
-				$lista .= '<img class="anpa-colab-logo" src="' . esc_url( $c['logo_url'] ) . '" alt="' . esc_attr( $c['nome'] ) . '" loading="lazy" decoding="async">';
-			}
-			if ( '' !== $cat_texto ) {
-				$lista .= '<p class="anpa-colab-categoria">' . esc_html( $cat_texto ) . '</p>';
-			}
-			$lista .= '<h3>' . esc_html( $c['nome'] ) . '</h3>';
-			$datos = array();
-			if ( '' !== $c['enderezo'] ) {
-				$datos[] = esc_html( $c['enderezo'] );
-			}
-			if ( '' !== $c['telefono'] ) {
-				$datos[] = esc_html( $c['telefono'] );
-			}
-			if ( '' !== $c['url_web'] ) {
-				$datos[] = '<a href="' . esc_url( $c['url_web'], array( 'http', 'https' ) ) . '" rel="noopener nofollow" target="_blank">' . esc_html__( 'Web', 'anpa-socios' ) . '</a>';
-			}
-			if ( array() !== $datos ) {
-				$lista .= '<p class="anpa-colab-datos">' . implode( ' · ', $datos ) . '</p>';
-			}
+			// 1.119.0: logo, name (a link to the shop's web when it has one) and
+			// the category as a small tag, side by side. No phone nor address.
+			$lista .= self::cabeceira_comercio( $c, $cat_texto );
 			if ( '' !== $c['descricion'] ) {
 				$lista .= '<p class="anpa-colab-descricion">' . nl2br( esc_html( $c['descricion'] ) ) . '</p>';
 			}
 			$lista .= '</header><ul class="anpa-colab-ofertas">';
 			foreach ( $g['ofertas'] as $o ) {
-				$imaxe  = '' !== (string) $o['imaxe_url'] ? (string) $o['imaxe_url'] : (string) $c['logo_url'];
+				// 1.119.0: only the offer's own image (the logo is next to the name).
+				$imaxe  = (string) $o['imaxe_url'];
 				$lista .= '<li class="anpa-colab-oferta">';
 				if ( '' !== $imaxe ) {
 					$lista .= '<img class="anpa-colab-oferta-imaxe" src="' . esc_url( $imaxe ) . '" alt="" loading="lazy" decoding="async">';
@@ -223,6 +207,37 @@ final class ANPA_Socios_Colab_Page {
 			. '<div class="anpa-colab-lista">' . $lista . '</div>'
 			. '<p class="anpa-colab-sen-resultados" hidden>' . esc_html__( 'Ningún establecemento coincide coa busca.', 'anpa-socios' ) . '</p>'
 			. '</div><p class="anpa-colab-nota">' . esc_html__( 'Para gozar dunha vantaxe, ensina no establecemento o carné de socio/a da túa familia («O meu carné», na área de socios): o comercio escanéao co seu móbil e comproba que sodes familia socia.', 'anpa-socios' ) . '</p>' . self::ligazon_adhesion() . self::ligazon_panel();
+	}
+
+	/**
+	 * 1.119.0: the head of a shop in the public list: its logo (small, at the
+	 * left, alt="" because the name is next to it), its name (a link to its web
+	 * in a new tab when it has a valid http(s) one, plain text otherwise) and
+	 * its category as a small tag. Never the phone nor the address.
+	 *
+	 * @param  array<string,mixed> $c         Shop (ANPA_Socios_Colab_Service::publicas()).
+	 * @param  string              $cat_texto Category label ('' = none).
+	 * @return string Escaped HTML.
+	 */
+	public static function cabeceira_comercio( array $c, string $cat_texto ): string {
+		$nome = (string) ( $c['nome'] ?? '' );
+		$logo = (string) ( $c['logo_url'] ?? '' );
+		$web  = ANPA_Socios_Colab::web_publica( $c['url_web'] ?? '' );
+		$h    = '<div class="anpa-colab-comercio-cab">';
+		if ( '' !== $logo && '' !== esc_url( $logo ) ) {
+			$h .= '<img class="anpa-colab-logo" src="' . esc_url( $logo ) . '" alt="" width="56" height="56" loading="lazy" decoding="async">';
+		}
+		$h .= '<div class="anpa-colab-comercio-nome"><h3>';
+		$h .= '' !== $web
+			/* translators: %s: shop name */
+			? '<a href="' . esc_url( $web, array( 'http', 'https' ) ) . '" rel="noopener noreferrer" target="_blank" aria-label="' . esc_attr( sprintf( __( '%s (web do establecemento, ábrese nunha lapela nova)', 'anpa-socios' ), $nome ) ) . '">' . esc_html( $nome ) . '</a>'
+			: esc_html( $nome );
+		$h .= '</h3>';
+		if ( '' !== $cat_texto ) {
+			$h .= '<span class="anpa-colab-categoria">' . esc_html( $cat_texto ) . '</span>';
+		}
+
+		return $h . '</div></div>';
 	}
 
 	/**
@@ -348,6 +363,8 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-ts="' . esc_attr( (string) time() ) . '"'
 			// 1.115.0: the generic window badge («O teu distintivo», drawn only for a signed-in shop).
 			. self::atributo_distintivo()
+			// 1.119.0: the «Axuda» tab of the panel (the welcome email links to #axuda).
+			. ' data-axuda="' . esc_attr( (string) wp_json_encode( self::textos_axuda() ) ) . '"'
 			. ' data-contacto="' . esc_attr( ANPA_Socios_Config::contact_email() ) . '">'
 			. '<noscript>' . esc_html__( 'Esta páxina precisa JavaScript.', 'anpa-socios' ) . '</noscript></div>';
 	}
@@ -373,6 +390,61 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
+	 * 1.119.0: the texts of the «Axuda» tab of the shop panel: how it works,
+	 * step by step. `ir` is the tab each step leads to (colab-portal.js draws
+	 * a button «Ir a …»); the ANPA contact goes after the steps.
+	 *
+	 * @return array{titulo:string,intro:string,pasos:array<int,array{titulo:string,texto:string,ir:string}>}
+	 */
+	public static function textos_axuda(): array {
+		$p = static function ( string $titulo, string $texto, string $ir ): array {
+			return array( 'titulo' => $titulo, 'texto' => $texto, 'ir' => $ir );
+		};
+
+		return array(
+			'titulo' => __( 'Como funciona', 'anpa-socios' ),
+			'intro'  => __( 'Os pasos para ofrecer as túas vantaxes ás familias socias da ANPA.', 'anpa-socios' ),
+			'pasos'  => array(
+				$p(
+					__( 'Completa os teus datos e o logo', 'anpa-socios' ),
+					__( 'En «Os meus datos», preme «Editar os meus datos»: o nome, a categoría, a web, unha descrición e o logo. Na web o logo vai ao lado do nome, e o nome leva á túa web se a tes. O teléfono e o enderezo só os ve a ANPA, para falar contigo. Os cambios revísaos a ANPA antes de verse na web.', 'anpa-socios' ),
+					'datos'
+				),
+				$p(
+					__( 'Crea a túa vantaxe', 'anpa-socios' ),
+					__( 'En «As túas ofertas», preme «Nova oferta» e escolle o tipo (porcentaxe de desconto, desconto en euros, prezo especial, agasallo ou outra vantaxe), o valor e un título. En «Máis opcións» podes poñerlle datas (sen datas é permanente), un límite de usos por familia (un ao día ou un número en total; se non, sen límite) e unha imaxe.', 'anpa-socios' ),
+					'vantaxes'
+				),
+				$p(
+					__( 'A ANPA revísaa e avísate', 'anpa-socios' ),
+					__( 'A xunta directiva revisa a vantaxe e avísate por correo. Cando está aprobada xa vale no teu establecemento, e na web anúnciase coas novidades seguintes.', 'anpa-socios' ),
+					''
+				),
+				$p(
+					__( 'Pon o distintivo á vista', 'anpa-socios' ),
+					__( 'En «Materiais» tes o distintivo para o escaparate ou a porta, e a folla de mostrador co xeito de comprobar o carné: imprímea e déixaa xunto á caixa.', 'anpa-socios' ),
+					'materiais'
+				),
+				$p(
+					__( 'Comproba o carné no mostrador', 'anpa-socios' ),
+					__( 'A familia ensina o carné de socio/a co seu QR. Escanéao coa cámara do teu móbil: se pon «Familia socia válida», aplica a vantaxe. Non verás nomes nin datos da familia.', 'anpa-socios' ),
+					''
+				),
+				$p(
+					__( 'Vantaxes con límite de usos', 'anpa-socios' ),
+					__( 'Abre a páxina de caixa co QR privado do teu comercio (en «QR da caixa»; non o deixes á vista do público), escanea o carné e preme «Aplicar». Se te equivocas, podes desfacelo durante uns minutos. As vantaxes sen límite non hai que rexistralas.', 'anpa-socios' ),
+					'qr'
+				),
+				$p(
+					__( 'Cambiar ou retirar unha vantaxe, ou deixar a Rede', 'anpa-socios' ),
+					__( 'En «As túas ofertas», «Editar» cambia unha vantaxe (os cambios revísaos a ANPA) e «Retirar» quítaa da web. Para deixar a Rede, ou poñer a data ata a que colaboras, vai a «Colaboración».', 'anpa-socios' ),
+					'colaboracion'
+				),
+			),
+		);
+	}
+
+	/**
 	 * [anpa_colaboradores_caixa] and [anpa_colaboradores_verificar] — the till
 	 * shell (built by colab-caixa.js). The codes arrive in the URL fragment and
 	 * only travel in a header or a POST body.
@@ -393,6 +465,10 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-familia-url="' . esc_attr( rest_url( $base . '/familia' ) ) . '"'
 			. ' data-aplicar-url="' . esc_attr( rest_url( $base . '/aplicar' ) ) . '"'
 			. ' data-desfacer-url="' . esc_attr( rest_url( $base . '/desfacer' ) ) . '"'
+			// 1.120.0: the undo time (from the constant) and how to reach the ANPA after it.
+			. ' data-desfacer-minutos="' . (int) ANPA_Socios_Colab::minutos_desfacer() . '"'
+			. ' data-contacto-email="' . esc_attr( ANPA_Socios_Config::contact_email() ) . '"'
+			. ' data-contacto-telefono="' . esc_attr( ANPA_Socios_Config::contact_phone_text() ) . '"'
 			. ' data-verificar-url="' . esc_attr( rest_url( 'anpa-socios/v1/colab/verificar' ) ) . '"'
 			. ' data-publicas-url="' . esc_attr( rest_url( 'anpa-socios/v1/colab/publicas' ) ) . '"'
 			. ' data-acceso-paxina="' . esc_attr( self::url_acceso() ) . '"'

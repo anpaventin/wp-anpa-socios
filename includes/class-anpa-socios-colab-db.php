@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.5.0';
+	const DB_VERSION     = '1.6.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
 
 	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
@@ -292,10 +292,15 @@ final class ANPA_Socios_Colab_DB {
 			valor decimal(8,2) not null default 0.00,
 			usos_dende_ts int(10) unsigned not null default 0,
 			usos_periodo varchar(6) not null default 'total',
+			edicion longtext null,
+			edicion_ts int(10) unsigned not null default 0,
+			edicion_manual tinyint(1) unsigned not null default 0,
+			edicion_motivo varchar(300) not null default '',
 			creado_en datetime not null,
 			actualizado_en datetime not null,
 			key comercio_id (comercio_id),
 			key estado (estado),
+			key edicion_ts (edicion_ts),
 			PRIMARY KEY  (id)
 		) {$cc};" );
 
@@ -352,6 +357,8 @@ final class ANPA_Socios_Colab_DB {
 			familia_id bigint(20) unsigned not null default 0,
 			creado_ts int(10) unsigned not null,
 			desfeito_ts int(10) unsigned not null default 0,
+			anulado_por varchar(190) not null default '',
+			anulado_motivo varchar(300) not null default '',
 			key oferta_id (oferta_id),
 			key comercio_id (comercio_id),
 			key creado_ts (creado_ts),
@@ -385,6 +392,7 @@ final class ANPA_Socios_Colab_DB {
 			resultado varchar(10) not null default 'valida',
 			orixe varchar(8) not null default 'publica',
 			disp char(64) not null default '',
+			uso_id bigint(20) unsigned not null default 0,
 			creado_ts int(10) unsigned not null,
 			key familia_id (familia_id),
 			key comercio_id (comercio_id),
@@ -479,6 +487,9 @@ final class ANPA_Socios_Colab_DB {
 		$col_depurado = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'depurado'" );
 		$col_modo     = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'acordo_modo'" );
 		$col_ligazon  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'acordo_ligazon'" );
+		$col_edicion  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::ofertas() . " LIKE 'edicion_motivo'" );
+		$col_anulado  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::usos() . " LIKE 'anulado_motivo'" );
+		$col_uso_id   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::consultas() . " LIKE 'uso_id'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		$acordos      = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::acordos() ) ) );
 		$solicitudes  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::solicitudes() ) ) );
@@ -503,6 +514,13 @@ final class ANPA_Socios_Colab_DB {
 		}
 		// 1.110.0: a link to the signed agreement kept elsewhere (Drive…).
 		if ( null === $col_ligazon ) {
+			return;
+		}
+		// 1.120.0 (schema 1.6.0): a shop's pending changes to an approved offer,
+		// a use cancelled by the junta and the use a log row belongs to. Only
+		// columns are added (all with defaults): offers that an older version
+		// left pending after an edit stay exactly as they are, pending.
+		if ( null === $col_edicion || null === $col_anulado || null === $col_uso_id ) {
 			return;
 		}
 

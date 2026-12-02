@@ -306,7 +306,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Fabrica extends TestCase {
 		$fila = $this->fn( $f, 'fila_campo' );
 		$this->assertStringContainsString( 'name="contact_email" id="cfg-contact" type="email"', $fila );
 		$this->assertStringContainsString( 'Se o deixas baleiro úsase o do administrador raíz.', $fila );
-		$this->assertStringContainsString( "'contact_email', 'association_address'", $this->fn( $f, 'render_config_asociacion' ) );
+		$this->assertStringContainsString( "'contact_email', 'contact_phone', 'association_address'", $this->fn( $f, 'render_config_asociacion' ), '1.120.0: the phone right after the email' );
 		$this->assertStringContainsString( "self::entrada( 'anpa_socios_contact_email'", $this->src( 'includes/lib/class-anpa-socios-asistente.php' ) );
 		$this->assertStringContainsString( "'1.118.0' ), false, 'contact_email' ),", $this->src( 'includes/lib/class-anpa-socios-asistente.php' ) );
 		// The agreement takes {{anpa_correo}} from it, and says when it falls back to the root admin's.

@@ -516,6 +516,8 @@ final class ANPA_Socios_Modulos {
 			'association_name'                  => ANPA_Socios_Config::association_name(),
 			// 1.118.0 (the contact email: only the saved one, '' = the root admin's).
 			'contact_email'                     => (string) get_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, '' ),
+			// 1.120.0.
+			'contact_phone'                     => ANPA_Socios_Config::contact_phone_text(),
 			'association_address'               => ANPA_Socios_Config::association_address(),
 			'association_nif'                   => ANPA_Socios_Config::association_nif(),
 			'association_registry'              => ANPA_Socios_Config::association_registry(),

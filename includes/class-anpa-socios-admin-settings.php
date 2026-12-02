@@ -929,7 +929,8 @@ final class ANPA_Socios_Admin_Settings {
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		// 1.118.0: the contact email and the address (until now only in the install wizard), the NIF and the registry entry.
-		foreach ( array( 'master_email', 'association_name', 'contact_email', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) as $campo ) {
+		// 1.120.0: the contact phone, after the contact email.
+		foreach ( array( 'master_email', 'association_name', 'contact_email', 'contact_phone', 'association_address', 'association_nif', 'association_registry', 'menu_name' ) as $campo ) {
 			self::fila_campo( $campo );
 		}
 		echo '</tbody></table>';
@@ -1485,6 +1486,8 @@ final class ANPA_Socios_Admin_Settings {
 		'association_name'      => array( 'axustes', array( 'association_name' ) ),
 		// 1.118.0.
 		'contact_email'         => array( 'axustes', array( 'contact_email' ) ),
+		// 1.120.0.
+		'contact_phone'         => array( 'axustes', array( 'contact_phone' ) ),
 		'association_address'   => array( 'axustes', array( 'association_address' ) ),
 		'association_nif'       => array( 'axustes', array( 'association_nif' ) ),
 		'association_registry'  => array( 'axustes', array( 'association_registry' ) ),
@@ -1554,6 +1557,17 @@ final class ANPA_Socios_Admin_Settings {
 					esc_attr( ANPA_Socios_Config::master_email() ),
 					esc_attr( (string) get_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, '' ) ),
 					esc_html__( 'É o correo que ven as familias e os establecementos nos avisos, no acordo e nos materiais. Se o deixas baleiro úsase o do administrador raíz.', 'anpa-socios' )
+				);
+				break;
+			case 'contact_phone':
+				// 1.120.0: optional; shown to the shops with the contact email.
+				printf(
+					'<tr><th scope="row"><label for="cfg-contact-phone">%s</label></th><td><input name="contact_phone" id="cfg-contact-phone" type="tel" class="regular-text" maxlength="%d" autocomplete="off" placeholder="%s" value="%s"><p class="description">%s</p></td></tr>',
+					esc_html__( 'Teléfono de contacto', 'anpa-socios' ),
+					(int) ANPA_Socios_Config::PHONE_MAX + 6,
+					esc_attr__( '600 000 000', 'anpa-socios' ),
+					esc_attr( ANPA_Socios_Config::contact_phone_text() ),
+					esc_html__( 'Opcional. Un teléfono español de 9 cifras (pódese escribir con espazos, puntos, guións ou +34). Os establecementos colaboradores veno no seu panel xunto ao correo de contacto, por se precisan falar coa ANPA. Se queda baleiro, só se amosa o correo.', 'anpa-socios' )
 				);
 				break;
 			case 'association_address':
@@ -2767,6 +2781,19 @@ final class ANPA_Socios_Admin_Settings {
 				update_option( ANPA_Socios_Config::OPTION_CONTACT_EMAIL, $contacto );
 			}
 		}
+		// 1.120.0: the contact phone (empty clears it). One that is not a Spanish
+		// number is still saved, cleaned, with a warning.
+		if ( array_key_exists( 'contact_phone', $post ) ) {
+			$tel = ANPA_Socios_Config::limpar_telefono( sanitize_text_field( (string) wp_unslash( $post['contact_phone'] ) ) );
+			if ( '' === $tel ) {
+				delete_option( ANPA_Socios_Config::OPTION_CONTACT_PHONE );
+			} else {
+				update_option( ANPA_Socios_Config::OPTION_CONTACT_PHONE, $tel );
+				if ( ! ANPA_Socios_Config::telefono_valido( $tel ) && 'settings_saved' === $msg ) {
+					$msg = 'telefono_formato';
+				}
+			}
+		}
 		if ( array_key_exists( 'association_address', $post ) ) {
 			update_option( ANPA_Socios_Config::OPTION_ADDRESS, sanitize_text_field( (string) wp_unslash( $post['association_address'] ) ) );
 		}
@@ -3592,6 +3619,8 @@ final class ANPA_Socios_Admin_Settings {
 			'telegram_chat_invalid'  => array( 'error', __( 'O ID do chat de Telegram ten que ser un número (os grupos e canles empezan por -100) ou o @nome dunha canle pública; non se gardou. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'telegram_proba_ok'      => array( 'success', __( 'Mensaxe de proba enviada a Telegram. Comproba que chegou ao chat.', 'anpa-socios' ) ),
 			'contact_email_invalid'  => array( 'error', __( 'O correo de contacto non é válido e non se gardou (segue o que había); o resto da configuración gardouse.', 'anpa-socios' ) ),
+			// 1.120.0.
+			'telefono_formato'       => array( 'warning', __( 'Configuración gardada, pero o teléfono de contacto non é un número español de 9 cifras. Revísao por se tes un erro.', 'anpa-socios' ) ),
 			'nif_formato'            => array( 'warning', __( 'Configuración gardada, pero o NIF non ten a forma habitual (unha letra, sete números e un número ou letra de control, ou oito números e unha letra). Revísao por se tes un erro.', 'anpa-socios' ) ),
 			'url_invalid'            => array( 'error', __( 'Unha das URL (entrada de instrucións ou páxina de extraescolares) non é válida: ten que empezar por http:// ou https://. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'pw_ok'          => array( 'success', __( 'Contrasinal de admin actualizado.', 'anpa-socios' ) ),

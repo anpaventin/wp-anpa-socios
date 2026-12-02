@@ -52,7 +52,7 @@
 	// printed in black and white (dark text on white or very light fills,
 	// white text on the dark green header).
 	var COR = {
-		verde: '#1b5e3b',
+		verde: '#1d4f42',
 		textoVerde: '#0f4a2e',
 		pilula: '#bfe3f7',
 		textoAzul: '#0d4a85',
@@ -60,8 +60,9 @@
 		branco: '#ffffff',
 		borde: '#cfe3d8',
 		// 1.118.0: the poster, the counter sheet and the image for networks.
-		verdeEscuro: '#123f28',
-		crema: '#fdf6e9',
+		// 1.120.0: the campaign palette («Rede de colaboradores · Rúa de Ames»).
+		verdeEscuro: '#153d34',
+		crema: '#f8f0e4',
 	};
 	var ORDE = ['a5', 'cadrado'];
 	var LOGO_MAX = 3 * 1024 * 1024;
