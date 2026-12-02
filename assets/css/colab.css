@@ -215,7 +215,10 @@
 
 .anpa-colab-baleiro,
 .anpa-colab-nota {
-	margin: 1rem 0;
+	/* 1.117.1: !important because the theme's constrained layout zeroes the
+	   margins of every direct child of the page content, which left these
+	   boxes stuck to each other. */
+	margin: 1rem 0 !important;
 	padding: 0.85rem 1rem;
 	border-radius: var(--anpa-radius);
 	background: var(--anpa-surface-muted);
@@ -2094,6 +2097,18 @@
 	background: var(--anpa-accent-hover);
 	border-color: var(--anpa-accent-hover);
 	color: var(--anpa-on-accent);
+}
+
+/* 1.117.1: the theme paints every link of the content with its link colour
+   (a more specific selector than ours), which made the label the same green
+   as the button. The label colour of this button is not the theme's to set. */
+.anpa-colab-cta-adhesion a.anpa-colab-cta-boton,
+.anpa-colab-cta-adhesion a.anpa-colab-cta-boton:visited,
+.anpa-colab-cta-adhesion a.anpa-colab-cta-boton:hover,
+.anpa-colab-cta-adhesion a.anpa-colab-cta-boton:focus,
+.anpa-colab-cta-adhesion a.anpa-colab-cta-boton:active {
+	color: var(--anpa-on-accent) !important;
+	text-decoration: none !important;
 }
 
 .anpa-colab-cta-adhesion .anpa-colab-cta-boton:focus-visible {

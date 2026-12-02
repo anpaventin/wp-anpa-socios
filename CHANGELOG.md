@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.117.1] - 2026-12-01
+
+### Fixed
+
+- **Páxina de establecementos colaboradores:** os cadros de aviso («Aínda non hai establecementos…», «Tes un
+  negocio?» e «Es un establecemento colaborador?») saían pegados uns aos outros e o botón «Quero colaborar» non se
+  lía, porque o tema lle poñía ao texto a mesma cor verde do fondo. Agora os cadros levan separación e o botón
+  ten o texto en branco.
+
 ## [1.117.0] - 2026-12-01
 
 ### Added
