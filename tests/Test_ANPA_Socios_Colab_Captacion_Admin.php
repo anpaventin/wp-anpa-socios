@@ -73,6 +73,9 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 			'handle_acordo_subir'      => 'anpa_colab_acordo_subir',
 			// 1.110.0: a contact becomes a collaborating shop.
 			'handle_contacto_colaborador' => 'anpa_colab_contacto_colaborador',
+			// 1.121.0: «Importar CSV» of contacts (upload + preview, then confirm).
+			'handle_importar'           => 'anpa_colab_importar',
+			'handle_importar_confirmar' => 'anpa_colab_importar_confirmar',
 		);
 	}
 
@@ -138,6 +141,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 			'handle_acordo_subir'      => array( 'establecementos' ),
 			'handle_acordo_doc'        => array( 'resumo', 'establecementos' ),
 			'handle_contacto_colaborador' => array( 'captacion', 'establecementos' ),
+			'handle_importar'           => array( 'captacion' ),
+			'handle_importar_confirmar' => array( 'captacion' ),
 		);
 		foreach ( $espera as $h => $vistas ) {
 			$fn = $this->fn( $h );
@@ -147,8 +152,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 				return 'self::VISTA' === $v ? 'captacion' : trim( $v, "'" );
 			}, $m[1] ) ) );
 			$this->assertSame( $vistas, $tabs, $h );
-			// Only ids travel in the redirect.
-			$this->assertDoesNotMatchRegularExpression( "/array\\( '[a-z_]+' => \\\$(?!id\\b)/", $fn, $h . ': only ids in the URL' );
+			// Only ids travel in the redirect (1.121.0: or the random key of an import preview, no personal data).
+			$this->assertDoesNotMatchRegularExpression( "/array\\( '(?!importar_token')[a-z_]+' => \\\$(?!id\\b)/", (string) preg_replace( '/set_transient\(.*\);/', '', $fn ), $h . ': only ids in the URL (the import rows go to a server-side transient)' );
 			$this->assertStringNotContainsString( "'email' =>", $fn, $h );
 		}
 		$v = $this->fn( 'volver' );
@@ -187,7 +192,7 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertStringContainsString( 'absint(', $this->fn( 'id_post' ) );
 		$this->assertStringContainsString( 'strtolower( (string) $u->user_email )', $this->fn( 'actor' ), 'the actor is the admin e-mail' );
 		// The form fields are exactly the ones the pure rules read.
-		$this->assertSame( array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata' ), ANPA_Socios_Colab_Captacion_Admin::CAMPOS_SOLICITUDE );
+		$this->assertSame( array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' ), ANPA_Socios_Colab_Captacion_Admin::CAMPOS_SOLICITUDE );
 		$this->assertContains( 'contactado_data', ANPA_Socios_Colab_Captacion_Admin::CAMPOS_CONTACTO );
 	}
 

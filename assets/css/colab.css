@@ -2594,3 +2594,170 @@ html.anpa-colab-dialogo-aberto {
 		padding: 0.75rem;
 	}
 }
+
+/* ── 1.121.0: the shop's contact button (public list) ──────────────
+ * An icon button at the right of the name (details/summary: keyboard and
+ * no-JS friendly); the data open below the head. The theme zeroes margins
+ * and paints links green, so every rule names the list.
+ */
+.anpa-colab-lista .anpa-colab-comercio header.anpa-colab-con-contacto {
+	position: relative;
+}
+
+.anpa-colab-lista .anpa-colab-comercio header.anpa-colab-con-contacto .anpa-colab-comercio-cab {
+	padding-right: 3rem;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto {
+	margin: 0 0 0.5rem;
+	padding: 0;
+	border: 0;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton {
+	position: absolute;
+	top: 0.4rem;
+	right: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 2.75rem;
+	height: 2.75rem;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--anpa-secondary-border);
+	border-radius: 999px;
+	background: var(--anpa-surface);
+	color: var(--anpa-accent);
+	cursor: pointer;
+	list-style: none;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton::-webkit-details-marker {
+	display: none;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton::marker {
+	content: "";
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton:hover,
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto[open] > summary.anpa-colab-contacto-boton {
+	background: var(--anpa-secondary-hover-bg);
+	color: var(--anpa-accent-hover);
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto .anpa-colab-icona {
+	display: block;
+	flex: 0 0 auto;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin: 0;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos {
+	display: grid;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: 8px;
+	background: var(--anpa-surface-muted);
+	list-style: none;
+	font-size: 0.92rem;
+	line-height: 1.4;
+	color: var(--anpa-text);
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos > li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	overflow-wrap: anywhere;
+}
+
+/* The site theme draws its own list bullets with ::before / ::marker. */
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos > li::before,
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos > li::marker {
+	content: none !important;
+	display: none !important;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto .anpa-colab-contacto-etiqueta {
+	display: inline-block;
+	min-width: 4.5rem;
+	margin: 0 0.25rem 0 0;
+	color: var(--anpa-text-muted);
+	font-weight: 600;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos a {
+	color: var(--anpa-accent);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto ul.anpa-colab-contacto-datos a:hover {
+	color: var(--anpa-accent-hover);
+}
+
+.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto .anpa-colab-contacto-instagram a {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: 1.75rem;
+}
+
+@media print {
+	.anpa-colab-lista .anpa-colab-comercio .anpa-colab-contacto > summary.anpa-colab-contacto-boton {
+		display: none;
+	}
+}
+
+/* 1.121.0: the shop's contact on an offer of the member card. */
+.anpa-carne-ofertas ul.anpa-carne-oferta-contacto {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15rem 0.9rem;
+	margin: 0.2rem 0 0.35rem;
+	padding: 0;
+	list-style: none;
+	font-size: 0.85rem;
+	line-height: 1.4;
+	color: var(--anpa-text-muted);
+}
+
+.anpa-carne-ofertas ul.anpa-carne-oferta-contacto > li {
+	margin: 0;
+	padding: 0;
+	overflow-wrap: anywhere;
+}
+
+.anpa-carne-ofertas ul.anpa-carne-oferta-contacto a {
+	color: var(--anpa-accent);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* 1.121.0: «Que ven as familias» in the shop panel (three switches saved at once). */
+.anpa-colab-app fieldset.anpa-colab-publicar {
+	margin: 1rem 0 0;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--anpa-border, #d0d7de);
+	border-radius: 6px;
+}
+
+.anpa-colab-app fieldset.anpa-colab-publicar legend {
+	padding: 0 0.25rem;
+	font-weight: 600;
+}
+
+.anpa-colab-app fieldset.anpa-colab-publicar .anpa-colab-check {
+	margin: 0.25rem 0;
+}

@@ -47,10 +47,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	const SC_ADHESION = 'anpa_colaboradores_adhesion';
 
 	/** Fields of an application the junta can correct before approving. */
-	const CAMPOS_SOLICITUDE = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata' );
+	const CAMPOS_SOLICITUDE = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' );
 
 	/** Fields of a contact typed by the junta (the date arrives as `contactado_data`). */
-	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
+	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
 
 	/**
 	 * Hooks.
@@ -66,6 +66,9 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		add_action( 'admin_post_anpa_colab_contacto_borrar', array( __CLASS__, 'handle_contacto_borrar' ) );
 		// 1.110.0: a contact becomes a collaborating shop.
 		add_action( 'admin_post_anpa_colab_contacto_colaborador', array( __CLASS__, 'handle_contacto_colaborador' ) );
+		// 1.121.0: «Importar CSV» of contacts: upload + preview, then confirm.
+		add_action( 'admin_post_anpa_colab_importar', array( __CLASS__, 'handle_importar' ) );
+		add_action( 'admin_post_anpa_colab_importar_confirmar', array( __CLASS__, 'handle_importar_confirmar' ) );
 		add_action( 'admin_post_anpa_colab_acordo', array( __CLASS__, 'handle_acordo' ) );
 		add_action( 'admin_post_anpa_colab_adhesion', array( __CLASS__, 'handle_adhesion' ) );
 		add_action( 'admin_post_anpa_colab_aceptacion', array( __CLASS__, 'handle_aceptacion' ) );
@@ -170,6 +173,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				'cap_rexeitamento'       => array( 'success', __( 'Gardouse a mensaxe estándar de rexeitamento.', 'anpa-socios' ) ),
 				'cap_rexeitamento_orixe' => array( 'success', __( 'A mensaxe estándar de rexeitamento volve ser o texto por defecto.', 'anpa-socios' ) ),
 				'cap_rexeitamento_vacio' => array( 'error', __( 'Escribe a mensaxe ou preme «Restaurar o texto por defecto».', 'anpa-socios' ) ),
+				// 1.121.0: «Importar CSV».
+				'cap_importar_vista'     => array( 'info', __( 'Ficheiro lido. Revisa a vista previa e escolle as filas que queres importar: aínda non se gardou nada.', 'anpa-socios' ) ),
 			)
 		);
 		if ( 'cap_aviso' === (string) $k && function_exists( 'get_current_user_id' ) ) {
@@ -533,6 +538,185 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	}
 
 	/**
+	 * 1.121.0: «Importar CSV», step 1: reads the uploaded file
+	 * (ANPA_Socios_Colab_Importar), looks for the duplicates of each row and
+	 * keeps the rows for this user under a random token for 30 minutes. It
+	 * saves no contact; a rejected file stores nothing.
+	 *
+	 * @return void
+	 */
+	public static function handle_importar(): void {
+		self::gardar( 'anpa_colab_importar' );
+		$volta = array( 'importar' => 1 );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); the file is checked below.
+		$f    = isset( $_FILES['ficheiro'] ) && is_array( $_FILES['ficheiro'] ) ? $_FILES['ficheiro'] : array();
+		$tmp  = is_scalar( $f['tmp_name'] ?? null ) ? (string) $f['tmp_name'] : '';
+		$erro = is_scalar( $f['error'] ?? null ) ? (int) $f['error'] : UPLOAD_ERR_NO_FILE;
+		$nome = is_scalar( $f['name'] ?? null ) ? (string) $f['name'] : '';
+		$grande = __( 'O ficheiro é demasiado grande: como moito 1 MB.', 'anpa-socios' );
+		if ( UPLOAD_ERR_INI_SIZE === $erro || UPLOAD_ERR_FORM_SIZE === $erro ) {
+			self::aviso( 'error', $grande, self::VISTA, $volta, '#colab-importar' );
+		}
+		if ( UPLOAD_ERR_OK !== $erro || '' === $tmp || ! is_uploaded_file( $tmp ) ) {
+			self::aviso( 'error', __( 'Escolle o ficheiro CSV que queres importar.', 'anpa-socios' ), self::VISTA, $volta, '#colab-importar' );
+		}
+		if ( 1 !== preg_match( '/\.csv$/i', $nome ) ) {
+			self::aviso( 'error', __( 'O ficheiro non é un CSV: ten que acabar en .csv (texto separado por comas ou por punto e coma).', 'anpa-socios' ), self::VISTA, $volta, '#colab-importar' );
+		}
+		$tam = (int) @filesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unreadable = rejected below.
+		if ( $tam > ANPA_Socios_Colab_Importar::MAX_BYTES ) {
+			self::aviso( 'error', $grande, self::VISTA, $volta, '#colab-importar' );
+		}
+		$texto = $tam > 0 ? (string) file_get_contents( $tmp ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the uploaded temporary file.
+		$r     = ANPA_Socios_Colab_Importar::ler( $texto );
+		if ( '' !== $r['erro'] ) {
+			self::aviso( 'error', $r['erro'], self::VISTA, $volta, '#colab-importar' );
+		}
+		$filas = array();
+		foreach ( $r['filas'] as $fila ) {
+			// S1b: shop / application = error, contact = update proposal (with its id).
+			$st                  = self::estado_importar( $fila );
+			$fila['estado']      = $st[0];
+			$fila['texto']       = $st[1];
+			$fila['cambios']     = $st[2];
+			$fila['contacto_id'] = (int) ( $st[3]['id'] ?? 0 );
+			$filas[]             = $fila;
+		}
+		$token = wp_generate_password( 20, false, false );
+		set_transient( self::chave_importar( $token ), array( 'filas' => $filas, 'ficheiro' => ANPA_Socios_Colab::texto( basename( $nome ), 120 ) ), 30 * MINUTE_IN_SECONDS );
+		self::volver( 'cap_importar_vista', self::VISTA, array( 'importar_token' => $token ), '#colab-importar' );
+	}
+
+	/**
+	 * 1.121.0: «Importar CSV», step 2: creates the ticked new rows and updates
+	 * the ticked contacts. Only the row numbers come from the form (`sel[]`
+	 * new rows, `actualizar[]` updates); the data are the ones kept
+	 * server-side in step 1. S1b: everything is checked again against the
+	 * database (ANPA_Socios_Colab_Importar::plan()): a new row that now
+	 * matches a shop, an application or a contact is left out, and so is an
+	 * update whose contact is gone or that no longer changes anything. Rows
+	 * with errors (shops, applications, repeated in the file) never pass.
+	 *
+	 * @return void
+	 */
+	public static function handle_importar_confirmar(): void {
+		self::gardar( 'anpa_colab_importar_confirmar' );
+		$token = self::token_importar( 'post' );
+		$garda = '' !== $token ? get_transient( self::chave_importar( $token ) ) : false;
+		if ( ! is_array( $garda ) || ! is_array( $garda['filas'] ?? null ) ) {
+			self::aviso( 'error', __( 'A vista previa caducou (dura 30 minutos) ou xa se importou. Sube o ficheiro outra vez.', 'anpa-socios' ), self::VISTA, array( 'importar' => 1 ), '#colab-importar' );
+		}
+		$sel = self::indices_post( 'sel' );
+		$act = self::indices_post( 'actualizar' );
+		if ( array() === $sel && array() === $act ) {
+			self::aviso( 'warning', __( 'Non escolliches ningunha fila: non se importou nada.', 'anpa-socios' ), self::VISTA, array( 'importar_token' => $token ), '#colab-importar' );
+		}
+		delete_transient( self::chave_importar( $token ) ); // Used once: a second submit imports nothing.
+		$filas   = (array) $garda['filas'];
+		$novos   = 0;
+		$mudados = 0;
+		$plan    = ANPA_Socios_Colab_Importar::plan( $filas, $sel, $act, array( __CLASS__, 'estado_importar' ) );
+		foreach ( $plan as list( $que, $id, $datos ) ) {
+			$res = ANPA_Socios_Colab_Captacion::gardar_contacto( $datos, $id, self::actor() );
+			if ( is_wp_error( $res ) || (int) $res <= 0 ) {
+				continue;
+			}
+			if ( 'crear' === $que ) {
+				ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'contacto_colab', (string) (int) $res, 'import' );
+				++$novos;
+			} else {
+				ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'contacto_colab', (string) (int) $res, 'import_update' );
+				++$mudados;
+			}
+		}
+		/* translators: 1: contacts created, 2: contacts updated, 3: rows of the file left out */
+		$texto = sprintf( __( 'Importados %1$d contactos novos; actualizados %2$d; omitidos %3$d.', 'anpa-socios' ), $novos, $mudados, count( $filas ) - $novos - $mudados );
+		self::aviso( $novos + $mudados > 0 ? 'success' : 'warning', $texto, self::VISTA, array(), '#colab-contactos' );
+	}
+
+	/**
+	 * 1.121.0: the ticked row numbers of the preview form (integers only).
+	 *
+	 * @param  string $k Field (`sel` or `actualizar`).
+	 * @return array<int,bool>
+	 */
+	private static function indices_post( string $k ): array {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by gardar(); only integers are kept.
+		$cru = isset( $_POST[ $k ] ) && is_array( $_POST[ $k ] ) ? (array) wp_unslash( $_POST[ $k ] ) : array();
+		$out = array();
+		foreach ( $cru as $v ) {
+			if ( is_scalar( $v ) && 1 === preg_match( '/^\d{1,4}$/', (string) $v ) ) {
+				$out[ absint( $v ) ] = true;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * 1.121.0 (S1b): the state of an import row against the database now:
+	 * ANPA_Socios_Colab_Importar::estado() with the duplicates found and the
+	 * full record of the matching contact (the one with the same email
+	 * first), plus that record as the 4th item.
+	 *
+	 * @param  array<string,mixed> $fila Row from ANPA_Socios_Colab_Importar::ler().
+	 * @return array{0:string,1:string,2:array<string,array{0:string,1:string}>,3:array<string,mixed>}
+	 */
+	public static function estado_importar( array $fila ): array {
+		if ( array() !== (array) ( $fila['erros'] ?? array() ) || (int) ( $fila['repetida'] ?? 0 ) > 0 ) {
+			return array_merge( ANPA_Socios_Colab_Importar::estado( $fila ), array( array() ) );
+		}
+		$d        = (array) ( $fila['datos'] ?? array() );
+		$email    = strtolower( (string) ( $d['email'] ?? '' ) );
+		$dups     = array();
+		$contacto = array();
+		foreach ( ANPA_Socios_Colab_Captacion::duplicados( (string) ( $d['nome'] ?? '' ), $email ) as $x ) {
+			$tipo = (string) ( $x['tipo'] ?? '' );
+			if ( 'contacto' === $tipo ) {
+				$c = ANPA_Socios_Colab_Captacion::contacto( (int) ( $x['id'] ?? 0 ) );
+				if ( ! is_array( $c ) ) {
+					continue; // Gone meanwhile.
+				}
+				$mesmo = '' !== $email && strtolower( (string) ( $c['email'] ?? '' ) ) === $email;
+				if ( array() === $contacto || ( $mesmo && strtolower( (string) ( $contacto['email'] ?? '' ) ) !== $email ) ) {
+					$contacto = $c;
+				}
+				continue;
+			}
+			$dups[] = array( 'tipo' => $tipo, 'id' => (int) ( $x['id'] ?? 0 ), 'nome' => (string) ( $x['nome'] ?? '' ) );
+		}
+
+		return array_merge( ANPA_Socios_Colab_Importar::estado( $fila, $dups, $contacto ), array( $contacto ) );
+	}
+
+	/**
+	 * 1.121.0: the transient of an import preview: per user and per token.
+	 *
+	 * @param  string $token Random token of the upload.
+	 * @return string
+	 */
+	private static function chave_importar( string $token ): string {
+		return 'anpa_colab_importar_' . get_current_user_id() . '_' . $token;
+	}
+
+	/**
+	 * 1.121.0: the token of an import preview sent by the form ('post') or
+	 * the link ('get'): 20 letters and digits, '' otherwise.
+	 *
+	 * @param  string $onde 'post' or 'get'.
+	 * @return string
+	 */
+	private static function token_importar( string $onde ): string {
+		// phpcs:disable WordPress.Security.NonceVerification -- POST: checked by gardar(); GET: read-only, the token only opens this user's own preview.
+		$fonte = 'post' === $onde ? $_POST : $_GET;
+		$t     = isset( $fonte['importar_token'] ) && is_scalar( $fonte['importar_token'] ) ? (string) wp_unslash( $fonte['importar_token'] ) : '';
+		// phpcs:enable
+
+		return 1 === preg_match( '/^[A-Za-z0-9]{20}$/', $t ) ? $t : '';
+	}
+
+
+	/**
 	 * Publishes a new version of the agreement. Shops that accepted an older
 	 * one keep it; they are not asked again.
 	 *
@@ -886,6 +1070,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			'telefono'    => array( __( 'Teléfono', 'anpa-socios' ), 'text', 30, false ),
 			'enderezo'    => array( __( 'Enderezo', 'anpa-socios' ), 'text', 200, false ),
 			'url_web'     => array( __( 'Web', 'anpa-socios' ), 'url', 512, false ),
+			'instagram'   => array( __( 'Instagram', 'anpa-socios' ), 'text', 190, false ),
 		);
 		foreach ( $campos as $k => $def ) {
 			echo self::fila_input( 'solicitude', 'colab-sol-' . $id . '-' . $k, $k, $def[0], $def[1], (int) $def[2], (string) ( $s[ $k ] ?? '' ), (bool) $def[3], $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
@@ -999,6 +1184,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 
 		echo '<h2 id="colab-contactos">' . esc_html__( 'Contactos', 'anpa-socios' ) . '</h2>';
 		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Os comercios cos que a xunta falou ou quere falar para que se unan á rede: quen os contactou, cando e como quedou. Só os ve a xunta.', 'anpa-socios' ) . '</p>';
+		// 1.121.0: «Importar CSV» takes the place of the list while it is open.
+		if ( self::render_importar( $post ) ) {
+			return;
+		}
 
 		echo '<form method="post" action="' . esc_url( $aqui . '#colab-contactos' ) . '" style="margin:12px 0">';
 		wp_nonce_field( 'anpa_colab_contactos_filtrar', '_colab_filtro_nonce', false );
@@ -1011,6 +1200,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		submit_button( __( 'Filtrar', 'anpa-socios' ), 'secondary', '', false );
 		echo ' <a class="button-link" href="' . esc_url( $aqui . '#colab-contactos' ) . '">' . esc_html__( 'Quitar os filtros', 'anpa-socios' ) . '</a>';
 		echo ' <a class="button" href="' . esc_url( add_query_arg( 'contacto', 0, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Engadir contacto', 'anpa-socios' ) . '</a>';
+		echo ' <a class="button" href="' . esc_url( add_query_arg( 'importar', 1, $aqui ) . '#colab-importar' ) . '">' . esc_html__( 'Importar CSV', 'anpa-socios' ) . '</a>';
 		echo '</form>';
 
 		self::render_contacto_borrar( $post );
@@ -1151,6 +1341,9 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		echo self::fila_input( 'contacto', 'colab-ct-persoa', 'persoa', __( 'Persoa de contacto', 'anpa-socios' ), 'text', 60, (string) ( $c['persoa'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-telefono', 'telefono', __( 'Teléfono', 'anpa-socios' ), 'text', 30, (string) ( $c['telefono'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-email', 'email', __( 'Correo', 'anpa-socios' ), 'email', 190, (string) ( $c['email'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
+		// 1.121.0: web and Instagram of the contact.
+		echo self::fila_input( 'contacto', 'colab-ct-web', 'web', __( 'Web', 'anpa-socios' ), 'url', 512, (string) ( $c['web'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
+		echo self::fila_input( 'contacto', 'colab-ct-instagram', 'instagram', __( 'Instagram', 'anpa-socios' ), 'text', 190, (string) ( $c['instagram'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		$estado = (string) ( $c['estado'] ?? '' );
 		echo '<tr><th scope="row"><label for="colab-ct-estado">' . esc_html__( 'Estado', 'anpa-socios' ) . '</label></th><td><select id="colab-ct-estado" name="contacto[estado]">';
 		foreach ( self::estados_contacto() as $slug => $etiqueta ) {
@@ -1164,6 +1357,144 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		echo '<p class="description">' . esc_html__( 'Se xa hai un contacto, unha solicitude ou un establecemento co mesmo nome ou correo, gárdase igual e avísase.', 'anpa-socios' ) . '</p>';
 		submit_button( $id > 0 ? __( 'Gardar contacto', 'anpa-socios' ) : __( 'Engadir contacto', 'anpa-socios' ), 'primary', 'submit', false );
 		echo ' <a class="button" href="' . esc_url( ANPA_Socios_Colab_Admin::url( self::VISTA ) . '#colab-contactos' ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></form></details>';
+	}
+
+	// ── Contacts: «Importar CSV» (1.121.0) ────────────────────────────
+
+	/**
+	 * The import screen when asked for (`&importar=1`) or the preview of an
+	 * uploaded file (`&importar_token=…`).
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return bool Whether it was printed (the contacts list is then left out).
+	 */
+	private static function render_importar( string $post ): bool {
+		$token = self::token_importar( 'get' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: open the screen.
+		$pedido = isset( $_GET['importar'] ) || '' !== $token;
+		if ( ! $pedido ) {
+			return false;
+		}
+		$aqui = ANPA_Socios_Colab_Admin::url( self::VISTA );
+		echo '<div id="colab-importar" class="card" style="max-width:1300px">';
+		if ( '' !== $token ) {
+			$garda = get_transient( self::chave_importar( $token ) );
+			if ( is_array( $garda ) && is_array( $garda['filas'] ?? null ) ) {
+				self::render_importar_vista( $post, $token, $garda );
+				echo '</div>';
+				return true;
+			}
+			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'A vista previa caducou (dura 30 minutos) ou xa se importou. Sube o ficheiro outra vez.', 'anpa-socios' ) . '</p></div>';
+		}
+		$exemplo = 'data:text/csv;charset=utf-8,' . rawurlencode( "\xEF\xBB\xBF" . ANPA_Socios_Colab_Importar::exemplo() );
+		echo '<h3>' . esc_html__( 'Importar contactos dun ficheiro CSV', 'anpa-socios' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Sobe unha folla de cálculo gardada como CSV (UTF-8, separada por comas ou por punto e coma). A primeira fila ten que ser a cabeceira cos nomes das columnas, en galego ou en castelán; a orde non importa e as columnas que falten quedan baleiras. Como moito 500 filas e 1 MB.', 'anpa-socios' ) . '</p>';
+		echo '<ul style="list-style:disc;margin-left:20px">';
+		foreach ( array(
+			__( 'nome (ou nombre): o nome do establecemento; é a única obrigatoria.', 'anpa-socios' ),
+			__( 'categoria: unha das categorías da rede (o nome ou o código). Se está baleira, propóñese a partir da actividade.', 'anpa-socios' ),
+			__( 'actividade (ou actividad): o que fai o comercio, por exemplo «Cafetería» ou «Clínica dental».', 'anpa-socios' ),
+			__( 'persoa (persona ou contacto), telefono, email (ou correo), web e instagram.', 'anpa-socios' ),
+			__( 'descricion (descripción), observacions (observaciones) e fonte (fuente): van ás observacións do contacto xunto coa actividade.', 'anpa-socios' ),
+		) as $linha ) {
+			echo '<li>' . esc_html( $linha ) . '</li>';
+		}
+		echo '</ul>';
+		echo '<p><a href="' . esc_attr( $exemplo ) . '" download="contactos-exemplo.csv">' . esc_html__( 'Descargar un CSV de exemplo coa cabeceira', 'anpa-socios' ) . '</a></p>';
+		echo '<p class="description">' . esc_html__( 'Primeiro vese unha vista previa: non se garda nada ata que premas «Importar». Os contactos novos quedan no estado «Pendente».', 'anpa-socios' ) . '</p>';
+		echo '<form method="post" action="' . $post . '" enctype="multipart/form-data"><input type="hidden" name="action" value="anpa_colab_importar">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_importar' );
+		echo '<p><label for="colab-importar-ficheiro">' . esc_html__( 'Ficheiro CSV', 'anpa-socios' ) . '</label><br><input type="file" id="colab-importar-ficheiro" name="ficheiro" accept=".csv,text/csv" required></p>';
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Ver a vista previa', 'anpa-socios' ) . '</button> <a class="button" href="' . esc_url( $aqui . '#colab-contactos' ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></p></form></div>';
+
+		return true;
+	}
+
+	/**
+	 * The preview of an uploaded file (S1b): one row per line with its state.
+	 * New rows have a ticked box «sel[]»; rows already in captación show the
+	 * changes an update would make and an unticked box «actualizar[]» (none
+	 * when «Sen cambios»); errors (shops, applications, repeated rows, wrong
+	 * data) have no box at all.
+	 *
+	 * @param  string              $post  Escaped admin-post URL.
+	 * @param  string              $token Token of the upload.
+	 * @param  array<string,mixed> $garda What step 1 kept.
+	 * @return void
+	 */
+	private static function render_importar_vista( string $post, string $token, array $garda ): void {
+		$filas  = (array) $garda['filas'];
+		$contas = array( 'nova' => 0, 'actualizar' => 0, 'sen_cambios' => 0, 'erro' => 0 );
+		$nomes  = array(
+			'nome'         => __( 'Nome', 'anpa-socios' ),
+			'categoria'    => __( 'Categoría', 'anpa-socios' ),
+			'persoa'       => __( 'Persoa', 'anpa-socios' ),
+			'telefono'     => __( 'Teléfono', 'anpa-socios' ),
+			'email'        => __( 'Correo', 'anpa-socios' ),
+			'web'          => __( 'Web', 'anpa-socios' ),
+			'instagram'    => __( 'Instagram', 'anpa-socios' ),
+			'observacions' => __( 'Observacións', 'anpa-socios' ),
+		);
+		$cor    = array( 'nova' => '#1e7e34', 'actualizar' => '#996800', 'sen_cambios' => '#50575e', 'erro' => '#b32d2e' );
+		$corpo  = '';
+		foreach ( $filas as $i => $f ) {
+			$f       = (array) $f;
+			$d       = (array) ( $f['datos'] ?? array() );
+			$estado  = (string) ( $f['estado'] ?? 'erro' );
+			$estado  = isset( $contas[ $estado ] ) ? $estado : 'erro';
+			$texto   = (string) ( $f['texto'] ?? '' );
+			$cambios = (array) ( $f['cambios'] ?? array() );
+			$linha   = (int) ( $f['linha'] ?? 0 );
+			++$contas[ $estado ];
+			$cat = esc_html( self::categoria( (string) ( $d['categoria'] ?? '' ) ) );
+			if ( ! empty( $f['categoria_adivinada'] ) && '' !== (string) ( $f['actividade'] ?? '' ) ) {
+				/* translators: %s: activity written in the file */
+				$cat .= '<br><small>' . esc_html( sprintf( __( 'proposta pola actividade «%s»', 'anpa-socios' ), (string) $f['actividade'] ) ) . '</small>';
+			}
+			$caixa = '';
+			if ( 'nova' === $estado ) {
+				/* translators: %d: line of the file */
+				$caixa = '<input type="checkbox" name="sel[]" value="' . (int) $i . '" class="anpa-colab-importar-sel" checked aria-label="' . esc_attr( sprintf( __( 'Importar a liña %d', 'anpa-socios' ), $linha ) ) . '">';
+			}
+			$est = '<span style="color:' . esc_attr( $cor[ $estado ] ) . '">' . esc_html( $texto ) . '</span>';
+			if ( 'actualizar' === $estado ) {
+				$est .= '<ul style="margin:4px 0 4px 16px;list-style:disc">';
+				foreach ( $cambios as $k => $par ) {
+					$vello = (string) ( $par[0] ?? '' );
+					$novo  = (string) ( $par[1] ?? '' );
+					if ( 'categoria' === $k ) {
+						$vello = '' !== $vello ? self::categoria( $vello ) : '';
+						$novo  = self::categoria( $novo );
+					}
+					$est .= '<li><strong>' . esc_html( (string) ( $nomes[ $k ] ?? $k ) ) . ':</strong> ' . esc_html( self::curto( '' !== $vello ? $vello : '—', 120 ) ) . ' → ' . esc_html( self::curto( $novo, 'observacions' === $k ? 300 : 120 ) ) . '</li>';
+				}
+				/* translators: %d: line of the file */
+				$est .= '</ul><label><input type="checkbox" name="actualizar[]" value="' . (int) $i . '" class="anpa-colab-importar-act" aria-label="' . esc_attr( sprintf( __( 'Actualizar os datos coa liña %d', 'anpa-socios' ), $linha ) ) . '"> ' . esc_html__( 'Actualizar os datos', 'anpa-socios' ) . '</label>';
+			}
+			$corpo .= '<tr><td>' . $caixa . '</td>'
+				. '<td>' . $linha . '</td>'
+				. '<td><strong>' . esc_html( (string) ( $d['nome'] ?? '' ) ) . '</strong></td>'
+				. '<td>' . $cat . '</td>'
+				. '<td>' . esc_html( (string) ( $d['telefono'] ?? '' ) ) . '</td>'
+				. '<td>' . esc_html( (string) ( $d['email'] ?? '' ) ) . '</td>'
+				. '<td>' . esc_html( (string) ( $d['web'] ?? '' ) ) . '</td>'
+				. '<td>' . esc_html( (string) ( $d['instagram'] ?? '' ) ) . '</td>'
+				. '<td>' . $est . '</td></tr>';
+		}
+		echo '<h3>' . esc_html__( 'Vista previa da importación', 'anpa-socios' ) . '</h3>';
+		/* translators: 1: file name, 2: rows, 3: new, 4: already in captación, 5: with errors */
+		echo '<p>' . esc_html( sprintf( __( '%1$s: %2$d filas — %3$d novas, %4$d xa en captación, %5$d con erros.', 'anpa-socios' ), '' !== (string) ( $garda['ficheiro'] ?? '' ) ? (string) $garda['ficheiro'] : 'CSV', count( $filas ), $contas['nova'], $contas['actualizar'] + $contas['sen_cambios'], $contas['erro'] ) ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Non se crea nada duplicado. As filas novas van marcadas. As que xa están en captación non se crean outra vez: se traen datos distintos, vese que cambiaría e só se actualiza o contacto se marcas «Actualizar os datos» (o estado e o historial do contacto mantéñense; as observacións novas engádense ao final). Son erros, e non se poden importar, as filas dun establecemento colaborador ou dunha solicitude xa existente (mesmo nome ou correo), as repetidas no ficheiro (conta a primeira) e as que teñen datos mal: corríxeas no ficheiro e sóbeo outra vez. Ao importar compróbase todo de novo.', 'anpa-socios' ) . '</p>';
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_importar_confirmar"><input type="hidden" name="importar_token" value="' . esc_attr( $token ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( 'anpa_colab_importar_confirmar' );
+		echo '<div style="max-height:600px;overflow:auto"><table class="widefat striped"><thead><tr><th><span class="screen-reader-text">' . esc_html__( 'Importar', 'anpa-socios' ) . '</span></th><th>' . esc_html__( 'Liña', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Web', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Instagram', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo $corpo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every cell escaped above.
+		echo '</tbody></table></div>';
+		/* translators: 1: new rows ticked, 2: updates ticked */
+		$modelo = __( 'Importar %1$d novos e actualizar %2$d', 'anpa-socios' );
+		echo '<p><button type="submit" class="button button-primary" id="colab-importar-boton" data-modelo="' . esc_attr( $modelo ) . '">' . esc_html( sprintf( $modelo, $contas['nova'], 0 ) ) . '</button> <a class="button" href="' . esc_url( add_query_arg( 'importar', 1, ANPA_Socios_Colab_Admin::url( self::VISTA ) ) . '#colab-importar' ) . '">' . esc_html__( 'Subir outro ficheiro', 'anpa-socios' ) . '</a> <a class="button" href="' . esc_url( ANPA_Socios_Colab_Admin::url( self::VISTA ) . '#colab-contactos' ) . '">' . esc_html__( 'Cancelar', 'anpa-socios' ) . '</a></p></form>';
+		// The counts of the button follow both kinds of box (without JavaScript it shows the new rows; nothing ticked = the handler warns).
+		echo '<script>(function(){var b=document.getElementById("colab-importar-boton");if(!b){return;}var s=document.querySelectorAll(".anpa-colab-importar-sel"),a=document.querySelectorAll(".anpa-colab-importar-act");function k(l){var n=0;l.forEach(function(x){if(x.checked){n++;}});return n;}function n(){var i=k(s),u=k(a);b.textContent=b.getAttribute("data-modelo").replace("%1$d",i).replace("%2$d",u);b.disabled=0===i+u;}s.forEach(function(x){x.addEventListener("change",n);});a.forEach(function(x){x.addEventListener("change",n);});n();})();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a fixed literal (the «$» are the placeholders of the text).
 	}
 
 	// ── Axustes: the agreement ────────────────────────────────────────

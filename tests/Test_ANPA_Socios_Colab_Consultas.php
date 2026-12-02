@@ -239,7 +239,12 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 		$this->assertStringContainsString( 'const PUBLICAS_IP = 60;', $r );
 		$p = $this->tramo( $r, 'public static function handle_publicas', "\n\t}\n" );
 		$this->assertStringContainsString( "self::limite_ip( 'anpa_colab_pub_ip_', self::PUBLICAS_IP, 10 * MINUTE_IN_SECONDS )", $p );
-		foreach ( array( "'email'", "'familia_id'", 'familia_por_codigo', 'nomes_familia', "'logo_id'", "'imaxe_id'", "'publicada_ts'", "'comercio_id'" ) as $non ) {
+		// 1.121.0: the only email is the shop's own, already gated by publicas() (contacto_publico()),
+		// and only as a key when it has a value.
+		$this->assertSame( 0, substr_count( $p, "'email'           =>" ) );
+		$this->assertSame( 1, substr_count( $p, "'email'" ), 'only in the list of the allowed private fields' );
+		$this->assertStringNotContainsString( "'email'           => (string) \$c['email'],", $p );
+		foreach ( array( "'familia_id'", 'familia_por_codigo', 'nomes_familia', "'logo_id'", "'imaxe_id'", "'publicada_ts'", "'comercio_id'" ) as $non ) {
 			$this->assertStringNotContainsString( $non, $p, $non );
 		}
 		$this->assertStringContainsString( "'categorias' => ANPA_Socios_Colab::categorias()", $p );
@@ -365,7 +370,7 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
 		$this->assertStringContainsString( "usos_periodo varchar(6) not null default 'total',", $db );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
 
 		foreach ( array( 'public static function ofertas_familia', 'public static function ofertas_caixa' ) as $f ) {
 			$this->assertStringContainsString( "'usos_periodo' =>", $this->tramo( $s, $f, "\n\t}\n" ), $f );

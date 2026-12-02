@@ -170,7 +170,7 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db, 'never released: the same version' );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db, 'never released: the same version' );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );
@@ -211,7 +211,7 @@ final class Test_ANPA_Socios_Colab_Ciclo extends TestCase {
 		$pu = $this->svc( 'publicas' );
 		$this->assertStringContainsString( 'c.colabora_ata FROM', $pu );
 		$this->assertStringContainsString( "self::en_vigor( array( 'estado' => \$r['comercio_estado'], 'colabora_ata' => \$r['colabora_ata'] ) )", $pu, 'public list and family offers' );
-		$this->assertStringContainsString( "unset( \$r['comercio_estado'], \$r['colabora_ata'] );", $pu, 'nothing new leaves the list' );
+		$this->assertStringContainsString( "unset( \$r['comercio_estado'], \$r['colabora_ata'], \$r['c_telefono'], \$r['c_enderezo'], \$r['c_email'], \$r['publicar_telefono'], \$r['publicar_enderezo'], \$r['publicar_email'], \$r['instagram'] );", $pu, 'nothing new leaves the list (1.121.0: nor the raw contact columns)' );
 		$this->assertStringContainsString( 'self::publicas()', $this->svc( 'ofertas_familia' ) );
 	}
 

@@ -23,9 +23,9 @@
 	'use strict';
 	const { __, sprintf } = wp.i18n;
 
-	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, url_web: 512, descricion: 400, vantaxe: 400 };
+	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, url_web: 512, instagram: 190, descricion: 400, vantaxe: 400 };
 	var MINIMOS = { nome: 2, responsable: 2, vantaxe: 5 };
-	var ORDE = ['nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata', 'acepta'];
+	var ORDE = ['nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acepta'];
 	var SELO_RENOVAR_MS = 100 * 60 * 1000; // The server takes a stamp up to 2 hours old.
 
 	var root = document.getElementById('anpa-colab-adhesion');
@@ -300,6 +300,23 @@
 		return t.slice(0, 3) + ' ' + t.slice(3, 6) + ' ' + t.slice(6);
 	}
 
+	/**
+	 * 1.121.0: whether an Instagram looks like a profile: @usuario, usuario or
+	 * an instagram.com link (twin of ANPA_Socios_Colab::instagram()).
+	 */
+	function instagramValido(v) {
+		var s = String(v || '').trim();
+		var m = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com(\/[^?#\s]*)?(?:[?#]\S*)?$/i.exec(s);
+		if (m) {
+			var partes = String(m[1] || '').split('/').filter(Boolean);
+			if (partes.length !== 1) { return false; }
+			s = partes[0];
+		} else if (s.charAt(0) === '@') {
+			s = s.slice(1);
+		}
+		return /^[A-Za-z0-9._]{1,30}$/.test(s) && s.charAt(0) !== '.' && s.slice(-1) !== '.' && s.indexOf('..') === -1;
+	}
+
 	/** Light checks before sending (the server checks everything again). */
 	function validar(v) {
 		var e = {};
@@ -315,6 +332,8 @@
 		}
 		if (!v.enderezo) { e.enderezo = __( 'Escribe o enderezo do establecemento.', 'anpa-socios' ); }
 		if (v.url_web && !/^https?:\/\/\S+$/i.test(v.url_web)) { e.url_web = __( 'A web debe comezar por http:// ou https://.', 'anpa-socios' ); }
+		// 1.121.0: optional Instagram (the server keeps it as https://www.instagram.com/<usuario>/).
+		if (v.instagram && !instagramValido(v.instagram)) { e.instagram = __( 'O Instagram non é válido: escribe o teu usuario (por exemplo, @atuatenda) ou a ligazón https://www.instagram.com/atuatenda/.', 'anpa-socios' ); }
 		// 1.109.0: the optional end date of the collaboration ('' = no end date).
 		if (v.colabora_ata && !dataValida(v.colabora_ata)) {
 			e.colabora_ata = __( 'Escribe unha data válida ou déixao baleiro.', 'anpa-socios' );
@@ -468,9 +487,10 @@
 		campos.responsable = campo({ name: 'responsable', required: true, label: __( 'Persoa de contacto', 'anpa-socios' ), value: d.responsable, attrs: { autocomplete: 'name' } });
 		campos.cargo = campo({ name: 'cargo', label: __( 'Cargo', 'anpa-socios' ), optional: true, hint: __( 'Por exemplo: titular, xerente, encargada.', 'anpa-socios' ), value: d.cargo, attrs: { autocomplete: 'organization-title' } });
 		campos.email = campo({ name: 'email', type: 'email', required: true, label: __( 'Correo electrónico', 'anpa-socios' ), hint: __( 'Con este correo entrarás no panel do establecemento.', 'anpa-socios' ), value: d.email, attrs: { autocomplete: 'email', inputmode: 'email', spellcheck: 'false' } });
-		campos.telefono = campo({ name: 'telefono', type: 'tel', required: true, label: __( 'Teléfono', 'anpa-socios' ), hint: __( 'Para que a ANPA poida falar contigo. Non se publica.', 'anpa-socios' ), value: d.telefono, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
-		campos.enderezo = campo({ name: 'enderezo', required: true, label: __( 'Enderezo', 'anpa-socios' ), hint: __( 'Non se publica.', 'anpa-socios' ), value: d.enderezo, attrs: { autocomplete: 'street-address' } });
+		campos.telefono = campo({ name: 'telefono', type: 'tel', required: true, label: __( 'Teléfono', 'anpa-socios' ), hint: __( 'Para que a ANPA poida falar contigo. Despois, no teu panel, decides se o ven as familias.', 'anpa-socios' ), value: d.telefono, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
+		campos.enderezo = campo({ name: 'enderezo', required: true, label: __( 'Enderezo', 'anpa-socios' ), hint: __( 'No teu panel decides se o ven as familias.', 'anpa-socios' ), value: d.enderezo, attrs: { autocomplete: 'street-address' } });
 		campos.url_web = campo({ name: 'url_web', type: 'url', label: __( 'Web', 'anpa-socios' ), optional: true, value: d.url_web, attrs: { autocomplete: 'url', inputmode: 'url', placeholder: 'https://', spellcheck: 'false' } });
+		campos.instagram = campo({ name: 'instagram', label: __( 'Instagram', 'anpa-socios' ), optional: true, hint: __( 'O teu usuario (@atuatenda) ou a ligazón ao teu perfil.', 'anpa-socios' ), value: d.instagram, attrs: { placeholder: '@', autocapitalize: 'off', spellcheck: 'false' } });
 		campos.descricion = campo({ name: 'descricion', multiline: true, label: __( 'Descrición breve do establecemento', 'anpa-socios' ), optional: true, value: d.descricion });
 		campos.vantaxe = campo({ name: 'vantaxe', multiline: true, required: true, label: __( 'Que vantaxe ofrecerías', 'anpa-socios' ), hint: __( 'Por exemplo: «10 % de desconto en toda a tenda» ou «un agasallo por compras de máis de 20 €». Despois concretarala no teu panel.', 'anpa-socios' ), value: d.vantaxe });
 

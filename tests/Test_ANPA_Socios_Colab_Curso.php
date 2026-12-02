@@ -134,7 +134,7 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 
 	public function test_schema_columns_and_hourly_wiring(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db, 'still the unreleased schema version' );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db, 'still the unreleased schema version' );
 		$cm = $this->tramo( $db, "dbDelta( 'CREATE TABLE ' . self::comercios()", '{$cc};' );
 		foreach ( array(
 			'correo_curso tinyint(1) unsigned not null default 1,',
@@ -360,11 +360,12 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 		$this->assertStringContainsString( "write_audit_actor( 'sistema', 'sistema',", $e );
 
 		$d = $this->svc( 'depurar_comercio' );
-		foreach ( array( "responsable = ''", "telefono = ''", "url_web = ''", "enderezo = ''", "descricion = ''", 'logo_id = 0', 'proposta = NULL', 'proposta_ts = 0', "proposta_motivo = ''", "acordo_persoa = ''", "volver_nonce = ''", 'depurado = 1' ) as $k ) {
+		foreach ( array( "responsable = ''", "telefono = ''", "url_web = ''", "instagram = ''", 'publicar_telefono = 0', 'publicar_enderezo = 0', 'publicar_email = 0', "enderezo = ''", "descricion = ''", 'logo_id = 0', 'proposta = NULL', 'proposta_ts = 0', "proposta_motivo = ''", "acordo_persoa = ''", "volver_nonce = ''", 'depurado = 1' ) as $k ) {
 			$this->assertStringContainsString( $k, $d, $k );
 		}
 		foreach ( array( 'nome =', 'email =', 'categoria =', 'acordo_version =', 'acordo_hash =', 'baixa_tipo =' ) as $k ) {
-			$this->assertStringNotContainsString( $k, $d, 'kept: ' . $k );
+			// 1.121.0: «publicar_email = 0» is a switch, not the email.
+			$this->assertDoesNotMatchRegularExpression( '/(?<![a-z_])' . preg_quote( $k, '/' ) . '/', $d, 'kept: ' . $k );
 		}
 		$this->assertStringContainsString( 'self::borrar_ofertas_comercio(', $d );
 		$this->assertStringContainsString( "'comercio_depurado'", $d );

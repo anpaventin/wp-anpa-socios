@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.6.0';
+	const DB_VERSION     = '1.7.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
 
 	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
@@ -258,6 +258,10 @@ final class ANPA_Socios_Colab_DB {
 			curso_avisado varchar(9) not null default '',
 			volver_nonce char(32) not null default '',
 			depurado tinyint(1) unsigned not null default 0,
+			instagram varchar(190) not null default '',
+			publicar_telefono tinyint(1) unsigned not null default 0,
+			publicar_enderezo tinyint(1) unsigned not null default 0,
+			publicar_email tinyint(1) unsigned not null default 0,
 			creado_en datetime not null,
 			actualizado_en datetime not null,
 			unique key email (email),
@@ -426,6 +430,7 @@ final class ANPA_Socios_Colab_DB {
 			telefono varchar(30) not null default '',
 			enderezo varchar(200) not null default '',
 			url_web varchar(512) not null default '',
+			instagram varchar(190) not null default '',
 			descricion text not null,
 			vantaxe text not null,
 			acordo_version int(10) unsigned not null default 0,
@@ -460,6 +465,8 @@ final class ANPA_Socios_Colab_DB {
 			persoa varchar(60) not null default '',
 			telefono varchar(30) not null default '',
 			email varchar(190) not null default '',
+			web varchar(512) not null default '',
+			instagram varchar(190) not null default '',
 			estado varchar(14) not null default 'pendente',
 			contactado_por varchar(190) not null default '',
 			contactado_ts int(10) unsigned not null default 0,
@@ -490,6 +497,13 @@ final class ANPA_Socios_Colab_DB {
 		$col_edicion  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::ofertas() . " LIKE 'edicion_motivo'" );
 		$col_anulado  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::usos() . " LIKE 'anulado_motivo'" );
 		$col_uso_id   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::consultas() . " LIKE 'uso_id'" );
+		$col_insta    = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'instagram'" );
+		$col_pub_tel  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'publicar_telefono'" );
+		$col_pub_end  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'publicar_enderezo'" );
+		$col_pub_mail = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'publicar_email'" );
+		$col_sol_ig   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'instagram'" );
+		$col_ct_web   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'web'" );
+		$col_ct_ig    = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'instagram'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		$acordos      = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::acordos() ) ) );
 		$solicitudes  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::solicitudes() ) ) );
@@ -521,6 +535,12 @@ final class ANPA_Socios_Colab_DB {
 		// columns are added (all with defaults): offers that an older version
 		// left pending after an edit stay exactly as they are, pending.
 		if ( null === $col_edicion || null === $col_anulado || null === $col_uso_id ) {
+			return;
+		}
+		// 1.121.0 (schema 1.7.0): the Instagram link of shops, applications and
+		// contacts, the web of a contact and the shop's switches to show its
+		// phone, address and email to the families (off by default).
+		if ( null === $col_insta || null === $col_pub_tel || null === $col_pub_end || null === $col_pub_mail || null === $col_sol_ig || null === $col_ct_web || null === $col_ct_ig ) {
 			return;
 		}
 

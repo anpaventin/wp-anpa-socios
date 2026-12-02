@@ -312,6 +312,17 @@ final class ANPA_Socios_Colab_Admin {
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $res, $id > 0 ? 'update' : 'create' );
 		// The rest is saved already: an error below only leaves that part as it was.
 		$avisos = array();
+		// 1.121.0: what of its contact the shop shows to the families (only the
+		// edit form has the switches; an unticked box is not sent).
+		if ( $id > 0 && ! empty( $cru['publicar_form'] ) ) {
+			$pub = array();
+			foreach ( array_keys( ANPA_Socios_Colab::PUBLICAR ) as $k ) {
+				$pub[ $k ] = ! empty( $cru[ $k ] );
+			}
+			if ( ! ANPA_Socios_Colab_Service::gardar_publicar( (int) $res, $pub, self::actor(), 'admin' ) ) {
+				$avisos[] = __( 'Gardáronse os datos do comercio, pero non o que se amosa ás familias (teléfono, enderezo, correo).', 'anpa-socios' );
+			}
+		}
 		$form   = array( 'datos' => array_merge( $r['datos'], array( 'colabora_ata' => $ata ) ), 'erros' => array() );
 		if ( $ata !== $antes ) {
 			$fx = ANPA_Socios_Colab_Service::fixar_remate( (int) $res, $ata, self::actor() );
@@ -1357,6 +1368,7 @@ final class ANPA_Socios_Colab_Admin {
 			'responsable' => __( 'Persoa de contacto', 'anpa-socios' ),
 			'telefono'    => __( 'Teléfono', 'anpa-socios' ),
 			'url_web'     => __( 'Web', 'anpa-socios' ),
+			'instagram'   => __( 'Instagram', 'anpa-socios' ),
 			'enderezo'    => __( 'Enderezo', 'anpa-socios' ),
 			'descricion'  => __( 'Descrición', 'anpa-socios' ),
 			'categoria'   => __( 'Categoría', 'anpa-socios' ),
@@ -1604,6 +1616,20 @@ final class ANPA_Socios_Colab_Admin {
 			echo '<p id="colab-colabora-ata-erro" style="color:#b32d2e">' . esc_html( $erro_ata ) . '</p>';
 		}
 		echo '</td></tr>';
+		// 1.121.0: what of its contact the shop shows to the families (the shop
+		// sets it in its panel; the junta can too). Only for an existing shop.
+		if ( $editar > 0 && is_array( $c ) ) {
+			$etiquetas = array(
+				'publicar_telefono' => __( 'Amosar o teléfono ás familias', 'anpa-socios' ),
+				'publicar_enderezo' => __( 'Amosar o enderezo ás familias', 'anpa-socios' ),
+				'publicar_email'    => __( 'Amosar o correo ás familias', 'anpa-socios' ),
+			);
+			echo '<tr><th scope="row">' . esc_html__( 'Que ven as familias', 'anpa-socios' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Que ven as familias', 'anpa-socios' ) . '</legend><input type="hidden" name="comercio[publicar_form]" value="1">';
+			foreach ( $etiquetas as $k => $etiqueta ) {
+				echo '<label style="display:block"><input type="checkbox" name="comercio[' . esc_attr( $k ) . ']" value="1"' . checked( 1 === (int) ( $c[ $k ] ?? 0 ), true, false ) . '> ' . esc_html( $etiqueta ) . '</label>';
+			}
+			echo '<p class="description">' . esc_html__( 'Vense no botón de contacto do establecemento (páxina de establecementos, carné e publicación). O establecemento cámbiao no seu panel. A web e o Instagram vense sempre que os teña.', 'anpa-socios' ) . '</p></fieldset></td></tr>';
+		}
 		echo '</tbody></table>';
 		// 1.109.0: the agreement signed on paper, only while one is published and
 		// this shop has not accepted any version yet.

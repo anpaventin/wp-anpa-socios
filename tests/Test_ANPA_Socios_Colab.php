@@ -93,7 +93,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 
 	/** 1.105.0 v2: what a shop proposes about itself never carries the login email. */
 	public function test_shop_profile_proposal_is_cleaned(): void {
-		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => ' Froitería <b>Ana</b> ', 'email' => 'outro@example.com', 'url_web' => 'https://example.com', 'descricion' => "Liña 1\n\n\n\nLiña 2", 'categoria' => 'alimentacion' ) );
+		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => ' Froitería <b>Ana</b> ', 'email' => 'outro@example.com', 'url_web' => 'https://example.com', 'instagram' => '@ana', 'descricion' => "Liña 1\n\n\n\nLiña 2", 'categoria' => 'alimentacion' ) );
 		$this->assertSame( array(), $r['erros'] );
 		$this->assertSame( ANPA_Socios_Colab::campos_perfil(), array_keys( $r['datos'] ) );
 		$this->assertSame( 'alimentacion', $r['datos']['categoria'] );
@@ -374,7 +374,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: schema of the uses and the family cards. */
 	public function test_schema_keeps_no_secret_and_no_personal_data(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );
@@ -478,30 +478,44 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$svc = 'includes/class-anpa-socios-colab-service.php';
 		$pub = $this->anaco( $svc, 'public static function publicas(', "\n\t}\n" );
 		$fam = $this->anaco( $svc, 'public static function ofertas_familia(', "\n\t}\n" );
-		foreach ( array( 'c.telefono', 'c.enderezo', "'telefono'", "'enderezo'" ) as $non ) {
-			$this->assertStringNotContainsString( $non, $pub, "publicas() does not read $non" );
-			$this->assertStringNotContainsString( $non, $fam, "the member's card does not get $non" );
+		// 1.121.0: the phone, the address and the email are read only to go
+		// through contacto_publico() (each one only when the shop allows it; see
+		// Test_ANPA_Socios_Colab_Contacto_Publico) and leave the row at once.
+		$this->assertStringContainsString( 'c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email', $pub );
+		$this->assertSame( 3, substr_count( $pub, 'c_telefono' ), 'read, passed to contacto_publico() and dropped' );
+		$this->assertStringContainsString( "'telefono'          => \$r['c_telefono'],", $pub );
+		$this->assertLessThan( strpos( $pub, "unset( \$r['comercio_estado']" ), strpos( $pub, 'ANPA_Socios_Colab::contacto_publico(' ) );
+		foreach ( array( "'telefono'        => \$pub['telefono'],", "'enderezo'        => \$pub['enderezo'],", "'email'           => \$pub['email'],", "'url_web'         => \$pub['url_web'],", "'instagram'       => \$pub['instagram']," ) as $si ) {
+			$this->assertStringContainsString( $si, $pub, $si );
 		}
-		$this->assertStringContainsString( "'url_web'         => ANPA_Socios_Colab::web_publica( \$r['url_web'] ),", $pub );
+		foreach ( array( 'c.telefono', 'c.enderezo', "\$r['c_telefono']", "\$o['telefono']" ) as $non ) {
+			$this->assertStringNotContainsString( $non, $fam, "the member's card does not read $non itself" );
+		}
+		$this->assertStringContainsString( "'telefono'     => (string) \$g['comercio']['telefono'],", $fam, 'only what publicas() let through' );
 		foreach ( array( "'logo_url'     => (string) \$g['comercio']['logo_url'],", "'web'          => (string) \$g['comercio']['url_web'],", "'categoria'    => (string) \$g['comercio']['categoria_texto']," ) as $si ) {
 			$this->assertStringContainsString( $si, $fam );
 		}
 		// GET /colab/publicas.
 		$h = $this->anaco( 'includes/class-anpa-socios-colab-rest.php', 'public static function handle_publicas(', "\n\t}\n" );
 		$this->assertStringContainsString( "'url_web'         => (string) \$c['url_web'],", $h );
-		$this->assertStringNotContainsString( "'telefono'", $h );
-		$this->assertStringNotContainsString( "'enderezo'", $h );
+		// 1.121.0: phone, address and email only as keys when publicas() let a value through.
+		$this->assertStringContainsString( "foreach ( array( 'telefono', 'enderezo', 'email' ) as \$k ) {", $h );
+		$this->assertStringNotContainsString( "'telefono'        => (string) \$c['telefono'],", $h );
+		$this->assertStringNotContainsString( "'enderezo'        => (string) \$c['enderezo'],", $h );
 		// The public page: neither shown nor searched.
 		$l = $this->anaco( 'includes/class-anpa-socios-colab-page.php', 'public static function render_lista(', "\n\t}\n" );
-		$this->assertStringNotContainsString( 'enderezo', $l );
+		$this->assertStringNotContainsString( 'enderezo', $l, '1.121.0: only behind the contact button (contacto_comercio())' );
 		$this->assertStringNotContainsString( 'telefono', $l );
+		$this->assertStringContainsString( '$contacto = self::contacto_comercio( $c );', $l );
 		$this->assertStringNotContainsString( 'anpa-colab-datos', $l );
 		$this->assertStringContainsString( "\$texto = array( (string) \$c['nome'], \$cat_texto, (string) \$c['descricion'] );", $l );
-		$this->assertStringContainsString( '$lista .= self::cabeceira_comercio( $c, $cat_texto );', $l );
+		$this->assertStringContainsString( '$lista .= self::cabeceira_comercio( $c, $cat_texto ) . $contacto;', $l );
 		// The member's card.
 		$area = $this->src( 'assets/js/area.js' );
-		$this->assertStringNotContainsString( 'o.enderezo', $area );
-		$this->assertStringNotContainsString( 'o.telefono', $area );
+		// 1.121.0: only in carneContacto(), from what the server let through.
+		$this->assertSame( 2, substr_count( $area, 'o.enderezo' ) );
+		$this->assertSame( 2, substr_count( $area, 'o.telefono' ) );
+		$this->assertStringContainsString( "var tel = typeof o.telefono === 'string' ? o.telefono.trim() : '';", $area );
 		$this->assertStringContainsString( "var webTenda = carneUrlSegura(o.web);\n\t\t\t\tvar nomeTenda = document.createElement(webTenda ? 'a' : 'span');", $area );
 		$this->assertStringContainsString( "nomeTenda.rel = 'noopener noreferrer';", $area );
 		$this->assertStringContainsString( "catTenda.className = 'anpa-carne-oferta-categoria';", $area );

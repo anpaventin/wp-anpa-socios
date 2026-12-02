@@ -220,7 +220,7 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
 		foreach ( array( 'acordos', 'solicitudes', 'contactos' ) as $t ) {
 			$this->assertStringContainsString( "public static function {$t}(): string {", $db );
 			$this->assertStringContainsString( "return \$wpdb->prefix . 'anpa_colab_{$t}';", $db );

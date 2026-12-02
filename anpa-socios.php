@@ -2,7 +2,7 @@
 /**
  * Plugin Name: ANPA Socios
  * Description: Xestión de socios para asociacións de nais e pais (ANPA/AMPA): área de socios sen contrasinal, fillos e actividades extraescolares, domiciliación SEPA cifrada, ciclo de curso, panel de administración e actualizacións self-hosted. Configurable para calquera asociación.
- * Version: 1.120.1
+ * Version: 1.121.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: ANPA Socios
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ANPA_SOCIOS_VERSION', '1.120.1' );
+define( 'ANPA_SOCIOS_VERSION', '1.121.0' );
 define( 'ANPA_SOCIOS_DB_VERSION', '1.51.0' );
 define( 'ANPA_SOCIOS_PLUGIN_FILE', __FILE__ );
 define( 'ANPA_SOCIOS_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -195,6 +195,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-page.php
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-admin.php';
 // 1.109.0: new shops — «Quero colaborar», the collaboration agreement and the contacts registry.
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion.php';
+// 1.121.0: «Importar CSV» of the contacts registry (pure parsing and mapping).
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-importar.php';
 if ( file_exists( ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion-admin.php' ) ) {
 	require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-colab-captacion-admin.php';
 }

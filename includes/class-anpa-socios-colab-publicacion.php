@@ -636,6 +636,7 @@ final class ANPA_Socios_Colab_Publicacion {
 				$h .= ' <span style="display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 8px;border-radius:999px;background:#eef7f2;color:#1f513b;font-size:12px;font-weight:600;line-height:1.6">' . esc_html( $cat ) . '</span>';
 			}
 			$h .= '</h2>';
+			$h .= self::contacto_html( $c );
 
 			foreach ( (array) ( $g['ofertas'] ?? array() ) as $o ) {
 				$o      = (array) $o;
@@ -669,6 +670,38 @@ final class ANPA_Socios_Colab_Publicacion {
 		}
 
 		return $h;
+	}
+
+	/**
+	 * 1.121.0: the shop's contact line under its name: the phone, the address
+	 * and the email only when the shop allows each one, and its Instagram
+	 * (ANPA_Socios_Colab::contacto_publico()). '' when there is nothing.
+	 *
+	 * @param  array<string,mixed> $c Shop (ANPA_Socios_Colab_Service::publicas()).
+	 * @return string Escaped HTML with inline styles (email).
+	 */
+	public static function contacto_html( array $c ): string {
+		$pub    = ANPA_Socios_Colab::contacto_publico( $c );
+		$partes = array();
+		if ( '' !== $pub['telefono'] ) {
+			$tel      = ANPA_Socios_Colab::tel_href( $pub['telefono'] );
+			$partes[] = esc_html__( 'Teléfono:', 'anpa-socios' ) . ' ' . ( '' !== $tel ? '<a href="' . esc_attr( $tel ) . '">' . esc_html( $pub['telefono'] ) . '</a>' : esc_html( $pub['telefono'] ) );
+		}
+		if ( '' !== $pub['enderezo'] ) {
+			$partes[] = esc_html__( 'Enderezo:', 'anpa-socios' ) . ' ' . esc_html( $pub['enderezo'] );
+		}
+		if ( '' !== $pub['email'] ) {
+			$partes[] = esc_html__( 'Correo:', 'anpa-socios' ) . ' <a href="' . esc_attr( 'mailto:' . $pub['email'] ) . '">' . esc_html( $pub['email'] ) . '</a>';
+		}
+		if ( '' !== $pub['instagram'] ) {
+			$usuario  = '@' . trim( (string) substr( $pub['instagram'], strlen( 'https://www.instagram.com/' ) ), '/' );
+			$partes[] = 'Instagram: <a href="' . esc_url( $pub['instagram'] ) . '" rel="noopener noreferrer" target="_blank">' . esc_html( $usuario ) . '</a>';
+		}
+		if ( array() === $partes ) {
+			return '';
+		}
+
+		return '<p class="anpa-colab-pub-contacto" style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#4d4d4d">' . implode( ' · ', $partes ) . '</p>';
 	}
 
 	/**

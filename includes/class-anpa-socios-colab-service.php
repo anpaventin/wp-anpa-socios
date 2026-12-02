@@ -157,8 +157,9 @@ final class ANPA_Socios_Colab_Service {
 		if ( '' === $email ) {
 			return null;
 		}
+		// 1.121.0: case-insensitive and trimmed, like every duplicate check of the module.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE email = %s LIMIT 1', $email ), ARRAY_A );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . ANPA_Socios_Colab_DB::comercios() . ' WHERE LOWER( TRIM( email ) ) = %s ORDER BY id ASC LIMIT 1', $email ), ARRAY_A );
 
 		return is_array( $row ) ? $row : null;
 	}
@@ -190,10 +191,13 @@ final class ANPA_Socios_Colab_Service {
 	public static function gardar_comercio( array $d, int $id = 0 ) {
 		global $wpdb;
 		$t = ANPA_Socios_Colab_DB::comercios();
+		// 1.121.0: the same email in other case or with spaces is the same shop.
+		$d['email'] = strtolower( trim( (string) $d['email'] ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$outro = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE email = %s AND id <> %d LIMIT 1", $d['email'], $id ) );
-		if ( null !== $outro ) {
-			return new WP_Error( 'anpa_colab_email_dup', __( 'Xa hai outro comercio con ese correo.', 'anpa-socios' ) );
+		$outro = $wpdb->get_row( $wpdb->prepare( "SELECT id, nome FROM {$t} WHERE LOWER( TRIM( email ) ) = %s AND id <> %d LIMIT 1", $d['email'], $id ), ARRAY_A );
+		if ( is_array( $outro ) ) {
+			/* translators: %s: name of the shop that has that email */
+			return new WP_Error( 'anpa_colab_email_dup', sprintf( __( 'Xa hai un establecemento con ese correo («%s»). Non se gardou nada: usa outro correo ou edita ese establecemento.', 'anpa-socios' ), (string) $outro['nome'] ), array( 'status' => 409, 'nome' => (string) $outro['nome'] ) );
 		}
 		$agora = current_time( 'mysql' );
 		$datos = array(
@@ -242,6 +246,51 @@ final class ANPA_Socios_Colab_Service {
 		}
 
 		return $id;
+	}
+
+	/**
+	 * 1.121.0: what of its contact a shop shows to the families (its panel or
+	 * the junta). Saved at once, not as a proposal: they are switches, not
+	 * data. Only the switches in `$valores` change; the public list is
+	 * cleared from the cache when one does.
+	 *
+	 * @param  int                $id      Shop id.
+	 * @param  array<string,bool> $valores publicar_telefono / publicar_enderezo / publicar_email => on.
+	 * @param  string             $por     Email of who changed it.
+	 * @param  string             $tipo    Audit actor type ('comercio' or 'admin').
+	 * @return bool
+	 */
+	public static function gardar_publicar( int $id, array $valores, string $por, string $tipo = 'admin' ): bool {
+		global $wpdb;
+		$datos = array();
+		foreach ( array_keys( ANPA_Socios_Colab::PUBLICAR ) as $k ) {
+			if ( array_key_exists( $k, $valores ) ) {
+				$datos[ $k ] = $valores[ $k ] ? 1 : 0;
+			}
+		}
+		$vello = $id > 0 ? self::comercio( $id ) : null;
+		if ( null === $vello || array() === $datos ) {
+			return false;
+		}
+		$cambia = false;
+		foreach ( $datos as $k => $v ) {
+			$cambia = $cambia || (int) ( $vello[ $k ] ?? 0 ) !== $v;
+		}
+		if ( ! $cambia ) {
+			return true;
+		}
+		$fmt                     = array_fill( 0, count( $datos ), '%d' );
+		$datos['actualizado_en'] = current_time( 'mysql' );
+		$fmt[]                   = '%s';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$n = $wpdb->update( ANPA_Socios_Colab_DB::comercios(), $datos, array( 'id' => $id ), $fmt, array( '%d' ) );
+		if ( false === $n ) {
+			return false;
+		}
+		self::limpar_cache(); // The public list shows them.
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), $tipo, 'comercio_colab', (string) $id, 'contacto_publico' );
+
+		return true;
 	}
 
 	/**
@@ -575,7 +624,7 @@ final class ANPA_Socios_Colab_Service {
 		$id      = (int) $c['id'];
 		$ofertas = self::ofertas_de( $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; only from the state read.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', acordo_ligazon = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', instagram = '', publicar_telefono = 0, publicar_enderezo = 0, publicar_email = 0, enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', acordo_ligazon = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
 		if ( 1 !== (int) $n ) {
 			return false;
 		}
@@ -1899,6 +1948,10 @@ final class ANPA_Socios_Colab_Service {
 	 * 1.119.0: the shop's phone and address are not read (they are its contact
 	 * with the ANPA, not public), and url_web is only a valid http(s) address.
 	 *
+	 * 1.121.0: comercio telefono / enderezo / email only when the shop switched
+	 * each one on (ANPA_Socios_Colab::contacto_publico(), '' otherwise) and its
+	 * instagram; the raw columns never reach the offers.
+	 *
 	 * @return array<int,array{comercio:array<string,mixed>,ofertas:array<int,array<string,mixed>>}>
 	 */
 	public static function publicas(): array {
@@ -1907,7 +1960,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$c = ANPA_Socios_Colab_DB::comercios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.instagram, c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$cats = ANPA_Socios_Colab::categorias();
 		$out  = array();
@@ -1919,16 +1972,39 @@ final class ANPA_Socios_Colab_Service {
 			if ( ! self::en_vigor( array( 'estado' => $r['comercio_estado'], 'colabora_ata' => $r['colabora_ata'] ) ) ) {
 				continue;
 			}
-			unset( $r['comercio_estado'], $r['colabora_ata'] );
+			// 1.121.0: the shop's contact as it allows it to be seen; the raw
+			// columns leave the row here and never reach an offer.
+			$pub = ANPA_Socios_Colab::contacto_publico(
+				array(
+					'telefono'          => $r['c_telefono'],
+					'enderezo'          => $r['c_enderezo'],
+					'email'             => $r['c_email'],
+					'publicar_telefono' => $r['publicar_telefono'],
+					'publicar_enderezo' => $r['publicar_enderezo'],
+					'publicar_email'    => $r['publicar_email'],
+					'url_web'           => $r['url_web'],
+					'instagram'         => $r['instagram'],
+				)
+			);
+			unset( $r['comercio_estado'], $r['colabora_ata'], $r['c_telefono'], $r['c_enderezo'], $r['c_email'], $r['publicar_telefono'], $r['publicar_enderezo'], $r['publicar_email'], $r['instagram'] );
 			$cid = (int) $r['comercio_id'];
 			if ( ! isset( $out[ $cid ] ) ) {
 				$out[ $cid ] = array(
 					'comercio' => array(
 						'id'              => $cid,
 						'nome'            => (string) $r['nome'],
-						// 1.119.0: only a valid http(s) web; never the phone nor the address
-						// (they are the shop's contact with the ANPA, not public data).
-						'url_web'         => ANPA_Socios_Colab::web_publica( $r['url_web'] ),
+						// 1.119.0: only a valid http(s) web. 1.121.0: the phone, the address
+						// and the email only when the shop allows it (contacto_publico()).
+						'url_web'         => $pub['url_web'],
+						'instagram'       => $pub['instagram'],
+						'telefono'        => $pub['telefono'],
+						'enderezo'        => $pub['enderezo'],
+						'email'           => $pub['email'],
+						// What the shop allows: every renderer gates on it again
+						// (ANPA_Socios_Colab::contacto_publico()), never on the values alone.
+						'publicar_telefono' => '' !== $pub['telefono'],
+						'publicar_enderezo' => '' !== $pub['enderezo'],
+						'publicar_email'    => '' !== $pub['email'],
 						'descricion'      => (string) $r['comercio_descricion'],
 						'logo_id'         => (int) $r['logo_id'],
 						'logo_url'        => self::imaxe_url( (int) $r['logo_id'] ),
@@ -2002,6 +2078,12 @@ final class ANPA_Socios_Colab_Service {
 					'logo_url'     => (string) $g['comercio']['logo_url'],
 					'web'          => (string) $g['comercio']['url_web'],
 					'categoria'    => (string) $g['comercio']['categoria_texto'],
+					// 1.121.0: the shop's Instagram, and its phone, address and email
+					// only when it allows it ('' otherwise; publicas()).
+					'instagram'    => (string) $g['comercio']['instagram'],
+					'telefono'     => (string) $g['comercio']['telefono'],
+					'enderezo'     => (string) $g['comercio']['enderezo'],
+					'email'        => (string) $g['comercio']['email'],
 				);
 			}
 		}

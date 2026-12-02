@@ -149,10 +149,14 @@ final class ANPA_Socios_Colab_Page {
 				$texto[] = (string) $o['descricion'];
 				$texto[] = (string) $o['condicions'];
 			}
-			$lista .= '<article class="anpa-colab-comercio" data-categoria="' . esc_attr( '' !== $cat_texto ? $categoria : '' ) . '" data-texto="' . esc_attr( self::texto_busca( implode( ' ', $texto ) ) ) . '"><header>';
+			// 1.121.0: the contact button (only when there is something to show).
+			$contacto = self::contacto_comercio( $c );
+			$lista   .= '<article class="anpa-colab-comercio" data-categoria="' . esc_attr( '' !== $cat_texto ? $categoria : '' ) . '" data-texto="' . esc_attr( self::texto_busca( implode( ' ', $texto ) ) ) . '"><header' . ( '' !== $contacto ? ' class="anpa-colab-con-contacto"' : '' ) . '>';
 			// 1.119.0: logo, name (a link to the shop's web when it has one) and
-			// the category as a small tag, side by side. No phone nor address.
-			$lista .= self::cabeceira_comercio( $c, $cat_texto );
+			// the category as a small tag, side by side. 1.121.0: the phone, the
+			// address and the email only behind the contact button, and only when
+			// the shop allows each one.
+			$lista .= self::cabeceira_comercio( $c, $cat_texto ) . $contacto;
 			if ( '' !== $c['descricion'] ) {
 				$lista .= '<p class="anpa-colab-descricion">' . nl2br( esc_html( $c['descricion'] ) ) . '</p>';
 			}
@@ -238,6 +242,61 @@ final class ANPA_Socios_Colab_Page {
 		}
 
 		return $h . '</div></div>';
+	}
+
+	/** 1.121.0: the icon of the contact button (a card with a person), decorative. */
+	const ICONA_CONTACTO = '<svg class="anpa-colab-icona" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18v14H3zM8.5 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 9.5h4M14 13h4"/></svg>';
+
+	/** 1.121.0: the Instagram glyph, decorative (the link says «Instagram»). */
+	const ICONA_INSTAGRAM = '<svg class="anpa-colab-icona" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>';
+
+	/**
+	 * 1.121.0: the shop's contact button in the public list: an icon button
+	 * (details/summary, so it works with the keyboard and without JavaScript)
+	 * that shows the phone, the address and the email only when the shop
+	 * allows each one, and its web and Instagram. '' when there is nothing
+	 * to show (then there is no button).
+	 *
+	 * @param  array<string,mixed> $c Shop (ANPA_Socios_Colab_Service::publicas()).
+	 * @return string Escaped HTML.
+	 */
+	public static function contacto_comercio( array $c ): string {
+		$nome  = (string) ( $c['nome'] ?? '' );
+		$pub   = ANPA_Socios_Colab::contacto_publico( $c );
+		$tel   = $pub['telefono'];
+		$ende  = $pub['enderezo'];
+		$email = $pub['email'];
+		$web   = $pub['url_web'];
+		$insta = $pub['instagram'];
+		$fora  = ' rel="noopener noreferrer" target="_blank"';
+		$items = array();
+		$tel_h = ANPA_Socios_Colab::tel_href( $tel );
+		if ( '' !== $tel ) {
+			// The href has only digits and a leading «+» (tel_href()).
+			$items[] = '<li class="anpa-colab-contacto-telefono"><span class="anpa-colab-contacto-etiqueta">' . esc_html( __( 'Teléfono', 'anpa-socios' ) ) . '</span> '
+				. ( '' !== $tel_h ? '<a href="' . esc_attr( $tel_h ) . '">' . esc_html( $tel ) . '</a>' : esc_html( $tel ) ) . '</li>';
+		}
+		if ( '' !== $ende ) {
+			$items[] = '<li class="anpa-colab-contacto-enderezo"><span class="anpa-colab-contacto-etiqueta">' . esc_html( __( 'Enderezo', 'anpa-socios' ) ) . '</span> ' . esc_html( $ende ) . '</li>';
+		}
+		if ( '' !== $email ) {
+			$items[] = '<li class="anpa-colab-contacto-email"><span class="anpa-colab-contacto-etiqueta">' . esc_html( __( 'Correo', 'anpa-socios' ) ) . '</span> <a href="' . esc_attr( 'mailto:' . $email ) . '">' . esc_html( $email ) . '</a></li>';
+		}
+		if ( '' !== $web ) {
+			$items[] = '<li class="anpa-colab-contacto-web"><span class="anpa-colab-contacto-etiqueta">' . esc_html( __( 'Web', 'anpa-socios' ) ) . '</span> <a href="' . esc_url( $web, array( 'http', 'https' ) ) . '"' . $fora . '>' . esc_html( (string) preg_replace( '#^https?://(www\.)?|/$#i', '', $web ) ) . '</a></li>';
+		}
+		if ( '' !== $insta ) {
+			$usuario = '@' . trim( (string) substr( $insta, strlen( 'https://www.instagram.com/' ) ), '/' );
+			/* translators: %s: Instagram user, e.g. @atuatenda */
+			$items[] = '<li class="anpa-colab-contacto-instagram"><a href="' . esc_url( $insta, array( 'https' ) ) . '"' . $fora . ' aria-label="' . esc_attr( sprintf( __( 'Instagram: %s (ábrese nunha lapela nova)', 'anpa-socios' ), $usuario ) ) . '">' . self::ICONA_INSTAGRAM . '<span>' . esc_html( $usuario ) . '</span></a></li>';
+		}
+		if ( array() === $items ) {
+			return '';
+		}
+
+		/* translators: %s: shop name */
+		return '<details class="anpa-colab-contacto"><summary class="anpa-colab-contacto-boton" aria-label="' . esc_attr( sprintf( __( 'Ver os datos de contacto de %s', 'anpa-socios' ), $nome ) ) . '" title="' . esc_attr( __( 'Datos de contacto', 'anpa-socios' ) ) . '">' . self::ICONA_CONTACTO . '</summary>'
+			. '<ul class="anpa-colab-contacto-datos">' . implode( '', $items ) . '</ul></details>';
 	}
 
 	/**
@@ -356,6 +415,8 @@ final class ANPA_Socios_Colab_Page {
 			. ' data-baixa-url="' . esc_attr( rest_url( $base . 'me/baixa' ) ) . '"'
 			// 1.109.0: the course-start email switch, and the landing of its emailed links (public).
 			. ' data-correo-curso-url="' . esc_attr( rest_url( $base . 'me/correo-curso' ) ) . '"'
+			// 1.121.0: the switches to show the phone, the address and the email to the families.
+			. ' data-publicar-url="' . esc_attr( rest_url( $base . 'me/publicar' ) ) . '"'
 			. ' data-volver-url="' . esc_attr( rest_url( $base . 'volver' ) ) . '"'
 			. ' data-ofertas-url="' . esc_attr( rest_url( $base . 'ofertas' ) ) . '"'
 			. ' data-caixa-paxina="' . esc_attr( self::url_caixa() ) . '"'
@@ -407,7 +468,7 @@ final class ANPA_Socios_Colab_Page {
 			'pasos'  => array(
 				$p(
 					__( 'Completa os teus datos e o logo', 'anpa-socios' ),
-					__( 'En «Os meus datos», preme «Editar os meus datos»: o nome, a categoría, a web, unha descrición e o logo. Na web o logo vai ao lado do nome, e o nome leva á túa web se a tes. O teléfono e o enderezo só os ve a ANPA, para falar contigo. Os cambios revísaos a ANPA antes de verse na web.', 'anpa-socios' ),
+					__( 'En «Os meus datos», preme «Editar os meus datos»: o nome, a categoría, a web, unha descrición e o logo. Na web o logo vai ao lado do nome, e o nome leva á túa web se a tes. Tamén o teu Instagram. O teléfono, o enderezo e o correo só se ven na web se o marcas en «Que ven as familias» (gárdase ao momento). Os cambios revísaos a ANPA antes de verse na web.', 'anpa-socios' ),
 					'datos'
 				),
 				$p(

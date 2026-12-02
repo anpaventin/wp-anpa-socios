@@ -23,8 +23,10 @@
 	var TOKEN_HEADER = 'X-Anpa-Colab-Token';
 	var ESTADOS = ['pendente', 'aprobada', 'rexeitada', 'retirada'];
 	var LIMITES = { titulo: 80, desconto: 60, descricion: 300, condicions: 400 };
-	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, enderezo: 200, descricion: 400 };
-	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion'];
+	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, instagram: 190, enderezo: 200, descricion: 400 };
+	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'descricion'];
+	// 1.121.0: the shop's switches to show its phone, address and email to the families (saved at once).
+	var PUBLICAR = ['publicar_telefono', 'publicar_enderezo', 'publicar_email'];
 	var USOS_MODOS = ['sen', 'dia', 'total']; // No limit (the default since 1.106.0), one a day, a number in total.
 	var TIPOS = ['porcentaxe', 'euros', 'prezo', 'agasallo', 'outra'];
 	var TIPOS_VALOR = ['porcentaxe', 'euros', 'prezo']; // Types with a number; the server words their label.
@@ -47,6 +49,7 @@
 		colaboracion: root.dataset.colaboracionUrl || '',
 		baixa: root.dataset.baixaUrl || '',
 		correoCurso: root.dataset.correoCursoUrl || '',
+		publicar: root.dataset.publicarUrl || '',
 		volver: root.dataset.volverUrl || '',
 		ofertas: (root.dataset.ofertasUrl || '').replace(/\/+$/, ''),
 	};
@@ -1106,6 +1109,7 @@
 			responsable: __( 'Persoa de contacto', 'anpa-socios' ),
 			telefono: __( 'Teléfono', 'anpa-socios' ),
 			url_web: __( 'Web', 'anpa-socios' ),
+			instagram: __( 'Instagram', 'anpa-socios' ),
 			enderezo: __( 'Enderezo', 'anpa-socios' ),
 			descricion: __( 'Descrición', 'anpa-socios' ),
 		};
@@ -1136,9 +1140,9 @@
 		}
 		CAMPOS_DATOS.forEach(function (k) {
 			var v = datos[k] ? String(datos[k]) : '';
-			if (k === 'url_web' && v) {
+			if ((k === 'url_web' || k === 'instagram') && v) {
 				var web = urlSegura(v);
-				fila(et[k], web ? el('a', { href: web, text: v, attrs: { rel: 'noopener nofollow', target: '_blank' } }) : v);
+				fila(et[k], web ? el('a', { href: web, text: v, attrs: { rel: 'noopener noreferrer nofollow', target: '_blank' } }) : v);
 				return;
 			}
 			fila(et[k], v);
@@ -1206,8 +1210,10 @@
 		var logo = imaxe(c.logo_url, __( 'Logo do comercio', 'anpa-socios' ), 'anpa-colab-logo-panel');
 		if (logo) { aprobados.appendChild(logo); }
 		aprobados.appendChild(fichaDatos(c, true));
-		// 1.119.0: what of it is not public.
-		aprobados.appendChild(el('p', { class: 'anpa-colab-nota-datos', text: __( 'O teléfono, o enderezo, a persoa de contacto e o correo de acceso só os ve a ANPA: non se publican.', 'anpa-socios' ) }));
+		// 1.119.0: what of it is not public. 1.121.0: the phone, the address and
+		// the email only when the shop switches each one on (saved at once).
+		aprobados.appendChild(el('p', { class: 'anpa-colab-nota-datos', text: __( 'A persoa de contacto só a ve a ANPA. O teléfono, o enderezo e o correo só se ven na web se o marcas aquí abaixo.', 'anpa-socios' ) }));
+		if (urls.publicar) { aprobados.appendChild(campoPublicar()); }
 		aprobados.appendChild(el('p', {
 			class: 'anpa-colab-nota-datos',
 			text: contacto
@@ -1316,9 +1322,11 @@
 		engadir({ name: 'responsable', hint: __( 'A persoa coa que pode falar a ANPA.', 'anpa-socios' ), attrs: { autocomplete: 'name' } });
 		// 1.119.0: the phone and the address are for the ANPA only; the web is
 		// the link of the shop's name in the public list.
-		engadir({ name: 'telefono', type: 'tel', obrigatorio: true, counter: false, hint: __( 'Só o ve a ANPA, para falar contigo: non se publica.', 'anpa-socios' ), attrs: { autocomplete: 'tel', inputmode: 'tel' } });
+		engadir({ name: 'telefono', type: 'tel', obrigatorio: true, counter: false, hint: __( 'A ANPA úsao para falar contigo. Só se ve na web se marcas «Amosar o teléfono ás familias».', 'anpa-socios' ), attrs: { autocomplete: 'tel', inputmode: 'tel' } });
 		engadir({ name: 'url_web', type: 'url', counter: false, hint: __( 'Ten que comezar por https:// ou http://. Na web, o nome do teu comercio leva a ela.', 'anpa-socios' ), placeholder: 'https://', attrs: { autocomplete: 'url', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } });
-		engadir({ name: 'enderezo', obrigatorio: true, hint: __( 'Só o ve a ANPA: non se publica.', 'anpa-socios' ), attrs: { autocomplete: 'street-address' } });
+		// 1.121.0: optional; the server keeps it as https://www.instagram.com/<usuario>/.
+		engadir({ name: 'instagram', counter: false, hint: __( 'Opcional. O teu usuario (@atuatenda) ou a ligazón ao teu perfil. Vese na web, no botón de contacto.', 'anpa-socios' ), placeholder: '@', attrs: { autocapitalize: 'off', spellcheck: 'false', autocomplete: 'off' } });
+		engadir({ name: 'enderezo', obrigatorio: true, hint: __( 'Só se ve na web se marcas «Amosar o enderezo ás familias».', 'anpa-socios' ), attrs: { autocomplete: 'street-address' } });
 		engadir({ name: 'descricion', multiline: true, rows: 4, hint: __( 'Que fas, horario, o que queiras contar ás familias.', 'anpa-socios' ) });
 
 		var logoActual = (p && p.logo_url) || c.logo_url || '';
@@ -1356,6 +1364,7 @@
 			if (!d.enderezo) { erros.enderezo = __( 'Escribe o enderezo do comercio.', 'anpa-socios' ); }
 			if (campos.categoria && !d.categoria) { erros.categoria = __( 'Escolle a categoría do comercio.', 'anpa-socios' ); }
 			if (d.url_web && !/^https?:\/\/\S+$/i.test(d.url_web)) { erros.url_web = __( 'A web debe comezar por http:// ou https://.', 'anpa-socios' ); }
+			if (d.instagram && !instagramValido(d.instagram)) { erros.instagram = __( 'O Instagram non é válido: escribe o teu usuario (por exemplo, @atuatenda) ou a ligazón https://www.instagram.com/atuatenda/.', 'anpa-socios' ); }
 			if (marcarErros(campos, erros)) { return; }
 
 			var cambiou = CAMPOS_DATOS.some(function (k) { return d[k] !== (k === 'descricion' ? parrafo(base[k]) : linha(base[k])); })
@@ -1739,6 +1748,84 @@
 	/** 1.109.0: whether the shop gets the course-start email (missing = yes). */
 	function recibeCorreoCurso() {
 		return !(panel && panel.comercio && panel.comercio.correo_curso === false);
+	}
+
+	/**
+	 * 1.121.0: whether an Instagram typed by the shop looks like a profile
+	 * (twin of ANPA_Socios_Colab::instagram(); the server has the last word).
+	 */
+	function instagramValido(v) {
+		var s = String(v || '').trim();
+		var m = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com(\/[^?#\s]*)?(?:[?#]\S*)?$/i.exec(s);
+		if (m) {
+			var partes = String(m[1] || '').split('/').filter(Boolean);
+			if (partes.length !== 1) { return false; }
+			s = partes[0];
+		} else if (s.charAt(0) === '@') {
+			s = s.slice(1);
+		}
+		return /^[A-Za-z0-9._]{1,30}$/.test(s) && s.charAt(0) !== '.' && s.slice(-1) !== '.' && s.indexOf('..') === -1;
+	}
+
+	/** 1.121.0: the labels of the switches to show a contact datum to the families. */
+	function etiquetasPublicar() {
+		return {
+			publicar_telefono: __( 'Amosar o teléfono ás familias', 'anpa-socios' ),
+			publicar_enderezo: __( 'Amosar o enderezo ás familias', 'anpa-socios' ),
+			publicar_email: __( 'Amosar o correo ás familias', 'anpa-socios' ),
+		};
+	}
+
+	/** 1.121.0: the three switches, saved on change (not reviewed by the junta). */
+	function campoPublicar() {
+		var c = (panel && panel.comercio) || {};
+		var et = etiquetasPublicar();
+		var id = novoId('publicar');
+		var caixas = PUBLICAR.map(function (k) {
+			var idk = id + '-' + k;
+			var input = el('input', { type: 'checkbox', id: idk, name: k, checked: c[k] === true });
+			input.addEventListener('change', function () { gardarPublicar(input, k); });
+			return el('label', { class: 'anpa-colab-check', attrs: { for: idk } }, [input, el('span', { text: et[k] })]);
+		});
+		return el('fieldset', { class: 'anpa-colab-campo anpa-colab-publicar', attrs: { 'aria-describedby': id + '-axuda' } }, [
+			el('legend', { text: __( 'Que ven as familias', 'anpa-socios' ) }),
+		].concat(caixas, [
+			el('p', { class: 'anpa-colab-axuda', id: id + '-axuda', text: __( 'Vense no botón de contacto do teu comercio, na páxina de establecementos e no carné. Gárdase ao momento, sen revisión da xunta. A web e o Instagram vense sempre que os teñas.', 'anpa-socios' ) }),
+		]));
+	}
+
+	/** 1.121.0: saves one switch; on failure the box goes back. */
+	async function gardarPublicar(input, k) {
+		var valor = !!input.checked;
+		if (busyDepth > 0) {
+			input.checked = !valor;
+			return;
+		}
+		input.disabled = true;
+		var corpo = {};
+		corpo[k] = valor;
+		var res;
+		try {
+			res = await api('POST', urls.publicar, corpo, true);
+		} finally {
+			input.disabled = false;
+		}
+		if (!res) {
+			if (input.isConnected) { input.checked = !valor; }
+			return;
+		}
+		if (!esPanel(res)) {
+			input.checked = !valor;
+			showMessage(errorMessage(res), 'error');
+			enfocar(input);
+			return;
+		}
+		panel = res.data;
+		input.checked = !!(panel.comercio && panel.comercio[k] === true);
+		showMessage(input.checked
+			/* translators: %s: «Amosar o teléfono ás familias»… */
+			? sprintf( __( 'Gardado: «%s» activado.', 'anpa-socios' ), etiquetasPublicar()[k] )
+			: sprintf( __( 'Gardado: «%s» desactivado.', 'anpa-socios' ), etiquetasPublicar()[k] ), 'success');
 	}
 
 	/** 1.109.0: «Recibir o correo de comezo de curso», saved on change. */

@@ -964,6 +964,46 @@
 		function carneUrlSegura(u) {
 			return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : '';
 		}
+		// 1.121.0: the contact line of a shop on an offer: phone (tel:), address,
+		// email (mailto:) and Instagram, only what the server sent (the phone,
+		// the address and the email only when the shop allows it). null = nothing.
+		function carneContacto(o) {
+			var ul = document.createElement('ul');
+			ul.className = 'anpa-carne-oferta-contacto';
+			function item(clase, href, texto, fora, etiqueta) {
+				var li = document.createElement('li');
+				li.className = clase;
+				var n = document.createElement(href ? 'a' : 'span');
+				n.textContent = texto;
+				if (href) {
+					n.href = href;
+					if (fora) {
+						n.target = '_blank';
+						n.rel = 'noopener noreferrer';
+					}
+				}
+				if (etiqueta) { n.setAttribute('aria-label', etiqueta); }
+				li.appendChild(n);
+				ul.appendChild(li);
+			}
+			var tel = typeof o.telefono === 'string' ? o.telefono.trim() : '';
+			if (tel) {
+				var dixitos = tel.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+				item('anpa-carne-oferta-telefono', dixitos.replace('+', '').length >= 3 ? 'tel:' + dixitos : '', tel, false, sprintf(__('Teléfono: %s', 'anpa-socios'), tel));
+			}
+			var ende = typeof o.enderezo === 'string' ? o.enderezo.trim() : '';
+			if (ende) { item('anpa-carne-oferta-enderezo', '', ende, false, sprintf(__('Enderezo: %s', 'anpa-socios'), ende)); }
+			var mail = typeof o.email === 'string' ? o.email.trim() : '';
+			if (mail && /^[^\s@<>"']+@[^\s@<>"']+$/.test(mail)) {
+				item('anpa-carne-oferta-email', 'mailto:' + mail, mail, false, sprintf(__('Correo: %s', 'anpa-socios'), mail));
+			}
+			var insta = typeof o.instagram === 'string' && /^https:\/\/www\.instagram\.com\/[A-Za-z0-9._]{1,30}\/$/.test(o.instagram) ? o.instagram : '';
+			if (insta) {
+				var usuario = '@' + insta.slice('https://www.instagram.com/'.length, -1);
+				item('anpa-carne-oferta-instagram', insta, 'Instagram ' + usuario, true, sprintf(__('Instagram: %s (ábrese nunha lapela nova)', 'anpa-socios'), usuario));
+			}
+			return ul.childNodes.length ? ul : null;
+		}
 		function limparCarne() {
 			carneSeq += 1;
 			carneDatos = null;
@@ -1475,6 +1515,10 @@
 					tenda.appendChild(catTenda);
 				}
 				corpo.appendChild(tenda);
+				// 1.121.0: the shop's Instagram, and its phone, address and email only
+				// when it allows it (the server sends '' otherwise).
+				var contactoTenda = carneContacto(o);
+				if (contactoTenda) { corpo.appendChild(contactoTenda); }
 				var tit = document.createElement('p');
 				tit.className = 'anpa-carne-oferta-titulo';
 				if (o.desconto) {

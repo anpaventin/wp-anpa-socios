@@ -527,6 +527,14 @@ final class ANPA_Socios_Colab {
 		if ( '' !== $web && 1 !== preg_match( '#^https?://[^\s]+$#i', $web ) ) {
 			$e['url_web'] = 'A web debe comezar por http:// ou https://.';
 		}
+		// 1.121.0: the Instagram link, only when the form sent it (an edit
+		// without it keeps it), stored as https://www.instagram.com/<handle>/.
+		if ( array_key_exists( 'instagram', $in ) ) {
+			list( $d['instagram'], $erro ) = self::limpar_instagram( $in['instagram'] );
+			if ( '' !== $erro ) {
+				$e['instagram'] = $erro;
+			}
+		}
 		if ( array_key_exists( 'categoria', $in ) ) {
 			$cat            = is_scalar( $in['categoria'] ) ? strtolower( trim( (string) $in['categoria'] ) ) : '';
 			$d['categoria'] = ( '' === $cat || isset( self::categorias()[ $cat ] ) ) ? $cat : '';
@@ -622,7 +630,62 @@ final class ANPA_Socios_Colab {
 	 * @return array<int,string>
 	 */
 	public static function campos_perfil(): array {
-		return array( 'nome', 'responsable', 'telefono', 'url_web', 'enderezo', 'descricion', 'categoria' );
+		return array( 'nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'descricion', 'categoria' );
+	}
+
+	/** 1.121.0: the message of an Instagram link that is not one. */
+	const ERRO_INSTAGRAM = 'O Instagram non é válido: escribe o teu usuario (por exemplo, @atuatenda) ou a ligazón https://www.instagram.com/atuatenda/.';
+
+	/** 1.121.0: first parts of an instagram.com address that are not a profile. */
+	const INSTAGRAM_NON_PERFIL = array( 'p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 'about', 'legal', 'developer' );
+
+	/**
+	 * 1.121.0: an Instagram profile typed in any usual form — '@handle',
+	 * 'handle', 'instagram.com/handle' or 'https://www.instagram.com/handle/?igsh=…'
+	 * — as https://www.instagram.com/<handle>/, or '' when it is not one. The
+	 * handle has 1 to 30 letters, digits, dots or underscores, neither starts
+	 * nor ends with a dot and has no two dots in a row; it is kept in lower
+	 * case (Instagram does not tell case apart).
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return string
+	 */
+	public static function instagram( $v ): string {
+		$s = is_scalar( $v ) ? trim( (string) $v ) : '';
+		if ( '' === $s || strlen( $s ) > 300 ) {
+			return '';
+		}
+		if ( 1 === preg_match( '#^(?:https?://)?(?:(?:www|m)\.)?instagram\.com(/[^?\#\s]*)?(?:[?\#]\S*)?$#i', $s, $m ) ) {
+			$partes = array_values( array_filter( explode( '/', (string) ( $m[1] ?? '' ) ), 'strlen' ) );
+			if ( 1 !== count( $partes ) || in_array( strtolower( $partes[0] ), self::INSTAGRAM_NON_PERFIL, true ) ) {
+				return '';
+			}
+			$s = $partes[0];
+		} elseif ( '@' === $s[0] ) {
+			$s = substr( $s, 1 );
+		}
+		if ( 1 !== preg_match( '/^[A-Za-z0-9._]{1,30}$/', $s ) || '.' === $s[0] || '.' === substr( $s, -1 ) || false !== strpos( $s, '..' ) ) {
+			return '';
+		}
+
+		return 'https://www.instagram.com/' . strtolower( $s ) . '/';
+	}
+
+	/**
+	 * 1.121.0: an optional Instagram field: [stored value, error ('' = none)].
+	 * Empty is no link; anything else that is not a profile is an error.
+	 *
+	 * @param  mixed $v Raw value.
+	 * @return array{0:string,1:string}
+	 */
+	public static function limpar_instagram( $v ): array {
+		$t = self::texto( $v, 190 );
+		if ( '' === $t ) {
+			return array( '', '' );
+		}
+		$u = self::instagram( $t );
+
+		return '' === $u ? array( $t, self::ERRO_INSTAGRAM ) : array( $u, '' );
 	}
 
 	/**
@@ -1133,9 +1196,14 @@ final class ANPA_Socios_Colab {
 			$e['colabora_ata'] = $ata['erro'];
 		}
 		$d['colabora_ata'] = $ata['valor'];
-		$orde = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata' );
+		// 1.121.0: `instagram` after the web, only when sent (a correction
+		// form without it keeps the stored one).
+		$orde = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' );
 		$out  = array();
 		foreach ( $orde as $k ) {
+			if ( 'instagram' === $k && ! array_key_exists( 'instagram', $d ) ) {
+				continue;
+			}
 			$out[ $k ] = (string) ( $d[ $k ] ?? '' );
 		}
 
@@ -1460,6 +1528,20 @@ final class ANPA_Socios_Colab {
 		if ( array_key_exists( 'contactado_por', $in ) ) {
 			$d['contactado_por'] = self::texto( $in['contactado_por'], 190 );
 		}
+		// 1.121.0: the web and the Instagram of the business, only when sent
+		// (a form without them keeps the stored ones).
+		if ( array_key_exists( 'web', $in ) ) {
+			$d['web'] = self::texto( $in['web'], 512 );
+			if ( '' !== $d['web'] && '' === self::web_publica( $d['web'] ) ) {
+				$e['web'] = 'A web debe comezar por http:// ou https://.';
+			}
+		}
+		if ( array_key_exists( 'instagram', $in ) ) {
+			list( $d['instagram'], $erro ) = self::limpar_instagram( $in['instagram'] );
+			if ( '' !== $erro ) {
+				$e['instagram'] = $erro;
+			}
+		}
 
 		return array( 'datos' => $d, 'erros' => $e );
 	}
@@ -1681,9 +1763,9 @@ final class ANPA_Socios_Colab {
 			__( '3. Vantaxes. **O establecemento decide libremente as súas vantaxes e condicións**, e pode cambialas ou retiralas cando queira dende o seu panel. Os cambios publícanse despois de que a ANPA os revise. Mentres unha vantaxe estea publicada, **o establecemento comprométese a aplicala** ás familias socias.', 'anpa-socios' ),
 			__( '4. Ofertas non acumulables. As vantaxes **non se acumulan** a outras ofertas, rebaixas ou promocións, salvo que o establecemento indique o contrario.', 'anpa-socios' ),
 			__( '5. Comprobación da familia. A familia identifícase co **carné de socia da ANPA**. O establecemento compróbao escaneando o código do carné: a web indica se a familia é socia. O establecemento **pode non aplicar a vantaxe se a familia non presenta un carné válido**.', 'anpa-socios' ),
-			__( '6. Difusión. A ANPA publica na súa web o nome, o logo, a categoría, a ligazón á web, a descrición e as vantaxes do establecemento, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.', 'anpa-socios' ),
+			__( '6. Difusión. A ANPA publica na súa web o nome, o logo, a categoría, a ligazón á web e ao Instagram, a descrición e as vantaxes do establecemento, e o seu teléfono, enderezo e correo **só se o establecemento o autoriza no seu panel**, e pode difundilos polas súas canles de comunicación. O establecemento pode anunciar que colabora coa ANPA e usar o **distintivo de establecemento colaborador** mentres dure o acordo.', 'anpa-socios' ),
 			__( '7. Sen custo. **A adhesión é gratuíta. Non hai cotas, comisións nin achegas económicas** entre as partes.', 'anpa-socios' ),
-			__( '8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, categoría, web, descrición e vantaxes). **O teléfono, o enderezo e os datos da persoa de contacto (nome, cargo e correo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.', 'anpa-socios' ),
+			__( '8. Datos. O establecemento autoriza a ANPA a publicar os datos comerciais que el mesmo facilita (nome, logo, categoría, web, Instagram, descrición e vantaxes). **O teléfono, o enderezo e o correo do establecemento publícanse só se o establecemento o autoriza no seu panel**, e pode retirar a autorización alí cando queira. **Os datos da persoa de contacto (nome e cargo) non se publican**: a ANPA, como responsable, úsaos só para xestionar a Rede e enviar os avisos relacionados con ela, coa base deste acordo, e consérvaos mentres dure a colaboración e, tras a baixa, 24 meses como máximo. Os dereitos de acceso, rectificación, supresión e os demais exércense escribindo a {{anpa_correo}}; a política de privacidade da web dá máis detalle. **O establecemento non recibe datos persoais das familias** e non llelos pedirá para aplicar unha vantaxe. O código de acceso á caixa é persoal do establecemento e **non debe estar á vista do público**.', 'anpa-socios' ),
 			__( '9. Responsabilidade. **Cada establecemento responde dos seus produtos, servizos e vantaxes.** A ANPA non intervén nas vendas nin garante un número de clientes. Este acordo **non supón exclusividade** nin relación laboral ou mercantil entre as partes.', 'anpa-socios' ),
 			__( '10. Duración e baixa. **O acordo non ten data de fin**, salvo que a xunta directiva ou o establecemento indiquen a data na que remata a colaboración. **O establecemento pode darse de baixa en calquera momento, sen custo**, dende o seu panel ou por correo. A ANPA pode dar de baixa un establecemento que deixe de aplicar as vantaxes publicadas ou incumpra este acordo: comunicaralle os motivos por correo e as súas vantaxes deixarán de estar dispoñibles. A cada comezo de curso, a ANPA avisa por correo a cada establecemento de que segue na Rede e das vantaxes que ten publicadas, e convídao a crear outras novas. O establecemento pode deixar de recibir ese correo dende o seu panel. Se a colaboración xa rematou por decisión do establecemento ou pola data de fin, o correo pregúntalle se quere volver colaborar.', 'anpa-socios' ),
 			__( '11. Dúbidas e cambios. A xunta directiva resolve as dúbidas sobre a aplicación deste acordo. **Se a ANPA modifica o texto, avisará os establecementos**, que poderán darse de baixa se non están conformes.', 'anpa-socios' ),
@@ -2204,6 +2286,49 @@ final class ANPA_Socios_Colab {
 	 */
 	private static function lonxitude( string $s ): int {
 		return function_exists( 'mb_strlen' ) ? mb_strlen( $s ) : strlen( $s );
+	}
+
+	/** 1.121.0: the shop's switches to show a contact datum to the families (column => datum). */
+	const PUBLICAR = array(
+		'publicar_telefono' => 'telefono',
+		'publicar_enderezo' => 'enderezo',
+		'publicar_email'    => 'email',
+	);
+
+	/**
+	 * 1.121.0: what of a shop's contact the public and the families see:
+	 * the phone, the address and the email only when the shop switched each
+	 * one on in its panel (off by default; '' otherwise), and always the web
+	 * (web_publica()) and the Instagram (instagram()) when it has them. Every
+	 * public output (page, REST, member card, publication) takes them from
+	 * here and never from the row.
+	 *
+	 * @param  array<string,mixed> $c Shop row.
+	 * @return array{telefono:string,enderezo:string,email:string,url_web:string,instagram:string}
+	 */
+	public static function contacto_publico( array $c ): array {
+		$out = array();
+		foreach ( self::PUBLICAR as $flag => $k ) {
+			$v         = 1 === (int) ( is_scalar( $c[ $flag ] ?? null ) ? $c[ $flag ] : 0 ) ? self::texto( $c[ $k ] ?? '', 'email' === $k ? 190 : 200 ) : '';
+			$out[ $k ] = ( 'email' === $k && '' !== $v && false === filter_var( $v, FILTER_VALIDATE_EMAIL ) ) ? '' : $v;
+		}
+		$out['url_web']   = self::web_publica( $c['url_web'] ?? '' );
+		$out['instagram'] = self::instagram( $c['instagram'] ?? '' );
+
+		return $out;
+	}
+
+	/**
+	 * 1.121.0: a phone as a tel: link target (digits and a leading +), or ''.
+	 *
+	 * @param  string $tel Phone as shown.
+	 * @return string
+	 */
+	public static function tel_href( string $tel ): string {
+		$n = (string) preg_replace( '/[^\d+]/', '', $tel );
+		$n = '' !== $n ? $n[0] . str_replace( '+', '', substr( $n, 1 ) ) : '';
+
+		return strlen( str_replace( '+', '', $n ) ) >= 3 ? 'tel:' . $n : '';
 	}
 
 	/**

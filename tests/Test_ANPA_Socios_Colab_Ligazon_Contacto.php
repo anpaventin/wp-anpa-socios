@@ -74,7 +74,7 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 
 	public function test_schema_has_the_link_column(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.6.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
 		$this->assertStringContainsString( "acordo_ligazon varchar(500) not null default '',", $db );
 		$this->assertStringContainsString( "LIKE 'acordo_ligazon'", $db, 'the version is recorded only with the column there' );
 		$this->assertStringContainsString( 'if ( null === $col_ligazon ) {', $db );

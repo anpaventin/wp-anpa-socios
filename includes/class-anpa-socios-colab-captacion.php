@@ -70,7 +70,7 @@ final class ANPA_Socios_Colab_Captacion {
 	const DOC_TIPOS = array( 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' );
 
 	/** Columns of an application that may leave this class (never the hashes). */
-	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
+	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, instagram, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
 
 	// ── Agreement ─────────────────────────────────────────────────────
 
@@ -374,6 +374,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'telefono'         => $d['telefono'],
 				'enderezo'         => $d['enderezo'],
 				'url_web'          => $d['url_web'],
+				'instagram'        => (string) ( $d['instagram'] ?? '' ),
 				'descricion'       => $d['descricion'],
 				'vantaxe'          => $d['vantaxe'],
 				'colabora_ata'     => $d['colabora_ata'],
@@ -388,7 +389,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'creado_ts'        => $agora,
 				'actualizado_ts'   => $agora,
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
 		);
 		if ( false === $ok ) {
 			return new WP_Error( 'anpa_colab_db', __( 'Non se puido enviar a solicitude. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
@@ -528,13 +529,17 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( ! array_key_exists( 'colabora_ata', $datos ) ) {
 			$datos['colabora_ata'] = ANPA_Socios_Colab::colaboracion_rematada( (string) $s['colabora_ata'], ANPA_Socios_Colab_Service::hoxe() ) ? '' : (string) $s['colabora_ata'];
 		}
+		// 1.121.0: and one that does not send the Instagram keeps the stored one.
+		if ( ! array_key_exists( 'instagram', $datos ) ) {
+			$datos['instagram'] = (string) $s['instagram'];
+		}
 		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe(), false ); // 1.120.0: the junta's correction: an older application may lack the phone, the address or the category.
 		if ( array() !== $r['erros'] ) {
 			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
 		}
 		$d = $r['datos'];
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET nome = %s, categoria = %s, responsable = %s, cargo = %s, email = %s, telefono = %s, enderezo = %s, url_web = %s, descricion = %s, vantaxe = %s, colabora_ata = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $d['nome'], $d['categoria'], $d['responsable'], $d['cargo'], $d['email'], $d['telefono'], $d['enderezo'], $d['url_web'], $d['descricion'], $d['vantaxe'], $d['colabora_ata'], time(), $id ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET nome = %s, categoria = %s, responsable = %s, cargo = %s, email = %s, telefono = %s, enderezo = %s, url_web = %s, instagram = %s, descricion = %s, vantaxe = %s, colabora_ata = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $d['nome'], $d['categoria'], $d['responsable'], $d['cargo'], $d['email'], $d['telefono'], $d['enderezo'], $d['url_web'], (string) ( $d['instagram'] ?? '' ), $d['descricion'], $d['vantaxe'], $d['colabora_ata'], time(), $id ) );
 		if ( false === $n ) {
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
@@ -578,6 +583,10 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( 'xunta' === $volta ) {
 			return self::erro_baixa_xunta( __( 'Non se aprobou a solicitude', 'anpa-socios' ) );
 		}
+		// 1.121.0: a shop in the network with that email: refused before anything changes.
+		if ( 'activo' === $volta ) {
+			return new WP_Error( 'anpa_colab_aprobar', sprintf( /* translators: %s: shop name */ __( 'Non se aprobou a solicitude: xa hai un establecemento colaborador con ese correo («%s»). Corrixe o correo da solicitude ou revisa ese establecemento en Establecementos.', 'anpa-socios' ), self::nome_comercio( $vello ) ), array( 'status' => 409 ) );
+		}
 		$t     = ANPA_Socios_Colab_DB::solicitudes();
 		$agora = time();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
@@ -593,6 +602,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'responsable' => $s['responsable'],
 				'telefono'    => $s['telefono'],
 				'url_web'     => $s['url_web'],
+				'instagram'   => $s['instagram'],
 				'enderezo'    => $s['enderezo'],
 				'descricion'  => $s['descricion'],
 			)
@@ -625,6 +635,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'responsable'    => $c['datos']['responsable'],
 				'telefono'       => $c['datos']['telefono'],
 				'url_web'        => $c['datos']['url_web'],
+				'instagram'      => (string) ( $c['datos']['instagram'] ?? '' ),
 				'enderezo'       => $c['datos']['enderezo'],
 				'descricion'     => $c['datos']['descricion'],
 				'acordo_version' => (int) $s['acordo_version'],
@@ -636,7 +647,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'actualizado_en' => current_time( 'mysql' ),
 			),
 			array( 'id' => $comercio ),
-			array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
 			array( '%d' )
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
@@ -1339,6 +1350,14 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( $id > 0 && null === $vello ) {
 			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o contacto.', 'anpa-socios' ), array( 'status' => 404 ) );
 		}
+		// 1.121.0: a new contact is never a second row of a shop or of a contact
+		// already in the registry (same email or normalised name): nothing is stored.
+		if ( null === $vello ) {
+			$erro = self::erro_contacto_repetido( (string) $d['nome'], (string) $d['email'] );
+			if ( null !== $erro ) {
+				return $erro;
+			}
+		}
 		$quen = array_key_exists( 'contactado_por', $d ) ? (string) $d['contactado_por'] : ( null !== $vello ? (string) $vello['contactado_por'] : '' );
 		if ( '' === $quen && 'pendente' !== $d['estado'] ) {
 			$quen = self::persoa( $por );
@@ -1358,6 +1377,14 @@ final class ANPA_Socios_Colab_Captacion {
 			'actualizado_ts' => $agora,
 		);
 		$fmt   = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d' );
+		// 1.121.0: the web and the Instagram, when the form sent them (an
+		// older form without them keeps the stored ones; a new contact gets '').
+		foreach ( array( 'web', 'instagram' ) as $k ) {
+			if ( array_key_exists( $k, $d ) || null === $vello ) {
+				$fila[ $k ] = (string) ( $d[ $k ] ?? '' );
+				$fmt[]      = '%s';
+			}
+		}
 		if ( null !== $vello ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
 			$ok = $wpdb->update( ANPA_Socios_Colab_DB::contactos(), $fila, array( 'id' => $id ), $fmt, array( '%d' ) );
@@ -1373,6 +1400,32 @@ final class ANPA_Socios_Colab_Captacion {
 		}
 
 		return $id;
+	}
+
+	/**
+	 * 1.121.0: why a new contact may not be created (a shop or a contact with
+	 * the same email or normalised name, see duplicados()), or null.
+	 *
+	 * @param  string $nome  Business name.
+	 * @param  string $email Email ('' = only by name).
+	 * @return WP_Error|null
+	 */
+	private static function erro_contacto_repetido( string $nome, string $email ): ?WP_Error {
+		$dups = self::duplicados( $nome, $email );
+		foreach ( array( 'comercio', 'contacto' ) as $tipo ) {
+			foreach ( $dups as $x ) {
+				if ( $tipo !== $x['tipo'] ) {
+					continue;
+				}
+				return 'comercio' === $tipo
+					/* translators: %s: shop name */
+					? new WP_Error( 'anpa_colab_xa_comercio', sprintf( __( 'Xa é establecemento colaborador: «%s».', 'anpa-socios' ), $x['nome'] ), array( 'status' => 409, 'id' => $x['id'] ) )
+					/* translators: %s: contact name */
+					: new WP_Error( 'anpa_colab_xa_contacto', sprintf( __( 'Xa está en captación: «%s». Edita ese contacto en vez de crear outro.', 'anpa-socios' ), $x['nome'] ), array( 'status' => 409, 'id' => $x['id'] ) );
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -1472,6 +1525,9 @@ final class ANPA_Socios_Colab_Captacion {
 				'categoria'   => (string) ( $c['categoria'] ?? '' ),
 				'responsable' => (string) ( $c['persoa'] ?? '' ),
 				'telefono'    => (string) ( $c['telefono'] ?? '' ),
+				// 1.121.0: the contact's web and Instagram go to the shop too.
+				'url_web'     => (string) ( $c['web'] ?? '' ),
+				'instagram'   => (string) ( $c['instagram'] ?? '' ),
 			)
 		);
 		if ( array() !== $r['erros'] ) {
@@ -1487,6 +1543,10 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( 'xunta' === $volta ) {
 			return self::erro_baixa_xunta( __( 'Non se creou o establecemento', 'anpa-socios' ) );
 		}
+		// 1.121.0: a shop in the network with that email: nothing is stored.
+		if ( 'activo' === $volta ) {
+			return new WP_Error( 'anpa_colab_pasar', sprintf( /* translators: %s: shop name */ __( 'Non se creou o establecemento: xa hai un establecemento colaborador con ese correo («%s»). Revisa ese establecemento en Establecementos ou usa outro correo.', 'anpa-socios' ), self::nome_comercio( $vello ) ), array( 'status' => 409 ) );
+		}
 		if ( 'volver' === $volta && ! ANPA_Socios_Colab_Service::reactivar_comercio( $vello, $por, false ) ) {
 			return new WP_Error( 'anpa_colab_pasar', __( 'Non se puido reactivar o establecemento. Recarga a páxina e téntao de novo.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
@@ -1499,17 +1559,19 @@ final class ANPA_Socios_Colab_Captacion {
 		}
 		$comercio = (int) $comercio;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- own tables.
-		$wpdb->update(
-			ANPA_Socios_Colab_DB::comercios(),
-			array(
-				'responsable'    => (string) ( $r['datos']['responsable'] ?? '' ),
-				'telefono'       => (string) ( $r['datos']['telefono'] ?? '' ),
-				'actualizado_en' => current_time( 'mysql' ),
-			),
-			array( 'id' => $comercio ),
-			array( '%s', '%s', '%s' ),
-			array( '%d' )
+		$cambios = array(
+			'responsable'    => (string) ( $r['datos']['responsable'] ?? '' ),
+			'telefono'       => (string) ( $r['datos']['telefono'] ?? '' ),
+			'actualizado_en' => current_time( 'mysql' ),
 		);
+		// 1.121.0: the contact's web and Instagram, when it has them (a shop
+		// that comes back keeps its own otherwise).
+		foreach ( array( 'url_web', 'instagram' ) as $k ) {
+			if ( '' !== (string) ( $r['datos'][ $k ] ?? '' ) ) {
+				$cambios[ $k ] = (string) $r['datos'][ $k ];
+			}
+		}
+		$wpdb->update( ANPA_Socios_Colab_DB::comercios(), $cambios, array( 'id' => $comercio ), array_fill( 0, count( $cambios ), '%s' ), array( '%d' ) );
 		$wpdb->update(
 			ANPA_Socios_Colab_DB::contactos(),
 			array(
@@ -1579,7 +1641,7 @@ final class ANPA_Socios_Colab_Captacion {
 			return array();
 		}
 		$igual = static function ( array $r ) use ( $norm, $email ): bool {
-			return ( '' !== $email && strtolower( (string) $r['email'] ) === $email )
+			return ( '' !== $email && strtolower( trim( (string) $r['email'] ) ) === $email )
 				|| ( '' !== $norm && ANPA_Socios_Colab::normalizar_nome( (string) $r['nome'] ) === $norm );
 		};
 		$out = array();
@@ -1704,7 +1766,7 @@ final class ANPA_Socios_Colab_Captacion {
 		foreach ( array( 'id', 'acordo_version', 'aceptado_ts', 'resolta_ts', 'comercio_id', 'contacto_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
-		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
+		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
 			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
 		}
 		unset( $r['token_digest'], $r['codigo_hash'], $r['codigo_expira_ts'], $r['intentos'], $r['disp'] );
@@ -1720,7 +1782,7 @@ final class ANPA_Socios_Colab_Captacion {
 		foreach ( array( 'id', 'contactado_ts', 'solicitude_id', 'comercio_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
-		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'estado', 'contactado_por', 'observacions' ) as $k ) {
+		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'estado', 'contactado_por', 'observacions' ) as $k ) {
 			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
 		}
 
@@ -1738,6 +1800,18 @@ final class ANPA_Socios_Colab_Captacion {
 		$c = ANPA_Socios_Colab_Service::comercio_por_email( $email );
 
 		return array( ANPA_Socios_Colab::volta_comercio( $c ), is_array( $c ) ? (int) $c['id'] : 0 );
+	}
+
+	/**
+	 * 1.121.0: the name of a shop for an error message ('' = not found).
+	 *
+	 * @param  int $id Shop id.
+	 * @return string
+	 */
+	private static function nome_comercio( int $id ): string {
+		$c = $id > 0 ? ANPA_Socios_Colab_Service::comercio( $id ) : null;
+
+		return is_array( $c ) ? (string) $c['nome'] : '';
 	}
 
 	/**

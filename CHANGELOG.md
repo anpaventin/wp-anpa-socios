@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.121.0] - 2026-12-02
+
+### Added
+
+- **Captación → Contactos: «Importar CSV».** Sobe unha folla de cálculo gardada como CSV (UTF-8, comas ou punto
+  e coma, cabeceira na primeira fila, ata 500 filas e 1 MB) con nome e, se se quere, categoría, actividade,
+  persoa, teléfono, correo, web, Instagram, descrición, observacións e fonte. Se non hai categoría, propóñese pola
+  actividade. Primeiro vese unha vista previa e non se garda nada ata confirmar. Non se crea nada duplicado: os
+  que xa son establecemento ou teñen solicitude e as filas repetidas no ficheiro son erros; os que xa están en
+  captación só se actualizan se a xunta marca «Actualizar os datos» (mantense o estado e o historial; as
+  observacións novas engádense ao final). Ao confirmar compróbase todo de novo.
+- **Instagram do establecemento.** Pódese indicar no formulario «Quero colaborar», no panel do establecemento
+  (revísao a xunta coma o resto dos datos), na revisión de datos pendentes e nos contactos de captación (que
+  tamén gardan a web). Acéptase `@usuario`, `usuario` ou a ligazón ao perfil, e gárdase sempre como
+  `https://www.instagram.com/usuario/`; un valor que non sexa un perfil dá un erro claro e non se garda nada.
+- **Botón de contacto en cada establecemento** da páxina de establecementos (icona ao lado do nome, accesible
+  co teclado): amosa a web e o Instagram sempre, e o teléfono, o enderezo e o correo só se o establecemento o
+  autoriza. O mesmo no carné da área de socios e na publicación semanal (entrada e correo).
+- **«Que ven as familias»** no panel do establecemento: «Amosar o teléfono / o enderezo / o correo ás familias»,
+  desmarcados de inicio e gardados ao momento, sen revisión. A xunta tamén os pode cambiar ao editar o
+  establecemento.
+
+### Changed
+
+- **Non se poden repetir establecementos.** Dar de alta un establecemento, aprobar unha solicitude ou pasar un
+  contacto a colaborador co correo dun establecemento que xa existe (sen ter en conta maiúsculas nin espazos)
+  dá un erro claro e non garda nada. Un contacto novo de captación co correo ou o nome dun establecemento
+  colaborador («Xa é establecemento colaborador») ou doutro contacto («Xa está en captación») tampouco se garda.
+- **Acordo de fábrica**: as cláusulas 6 e 8 din agora que o teléfono, o enderezo e o correo publícanse só se o
+  establecemento o autoriza no seu panel.
+- Esquema da Rede 1.7.0: `instagram` e `publicar_telefono` / `publicar_enderezo` / `publicar_email` nos
+  establecementos, `instagram` nas solicitudes, `web` e `instagram` nos contactos. A depuración tras a baixa
+  borra tamén o Instagram e desmarca o que se amosaba.
+
 ## [1.120.1] - 2026-12-02
 
 ### Changed

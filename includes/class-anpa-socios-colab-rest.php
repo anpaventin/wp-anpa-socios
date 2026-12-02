@@ -162,6 +162,12 @@ final class ANPA_Socios_Colab_REST {
 			'callback'            => array( __CLASS__, 'handle_correo_curso' ),
 			'permission_callback' => $tenda,
 		) );
+		// 1.121.0: the shop shows (or not) its phone, address and email to the families.
+		register_rest_route( self::NS, '/colab/me/publicar', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_publicar' ),
+			'permission_callback' => $tenda,
+		) );
 		register_rest_route( self::NS, '/colab/ofertas', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( __CLASS__, 'handle_gardar_oferta' ),
@@ -596,6 +602,40 @@ final class ANPA_Socios_Colab_REST {
 	}
 
 	/**
+	 * POST /colab/me/publicar {publicar_telefono?, publicar_enderezo?,
+	 * publicar_email?: true|false} — 1.121.0: what of its contact the shop
+	 * shows to the families. Saved at once (no review by the junta); a
+	 * switch not sent stays as it is, and anything but true/false changes
+	 * nothing.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_publicar( WP_REST_Request $request ) {
+		$valores = array();
+		foreach ( array_keys( ANPA_Socios_Colab::PUBLICAR ) as $k ) {
+			$v = self::corpo( $request, $k );
+			if ( null === $v ) {
+				continue;
+			}
+			if ( ! is_bool( $v ) ) {
+				return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Indica se queres amosar ese dato ás familias.', 'anpa-socios' ), array( 'status' => 400, 'fields' => array( $k => __( 'Indica se queres amosar ese dato ás familias.', 'anpa-socios' ) ) ) );
+			}
+			$valores[ $k ] = $v;
+		}
+		if ( array() === $valores ) {
+			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Indica se queres amosar ese dato ás familias.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$id = self::id_comercio( $request );
+		$c  = (array) $request->get_param( '_anpa_colab_comercio' );
+		if ( ! ANPA_Socios_Colab_Service::gardar_publicar( $id, $valores, strtolower( (string) ( $c['email'] ?? '' ) ), 'comercio' ) ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+
+		return new WP_REST_Response( self::panel( $id ), 200 );
+	}
+
+	/**
 	 * DELETE /colab/me/session — signs the shop out.
 	 *
 	 * @param  WP_REST_Request $request Request.
@@ -969,11 +1009,21 @@ final class ANPA_Socios_Colab_REST {
 				'categoria'       => (string) $c['categoria'],
 				'categoria_texto' => (string) $c['categoria_texto'],
 				// 1.119.0: no phone nor address (not public data of the shop).
+				// 1.121.0: unless the shop allows each one ('' otherwise, publicas()).
 				'url_web'         => (string) $c['url_web'],
+				'instagram'       => (string) $c['instagram'],
 				'descricion'      => (string) $c['descricion'],
 				'logo_url'        => (string) $c['logo_url'],
 				'ofertas'         => $ofertas,
 			);
+			// 1.121.0: phone, address and email only when the shop allows each
+			// one (publicas() blanks them otherwise): absent keys, not empty ones.
+			$n = count( $comercios ) - 1;
+			foreach ( array( 'telefono', 'enderezo', 'email' ) as $k ) {
+				if ( '' !== (string) ( $c[ $k ] ?? '' ) ) {
+					$comercios[ $n ][ $k ] = (string) $c[ $k ];
+				}
+			}
 		}
 
 		return new WP_REST_Response( array( 'comercios' => $comercios, 'categorias' => ANPA_Socios_Colab::categorias() ), 200 );
@@ -1231,6 +1281,7 @@ final class ANPA_Socios_Colab_REST {
 				'responsable' => (string) $c['responsable'],
 				'telefono'    => (string) $c['telefono'],
 				'url_web'     => (string) $c['url_web'],
+				'instagram'   => (string) ( $c['instagram'] ?? '' ),
 				'enderezo'    => (string) $c['enderezo'],
 				'descricion'  => (string) $c['descricion'],
 				'categoria'   => (string) ( $c['categoria'] ?? '' ),
@@ -1241,6 +1292,10 @@ final class ANPA_Socios_Colab_REST {
 				'colaboracion_texto' => ANPA_Socios_Colab::texto_colaboracion( (string) ( $c['colabora_ata'] ?? '' ) ),
 				// 1.109.0: whether it gets the start-of-course email.
 				'correo_curso'       => 0 !== (int) ( $c['correo_curso'] ?? 1 ),
+				// 1.121.0: what of its contact the shop shows to the families.
+				'publicar_telefono'  => 1 === (int) ( $c['publicar_telefono'] ?? 0 ),
+				'publicar_enderezo'  => 1 === (int) ( $c['publicar_enderezo'] ?? 0 ),
+				'publicar_email'     => 1 === (int) ( $c['publicar_email'] ?? 0 ),
 			),
 			'categorias'       => ANPA_Socios_Colab::categorias(),
 			'proposta'         => $proposta,
