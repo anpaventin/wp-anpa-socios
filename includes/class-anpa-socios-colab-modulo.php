@@ -551,6 +551,15 @@ final class ANPA_Socios_Colab_Modulo {
 		if ( ! self::activo() || ! is_array( $seccions ) ) {
 			return $seccions;
 		}
+		// 1.119.0: the junta's procedure goes first (sections with the same
+		// `despois` are printed in the order they are added); the reference follows.
+		if ( class_exists( 'ANPA_Socios_Colab_Procedemento' ) ) {
+			$seccions[ ANPA_Socios_Colab_Procedemento::ID ] = array(
+				'titulo'  => __( 'Rede de colaboradores: procedemento para a xunta directiva', 'anpa-socios' ),
+				'despois' => 'extraescolares',
+				'render'  => array( 'ANPA_Socios_Colab_Procedemento', 'render' ),
+			);
+		}
 		$seccions[ self::ID ] = array(
 			'titulo'  => __( 'Rede de colaboradores: comercios, vantaxes e carné', 'anpa-socios' ),
 			'despois' => 'extraescolares',
@@ -642,6 +651,10 @@ final class ANPA_Socios_Colab_Modulo {
 		$li( __( 'Uso: a familia ensina o carné e o establecemento escanéao co móbil (ver «Carné e comprobación no comercio»).', 'anpa-socios' ) );
 		$li( __( 'Seguimento: consultas e usos en Usos e consultas, correo de comezo de curso en Axustes, e datas «Colabora ata» e baixas en Establecementos.', 'anpa-socios' ) );
 		echo '</ol>';
+		// 1.119.0: the full procedure is its own section, right before this one.
+		if ( class_exists( 'ANPA_Socios_Colab_Procedemento' ) ) {
+			echo '<p>' . esc_html__( 'Cada paso, explicado e coas incidencias habituais, está no procedemento para a xunta directiva, xusto antes desta sección.', 'anpa-socios' ) . ' <a href="#' . esc_attr( ANPA_Socios_Colab_Procedemento::ID ) . '">' . esc_html__( 'Ver o procedemento', 'anpa-socios' ) . '</a></p>';
+		}
 		$h3( __( 'Que hai en cada pestana', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'Resumo: o que agarda pola xunta (solicitudes, vantaxes e datos por aprobar, vantaxes sen anunciar e a próxima publicación), cada cousa coa ligazón á pestana onde se resolve, e catro cifras: establecementos activos, vantaxes en vigor e consultas e usos dos últimos 30 días.', 'anpa-socios' ) );

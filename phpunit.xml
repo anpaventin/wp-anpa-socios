@@ -209,6 +209,7 @@
       <file>tests/Test_ANPA_Socios_Colab_Acordo_Formato.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Antispam.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Acordo_Fabrica.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Procedemento.php</file>
     </testsuite>
   </testsuites>
 </phpunit>

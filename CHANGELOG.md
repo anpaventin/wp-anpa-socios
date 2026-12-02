@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.119.0] - 2026-12-02
+
+### Added
+
+- **Axuda → «Rede de colaboradores: procedemento para a xunta directiva».** Co módulo activo, unha sección nova,
+  antes da referencia do módulo, co procedemento completo: que é a Rede, quen fai que, que preparar antes de
+  empezar, os sete pasos (do primeiro contacto ao uso do carné no mostrador), as incidencias habituais, o
+  seguimento e as baixas, e as decisións que ten que tomar a xunta. Leva índice con ligazóns a cada apartado e
+  ás pestanas de Colaboradores, e o botón «Imprimir o procedemento» imprime só esta sección.
+
+### Changed
+
+- A sección de referencia da Rede mantén «O proceso completo, paso a paso» como resumo e remite ao procedemento.
+
 ## [1.118.0] - 2026-12-02
 
 ### Added
