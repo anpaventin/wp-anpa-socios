@@ -1,17 +1,17 @@
 {
   "name": "ANPA Socios",
   "slug": "anpa-socios",
-  "version": "1.120.0",
-  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.120.0/wp-anpa-socios-1.120.0.zip",
+  "version": "1.120.1",
+  "download_url": "https://github.com/anpaventin/wp-anpa-socios/releases/download/v1.120.1/wp-anpa-socios-1.120.1.zip",
   "homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "author": "ANPA Socios",
   "author_homepage": "https://github.com/anpaventin/wp-anpa-socios",
   "requires": "6.0",
   "tested": "6.7",
   "requires_php": "7.4",
-  "last_updated": "2026-12-02T19:00:00+01:00",
+  "last_updated": "2026-12-02T20:30:00+01:00",
   "sections": {
     "description": "Member management for parents associations (ANPA/AMPA) on WordPress: passwordless member area, children and extracurricular enrolment, encrypted SEPA banking, season lifecycle, native WordPress admin screens, and self-hosted updates from GitHub. PRERELEASE (beta) channel: only installs that opted in under Axustes → Actualizacións receive these builds.",
-    "changelog": "<h4>1.120.0</h4><ul><li>Quero colaborar: o acordo ábrese nunha ventá desde a liña de aceptación e xa non amosa o número de versión. Teléfono (número español), enderezo e categoría son obrigatorios. O correo di «Aceptaches o acordo de colaboración» e leva o acordo en PDF.</li><li>Vantaxes públicas sen teléfono nin enderezo do establecemento. O nome leva á súa web, o logo vai ao lado e a categoría é unha etiqueta pequena. As caixas quedan centradas.</li><li>Panel do establecemento con pestanas e sección de Axuda. O correo de benvida é opcional (Establecementos e Captación) e leva ligazón ao panel e á axuda.</li><li>Se un establecemento edita unha vantaxe aprobada, segue véndose a versión aprobada ata que a xunta aprobe os cambios. O establecemento pode retirar a versión antiga ou descartar os cambios, e ve o contacto da ANPA. Teléfono de contacto novo en Axustes xerais → Asociación.</li><li>Desfacer un uso na caixa: 15 minutos. Novo «Anular este uso» en Usos e consultas para a xunta.</li><li>Materiais: ilustración e cores da campaña «Rúa de Ames».</li><li>Inclúe a 1.119.0: procedemento da xunta dentro da Axuda.</li></ul>"
+    "changelog": "<h4>1.120.1</h4><ul><li>Distintivo «Establecemento colaborador» (A5 e adhesivo 12 × 12 cm) co deseño da pegatina da campaña: fondo branco, bordo verde, logo centrado, «Rede de colaboradores» entre liñas terracota, icona de tenda, titular con serifa e QR centrado.</li><li>Cartel de captación e imaxe para redes sen o oco arriba á esquerda: logo á esquerda, nomes á dereita e titular aliñado á esquerda en todo o ancho.</li></ul><h4>1.120.0</h4><ul><li>Quero colaborar: o acordo ábrese nunha ventá desde a liña de aceptación e xa non amosa o número de versión. Teléfono (número español), enderezo e categoría son obrigatorios. O correo di «Aceptaches o acordo de colaboración» e leva o acordo en PDF.</li><li>Vantaxes públicas sen teléfono nin enderezo do establecemento. O nome leva á súa web, o logo vai ao lado e a categoría é unha etiqueta pequena. As caixas quedan centradas.</li><li>Panel do establecemento con pestanas e sección de Axuda. O correo de benvida é opcional (Establecementos e Captación) e leva ligazón ao panel e á axuda.</li><li>Se un establecemento edita unha vantaxe aprobada, segue véndose a versión aprobada ata que a xunta aprobe os cambios. O establecemento pode retirar a versión antiga ou descartar os cambios, e ve o contacto da ANPA. Teléfono de contacto novo en Axustes xerais → Asociación.</li><li>Desfacer un uso na caixa: 15 minutos. Novo «Anular este uso» en Usos e consultas para a xunta.</li><li>Materiais: ilustración e cores da campaña «Rúa de Ames».</li><li>Inclúe a 1.119.0: procedemento da xunta dentro da Axuda.</li></ul>"
   }
 }
