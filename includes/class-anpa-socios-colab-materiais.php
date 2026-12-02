@@ -405,6 +405,8 @@ final class ANPA_Socios_Colab_Materiais {
 			'vantaxes'        => (string) ( $v['distintivo_vantaxes'] ?? '' ),
 			'carne'           => (string) ( $v['distintivo_carne'] ?? '' ),
 			'consulta'        => (string) ( $v['distintivo_consulta'] ?? '' ),
+			// 1.120.1: the network line of the badge (between two terracotta lines), the same text as the poster's.
+			'rede'            => (string) ( $v['captacion_rede'] ?? '' ),
 			'a5'              => __( 'A5 vertical (148 × 210 mm)', 'anpa-socios' ),
 			'cadrado'         => __( 'Adhesivo cadrado (12 × 12 cm)', 'anpa-socios' ),
 			'png'             => __( 'Descargar PNG', 'anpa-socios' ),

@@ -47,6 +47,9 @@
 
 	var NS = 'http://www.w3.org/2000/svg';
 	var SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+	// 1.120.1: the big titles (badge, poster, image for networks) in a bold serif, as in the campaign design.
+	var SERIF = "Georgia, 'Times New Roman', Times, serif";
+	var FONTE_SERIF = ' font-family="' + escXml(SERIF) + '"';
 	// The member card's colours (area.js), so card and badge look alike.
 	// Every text is ≥ 4.5:1 on its background, and the badge stays readable
 	// printed in black and white (dark text on white or very light fills,
@@ -63,6 +66,8 @@
 		// 1.120.0: the campaign palette («Rede de colaboradores · Rúa de Ames»).
 		verdeEscuro: '#153d34',
 		crema: '#f8f0e4',
+		// 1.120.1: the lines and the shop icon of the badge (≥ 4.5:1 on white).
+		terracota: '#a0492f',
 	};
 	var ORDE = ['a5', 'cadrado'];
 	var LOGO_MAX = 3 * 1024 * 1024;
@@ -104,7 +109,7 @@
 	/* ── Text measuring and wrapping (units: mm) ──────────────────── */
 
 	var medidor = null;
-	function ancho(t, tam, peso) {
+	function ancho(t, tam, peso, fam) {
 		if (medidor === null) {
 			medidor = false;
 			try {
@@ -116,29 +121,29 @@
 			}
 		}
 		if (medidor) {
-			medidor.font = peso + ' 100px ' + SANS;
+			medidor.font = peso + ' 100px ' + (fam || SANS);
 			return medidor.measureText(String(t)).width / 100 * tam;
 		}
-		return String(t).length * tam * (peso >= 700 ? 0.62 : 0.56);
+		return String(t).length * tam * (peso >= 700 ? 0.62 : 0.56) * (fam ? 1.04 : 1);
 	}
 
-	function cabe(t, max, tam, peso) {
-		return ancho(t, tam, peso) * MARXE_TEXTO <= max;
+	function cabe(t, max, tam, peso, fam) {
+		return ancho(t, tam, peso, fam) * MARXE_TEXTO <= max;
 	}
 
-	function recortar(t, max, tam, peso) {
+	function recortar(t, max, tam, peso, fam) {
 		var s = String(t);
-		if (cabe(s, max, tam, peso)) { return s; }
-		while (s.length > 1 && !cabe(s + '…', max, tam, peso)) { s = s.slice(0, -1); }
+		if (cabe(s, max, tam, peso, fam)) { return s; }
+		while (s.length > 1 && !cabe(s + '…', max, tam, peso, fam)) { s = s.slice(0, -1); }
 		return s.replace(/\s+$/, '') + '…';
 	}
 
-	function encher(palabras, max, tam, peso) {
+	function encher(palabras, max, tam, peso, fam) {
 		var linhas = [];
 		var actual = '';
 		palabras.forEach(function (p) {
 			var proba = actual ? actual + ' ' + p : p;
-			if (actual && !cabe(proba, max, tam, peso)) {
+			if (actual && !cabe(proba, max, tam, peso, fam)) {
 				linhas.push(actual);
 				actual = p;
 			} else {
@@ -150,16 +155,16 @@
 	}
 
 	/** Two lines of similar width (no lone last word) when that fits too. */
-	function equilibrar(linhas, max, tam, peso) {
+	function equilibrar(linhas, max, tam, peso, fam) {
 		if (linhas.length !== 2) { return linhas; }
 		var p = (linhas[0] + ' ' + linhas[1]).split(' ');
 		var mellor = linhas;
-		var peor = Math.max(ancho(linhas[0], tam, peso), ancho(linhas[1], tam, peso));
+		var peor = Math.max(ancho(linhas[0], tam, peso, fam), ancho(linhas[1], tam, peso, fam));
 		for (var i = 1; i < p.length; i++) {
 			var a = p.slice(0, i).join(' ');
 			var b = p.slice(i).join(' ');
-			var w = Math.max(ancho(a, tam, peso), ancho(b, tam, peso));
-			if (w < peor && cabe(a, max, tam, peso) && cabe(b, max, tam, peso)) {
+			var w = Math.max(ancho(a, tam, peso, fam), ancho(b, tam, peso, fam));
+			if (w < peor && cabe(a, max, tam, peso, fam) && cabe(b, max, tam, peso, fam)) {
 				mellor = [a, b];
 				peor = w;
 			}
@@ -171,24 +176,25 @@
 	 * Splits `t` into at most `maxLinhas` lines no wider than `max`. Fewer
 	 * lines win while the font stays at 85 % of `tamMax` or more; then the
 	 * largest size down to `tamMin` that fits. At the smallest size whatever
-	 * is left over is cut with «…».
+	 * is left over is cut with «…». 1.120.1: `fam` (optional) is the font
+	 * family it is measured in (SERIF for the big titles; default SANS).
 	 */
-	function partir(t, max, tamMax, tamMin, maxLinhas, peso) {
+	function partir(t, max, tamMax, tamMin, maxLinhas, peso, fam) {
 		var palabras = String(t || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
 		if (!palabras.length) { return { linhas: [], tam: tamMax }; }
 		for (var k = 1; k <= maxLinhas; k++) {
 			var chan = k < maxLinhas ? Math.max(tamMin, tamMax * 0.85) : tamMin;
 			for (var tam = tamMax; tam >= chan - 1e-9; tam -= 0.2) {
-				var l = encher(palabras, max, tam, peso);
-				var todas = l.every(function (x) { return cabe(x, max, tam, peso); });
-				if (l.length <= k && todas) { return { linhas: equilibrar(l, max, tam, peso), tam: tam }; }
+				var l = encher(palabras, max, tam, peso, fam);
+				var todas = l.every(function (x) { return cabe(x, max, tam, peso, fam); });
+				if (l.length <= k && todas) { return { linhas: equilibrar(l, max, tam, peso, fam), tam: tam }; }
 			}
 		}
-		var linhas = encher(palabras, max, tamMin, peso);
+		var linhas = encher(palabras, max, tamMin, peso, fam);
 		if (linhas.length > maxLinhas) {
 			linhas = linhas.slice(0, maxLinhas - 1).concat([linhas.slice(maxLinhas - 1).join(' ')]);
 		}
-		linhas = linhas.map(function (x) { return recortar(x, max, tamMin, peso); });
+		linhas = linhas.map(function (x) { return recortar(x, max, tamMin, peso, fam); });
 		// 1.118.0: counted, so axustar() prefers smaller texts to cut ones.
 		var cortado = linhas.join(' ') !== palabras.join(' ');
 		if (cortado) { cortes += 1; }
@@ -340,26 +346,14 @@
 			+ ' preserveAspectRatio="' + aspecto + '" clip-path="url(#' + id + ')" href="' + href + '" xlink:href="' + href + '"/>';
 	}
 
-	/** Frame with a green header band (rounded corners, no decoration). */
-	function marcoSvg(W, H, m, r, altoCab, id) {
-		var w = W - 2 * m;
-		var h = H - 2 * m;
+	/**
+	 * 1.120.1: the badge's frame, as the campaign sticker: white, with a thin
+	 * rounded dark green border (no header band).
+	 */
+	function marcoSvg(W, H, m, r) {
 		return '<rect width="' + W + '" height="' + H + '" fill="' + COR.branco + '"/>'
-			+ '<defs><clipPath id="' + id + '"><rect x="' + n(m) + '" y="' + n(m) + '" width="' + n(w) + '" height="' + n(h) + '" rx="' + n(r) + '"/></clipPath></defs>'
-			+ '<g clip-path="url(#' + id + ')"><rect x="' + n(m) + '" y="' + n(m) + '" width="' + n(w) + '" height="' + n(altoCab) + '" fill="' + COR.verde + '"/></g>'
-			+ '<rect x="' + n(m) + '" y="' + n(m) + '" width="' + n(w) + '" height="' + n(h) + '" rx="' + n(r) + '" fill="none" stroke="' + COR.verde + '" stroke-width="' + n(Math.max(0.8, W * 0.008)) + '"/>';
-	}
-
-	/** A pill (rounded box) with centred lines. */
-	function pilulaSvg(b, cx, cy, maxAncho) {
-		if (!b.linhas.length) { return ''; }
-		var lh = b.tam * 1.16;
-		var largo = 0;
-		b.linhas.forEach(function (l) { largo = Math.max(largo, ancho(l, b.tam, 700) * MARXE_TEXTO); });
-		var w = Math.min(maxAncho, largo + b.tam * 2.4);
-		var h = lh * b.linhas.length + b.tam * 1.1;
-		return '<rect x="' + n(cx - w / 2) + '" y="' + n(cy - h / 2) + '" width="' + n(w) + '" height="' + n(h) + '" rx="' + n(Math.min(h / 2, b.tam * 1.4)) + '" fill="' + COR.pilula + '"/>'
-			+ linhasTexto(b, cx, cy, COR.textoVerde, 700, 'middle');
+			+ '<rect x="' + n(m) + '" y="' + n(m) + '" width="' + n(W - 2 * m) + '" height="' + n(H - 2 * m) + '" rx="' + n(r) + '"'
+			+ ' fill="none" stroke="' + COR.verde + '" stroke-width="' + n(Math.max(0.6, W * 0.0075)) + '"/>';
 	}
 
 	/** Height of a block of lines (same line height as linhasTexto()). */
@@ -367,31 +361,126 @@
 		return b.linhas.length ? b.tam * (alto || 1.16) * b.linhas.length : 0;
 	}
 
-	/** Height of a pill (same as pilulaSvg()). */
-	function altoPilula(b) {
-		return b.linhas.length ? b.tam * 1.16 * b.linhas.length + b.tam * 1.1 : 0;
-	}
-
 	/**
-	 * The association name in the header: beside the logo (left aligned) or,
-	 * without a logo, centred; at most two lines, smaller before it is cut.
+	 * 1.120.1: the top of the badge: the round logo centred or, without a
+	 * logo, the association name in its place (two lines at most).
 	 */
-	function cabeceiraNome(cfg, logo, ids, W, m, altoCab, r, tamMax, tamMin) {
-		var nome = String(cfg.asociacion || '');
-		var cy = m + altoCab / 2;
-		if (logo) {
-			var cx = m + 4 + r;
-			var x = cx + r + 5;
-			return logoSvg(logo, cx, cy, r, ids.logo)
-				+ linhasTexto(partir(nome, W - m - 4 - x, tamMax, tamMin, 2, 700), x, cy, COR.branco, 700, 'start', 1.12);
-		}
-		return linhasTexto(partir(nome, W - 2 * m - 12, tamMax, tamMin, 2, 700), W / 2, cy, COR.branco, 700, 'middle', 1.12);
+	function logoCentro(cfg, logo, ids, W, arriba, r, max, tamMax, tamMin) {
+		if (logo) { return logoSvg(logo, W / 2, arriba + r, r, ids.logo); }
+		var b = partir(String(cfg.asociacion || ''), max, tamMax, tamMin, 2, 700);
+		return linhasTexto(b, W / 2, arriba + r, COR.verde, 700, 'middle', 1.12);
 	}
 
 	/**
-	 * A5 portrait, 148 × 210 mm (units: mm). The blocks are stacked and the
-	 * QR box takes the room left (up to 80 mm). The texts below the header
-	 * are 7 mm or more (capital letters about 5 mm), readable at 1–2 m.
+	 * 1.120.1: the network line («REDE DE COLABORADORES»): small capitals,
+	 * spaced, between two short terracotta lines. `cy`: its vertical middle.
+	 */
+	function etiquetaRede(t, cx, cy, max, tam, tamMin, trazo, oco) {
+		var esp = 0.12; // Letter spacing, em.
+		// The spacing makes each letter about 20 % wider than measured.
+		var b = partir(String(t || '').toUpperCase(), (max - 2 * (trazo + oco)) / 1.2, tam, tamMin, 1, 700);
+		if (!b.linhas.length) { return ''; }
+		var l = b.linhas[0];
+		var w = ancho(l, b.tam, 700) * MARXE_TEXTO + esp * b.tam * Math.max(0, l.length - 1);
+		var g = ' stroke="' + COR.terracota + '" stroke-width="' + n(Math.max(0.35, tam * 0.1)) + '" stroke-linecap="round"';
+		var x1 = cx - w / 2 - oco;
+		var x2 = cx + w / 2 + oco;
+		return '<line x1="' + n(x1 - trazo) + '" y1="' + n(cy) + '" x2="' + n(x1) + '" y2="' + n(cy) + '"' + g + '/>'
+			+ '<line x1="' + n(x2) + '" y1="' + n(cy) + '" x2="' + n(x2 + trazo) + '" y2="' + n(cy) + '"' + g + '/>'
+			// The spacing is shared out on both sides of the centre.
+			+ linhasTexto(b, cx + esp * b.tam / 2, cy, COR.verde, 700, 'middle', 1, ' letter-spacing="' + n(esp * b.tam) + '"');
+	}
+
+	/**
+	 * 1.120.1: the shop icon (an awning over a shop front), terracotta
+	 * outline, drawn `w` wide from (x, y) (height: w × 20 / 24).
+	 */
+	function iconaTenda(x, y, w) {
+		var e = w / 24;
+		return '<g transform="translate(' + n(x) + ' ' + n(y) + ') scale(' + n(e) + ')" fill="none" stroke="' + COR.terracota + '"'
+			+ ' stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">'
+			+ '<path d="M3 1H21L23 7H1Z"/>'
+			+ '<path d="M8 1L6.5 7M12 1V7M16 1L17.5 7"/>'
+			+ '<path d="M1 7v1.2a2.75 2.75 0 0 0 5.5 0a2.75 2.75 0 0 0 5.5 0a2.75 2.75 0 0 0 5.5 0a2.75 2.75 0 0 0 5.5 0V7"/>'
+			+ '<path d="M3 11V19H21V11"/>'
+			+ '<path d="M6 19V13.5H10.5V19"/>'
+			+ '<path d="M13 13.5H18.5V17H13Z"/>'
+			+ '<path d="M1 19H23"/>'
+			+ '</g>';
+	}
+
+	/**
+	 * 1.120.1: the badge, as the campaign sticker, one centred column: logo,
+	 * the network line between terracotta lines, the shop icon, the big
+	 * serif title, the advantages line and the card reminder (small), the
+	 * QR box (the room left, between `qMin` and `qMax`), the call and the
+	 * web address. `d`: the sizes of the format.
+	 */
+	function debuxoInsignia(cfg, q, logo, ids, s, d) {
+		var W = d.W;
+		var H = d.H;
+		var m = d.m;
+		var max = W - 2 * m - d.pad * 2;
+		var o = marcoSvg(W, H, m, d.r);
+		var y = m + d.arriba;
+		o += logoCentro(cfg, logo, ids, W, y, d.logo, max, d.nome, d.nome * 0.7);
+		y += 2 * d.logo + d.g;
+		var tR = mx(d.rede, d.rede * 0.85, s);
+		if (texto(cfg, 'rede')) {
+			o += etiquetaRede(texto(cfg, 'rede'), W / 2, y + tR / 2, max, tR, d.rede * 0.85, d.trazo, tR * 0.9);
+			y += tR + d.g;
+		}
+		var wI = d.icona * Math.max(0.85, s);
+		o += iconaTenda((W - wI) / 2, y, wI);
+		y += wI * 20 / 24 + d.g;
+
+		var bT = partir(texto(cfg, 'titular'), max, d.titulo * s, d.titulo * 0.75 * s, 2, 700, SERIF);
+		var bV = partir(texto(cfg, 'vantaxes'), max, d.vantaxes * s, d.vantaxes * 0.85, 2, 600);
+		var bP = partir(texto(cfg, 'carne'), max, d.carne * s, d.carne * 0.85, 1, 600);
+		var bC = partir(texto(cfg, 'consulta'), max, d.consulta * s, d.consulta * 0.85, 1, 700);
+		var bD = partir(String(cfg.dominio || ''), max, d.dominio, d.dominio * 0.8, 1, 600);
+		var hT = altoLinhas(bT, 1.04);
+		var hV = altoLinhas(bV, 1.18);
+		var hP = altoLinhas(bP);
+		var hC = altoLinhas(bC);
+		var hD = altoLinhas(bD);
+		var abaixo = H - m - d.baixo;
+		var resto = abaixo - y - hT - hV - hP - hC - hD - 3.4 * d.g;
+		var lado = Math.max(d.qMin, Math.min(d.qMax, resto));
+		o += linhasDende(bT, W / 2, y, COR.verde, 700, 'middle', 1.04, FONTE_SERIF);
+		y += hT + d.g * 0.6;
+		o += linhasDende(bV, W / 2, y, COR.texto, 600, 'middle', 1.18);
+		y += hV + d.g * 0.2;
+		o += linhasDende(bP, W / 2, y, COR.terracota, 600, 'middle');
+		y += hP + d.g * 0.8;
+		o += caixaQr(q, (W - lado) / 2, y, lado, d.qPad);
+		y += lado + d.g * 0.8;
+		o += linhasDende(bC, W / 2, y, COR.verde, 700, 'middle');
+		y += hC;
+		o += linhasDende(bD, W / 2, y, COR.verdeEscuro, 600, 'middle');
+		return { svg: o, cabe: resto >= d.qMin };
+	}
+
+	/** Sizes of the A5 badge, portrait 148 × 210 mm (units: mm). */
+	var INSIGNIA_A5 = {
+		W: 148, H: 210, m: 5, r: 7, pad: 8, arriba: 8, baixo: 5, g: 4,
+		logo: 15, nome: 7, rede: 4.4, trazo: 9, icona: 20,
+		titulo: 12.5, vantaxes: 6, carne: 5.4, consulta: 6.4, dominio: 6,
+		qMin: 60, qMax: 76, qPad: 2,
+	};
+
+	/** Sizes of the square sticker, 120 × 120 mm (units: mm). */
+	var INSIGNIA_CADRADO = {
+		W: 120, H: 120, m: 4, r: 6, pad: 5, arriba: 3.2, baixo: 2.2, g: 2.2,
+		logo: 9, nome: 4.4, rede: 3, trazo: 7, icona: 10.5,
+		titulo: 7.6, vantaxes: 3.6, carne: 3.2, consulta: 3.6, dominio: 3.6,
+		qMin: 38, qMax: 44, qPad: 1.5,
+	};
+
+	/**
+	 * A5 portrait: the same drawing as the sticker with more room. The QR
+	 * box is 60–76 mm (modules ≥ 30 mm for any URL); texts below the title
+	 * are 5.4 mm or more at full size.
 	 */
 	function corpoA5(cfg, q, logo, ids) {
 		// 1.118.0: the texts are editable; long ones make every size a little smaller (down to 75 %).
@@ -399,50 +488,12 @@
 	}
 
 	function debuxoA5(cfg, q, logo, ids, s) {
-		var W = 148;
-		var H = 210;
-		var m = 5;
-		var altoCab = 28;
-		var o = marcoSvg(W, H, m, 6, altoCab, ids.marco);
-		var max = W - 2 * m - 10;
-		o += cabeceiraNome(cfg, logo, ids, W, m, altoCab, 10.5, 6, 4.2);
-
-		var bT = partir(texto(cfg, 'titular'), max, 10.5 * s, 8.5 * s, 2, 800);
-		var bV = partir(texto(cfg, 'vantaxes'), max, 7.4 * s, 7 * s, 2, 600);
-		var bP = partir(texto(cfg, 'carne'), max - 8, 7.2 * s, 6.8 * s, 2, 700);
-		var bC = partir(texto(cfg, 'consulta'), max, 7.6 * s, 7 * s, 1, 700);
-		var bD = partir(String(cfg.dominio || ''), max, 7.2, 6, 1, 600);
-		var hT = altoLinhas(bT, 1.08);
-		var hV = altoLinhas(bV);
-		var hP = altoPilula(bP);
-		var hC = altoLinhas(bC);
-		var hD = altoLinhas(bD);
-		var g = 2.6 * s;
-		var arriba = m + altoCab + 3;
-		var abaixo = H - m - 4;
-		// QR box: what is left, between 60 and 80 mm (modules ≥ 30 mm for any URL).
-		var resto = abaixo - arriba - hT - hV - hP - hC - hD - 6 * g;
-		var lado = Math.max(60, Math.min(80, resto));
-		var y = arriba;
-		o += linhasTexto(bT, W / 2, y + hT / 2, COR.textoVerde, 800, 'middle', 1.08);
-		y += hT + g;
-		o += linhasTexto(bV, W / 2, y + hV / 2, COR.texto, 600, 'middle');
-		y += hV + g;
-		o += pilulaSvg(bP, W / 2, y + hP / 2, W - 2 * m - 8);
-		y += hP + g + 1;
-		o += caixaQr(q, (W - lado) / 2, y, lado, 2);
-		y += lado + g;
-		o += linhasTexto(bC, W / 2, y + hC / 2, COR.textoVerde, 700, 'middle');
-		y += hC + 1;
-		o += linhasTexto(bD, W / 2, y + hD / 2, COR.textoAzul, 600, 'middle');
-		return { svg: o, cabe: resto >= 60 };
+		return debuxoInsignia(cfg, q, logo, ids, s, INSIGNIA_A5);
 	}
 
 	/**
-	 * Square sticker, 120 × 120 mm (units: mm): header, title (one line when
-	 * it fits), the advantages line, then the card reminder (left) beside
-	 * the QR box (right, 45–52 mm), and under them the call and the web
-	 * address. Texts below the header are at least 5 mm (capitals ≈ 3.5 mm).
+	 * Square sticker, 120 × 120 mm: QR box 38–44 mm (modules ≥ 25 mm for
+	 * any URL), centred under the title as in the campaign sticker.
 	 */
 	function corpoCadrado(cfg, q, logo, ids) {
 		// 1.118.0: as corpoA5(), long texts make every size a little smaller (down to 75 %).
@@ -450,41 +501,7 @@
 	}
 
 	function debuxoCadrado(cfg, q, logo, ids, s) {
-		var W = 120;
-		var m = 4;
-		var altoCab = 16;
-		var o = marcoSvg(W, W, m, 5, altoCab, ids.marco);
-		var max = W - 2 * m - 8;
-		o += cabeceiraNome(cfg, logo, ids, W, m, altoCab, 6.4, 4.4, 3);
-
-		var bT = partir(texto(cfg, 'titular'), max, 7.2 * s, 5.6 * s, 2, 800);
-		var bV = partir(texto(cfg, 'vantaxes'), max, 5.4 * s, 5 * s, 2, 600);
-		var bC = partir(texto(cfg, 'consulta'), max, 5.6 * s, 5 * s, 1, 700);
-		var bD = partir(String(cfg.dominio || ''), max, 5.4, 4.6, 1, 600);
-		var hT = altoLinhas(bT, 1.08);
-		var hV = altoLinhas(bV);
-		var hC = altoLinhas(bC);
-		var hD = altoLinhas(bD);
-		var g = 2.4 * s;
-		var arriba = m + altoCab + 3;
-		var abaixo = W - m - 2.5;
-		var resto = abaixo - arriba - hT - hV - hC - hD - 4 * g - 1;
-		var lado = Math.max(45, Math.min(52, resto));
-		var y = arriba;
-		o += linhasTexto(bT, W / 2, y + hT / 2, COR.textoVerde, 800, 'middle', 1.08);
-		y += hT + g;
-		o += linhasTexto(bV, W / 2, y + hV / 2, COR.texto, 600, 'middle');
-		y += hV + g;
-		// QR box (modules ≥ 28 mm for any URL) on the right; the card reminder in the column left of it.
-		var qx = W - m - 4 - lado;
-		o += caixaQr(q, qx, y, lado, 1.5);
-		var colAncho = qx - (m + 4) - 4;
-		o += pilulaSvg(partir(texto(cfg, 'carne'), colAncho - 8, 5.4 * s, Math.min(4.6, 5 * s), 3, 700), m + 4 + colAncho / 2, y + lado / 2, colAncho);
-		y += lado + g;
-		o += linhasTexto(bC, W / 2, y + hC / 2, COR.textoVerde, 700, 'middle');
-		y += hC + 1;
-		o += linhasTexto(bD, W / 2, y + hD / 2, COR.textoAzul, 600, 'middle');
-		return { svg: o, cabe: resto >= 45 };
+		return debuxoInsignia(cfg, q, logo, ids, s, INSIGNIA_CADRADO);
 	}
 
 	/**
@@ -495,7 +512,7 @@
 		var q = matrizQr(cfg && cfg.url);
 		if (!q) { return ''; }
 		seq += 1;
-		var ids = { marco: 'anpa-dist-marco-' + seq, logo: 'anpa-dist-logo-' + seq };
+		var ids = { logo: 'anpa-dist-logo-' + seq };
 		if (formato === 'cadrado') {
 			return cabeceiraSvg(120, 120, '120 120', px) + corpoCadrado(cfg, q, logo, ids) + '</svg>';
 		}
@@ -537,10 +554,11 @@
 	}
 
 	/**
-	 * Labels as pills in rows aligned to the right edge `dir`, no row wider
-	 * than `max` (a label too long for a row alone is made smaller or cut).
+	 * Labels as pills in rows from the left edge `esq` (1.120.1; before, to
+	 * the right edge), no row wider than `max` (a label too long for a row
+	 * alone is made smaller or cut).
 	 */
-	function filaPilulas(textos, dir, arriba, max, tam, tamMin, padX, padY, oco) {
+	function filaPilulas(textos, esq, arriba, max, tam, tamMin, padX, padY, oco) {
 		var medir = function (t2) {
 			return textos.map(function (t) {
 				var b = partir(t, max - 2 * padX, t2, Math.min(tamMin, t2), 1, 700);
@@ -575,7 +593,7 @@
 		var y = arriba;
 		filas.forEach(function (f, i) {
 			if (i) { y += oco * 0.8; }
-			var x = dir - f.w;
+			var x = esq;
 			f.ps.forEach(function (p) {
 				o += caixaTexto(p.b, x, y + (f.h - p.h) / 2, p.w, p.h, COR.pilula, COR.verdeEscuro, 700);
 				x += p.w + oco;
@@ -586,22 +604,27 @@
 	}
 
 	/**
-	 * The association name and the «Rede de colaboradores» line, right
-	 * aligned beside the round logo (poster and image for networks).
-	 * Returns the SVG and the bottom of the block.
+	 * 1.120.1: the header of the poster and of the image for networks, as
+	 * the campaign design: the round logo at the top left, the association
+	 * name and the «Rede de colaboradores» line right aligned on the same
+	 * row, and a thin rule under them across the whole width (`esq`–`dir`).
+	 * Returns the SVG and the bottom of the block (the rule).
 	 */
-	function cabeceiraDereita(cfg, logo, ids, dir, esq, arriba, r, oco, tN, tNmin, tR, tRmin) {
+	function cabeceiraFila(cfg, logo, ids, esq, dir, arriba, r, oco, tN, tNmin, tR, tRmin, trazo) {
 		var cy = arriba + r;
-		var xT = logo ? dir - 2 * r - oco : dir;
-		var bN = partir(String(cfg.asociacion || ''), xT - esq, tN, tNmin, 2, 700);
-		var bR = partir(texto(cfg, 'captacion_rede'), xT - esq, tR, tRmin, 1, 400);
+		var xL = logo ? esq + 2 * r + oco : esq;
+		var bN = partir(String(cfg.asociacion || ''), dir - xL, tN, tNmin, 2, 700);
+		var bR = partir(texto(cfg, 'captacion_rede'), dir - xL, tR, tRmin, 1, 400);
 		var hN = altoLinhas(bN, 1.25);
 		var hR = altoLinhas(bR, 1.25);
 		var top = Math.max(arriba, cy - (hN + hR) / 2);
-		var o = logo ? logoSvg(logo, dir - r, cy, r, ids.logo) : '';
-		o += linhasDende(bN, xT, top, COR.verdeEscuro, 700, 'end', 1.25);
-		o += linhasDende(bR, xT, top + hN, COR.verde, 400, 'end', 1.25);
-		return { svg: o, abaixo: Math.max(logo ? arriba + 2 * r : arriba, top + hN + hR) };
+		var o = logo ? logoSvg(logo, esq + r, cy, r, ids.logo) : '';
+		o += linhasDende(bR, dir, top, COR.verde, 400, 'end', 1.25);
+		o += linhasDende(bN, dir, top + hR, COR.verdeEscuro, 700, 'end', 1.25);
+		var y = Math.max(logo ? arriba + 2 * r : arriba, top + hN + hR) + oco;
+		o += '<line x1="' + n(esq) + '" y1="' + n(y) + '" x2="' + n(dir) + '" y2="' + n(y) + '" stroke="' + COR.verde + '"'
+			+ ' stroke-opacity="0.45" stroke-width="' + n(trazo) + '"/>';
+		return { svg: o, abaixo: y };
 	}
 
 	/** Blocks stacked from `arriba` ([block, colour, weight, line height, gap before, extra]). */
@@ -635,36 +658,38 @@
 	/**
 	 * Recruiting poster, drawn on A4 (210 × 297 mm; the A3 one is the same
 	 * drawing, larger). The illustration (2:3) fills the width from the top
-	 * and is covered from 252 mm down by the green band with the QR. Top
-	 * right: name, title, subtitle and labels, which must end above the
-	 * houses (100 mm); in the band, the call, the line, the website and
-	 * the email, and the note.
+	 * and is covered from 252 mm down by the green band with the QR. At the
+	 * top (1.120.1, as the campaign design): the header row (logo left,
+	 * names right, a rule), then the title (bold serif), subtitle and
+	 * labels, left aligned across the width (14 mm margins), which must end
+	 * above the houses (100 mm); in the band, the call, the line, the
+	 * website and the email, and the note.
 	 */
 	function debuxoCartel(cfg, q, rec, ids, s) {
 		var W = 210;
 		var H = 297;
-		var dir = 198;
-		var esq = 44;
+		var esq = 14;
+		var dir = W - 14;
 		var max = dir - esq;
 		var g = Math.max(0.6, s);
 		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.crema + '"/>'
 			+ ilustracion(rec.imx.cartel, 0, 0, W, 315, 'none');
-		var cab = cabeceiraDereita(cfg, rec.logo, ids, dir, esq, 9, 8.5, 3.5, mx(4.2, 3.4, s), 3.4, mx(3.6, 3, s), 3);
+		var cab = cabeceiraFila(cfg, rec.logo, ids, esq, dir, 10, 9, 3.5, mx(4.4, 3.4, s), 3.4, mx(3.8, 3, s), 3, 0.35);
 		o += cab.svg;
 		var halo = ' stroke="' + COR.crema + '" stroke-width="' + n(1.2 * g) + '" stroke-linejoin="round" paint-order="stroke"';
-		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(13.6, 10, s), 10, 2, 800);
+		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(16, 10, s), 10, 2, 700, SERIF);
 		var bS = partir(texto(cfg, 'cartel_subtitulo'), max, mx(6.3, 5, s), 5, 3, 600);
 		var arriba = pila([
-			[bT, COR.verde, 800, 1.08, 0, halo],
-			[bS, COR.verdeEscuro, 600, 1.22, 3.2 * g, halo],
-		], dir, cab.abaixo + 5.5 * g, 'end');
+			[bT, COR.verde, 700, 1.08, 0, halo + FONTE_SERIF],
+			[bS, COR.verdeEscuro, 600, 1.22, 4 * g, halo],
+		], esq, cab.abaixo + 8 * g, 'start');
 		o += arriba.svg;
-		var y = cab.abaixo + 5.5 * g + arriba.alto;
+		var y = cab.abaixo + 8 * g + arriba.alto;
 		var etiquetas = [1, 2, 3].map(function (k) { return texto(cfg, 'cartel_etiqueta_' + k); }).filter(Boolean);
 		if (etiquetas.length) {
-			var et = filaPilulas(etiquetas, dir, y + 4.2 * g, max, mx(4.4, 3.6, s), 3.6, 4, 1.6, 3);
+			var et = filaPilulas(etiquetas, esq, y + 5 * g, max, mx(4.4, 3.6, s), 3.6, 4, 1.6, 3);
 			o += et.svg;
-			y += 4.2 * g + et.alto;
+			y += 5 * g + et.alto;
 		}
 
 		// The green band: QR on the left, the texts beside it.
@@ -688,29 +713,30 @@
 
 	/**
 	 * Image for networks, 1080 × 1350 px (units: px): the illustration fills
-	 * it; top right, the name, title, subtitle and the address in a green
-	 * pill, all above the houses (640 px).
+	 * it; at the top (1.120.1) the header row as on the poster, then the
+	 * title, the subtitle and the address in a green pill, left aligned
+	 * across the width (64 px margins), all above the houses (640 px).
 	 */
 	function debuxoRedes(cfg, rec, ids, s) {
 		var W = 1080;
 		var H = 1350;
-		var dir = 1016;
-		var esq = 300;
+		var esq = 64;
+		var dir = W - 64;
 		var max = dir - esq;
 		var g = Math.max(0.6, s);
 		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.crema + '"/>'
 			+ ilustracion(rec.imx.redes, 0, 0, W, H);
-		var cab = cabeceiraDereita(cfg, rec.logo, ids, dir, esq, 70, 46, 18, mx(25, 20, s), 20, mx(22, 18, s), 18);
+		var cab = cabeceiraFila(cfg, rec.logo, ids, esq, dir, 56, 48, 20, mx(26, 20, s), 20, mx(23, 18, s), 18, 2);
 		o += cab.svg;
 		// The title has room for a third line here (the poster keeps two).
-		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(84, 48, s), 48, 3, 800);
-		var bS = partir(texto(cfg, 'redes_subtitulo'), max, mx(36, 28, s), 28, 3, 600);
+		var bT = partir(texto(cfg, 'captacion_titular'), max, mx(92, 48, s), 48, 3, 700, SERIF);
+		var bS = partir(texto(cfg, 'redes_subtitulo'), max, mx(38, 28, s), 28, 3, 600);
 		var p = pila([
-			[bT, COR.verde, 800, 1.06, 0],
-			[bS, COR.verdeEscuro, 600, 1.25, 24 * g],
-		], dir, cab.abaixo + 44 * g, 'end');
+			[bT, COR.verde, 700, 1.06, 0, FONTE_SERIF],
+			[bS, COR.verdeEscuro, 600, 1.25, 26 * g],
+		], esq, cab.abaixo + 48 * g, 'start');
 		o += p.svg;
-		var y = cab.abaixo + 44 * g + p.alto;
+		var y = cab.abaixo + 48 * g + p.alto;
 		// A cut address is useless: an address too long for the pill gives way to the website.
 		var c0 = cortes;
 		var bU = partir(String(cfg.enderezo || ''), max - 68, mx(32, 22, s), 22, 1, 700);
@@ -722,7 +748,7 @@
 			var wU = Math.min(max, ancho(bU.linhas[0], bU.tam, 700) * MARXE_TEXTO + 68);
 			var hU = bU.tam * 1.16 + 28;
 			y += 30 * g;
-			o += caixaTexto(bU, dir - wU, y, wU, hU, COR.verde, COR.branco, 700);
+			o += caixaTexto(bU, esq, y, wU, hU, COR.verde, COR.branco, 700);
 			y += hU;
 		}
 		return { svg: o, cabe: y <= 640 };

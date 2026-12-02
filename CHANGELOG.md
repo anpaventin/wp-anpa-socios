@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.120.1] - 2026-12-02
+
+### Changed
+
+- **Novo deseño do distintivo «Establecemento colaborador»** (A5 e adhesivo de 12 × 12 cm), como a pegatina da
+  campaña: fondo branco cun bordo verde escuro redondeado, o logo da ANPA centrado arriba, a liña da rede
+  (o texto «Rede de colaboradores» de Axustes) en maiúsculas entre dúas liñas terracota, unha icona de tenda
+  terracota, o titular grande en letra con serifa, o QR centrado e a web debaixo. Os catro textos editables do
+  distintivo seguen tendo o seu sitio (o recordatorio do carné, máis pequeno).
+- **Cartel de captación (A4 e A3) e imaxe para redes sen o oco arriba á esquerda.** O logo vai arriba á
+  esquerda, o nome da ANPA e a liña da rede á dereita na mesma fila e unha liña fina debaixo; o titular (con
+  serifa), o subtítulo, as etiquetas e o enderezo van aliñados á esquerda aproveitando todo o ancho. A franxa
+  verde do pe do cartel non cambia.
+
 ## [1.120.0] - 2026-12-02
 
 ### Added

@@ -326,25 +326,26 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		// call axustar() with sizes scaled by `s`, never below 75 %).
 		$this->assertStringContainsString( 'return axustar(function (s) { return debuxoA5(cfg, q, logo, ids, s); }, 0.75);', $this->fn( self::MOTOR, 'corpoA5' ) );
 		$this->assertStringContainsString( 'return axustar(function (s) { return debuxoCadrado(cfg, q, logo, ids, s); }, 0.75);', $this->fn( self::MOTOR, 'corpoCadrado' ) );
-		$a5 = $this->fn( self::MOTOR, 'debuxoA5' );
-		$this->assertStringContainsString( 'var lado = Math.max(60, Math.min(80, resto));', $a5 );
-		$this->assertStringContainsString( 'o += caixaQr(q, (W - lado) / 2, y, lado, 2);', $a5 );
-		$this->assertStringContainsString( 'return { svg: o, cabe: resto >= 60 };', $a5 );
-		$cad = $this->fn( self::MOTOR, 'debuxoCadrado' );
-		$this->assertStringContainsString( 'var lado = Math.max(45, Math.min(52, resto));', $cad );
-		$this->assertStringContainsString( 'o += caixaQr(q, qx, y, lado, 1.5);', $cad );
-		$this->assertStringContainsString( 'return { svg: o, cabe: resto >= 45 };', $cad );
+		// 1.120.1: both formats are one drawing (debuxoInsignia) with the sizes of each.
+		$this->assertStringContainsString( 'return debuxoInsignia(cfg, q, logo, ids, s, INSIGNIA_A5);', $this->fn( self::MOTOR, 'debuxoA5' ) );
+		$this->assertStringContainsString( 'return debuxoInsignia(cfg, q, logo, ids, s, INSIGNIA_CADRADO);', $this->fn( self::MOTOR, 'debuxoCadrado' ) );
+		$ins = $this->fn( self::MOTOR, 'debuxoInsignia' );
+		$this->assertStringContainsString( 'var lado = Math.max(d.qMin, Math.min(d.qMax, resto));', $ins );
+		$this->assertStringContainsString( 'o += caixaQr(q, (W - lado) / 2, y, lado, d.qPad);', $ins, 'the QR centred' );
+		$this->assertStringContainsString( 'return { svg: o, cabe: resto >= d.qMin };', $ins );
+		$this->assertStringContainsString( 'qMin: 60, qMax: 76, qPad: 2,', $js );
+		$this->assertStringContainsString( 'qMin: 38, qMax: 44, qPad: 1.5,', $js );
 		foreach ( array( 21, 25, 29, 33, 41, 57 ) as $n ) {
 			$this->assertGreaterThanOrEqual( 30.0, $n * ( 60 - 4 ) / ( $n + 8 ), 'A5, ' . $n . ' modules' );
-			$this->assertGreaterThanOrEqual( 28.0, $n * ( 45 - 3 ) / ( $n + 8 ), 'square, ' . $n . ' modules' );
+			$this->assertGreaterThanOrEqual( 25.0, $n * ( 38 - 3 ) / ( $n + 8 ), 'square, ' . $n . ' modules' );
 		}
-		// Readable texts: A5 ≥ 6 mm below the header at full size (≥ 4.5 mm at 75 %), square ≥ 4.6 mm.
-		foreach ( array( "'vantaxes'), max, 7.4 * s, 7 * s, 2, 600)", "'carne'), max - 8, 7.2 * s, 6.8 * s, 2, 700)", "'consulta'), max, 7.6 * s, 7 * s, 1, 700)", "String(cfg.dominio || ''), max, 7.2, 6, 1, 600)" ) as $t ) {
-			$this->assertStringContainsString( $t, $a5, $t );
+		// Every editable text of the badge keeps a place (the card reminder too, small).
+		foreach ( array( "texto(cfg, 'titular'), max, d.titulo * s,", "texto(cfg, 'vantaxes'), max, d.vantaxes * s,", "texto(cfg, 'carne'), max, d.carne * s,", "texto(cfg, 'consulta'), max, d.consulta * s,", "String(cfg.dominio || ''), max, d.dominio," ) as $t ) {
+			$this->assertStringContainsString( $t, $ins, $t );
 		}
-		foreach ( array( "'vantaxes'), max, 5.4 * s, 5 * s, 2, 600)", "'consulta'), max, 5.6 * s, 5 * s, 1, 700)", "String(cfg.dominio || ''), max, 5.4, 4.6, 1, 600)" ) as $t ) {
-			$this->assertStringContainsString( $t, $cad, $t );
-		}
+		// Readable at full size: A5 ≥ 5.4 mm under the title, the square ≥ 3.2 mm.
+		$this->assertStringContainsString( 'titulo: 12.5, vantaxes: 6, carne: 5.4, consulta: 6.4, dominio: 6,', $js );
+		$this->assertStringContainsString( 'titulo: 7.6, vantaxes: 3.6, carne: 3.2, consulta: 3.6, dominio: 3.6,', $js );
 		$this->assertStringContainsString( 'var mod = interior / (q.n + 8);', $this->fn( self::MOTOR, 'caixaQr' ), 'quiet zone of four modules' );
 		$p = $this->fn( self::MOTOR, 'imprimir' );
 		$this->assertStringContainsString( "'@page{size:' + w + ' ' + h + ';margin:0}'", $p );
@@ -357,6 +358,40 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$this->assertStringContainsString( ".catch(function () { return null; });", $l, 'a logo that fails never breaks the badge' );
 		$this->assertStringContainsString( "credentials: mesma ? 'same-origin' : 'omit'", $l );
 		$this->assertStringContainsString( "if (urlSegura(cfg.logo) && !logo) { aviso(avisos, cfg, texto(cfg, 'sen_logo')); }", $this->fn( self::MOTOR, 'montar' ) );
+	}
+
+	/** 1.120.1: the badge as the campaign sticker. */
+	public function test_badge_is_drawn_as_the_campaign_sticker(): void {
+		$js  = $this->src( self::MOTOR );
+		$ins = $this->fn( self::MOTOR, 'debuxoInsignia' );
+		// White, a thin rounded dark green border, no green header band.
+		$m = $this->fn( self::MOTOR, 'marcoSvg' );
+		$this->assertStringContainsString( "' fill=\"none\" stroke=\"' + COR.verde + '\"", $m );
+		$this->assertStringNotContainsString( 'altoCab', $m );
+		$this->assertStringContainsString( 'var o = marcoSvg(W, H, m, d.r);', $ins );
+		// The logo centred at the top (the name in its place without a logo).
+		$this->assertStringContainsString( 'if (logo) { return logoSvg(logo, W / 2, arriba + r, r, ids.logo); }', $this->fn( self::MOTOR, 'logoCentro' ) );
+		// The network line between two terracotta lines; the shop icon in terracotta, drawn as paths.
+		$this->assertStringContainsString( "terracota: '#a0492f',", $js );
+		$r = $this->fn( self::MOTOR, 'etiquetaRede' );
+		$this->assertSame( 2, substr_count( $r, "'<line x1=\"'" ) );
+		$this->assertStringContainsString( "' stroke=\"' + COR.terracota + '\"", $r );
+		$this->assertStringContainsString( "String(t || '').toUpperCase()", $r );
+		$this->assertStringContainsString( "o += etiquetaRede(texto(cfg, 'rede'),", $ins );
+		$i = $this->fn( self::MOTOR, 'iconaTenda' );
+		$this->assertStringContainsString( "fill=\"none\" stroke=\"' + COR.terracota + '\"", $i );
+		$this->assertGreaterThanOrEqual( 5, substr_count( $i, "'<path d=\"" ) );
+		$this->assertStringNotContainsString( '<image', $i, 'no new image file' );
+		$this->assertStringContainsString( 'o += iconaTenda((W - wI) / 2, y, wI);', $ins );
+		// The big title in a bold serif, measured in the same font.
+		$this->assertStringContainsString( "var SERIF = \"Georgia, 'Times New Roman', Times, serif\";", $js );
+		$this->assertStringContainsString( "partir(texto(cfg, 'titular'), max, d.titulo * s, d.titulo * 0.75 * s, 2, 700, SERIF)", $ins );
+		$this->assertStringContainsString( "o += linhasDende(bT, W / 2, y, COR.verde, 700, 'middle', 1.04, FONTE_SERIF);", $ins );
+		$this->assertStringContainsString( "medidor.font = peso + ' 100px ' + (fam || SANS);", $this->fn( self::MOTOR, 'ancho' ) );
+		// The network line is the editable «Rede de colaboradores» text, never written in the engine.
+		$c = ANPA_Socios_Colab_Materiais::config( 'ANPA', '', 'https://e.gal/v/', 'e.gal' );
+		$this->assertSame( 'Rede de colaboradores', $c['textos']['rede'] );
+		$this->assertSame( 'Outra rede', ANPA_Socios_Colab_Materiais::textos( 'admin', array( 'captacion_rede' => 'Outra rede' ) )['rede'] );
 	}
 
 	// ── The shop panel block and the help ─────────────────────────────

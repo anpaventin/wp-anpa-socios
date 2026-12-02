@@ -475,16 +475,39 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 		// Every text place is limited in lines (catalogue: linhas).
 		$c = ANPA_Socios_Colab_Materiais::catalogo();
 		foreach ( array(
-			'captacion_titular' => "partir(texto(cfg, 'captacion_titular'), max, mx(13.6, 10, s), 10, 2, 800)",
+			'captacion_titular' => "partir(texto(cfg, 'captacion_titular'), max, mx(16, 10, s), 10, 2, 700, SERIF)",
 			'cartel_subtitulo'  => "partir(texto(cfg, 'cartel_subtitulo'), max, mx(6.3, 5, s), 5, 3, 600)",
 			'cartel_chamada'    => "partir(texto(cfg, 'cartel_chamada'), w, mx(9.5, 7, s), 7, 1, 800)",
 			'cartel_condicions' => "partir(texto(cfg, 'cartel_condicions'), w, mx(3.7, 3, s), 3, 2, 400)",
-			'redes_subtitulo'   => "partir(texto(cfg, 'redes_subtitulo'), max, mx(36, 28, s), 28, 3, 600)",
+			'redes_subtitulo'   => "partir(texto(cfg, 'redes_subtitulo'), max, mx(38, 28, s), 28, 3, 600)",
 		) as $k => $s ) {
 			$this->assertStringContainsString( $s, $js, $k );
-			$this->assertSame( 1, preg_match( '/, (\d), \d+\)$/', $s, $mm ), $k );
+			$this->assertSame( 1, preg_match( '/, (\d), \d+(, SERIF)?\)$/', $s, $mm ), $k );
 			$this->assertSame( $c[ $k ]['linhas'], (int) $mm[1], $k . ': same lines as the catalogue' );
 		}
+	}
+
+	/** 1.120.1: the poster and the image for networks start at the top left, as the campaign design. */
+	public function test_poster_and_network_header_from_the_left(): void {
+		$f = $this->fn( self::MOTOR, 'cabeceiraFila' );
+		$this->assertStringContainsString( 'logoSvg(logo, esq + r, cy, r, ids.logo)', $f, 'the logo at the top left' );
+		$this->assertStringContainsString( "linhasDende(bN, dir, top + hR, COR.verdeEscuro, 700, 'end', 1.25)", $f, 'the names right aligned on the same row' );
+		$this->assertStringContainsString( "'<line x1=\"' + n(esq) + '\" y1=\"' + n(y) + '\" x2=\"' + n(dir) + '\"", $f, 'a thin rule under them' );
+		$c = $this->fn( self::MOTOR, 'debuxoCartel' );
+		$this->assertStringContainsString( "var esq = 14;
+		var dir = W - 14;", $c, '14 mm margins' );
+		$this->assertStringContainsString( "], esq, cab.abaixo + 8 * g, 'start');", $c, 'title and subtitle left aligned' );
+		$this->assertStringContainsString( "[bT, COR.verde, 700, 1.08, 0, halo + FONTE_SERIF],", $c, 'serif title' );
+		$this->assertStringContainsString( 'filaPilulas(etiquetas, esq,', $c );
+		$this->assertStringContainsString( "o += '<rect x=\"0\" y=\"' + pe + '\" width=\"' + W + '\" height=\"' + (H - pe) + '\" fill=\"' + COR.verde + '\"/>';", $c, 'the green band stays' );
+		$r = $this->fn( self::MOTOR, 'debuxoRedes' );
+		$this->assertStringContainsString( "var esq = 64;
+		var dir = W - 64;", $r, '64 px margins' );
+		$this->assertStringContainsString( "], esq, cab.abaixo + 48 * g, 'start');", $r );
+		$this->assertStringContainsString( "[bT, COR.verde, 700, 1.06, 0, FONTE_SERIF],", $r );
+		$this->assertStringContainsString( 'caixaTexto(bU, esq, y, wU, hU, COR.verde, COR.branco, 700)', $r, 'the address pill from the left' );
+		$this->assertStringContainsString( 'var x = esq;', $this->fn( self::MOTOR, 'filaPilulas' ) );
+		$this->assertStringNotContainsString( 'cabeceiraDereita', $this->src( self::MOTOR ) );
 	}
 
 	public function test_png_sizes_print_and_the_shop_panel(): void {
