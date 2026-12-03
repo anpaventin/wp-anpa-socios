@@ -65,6 +65,17 @@ final class Test_ANPA_Socios_Colab_Editar_Imaxe extends TestCase {
 		$this->assertStringContainsString( "self::url( 'establecementos' )", $m );
 	}
 
+	public function test_back_link_returns_to_the_screen_of_origin_only_inside_colaboradores(): void {
+		$a = $this->admin();
+		$this->assertStringContainsString( "add_query_arg( 'anpa_volver'", $this->metodo( $a, 'editar_imaxe' ) );
+		$m = $this->metodo( $a, 'aviso_editor_imaxe' );
+		// A path on this site only: no host, no «//», validated, and a Colaboradores screen; else the default.
+		$this->assertStringContainsString( "0 === strpos( \$volver, '/' ) && 0 !== strpos( \$volver, '//' )", $m );
+		$this->assertStringContainsString( 'wp_validate_redirect( $volver', $m );
+		$this->assertStringContainsString( "strpos( \$volver, 'page=anpa-socios-colab' )", $m );
+		$this->assertStringContainsString( 'esc_url( $volver )', $m );
+	}
+
 	public function test_images_are_read_from_the_attachment_not_cached(): void {
 		$s = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$m = $this->metodo( $s, 'imaxe_url' );

@@ -1977,7 +1977,14 @@ final class ANPA_Socios_Colab_Admin {
 			return '';
 		}
 
-		return '<br><a class="button-link anpa-colab-editar-imaxe" href="' . esc_url( admin_url( 'post.php?post=' . $id . '&action=edit&image-editor' ) ) . '">' . esc_html__( 'Editar imaxe', 'anpa-socios' ) . '</a>';
+		// The way back is the screen the board came from (form, list), never an outside address.
+		$volver = (string) wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through esc_url/wp_validate_redirect.
+		$href   = admin_url( 'post.php?post=' . $id . '&action=edit&image-editor' );
+		if ( '' !== $volver ) {
+			$href = add_query_arg( 'anpa_volver', rawurlencode( $volver ), $href );
+		}
+
+		return '<br><a class="button-link anpa-colab-editar-imaxe" href="' . esc_url( $href ) . '">' . esc_html__( 'Editar imaxe', 'anpa-socios' ) . '</a>';
 	}
 
 	/**
@@ -1991,7 +1998,14 @@ final class ANPA_Socios_Colab_Admin {
 		if ( 'post.php' !== $pagenow || $id <= 0 || ! current_user_can( self::CAP ) || '' === (string) get_post_meta( $id, ANPA_Socios_Colab_Service::META_COMERCIO, true ) ) {
 			return;
 		}
-		echo '<div class="notice notice-info"><p>' . esc_html__( 'Imaxe dos colaboradores.', 'anpa-socios' ) . ' <a href="' . esc_url( self::url( 'establecementos' ) ) . '">' . esc_html__( 'Volver a Colaboradores', 'anpa-socios' ) . '</a></p></div>';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only return address, validated below.
+		$volver = isset( $_GET['anpa_volver'] ) ? rawurldecode( (string) wp_unslash( $_GET['anpa_volver'] ) ) : '';
+		// Only a path on this site (no host, no «//»), and only a Colaboradores screen.
+		$volver = ( 0 === strpos( $volver, '/' ) && 0 !== strpos( $volver, '//' ) ) ? (string) wp_validate_redirect( $volver, '' ) : '';
+		if ( '' === $volver || false === strpos( $volver, 'page=anpa-socios-colab' ) ) {
+			$volver = self::url( 'establecementos' );
+		}
+		echo '<div class="notice notice-info"><p>' . esc_html__( 'Imaxe dos colaboradores.', 'anpa-socios' ) . ' <a href="' . esc_url( $volver ) . '">' . esc_html__( 'Volver a Colaboradores', 'anpa-socios' ) . '</a></p></div>';
 	}
 
 	private static function miniatura( string $url, int $lado = 96 ): string {
