@@ -290,13 +290,21 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertSame( array( 'estado' => 'contactado', 'texto' => 'Froitería' ), $f );
 		$this->assertSame( '', $this->cap( 'filtros_limpos', array( 'inventado', '' ) )['estado'] );
 		$this->assertSame( 100, mb_strlen( $this->cap( 'filtros_limpos', array( '', str_repeat( 'á', 300 ) ) )['texto'] ) );
-		$fc = $this->fn( 'filtros_contactos' );
-		$this->assertStringContainsString( "wp_verify_nonce( \$nonce, 'anpa_colab_contactos_filtrar' )", $fc );
-		$this->assertStringNotContainsString( "\$_GET['texto_contacto']", $fc, 'the search text never comes from the URL' );
-		$this->assertStringContainsString( 'sanitize_key( wp_unslash( (string) $_GET[\'estado_contacto\'] ) )', $fc );
+		// 1.123.1: only the state can come from a link; the search text is never sent anywhere.
+		$fc = $this->fn( 'estado_inicial_contactos' );
+		$this->assertStringContainsString( "sanitize_key( wp_unslash( (string) \$_GET['estado_contacto'] ) )", $fc );
+		$this->assertStringContainsString( "self::filtros_limpos( \$estado, '' )['estado']", $fc );
+		$this->assertStringNotContainsString( 'texto_contacto', $fc );
 		$c = $this->fn( 'render_contactos' );
-		$this->assertStringContainsString( '<form method="post"', $c );
-		$this->assertStringContainsString( "wp_nonce_field( 'anpa_colab_contactos_filtrar', '_colab_filtro_nonce', false );", $c );
+		// One filter: no server filter form or second search box; the bar of the table filters at once.
+		$this->assertStringNotContainsString( 'name="estado_contacto"', $c );
+		$this->assertStringNotContainsString( 'name="texto_contacto"', $c );
+		$this->assertStringNotContainsString( "__( 'Filtrar', 'anpa-socios' )", $c );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::contactos( array() )', $c );
+		$this->assertStringContainsString( 'data-colab-filtro="6"', $c );
+		$this->assertStringContainsString( "data-colab-filtro-inicial=\"' . esc_attr( \$inicial )", $c );
+		// The green «Colaborador» rows filter as «colaborador» even when their stored state differs.
+		$this->assertStringContainsString( "data-filtro=\"' . esc_attr( \$colab ? 'colaborador' : \$estado )", $c );
 	}
 
 	public function test_contact_form_and_delete_confirmation(): void {

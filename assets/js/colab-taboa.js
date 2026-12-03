@@ -7,6 +7,12 @@
  * PHP-rendered <tr> nodes are kept, so their links, forms and nonces keep
  * working; without JavaScript the table renders complete.
  *
+ * Optional select filter on one column (1.123.1, e.g. the contacts' state):
+ * the table declares `data-colab-filtro` (column index), `data-colab-filtro-etiqueta`
+ * (label), `data-colab-filtro-opcions` (JSON [[value,label],…]) and optionally
+ * `data-colab-filtro-inicial`; each cell of that column carries `data-filtro`.
+ * It applies at once, like the search.
+ *
  * Sort key per cell: its `data-orde` attribute when present (timestamps,
  * numbers, state order), else its text. Headers with `data-sen-orde` (actions,
  * thumbnails) are not sortable.
@@ -67,11 +73,13 @@
 	}
 
 	/**
-	 * Rows ({chaves:[...]}) filtered by the query on `texto` and sorted by the
-	 * column index. Pure: returns a new array.
+	 * Rows ({texto, chaves:[...], filtro}) filtered by the query on `texto` and
+	 * by the select value on `filtro` ('' = all), then sorted by the column
+	 * index. Pure: returns a new array.
 	 */
-	function preparar(filas, consulta, col, dir) {
-		var visibles = filas.filter(function (f) { return coincide(f.texto, consulta); });
+	function preparar(filas, consulta, col, dir, filtro) {
+		var fv = filtro === null || filtro === undefined ? '' : String(filtro);
+		var visibles = filas.filter(function (f) { return coincide(f.texto, consulta) && ('' === fv || String(f.filtro || '') === fv); });
 		if (col === null || col === undefined || col < 0) {
 			return visibles;
 		}
@@ -92,14 +100,17 @@
 		if (!cabeceira || !corpo || taboaEl.getAttribute('data-colab-taboa-activa')) { return; }
 		taboaEl.setAttribute('data-colab-taboa-activa', '1');
 
+		var colFiltro = taboaEl.hasAttribute('data-colab-filtro') ? parseInt(taboaEl.getAttribute('data-colab-filtro'), 10) : -1;
 		var filas = Array.prototype.map.call(corpo.rows, function (tr) {
+			var cela = colFiltro >= 0 ? tr.cells[colFiltro] : null;
 			return {
 				nodo: tr,
 				texto: tr.textContent,
+				filtro: cela ? (cela.getAttribute('data-filtro') || '') : '',
 				chaves: Array.prototype.map.call(tr.cells, function (td) { return chaveOrde(td.getAttribute('data-orde'), td.textContent); })
 			};
 		});
-		var estado = { col: null, dir: 'asc', pax: 1, tam: 10, q: '' };
+		var estado = { col: null, dir: 'asc', pax: 1, tam: 10, q: '', f: '' };
 		var etiquetas = [];
 
 		var envolt = el(doc, 'div', 'anpa-colab-taboa-envolt');
@@ -111,6 +122,25 @@
 		busca.setAttribute('aria-label', 'Buscar na listaxe');
 		var conta = el(doc, 'span', 'anpa-colab-taboa-conta');
 		barra.appendChild(busca);
+		if (colFiltro >= 0) {
+			var opcions = [];
+			try { opcions = JSON.parse(taboaEl.getAttribute('data-colab-filtro-opcions') || '[]'); } catch (e) { opcions = []; }
+			var rotulo = el(doc, 'label', 'anpa-colab-taboa-filtro', (taboaEl.getAttribute('data-colab-filtro-etiqueta') || '') + ' ');
+			var selF = el(doc, 'select');
+			var todos = el(doc, 'option', '', 'Todos');
+			todos.value = '';
+			selF.appendChild(todos);
+			var inicial = taboaEl.getAttribute('data-colab-filtro-inicial') || '';
+			opcions.forEach(function (o) {
+				var opt = el(doc, 'option', '', String(o[1]));
+				opt.value = String(o[0]);
+				if (opt.value === inicial) { opt.selected = true; estado.f = inicial; }
+				selF.appendChild(opt);
+			});
+			selF.addEventListener('change', function () { estado.f = selF.value; estado.pax = 1; pintar(); });
+			rotulo.appendChild(selF);
+			barra.appendChild(rotulo);
+		}
 		barra.appendChild(conta);
 		var cadro = el(doc, 'div', 'anpa-colab-taboa-cadro');
 		envolt.appendChild(barra);
@@ -136,7 +166,7 @@
 		});
 
 		function pintar() {
-			var lista = preparar(filas, estado.q, estado.col, estado.dir);
+			var lista = preparar(filas, estado.q, estado.col, estado.dir, estado.f);
 			var paxinas = Math.max(1, Math.ceil(lista.length / (estado.tam || lista.length || 1)));
 			estado.pax = Math.min(Math.max(1, estado.pax), paxinas);
 			Array.prototype.forEach.call(cabeceira.cells, function (th, i) {

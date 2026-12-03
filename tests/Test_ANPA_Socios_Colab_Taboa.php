@@ -38,7 +38,10 @@ final class Test_ANPA_Socios_Colab_Taboa extends TestCase {
 			. "i:t.preparar(f,'',1,'asc').map(function(x){return x.chaves[0];}),"
 			. "j:t.preparar(f,'',1,'desc').map(function(x){return x.chaves[0];}),"
 			. "k:t.preparar(f,'zap',null,'asc').map(function(x){return x.chaves[0];}),"
-			. "l:f.length};process.stdout.write(JSON.stringify(r));";
+			. "l:f.length,"
+			. "m:t.preparar([{texto:'A',chaves:['A'],filtro:'colaborador'},{texto:'B',chaves:['B'],filtro:'pendente'},{texto:'C',chaves:['C'],filtro:'colaborador'}],'',0,'desc','colaborador').map(function(x){return x.chaves[0];}),"
+			. "n:t.preparar([{texto:'A',chaves:['A'],filtro:'colaborador'},{texto:'B',chaves:['B'],filtro:'pendente'}],'b',null,'asc','').map(function(x){return x.chaves[0];}),"
+			. "o:t.preparar([{texto:'A',chaves:['A'],filtro:'colaborador'}],'',null,'asc','pendente').length};process.stdout.write(JSON.stringify(r));";
 		$out = shell_exec( escapeshellarg( $node ) . ' -e ' . escapeshellarg( $script ) . ' ' . escapeshellarg( dirname( __DIR__ ) ) );
 		$this->assertSame(
 			array(
@@ -53,6 +56,10 @@ final class Test_ANPA_Socios_Colab_Taboa extends TestCase {
 				'j' => array( 'Bar', 'Café', 'Zapatos' ),
 				'k' => array( 'Zapatos' ),
 				'l' => 3,
+				// 1.123.1: the state select filters at once, together with the search.
+				'm' => array( 'C', 'A' ),
+				'n' => array( 'B' ),
+				'o' => 0,
 			),
 			json_decode( (string) $out, true )
 		);
@@ -73,7 +80,7 @@ final class Test_ANPA_Socios_Colab_Taboa extends TestCase {
 	public function test_the_five_tables_carry_the_attribute(): void {
 		$cap = $this->src( 'includes/class-anpa-socios-colab-captacion-admin.php' );
 		$adm = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
-		$this->assertStringContainsString( 'style="max-width:1300px" data-colab-taboa><thead>', $cap, 'contactos' );
+		$this->assertStringContainsString( 'style="max-width:1300px" data-colab-taboa data-colab-filtro="6"', $cap, 'contactos' );
 		$this->assertStringContainsString( '<table class="widefat striped" data-colab-taboa><thead>', $cap, 'resoltas' );
 		$this->assertStringContainsString( 'style="max-width:1100px" data-colab-taboa><thead><tr><th>\' . esc_html__( \'Comercio\'', $adm );
 		$this->assertStringContainsString( 'style="max-width:1200px" data-colab-taboa><thead><tr><th data-sen-orde></th><th>\' . esc_html__( \'Oferta\'', $adm );

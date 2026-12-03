@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.123.1] - 2026-12-03
+
+### Changed
+
+- **Un só filtro nos contactos de Captación.** Antes había dúas caixas de busca: o formulario «Estado / Buscar / Filtrar», que recargaba a páxina, e a busca nova da táboa. Agora só queda a barra da táboa, co desplegable «Estado» xunto a «Buscar…», e os dous aplícanse ao momento e xuntos (por exemplo, «Pendente» e «Bertamiráns»). Os contactos que xa son establecementos colaboradores seguen marcados en verde e saen co estado «Colaborador» aínda que o seu estado gardado sexa outro. Unha ligazón con `estado_contacto=…` abre a lista xa filtrada por ese estado. O texto buscado non se envía nunca ao servidor.
+
 ## [1.123.0] - 2026-12-03
 
 ### Added

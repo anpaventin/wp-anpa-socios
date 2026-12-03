@@ -1238,26 +1238,18 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	// ── Contacts ──────────────────────────────────────────────────────
 
 	/**
-	 * The contacts filter: the state from the link (GET) or the form, the
-	 * text only from the form (POST + nonce), so a name or an e-mail typed
-	 * as the search never ends up in a URL.
+	 * 1.123.1: the state a link opens the list with (`estado_contacto` in the
+	 * URL, read-only navigation). The list itself is filtered at once in the
+	 * browser (state select and search over all rows), so the search text
+	 * never reaches the server or a URL.
 	 *
-	 * @return array{estado:string,texto:string}
+	 * @return string Known state slug or ''.
 	 */
-	private static function filtros_contactos(): array {
-		$estado = '';
-		$texto  = '';
-		// phpcs:disable WordPress.Security.NonceVerification -- nonce checked below for the POST; the GET state is read-only navigation.
-		$nonce = isset( $_POST['_colab_filtro_nonce'] ) && is_scalar( $_POST['_colab_filtro_nonce'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['_colab_filtro_nonce'] ) ) : '';
-		if ( '' !== $nonce && wp_verify_nonce( $nonce, 'anpa_colab_contactos_filtrar' ) && current_user_can( self::CAP ) ) {
-			$estado = isset( $_POST['estado_contacto'] ) && is_scalar( $_POST['estado_contacto'] ) ? sanitize_key( wp_unslash( (string) $_POST['estado_contacto'] ) ) : '';
-			$texto  = isset( $_POST['texto_contacto'] ) && is_scalar( $_POST['texto_contacto'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_POST['texto_contacto'] ) ) ) : '';
-		} elseif ( isset( $_GET['estado_contacto'] ) && is_scalar( $_GET['estado_contacto'] ) ) {
-			$estado = sanitize_key( wp_unslash( (string) $_GET['estado_contacto'] ) );
-		}
-		// phpcs:enable
+	private static function estado_inicial_contactos(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only navigation.
+		$estado = isset( $_GET['estado_contacto'] ) && is_scalar( $_GET['estado_contacto'] ) ? sanitize_key( wp_unslash( (string) $_GET['estado_contacto'] ) ) : '';
 
-		return self::filtros_limpos( $estado, $texto );
+		return self::filtros_limpos( $estado, '' )['estado'];
 	}
 
 	/**
@@ -1281,7 +1273,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	 * @return void
 	 */
 	private static function render_contactos( string $post ): void {
-		$f       = self::filtros_contactos();
+		$inicial = self::estado_inicial_contactos();
 		$estados = self::estados_contacto();
 		$aqui    = ANPA_Socios_Colab_Admin::url( self::VISTA );
 
@@ -1292,19 +1284,9 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			return;
 		}
 
-		echo '<form method="post" action="' . esc_url( $aqui . '#colab-contactos' ) . '" style="margin:12px 0">';
-		wp_nonce_field( 'anpa_colab_contactos_filtrar', '_colab_filtro_nonce', false );
-		echo '<label>' . esc_html__( 'Estado', 'anpa-socios' ) . ' <select name="estado_contacto"><option value="">' . esc_html__( 'Todos', 'anpa-socios' ) . '</option>';
-		foreach ( $estados as $slug => $etiqueta ) {
-			echo '<option value="' . esc_attr( (string) $slug ) . '"' . selected( $f['estado'], (string) $slug, false ) . '>' . esc_html( (string) $etiqueta ) . '</option>';
-		}
-		echo '</select></label> ';
-		echo '<label>' . esc_html__( 'Buscar', 'anpa-socios' ) . ' <input type="search" name="texto_contacto" maxlength="100" value="' . esc_attr( $f['texto'] ) . '" placeholder="' . esc_attr__( 'Nome, persoa, correo…', 'anpa-socios' ) . '"></label> ';
-		submit_button( __( 'Filtrar', 'anpa-socios' ), 'secondary', '', false );
-		echo ' <a class="button-link" href="' . esc_url( $aqui . '#colab-contactos' ) . '">' . esc_html__( 'Quitar os filtros', 'anpa-socios' ) . '</a>';
-		echo ' <a class="button" href="' . esc_url( add_query_arg( 'contacto', 0, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Engadir contacto', 'anpa-socios' ) . '</a>';
-		echo ' <a class="button" href="' . esc_url( add_query_arg( 'importar', 1, $aqui ) . '#colab-importar' ) . '">' . esc_html__( 'Importar CSV', 'anpa-socios' ) . '</a>';
-		echo '</form>';
+		// 1.123.1: one filter only. The state and the search apply at once in the bar above the table.
+		echo '<p style="margin:12px 0"><a class="button" href="' . esc_url( add_query_arg( 'contacto', 0, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Engadir contacto', 'anpa-socios' ) . '</a>';
+		echo ' <a class="button" href="' . esc_url( add_query_arg( 'importar', 1, $aqui ) . '#colab-importar' ) . '">' . esc_html__( 'Importar CSV', 'anpa-socios' ) . '</a></p>';
 		// 1.122.0: links of logos that are still to download (a CSV import that ran out of time).
 		$pendentes = ANPA_Socios_Colab_Captacion::contar_logos_pendentes();
 		if ( $pendentes > 0 ) {
@@ -1316,20 +1298,17 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 
 		self::render_contacto_borrar( $post );
 
-		$filtros = array();
-		if ( '' !== $f['estado'] ) {
-			$filtros['estado'] = $f['estado'];
-		}
-		if ( '' !== $f['texto'] ) {
-			$filtros['texto'] = $f['texto'];
-		}
-		$lista = ANPA_Socios_Colab_Captacion::contactos( $filtros );
+		$lista = ANPA_Socios_Colab_Captacion::contactos( array() );
 		// 1.110.0: the contacts that became collaborating shops stand out.
 		echo '<p class="description"><span style="display:inline-block;width:12px;height:12px;background:#d8f3dc;border-left:4px solid #1e7e34;vertical-align:middle"></span> ' . esc_html__( 'Os contactos que xa son establecementos colaboradores van marcados en verde, co estado «Colaborador».', 'anpa-socios' ) . '</p>';
 		if ( array() === $lista ) {
-			echo '<p>' . esc_html( array() === $filtros ? __( 'Aínda non hai contactos.', 'anpa-socios' ) : __( 'Non hai contactos con este filtro.', 'anpa-socios' ) ) . '</p>';
+			echo '<p>' . esc_html__( 'Aínda non hai contactos.', 'anpa-socios' ) . '</p>';
 		} else {
-			echo '<table class="widefat striped" style="max-width:1300px" data-colab-taboa><thead><tr><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Lugar', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Persoa', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Contactou', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Cando', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Observacións', 'anpa-socios' ) . '</th><th data-sen-orde></th></tr></thead><tbody>';
+			$opcions = array();
+			foreach ( $estados as $slug => $etiqueta ) {
+				$opcions[] = array( (string) $slug, (string) $etiqueta );
+			}
+			echo '<table class="widefat striped" style="max-width:1300px" data-colab-taboa data-colab-filtro="6" data-colab-filtro-etiqueta="' . esc_attr__( 'Estado', 'anpa-socios' ) . '" data-colab-filtro-opcions="' . esc_attr( (string) wp_json_encode( $opcions ) ) . '" data-colab-filtro-inicial="' . esc_attr( $inicial ) . '"><thead><tr><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Lugar', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Persoa', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Contactou', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Cando', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Observacións', 'anpa-socios' ) . '</th><th data-sen-orde></th></tr></thead><tbody>';
 			foreach ( $lista as $c ) {
 				$c      = (array) $c;
 				$id     = (int) ( $c['id'] ?? 0 );
@@ -1337,7 +1316,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				$cando  = (int) ( $c['contactado_ts'] ?? 0 );
 				$colab  = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c );
 				$etiq   = $colab ? (string) ( $estados['colaborador'] ?? 'Colaborador' ) : (string) ( $estados[ $estado ] ?? $estado );
-				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td>' . self::logo_html( (int) ( $c['logo_id'] ?? 0 ), 32, false ) . '<strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( '' !== (string) ( $c['lugar'] ?? '' ) ? (string) $c['lugar'] : (string) ( $c['parroquia'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td data-orde="' . (int) array_search( $colab ? 'colaborador' : $estado, array_keys( $estados ), true ) . '">' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td data-orde="' . (int) $cando . '">' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() and ligazons_contacto() escape.
+				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td>' . self::logo_html( (int) ( $c['logo_id'] ?? 0 ), 32, false ) . '<strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( '' !== (string) ( $c['lugar'] ?? '' ) ? (string) $c['lugar'] : (string) ( $c['parroquia'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td data-filtro="' . esc_attr( $colab ? 'colaborador' : $estado ) . '" data-orde="' . (int) array_search( $colab ? 'colaborador' : $estado, array_keys( $estados ), true ) . '">' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td data-orde="' . (int) $cando . '">' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() and ligazons_contacto() escape.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'contacto', $id, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'borrar_contacto', $id, $aqui ) . '#colab-contacto-borrar' ) . '">' . esc_html__( 'Borrar', 'anpa-socios' ) . '</a>';
 				if ( ! $colab ) {
