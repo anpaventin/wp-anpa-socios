@@ -262,7 +262,7 @@ final class Test_ANPA_Socios_Colab_Duplicados extends TestCase {
 		$this->assertStringContainsString( "'instagram'   => \$s['instagram'],", $c, 'approving cleans it as shop data' );
 		$this->assertStringContainsString( "'instagram'      => (string) ( \$c['datos']['instagram'] ?? '' ),", $c, 'and copies it to the shop' );
 		$this->assertStringContainsString( "'url_web'     => (string) ( \$c['web'] ?? '' ),", $c, 'a contact passes its web to its shop' );
-		$this->assertStringContainsString( 'enderezo, url_web, instagram, logo_id, descricion', $c, 'read back (COLUMNAS)' );
+		$this->assertStringContainsString( 'enderezo, provincia, concello, parroquia, lugar, url_web, instagram, logo_id, descricion', $c, 'read back (COLUMNAS)' );
 	}
 
 	public function test_the_admin_form_shows_the_refusal_on_the_email(): void {

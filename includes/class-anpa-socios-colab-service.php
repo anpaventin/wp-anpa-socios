@@ -255,6 +255,34 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
+	 * 1.123.0: the junta saves the address of a shop (street, lugar, parish,
+	 * concello, province), only the fields `$d` has (a form without them keeps
+	 * the stored ones). The shop's own changes go through proposals instead.
+	 *
+	 * @param  int                  $id Shop id.
+	 * @param  array<string,string> $d  Clean fields (ANPA_Socios_Colab::limpar_comercio()).
+	 * @return bool
+	 */
+	public static function gardar_enderezo( int $id, array $d ): bool {
+		global $wpdb;
+		$datos = array();
+		foreach ( array( 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia' ) as $k ) {
+			if ( array_key_exists( $k, $d ) ) {
+				$datos[ $k ] = (string) $d[ $k ];
+			}
+		}
+		if ( array() === $datos || $id <= 0 ) {
+			return true;
+		}
+		$datos['actualizado_en'] = current_time( 'mysql' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->update( ANPA_Socios_Colab_DB::comercios(), $datos, array( 'id' => $id ) );
+		self::limpar_cache(); // The address may be on the public list.
+
+		return false !== $ok;
+	}
+
+	/**
 	 * 1.121.0: what of its contact a shop shows to the families (its panel or
 	 * the junta). Saved at once, not as a proposal: they are switches, not
 	 * data. Only the switches in `$valores` change; the public list is
@@ -630,7 +658,7 @@ final class ANPA_Socios_Colab_Service {
 		$id      = (int) $c['id'];
 		$ofertas = self::ofertas_de( $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table; only from the state read.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', instagram = '', publicar_telefono = 0, publicar_enderezo = 0, publicar_email = 0, enderezo = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', acordo_ligazon = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::comercios() . " SET responsable = '', telefono = '', url_web = '', instagram = '', publicar_telefono = 0, publicar_enderezo = 0, publicar_email = 0, enderezo = '', lugar = '', parroquia = '', concello = '', provincia = '', descricion = '', logo_id = 0, cubertos = 0, proposta = NULL, proposta_ts = 0, proposta_manual = 0, proposta_motivo = '', acordo_persoa = '', acordo_doc = '', acordo_ligazon = '', volver_nonce = '', depurado = 1, actualizado_en = %s WHERE id = %d AND estado = 'inactivo' AND depurado = 0 AND baixa_ts = %d", current_time( 'mysql' ), $id, (int) $c['baixa_ts'] ) );
 		if ( 1 !== (int) $n ) {
 			return false;
 		}
@@ -1966,7 +1994,7 @@ final class ANPA_Socios_Colab_Service {
 		$o = ANPA_Socios_Colab_DB::ofertas();
 		$c = ANPA_Socios_Colab_DB::comercios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.instagram, c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT o.id, o.titulo, o.desconto, o.tipo, o.valor, o.descricion, o.condicions, o.valida_dende, o.valida_ata, o.acumulable, o.usos_familia, o.usos_periodo, o.imaxe_id, o.publicada_ts, c.id AS comercio_id, c.nome, c.categoria, c.url_web, c.instagram, c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.lugar AS c_lugar, c.concello AS c_concello, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email, c.descricion AS comercio_descricion, c.logo_id, c.estado AS comercio_estado, c.colabora_ata FROM {$o} o JOIN {$c} c ON c.id = o.comercio_id WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC, o.id DESC", ANPA_Socios_Colab::APROBADA ), ARRAY_A );
 		$hoxe = current_time( 'Y-m-d' );
 		$cats = ANPA_Socios_Colab::categorias();
 		$out  = array();
@@ -1984,6 +2012,8 @@ final class ANPA_Socios_Colab_Service {
 				array(
 					'telefono'          => $r['c_telefono'],
 					'enderezo'          => $r['c_enderezo'],
+					'lugar'             => $r['c_lugar'],
+					'concello'          => $r['c_concello'],
 					'email'             => $r['c_email'],
 					'publicar_telefono' => $r['publicar_telefono'],
 					'publicar_enderezo' => $r['publicar_enderezo'],
@@ -1992,7 +2022,7 @@ final class ANPA_Socios_Colab_Service {
 					'instagram'         => $r['instagram'],
 				)
 			);
-			unset( $r['comercio_estado'], $r['colabora_ata'], $r['c_telefono'], $r['c_enderezo'], $r['c_email'], $r['publicar_telefono'], $r['publicar_enderezo'], $r['publicar_email'], $r['instagram'] );
+			unset( $r['comercio_estado'], $r['colabora_ata'], $r['c_telefono'], $r['c_enderezo'], $r['c_lugar'], $r['c_concello'], $r['c_email'], $r['publicar_telefono'], $r['publicar_enderezo'], $r['publicar_email'], $r['instagram'] );
 			$cid = (int) $r['comercio_id'];
 			if ( ! isset( $out[ $cid ] ) ) {
 				$out[ $cid ] = array(

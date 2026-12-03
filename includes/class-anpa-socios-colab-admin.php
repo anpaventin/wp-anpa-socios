@@ -288,7 +288,7 @@ final class ANPA_Socios_Colab_Admin {
 		$id = isset( $_POST['id'] ) ? (int) wp_unslash( $_POST['id'] ) : 0;
 		$in = isset( $_POST['comercio'] ) && is_array( $_POST['comercio'] ) ? wp_unslash( $_POST['comercio'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cleaned by limpar_comercio().
 		$cru = (array) $in;
-		$in  = array_intersect_key( (array) $in, array( 'nome' => 1, 'email' => 1 ) );
+		$in  = array_intersect_key( (array) $in, array( 'nome' => 1, 'email' => 1, 'enderezo' => 1, 'lugar' => 1, 'parroquia' => 1, 'concello' => 1, 'provincia' => 1 ) );
 		// 1.106.0: the category, only one of the listed ones ('' = none).
 		$cat             = isset( $cru['categoria'] ) && is_scalar( $cru['categoria'] ) ? sanitize_key( (string) $cru['categoria'] ) : '';
 		$in['categoria'] = array_key_exists( $cat, ANPA_Socios_Colab::categorias() ) ? $cat : '';
@@ -309,6 +309,8 @@ final class ANPA_Socios_Colab_Admin {
 			set_transient( 'anpa_colab_form_' . get_current_user_id(), array( 'datos' => array_merge( $r['datos'], array( 'colabora_ata' => $ata ) ), 'erros' => array( 'email' => $res->get_error_message() ), 'acordo' => $papel ), 5 * MINUTE_IN_SECONDS );
 			self::volver( 'comercio_erro', 'establecementos', $id > 0 ? array( 'editar' => $id ) : array() );
 		}
+		// 1.123.0: the address (street, lugar, parroquia, concello, provincia) the form sent.
+		ANPA_Socios_Colab_Service::gardar_enderezo( (int) $res, $r['datos'] );
 		ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'comercio_colab', (string) $res, $id > 0 ? 'update' : 'create' );
 		// The rest is saved already: an error below only leaves that part as it was.
 		$avisos = array();
@@ -1370,6 +1372,10 @@ final class ANPA_Socios_Colab_Admin {
 			'url_web'     => __( 'Web', 'anpa-socios' ),
 			'instagram'   => __( 'Instagram', 'anpa-socios' ),
 			'enderezo'    => __( 'Enderezo', 'anpa-socios' ),
+			'lugar'       => __( 'Lugar', 'anpa-socios' ),
+			'parroquia'   => __( 'Parroquia', 'anpa-socios' ),
+			'concello'    => __( 'Concello', 'anpa-socios' ),
+			'provincia'   => __( 'Provincia', 'anpa-socios' ),
 			'descricion'  => __( 'Descrición', 'anpa-socios' ),
 			'categoria'   => __( 'Categoría', 'anpa-socios' ),
 		);
@@ -1583,7 +1589,7 @@ final class ANPA_Socios_Colab_Admin {
 			return is_array( $c ) ? (string) ( $c[ $k ] ?? '' ) : '';
 		};
 		echo '<h3 id="colab-comercio">' . esc_html( $editar > 0 ? __( 'Editar comercio', 'anpa-socios' ) : __( 'Engadir comercio', 'anpa-socios' ) ) . '</h3>';
-		echo '<p class="description">' . esc_html__( 'Só o nome, o correo de acceso e a categoría. O comercio entra no seu panel con ese correo (recibe un código en cada acceso, sen contrasinal) e enche alí os seus datos e o seu logo, que revisades antes de publicalos.', 'anpa-socios' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Só o nome, o correo de acceso, a categoría e o enderezo. O comercio entra no seu panel con ese correo (recibe un código en cada acceso, sen contrasinal) e enche alí os seus datos e o seu logo, que revisades antes de publicalos.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . $post . '" enctype="multipart/form-data"><input type="hidden" name="action" value="anpa_colab_comercio"><input type="hidden" name="id" value="' . (int) $editar . '">';
 		wp_nonce_field( 'anpa_colab_comercio' );
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -1608,6 +1614,10 @@ final class ANPA_Socios_Colab_Admin {
 			echo '<p style="color:#b32d2e">' . esc_html( (string) $erros['categoria'] ) . '</p>';
 		}
 		echo '</td></tr>';
+		// 1.123.0: the address: street, lugar, parroquia, concello and provincia (the ANPA's while empty).
+		if ( class_exists( 'ANPA_Socios_Colab_Captacion_Admin' ) ) {
+			echo ANPA_Socios_Colab_Captacion_Admin::filas_enderezo( 'comercio', 'colab', is_array( $c ) ? $c : array(), $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- filas_enderezo() escapes.
+		}
 		// 1.109.0: the last day of the collaboration (empty = no end date).
 		$erro_ata = isset( $erros['colabora_ata'] ) ? (string) $erros['colabora_ata'] : '';
 		echo '<tr><th scope="row"><label for="colab-colabora-ata">' . esc_html__( 'Colabora ata (opcional)', 'anpa-socios' ) . '</label></th><td><input type="date" id="colab-colabora-ata" name="comercio[colabora_ata]" value="' . esc_attr( ANPA_Socios_Colab::data( $v( 'colabora_ata' ) ) ) . '" aria-describedby="colab-colabora-ata-axuda' . ( '' !== $erro_ata ? ' colab-colabora-ata-erro' : '' ) . '"' . ( '' !== $erro_ata ? ' aria-invalid="true"' : '' ) . '>';

@@ -113,7 +113,7 @@ final class Test_ANPA_Socios_Colab_Contacto_Publico extends TestCase {
 				'id' => 1, 'titulo' => 'Oferta', 'desconto' => '10 %', 'tipo' => 'porcentaxe', 'valor' => '10', 'descricion' => '', 'condicions' => '',
 				'valida_dende' => '', 'valida_ata' => '', 'acumulable' => 0, 'usos_familia' => 0, 'usos_periodo' => 'total', 'imaxe_id' => 0, 'publicada_ts' => 0,
 				'comercio_id' => 5, 'nome' => 'Tenda Lúa', 'categoria' => '', 'url_web' => '', 'instagram' => '',
-				'c_telefono' => '981 123 456', 'c_enderezo' => 'Rúa do Sol 1', 'c_email' => 'tenda@lua.gal',
+				'c_telefono' => '981 123 456', 'c_enderezo' => 'Rúa do Sol 1', 'c_lugar' => '', 'c_concello' => '', 'c_email' => 'tenda@lua.gal',
 				'publicar_telefono' => 0, 'publicar_enderezo' => 0, 'publicar_email' => 0,
 				'comercio_descricion' => '', 'logo_id' => 0, 'comercio_estado' => 'activo', 'colabora_ata' => '',
 			),

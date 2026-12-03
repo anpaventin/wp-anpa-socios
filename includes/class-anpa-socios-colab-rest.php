@@ -1048,6 +1048,8 @@ final class ANPA_Socios_Colab_REST {
 				'aberta'     => null !== $acordo,
 				'acordo'     => null !== $acordo ? array( 'version' => (int) $acordo['version'], 'texto' => (string) $acordo['texto'] ) : null,
 				'categorias' => ANPA_Socios_Colab::categorias(),
+				// 1.123.0: the ANPA's province and concello (the defaults of the address) and the parishes and lugares by concello.
+				'enderezo'   => ANPA_Socios_Colab::datos_enderezo(),
 				'selo'       => ANPA_Socios_Colab_Captacion::selo(),
 			),
 			200
@@ -1296,6 +1298,11 @@ final class ANPA_Socios_Colab_REST {
 				'url_web'     => (string) $c['url_web'],
 				'instagram'   => (string) ( $c['instagram'] ?? '' ),
 				'enderezo'    => (string) $c['enderezo'],
+				// 1.123.0: where the shop is (the street is `enderezo`).
+				'lugar'       => (string) ( $c['lugar'] ?? '' ),
+				'parroquia'   => (string) ( $c['parroquia'] ?? '' ),
+				'concello'    => (string) ( $c['concello'] ?? '' ),
+				'provincia'   => (string) ( $c['provincia'] ?? '' ),
 				'descricion'  => (string) $c['descricion'],
 				'categoria'   => (string) ( $c['categoria'] ?? '' ),
 				'logo_url'    => ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'] ),
@@ -1311,6 +1318,8 @@ final class ANPA_Socios_Colab_REST {
 				'publicar_email'     => 1 === (int) ( $c['publicar_email'] ?? 0 ),
 			),
 			'categorias'       => ANPA_Socios_Colab::categorias(),
+			// 1.123.0: the ANPA's province and concello (the defaults of a new address) and the parishes and lugares by concello.
+			'enderezo_datos'   => ANPA_Socios_Colab::datos_enderezo(),
 			'proposta'         => $proposta,
 			'caixa'            => array(
 				'url'   => $caixa,

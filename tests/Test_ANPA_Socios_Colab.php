@@ -95,7 +95,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	public function test_shop_profile_proposal_is_cleaned(): void {
 		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => ' Froitería <b>Ana</b> ', 'email' => 'outro@example.com', 'url_web' => 'https://example.com', 'instagram' => '@ana', 'descricion' => "Liña 1\n\n\n\nLiña 2", 'categoria' => 'alimentacion' ) );
 		$this->assertSame( array(), $r['erros'] );
-		$this->assertSame( ANPA_Socios_Colab::campos_perfil(), array_keys( $r['datos'] ) );
+		$this->assertSame( array_values( array_diff( ANPA_Socios_Colab::campos_perfil(), array( 'lugar', 'parroquia', 'concello', 'provincia' ) ) ), array_keys( $r['datos'] ), 'the place keys a client does not send stay out (1.123.0)' );
 		$this->assertSame( 'alimentacion', $r['datos']['categoria'] );
 		$sen = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => 'Froitería Ana' ) );
 		$this->assertArrayNotHasKey( 'categoria', $sen['datos'], '1.106.0: a client that does not send the category never clears it' );
@@ -328,7 +328,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertSame( 5, substr_count( $p, 'self::gardia( self::ACCION_' ), 'settings, pending and special publication, preview and test email are gated' );
 		$this->assertSame( 15, substr_count( $a, 'public static function handle_' ) );
 		$this->assertStringContainsString( "do_action( 'anpa_colab_admin_seccions', \$post );", $a );
-		$this->assertStringContainsString( "array_intersect_key( (array) \$in, array( 'nome' => 1, 'email' => 1 ) )", $a, 'the junta only sets name and login email' );
+		$this->assertStringContainsString( "array_intersect_key( (array) \$in, array( 'nome' => 1, 'email' => 1, 'enderezo' => 1, 'lugar' => 1, 'parroquia' => 1, 'concello' => 1, 'provincia' => 1 ) )", $a, 'the junta only sets name, login email and address' );
 	}
 
 	/** 1.105.0 (second audit + v2): moderation holds, and the wipe knows the module. */
@@ -378,7 +378,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: schema of the uses and the family cards. */
 	public function test_schema_keeps_no_secret_and_no_personal_data(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.9.0';", $db );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );
@@ -485,7 +485,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		// 1.121.0: the phone, the address and the email are read only to go
 		// through contacto_publico() (each one only when the shop allows it; see
 		// Test_ANPA_Socios_Colab_Contacto_Publico) and leave the row at once.
-		$this->assertStringContainsString( 'c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email', $pub );
+		$this->assertStringContainsString( 'c.telefono AS c_telefono, c.enderezo AS c_enderezo, c.lugar AS c_lugar, c.concello AS c_concello, c.email AS c_email, c.publicar_telefono, c.publicar_enderezo, c.publicar_email', $pub );
 		$this->assertSame( 3, substr_count( $pub, 'c_telefono' ), 'read, passed to contacto_publico() and dropped' );
 		$this->assertStringContainsString( "'telefono'          => \$r['c_telefono'],", $pub );
 		$this->assertLessThan( strpos( $pub, "unset( \$r['comercio_estado']" ), strpos( $pub, 'ANPA_Socios_Colab::contacto_publico(' ) );

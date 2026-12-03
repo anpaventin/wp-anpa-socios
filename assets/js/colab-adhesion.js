@@ -25,9 +25,9 @@
 
 	var LOGO_MAX_BYTES = 3 * 1024 * 1024;
 	var LOGO_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
-	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, url_web: 512, instagram: 190, descricion: 400, vantaxe: 400, logo_url: 500 };
+	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, lugar: 80, parroquia: 80, concello: 80, provincia: 60, url_web: 512, instagram: 190, descricion: 400, vantaxe: 400, logo_url: 500 };
 	var MINIMOS = { nome: 2, responsable: 2, vantaxe: 5 };
-	var ORDE = ['nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acepta'];
+	var ORDE = ['nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acepta'];
 	var SELO_RENOVAR_MS = 100 * 60 * 1000; // The server takes a stamp up to 2 hours old.
 
 	var root = document.getElementById('anpa-colab-adhesion');
@@ -43,6 +43,7 @@
 	var estado = {
 		acordo: null,     // { version, texto }
 		categorias: {},
+		lugares: { provincia: '', concello: '', concellos: {} }, // 1.123.0: the ANPA's province and concello, and the parishes / lugares by concello.
 		selo: '',
 		seloEn: 0,        // When the stamp was fetched (local clock).
 		datos: {},        // What was typed (kept when going back to the form).
@@ -226,6 +227,12 @@
 		}
 		var d = res.data;
 		estado.categorias = d.categorias && typeof d.categorias === 'object' ? d.categorias : {};
+		var en = d.enderezo && typeof d.enderezo === 'object' ? d.enderezo : {};
+		estado.lugares = {
+			provincia: typeof en.provincia === 'string' ? en.provincia : '',
+			concello: typeof en.concello === 'string' ? en.concello : '',
+			concellos: en.concellos && typeof en.concellos === 'object' ? en.concellos : {},
+		};
 		estado.selo = typeof d.selo === 'string' ? d.selo : '';
 		estado.seloEn = Date.now();
 		estado.acordo = d.aberta && d.acordo && typeof d.acordo.texto === 'string' ? { version: parseInt(d.acordo.version, 10) || 0, texto: d.acordo.texto } : null;
@@ -275,6 +282,72 @@
 		describedby.push(erro.id);
 		input.setAttribute('aria-describedby', describedby.join(' '));
 		return { wrap: wrap, input: input, erro: erro };
+	}
+
+	/** 1.123.0: the data of a concello ({ parroquias, lugares }) when it is a known one (any case or accents), else null. */
+	function datosConcello(nome) {
+		var n = String(nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+		var todos = estado.lugares.concellos;
+		var achado = null;
+		Object.keys(todos).forEach(function (k) {
+			if (k.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === n && n) { achado = todos[k]; }
+		});
+		return achado;
+	}
+
+	/**
+	 * 1.123.0: the place fields of the address: lugar (with the known lugares
+	 * as suggestions), parroquia (a list of the parishes when the concello is a
+	 * known one, free text otherwise), concello and provincia (prefilled with
+	 * the ANPA's). The parish text input is the one that is read; the list
+	 * only fills it. A known lugar fills an empty parish.
+	 */
+	function camposLugar(d) {
+		var concelloIni = d.concello !== undefined ? d.concello : estado.lugares.concello;
+		var provinciaIni = d.provincia !== undefined ? d.provincia : estado.lugares.provincia;
+		var lugar = campo({ name: 'lugar', optional: true, label: __( 'Lugar', 'anpa-socios' ), hint: __( 'Núcleo ou lugar, por exemplo O Milladoiro ou Bertamiráns.', 'anpa-socios' ), value: d.lugar });
+		var parroquia = campo({ name: 'parroquia', optional: true, label: __( 'Parroquia', 'anpa-socios' ), value: d.parroquia });
+		var concello = campo({ name: 'concello', optional: true, label: __( 'Concello', 'anpa-socios' ), value: concelloIni, attrs: { autocomplete: 'address-level2' } });
+		var provincia = campo({ name: 'provincia', optional: true, label: __( 'Provincia', 'anpa-socios' ), value: provinciaIni, attrs: { autocomplete: 'address-level1' } });
+
+		var lista = el('datalist', { id: lugar.input.id + '-lista' });
+		lugar.input.setAttribute('list', lista.id);
+		lugar.wrap.appendChild(lista);
+		var seleccion = el('select', { id: parroquia.input.id + '-lista', class: 'anpa-colab-select', attrs: { 'aria-label': __( 'Parroquia', 'anpa-socios' ) } });
+		parroquia.wrap.insertBefore(seleccion, parroquia.input);
+
+		function pintar() {
+			var c = datosConcello(concello.input.value);
+			var actual = linha(parroquia.input.value);
+			while (lista.firstChild) { lista.removeChild(lista.firstChild); }
+			while (seleccion.firstChild) { seleccion.removeChild(seleccion.firstChild); }
+			if (c) {
+				Object.keys(c.lugares || {}).forEach(function (nome) { lista.appendChild(el('option', { value: nome })); });
+				seleccion.appendChild(el('option', { value: '', text: __( 'Escolle a parroquia', 'anpa-socios' ) }));
+				var parroquias = (c.parroquias || []).slice();
+				if (actual && parroquias.indexOf(actual) === -1) { parroquias.push(actual); }
+				parroquias.forEach(function (p) {
+					var o = el('option', { value: p, text: p });
+					o.selected = p === actual;
+					seleccion.appendChild(o);
+				});
+			}
+			seleccion.hidden = !c;
+			parroquia.input.hidden = !!c;
+		}
+		seleccion.addEventListener('change', function () { parroquia.input.value = seleccion.value; });
+		concello.input.addEventListener('input', pintar);
+		lugar.input.addEventListener('input', function () {
+			var c = datosConcello(concello.input.value);
+			if (!c || linha(parroquia.input.value)) { return; }
+			var n = linha(lugar.input.value).toLowerCase();
+			Object.keys(c.lugares || {}).forEach(function (nome) {
+				if (nome.toLowerCase() === n) { parroquia.input.value = c.lugares[nome]; pintar(); }
+			});
+		});
+		pintar();
+
+		return { lugar: lugar, parroquia: parroquia, concello: concello, provincia: provincia };
 	}
 
 	function marcarErro(c, texto) {
@@ -492,7 +565,9 @@
 		campos.cargo = campo({ name: 'cargo', label: __( 'Cargo', 'anpa-socios' ), optional: true, hint: __( 'Por exemplo: titular, xerente, encargada.', 'anpa-socios' ), value: d.cargo, attrs: { autocomplete: 'organization-title' } });
 		campos.email = campo({ name: 'email', type: 'email', required: true, label: __( 'Correo electrónico', 'anpa-socios' ), hint: __( 'Con este correo entrarás no panel do establecemento.', 'anpa-socios' ), value: d.email, attrs: { autocomplete: 'email', inputmode: 'email', spellcheck: 'false' } });
 		campos.telefono = campo({ name: 'telefono', type: 'tel', required: true, label: __( 'Teléfono', 'anpa-socios' ), hint: __( 'Para que a ANPA poida falar contigo. Despois, no teu panel, decides se o ven as familias.', 'anpa-socios' ), value: d.telefono, attrs: { autocomplete: 'tel', inputmode: 'tel' } });
-		campos.enderezo = campo({ name: 'enderezo', required: true, label: __( 'Enderezo', 'anpa-socios' ), hint: __( 'No teu panel decides se o ven as familias.', 'anpa-socios' ), value: d.enderezo, attrs: { autocomplete: 'street-address' } });
+		campos.enderezo = campo({ name: 'enderezo', required: true, label: __( 'Enderezo', 'anpa-socios' ), hint: __( 'Rúa e número. No teu panel decides se o ven as familias.', 'anpa-socios' ), value: d.enderezo, attrs: { autocomplete: 'street-address' } });
+		// 1.123.0: the address goes on in its parts; only the street (Enderezo) is required.
+		Object.assign(campos, camposLugar(d));
 		campos.url_web = campo({ name: 'url_web', type: 'url', label: __( 'Web', 'anpa-socios' ), optional: true, value: d.url_web, attrs: { autocomplete: 'url', inputmode: 'url', placeholder: 'https://', spellcheck: 'false' } });
 		campos.instagram = campo({ name: 'instagram', label: __( 'Instagram', 'anpa-socios' ), optional: true, hint: __( 'O teu usuario (@atuatenda) ou a ligazón ao teu perfil.', 'anpa-socios' ), value: d.instagram, attrs: { placeholder: '@', autocapitalize: 'off', spellcheck: 'false' } });
 		campos.descricion = campo({ name: 'descricion', multiline: true, label: __( 'Descrición breve do establecemento', 'anpa-socios' ), optional: true, value: d.descricion });

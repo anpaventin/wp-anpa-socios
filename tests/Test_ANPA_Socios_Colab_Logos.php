@@ -33,7 +33,7 @@ final class Test_ANPA_Socios_Colab_Logos extends TestCase {
 
 	public function test_schema_1_8_0_has_the_logo_columns(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.9.0';", $db );
 		$ct = substr( $db, (int) strpos( $db, "dbDelta( 'CREATE TABLE ' . self::contactos()" ) );
 		$ct = substr( $ct, 0, (int) strpos( $ct, 'PRIMARY KEY' ) );
 		foreach ( array( 'logo_id bigint(20) unsigned not null default 0', "logo_orixe varchar(500) not null default ''", 'logo_revisar tinyint(1) unsigned not null default 0' ) as $col ) {
@@ -142,7 +142,7 @@ final class Test_ANPA_Socios_Colab_Logos extends TestCase {
 		$i = $this->src( 'includes/class-anpa-socios-colab-importar.php' );
 		$this->assertStringContainsString( "'logo'         => array( 'logo'", $i );
 		$this->assertStringContainsString( "'logo_orixe'   => (string) ( \$raw['logo'] ?? '' )", $i );
-		$this->assertStringContainsString( "'instagram', 'logo_orixe' )", $i, 'an update may change it' );
+		$this->assertStringContainsString( "'instagram', 'logo_orixe', 'enderezo'", $i, 'an update may change it' );
 		$conf = $this->fn( 'includes/class-anpa-socios-colab-captacion-admin.php', 'handle_importar_confirmar' );
 		$this->assertStringContainsString( 'logos_tras_importar(', $conf );
 	}

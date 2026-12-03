@@ -70,7 +70,7 @@ final class ANPA_Socios_Colab_Captacion {
 	const DOC_TIPOS = array( 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' );
 
 	/** Columns of an application that may leave this class (never the hashes). */
-	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, instagram, logo_id, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
+	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, provincia, concello, parroquia, lugar, url_web, instagram, logo_id, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
 
 	// ── Agreement ─────────────────────────────────────────────────────
 
@@ -384,6 +384,10 @@ final class ANPA_Socios_Colab_Captacion {
 				'email'            => $d['email'],
 				'telefono'         => $d['telefono'],
 				'enderezo'         => $d['enderezo'],
+				'provincia'        => (string) ( $d['provincia'] ?? '' ),
+				'concello'         => (string) ( $d['concello'] ?? '' ),
+				'parroquia'        => (string) ( $d['parroquia'] ?? '' ),
+				'lugar'            => (string) ( $d['lugar'] ?? '' ),
 				'url_web'          => $d['url_web'],
 				'instagram'        => (string) ( $d['instagram'] ?? '' ),
 				'logo_id'          => $logo_id,
@@ -401,7 +405,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'creado_ts'        => $agora,
 				'actualizado_ts'   => $agora,
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
 		);
 		if ( false === $ok ) {
 			ANPA_Socios_Colab_Service::descartar_imaxe( $logo_id ); // Made for an application that was not stored.
@@ -548,13 +552,19 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( ! array_key_exists( 'instagram', $datos ) ) {
 			$datos['instagram'] = (string) $s['instagram'];
 		}
+		// 1.123.0: and one that does not send the place keeps the stored one.
+		foreach ( array( 'provincia', 'concello', 'parroquia', 'lugar' ) as $k ) {
+			if ( ! array_key_exists( $k, $datos ) ) {
+				$datos[ $k ] = (string) $s[ $k ];
+			}
+		}
 		$r = ANPA_Socios_Colab::limpar_solicitude( $datos, ANPA_Socios_Colab_Service::hoxe(), false ); // 1.120.0: the junta's correction: an older application may lack the phone, the address or the category.
 		if ( array() !== $r['erros'] ) {
 			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $r['erros'] ) );
 		}
 		$d = $r['datos'];
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET nome = %s, categoria = %s, responsable = %s, cargo = %s, email = %s, telefono = %s, enderezo = %s, url_web = %s, instagram = %s, descricion = %s, vantaxe = %s, colabora_ata = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $d['nome'], $d['categoria'], $d['responsable'], $d['cargo'], $d['email'], $d['telefono'], $d['enderezo'], $d['url_web'], (string) ( $d['instagram'] ?? '' ), $d['descricion'], $d['vantaxe'], $d['colabora_ata'], time(), $id ) );
+		$n = $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . " SET nome = %s, categoria = %s, responsable = %s, cargo = %s, email = %s, telefono = %s, enderezo = %s, provincia = %s, concello = %s, parroquia = %s, lugar = %s, url_web = %s, instagram = %s, descricion = %s, vantaxe = %s, colabora_ata = %s, actualizado_ts = %d WHERE id = %d AND estado IN ('pendente','correccions')", $d['nome'], $d['categoria'], $d['responsable'], $d['cargo'], $d['email'], $d['telefono'], $d['enderezo'], (string) ( $d['provincia'] ?? '' ), (string) ( $d['concello'] ?? '' ), (string) ( $d['parroquia'] ?? '' ), (string) ( $d['lugar'] ?? '' ), $d['url_web'], (string) ( $d['instagram'] ?? '' ), $d['descricion'], $d['vantaxe'], $d['colabora_ata'], time(), $id ) );
 		if ( false === $n ) {
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
@@ -619,6 +629,10 @@ final class ANPA_Socios_Colab_Captacion {
 				'url_web'     => $s['url_web'],
 				'instagram'   => $s['instagram'],
 				'enderezo'    => $s['enderezo'],
+				'provincia'   => $s['provincia'],
+				'concello'    => $s['concello'],
+				'parroquia'   => $s['parroquia'],
+				'lugar'       => $s['lugar'],
 				'descricion'  => $s['descricion'],
 			)
 		);
@@ -643,26 +657,33 @@ final class ANPA_Socios_Colab_Captacion {
 		$persoa   = self::texto_persoa( (string) $s['responsable'], (string) $s['cargo'] );
 		// 1.109.0: the end date the applicant asked for, only while it is still valid.
 		$ata = ANPA_Socios_Colab::limpar_data_remate( (string) $s['colabora_ata'], ANPA_Socios_Colab_Service::hoxe() );
+		// 1.123.0: the place of the address goes to the shop where it has none
+		// (a shop that comes back keeps its own); the street is the application's, as before.
+		$lugar = self::enderezo_para_comercio( (array) $c['datos'], (array) ANPA_Socios_Colab_Service::comercio( $comercio ) );
+		unset( $lugar['enderezo'] );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
 		$wpdb->update(
 			ANPA_Socios_Colab_DB::comercios(),
-			array(
-				'responsable'    => $c['datos']['responsable'],
-				'telefono'       => $c['datos']['telefono'],
-				'url_web'        => $c['datos']['url_web'],
-				'instagram'      => (string) ( $c['datos']['instagram'] ?? '' ),
-				'enderezo'       => $c['datos']['enderezo'],
-				'descricion'     => $c['datos']['descricion'],
-				'acordo_version' => (int) $s['acordo_version'],
-				'acordo_hash'    => (string) $s['acordo_hash'],
-				'acordo_ts'      => (int) $s['aceptado_ts'],
-				'acordo_persoa'  => $persoa,
-				'acordo_modo'    => 'web',
-				'colabora_ata'   => $ata['valor'],
-				'actualizado_en' => current_time( 'mysql' ),
+			array_merge(
+				array(
+					'responsable'    => $c['datos']['responsable'],
+					'telefono'       => $c['datos']['telefono'],
+					'url_web'        => $c['datos']['url_web'],
+					'instagram'      => (string) ( $c['datos']['instagram'] ?? '' ),
+					'enderezo'       => $c['datos']['enderezo'],
+					'descricion'     => $c['datos']['descricion'],
+					'acordo_version' => (int) $s['acordo_version'],
+					'acordo_hash'    => (string) $s['acordo_hash'],
+					'acordo_ts'      => (int) $s['aceptado_ts'],
+					'acordo_persoa'  => $persoa,
+					'acordo_modo'    => 'web',
+					'colabora_ata'   => $ata['valor'],
+					'actualizado_en' => current_time( 'mysql' ),
+				),
+				$lugar
 			),
 			array( 'id' => $comercio ),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' ),
+			array_merge( array( '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s' ), array_fill( 0, count( $lugar ), '%s' ) ),
 			array( '%d' )
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
@@ -1412,7 +1433,8 @@ final class ANPA_Socios_Colab_Captacion {
 		$fmt   = array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d' );
 		// 1.121.0: the web and the Instagram, when the form sent them (an
 		// older form without them keeps the stored ones; a new contact gets '').
-		foreach ( array( 'web', 'instagram' ) as $k ) {
+		// 1.123.0: and the address (street, province, concello, parish, lugar).
+		foreach ( array( 'web', 'instagram', 'enderezo', 'provincia', 'concello', 'parroquia', 'lugar' ) as $k ) {
 			if ( array_key_exists( $k, $d ) || null === $vello ) {
 				$fila[ $k ] = (string) ( $d[ $k ] ?? '' );
 				$fmt[]      = '%s';
@@ -1568,6 +1590,12 @@ final class ANPA_Socios_Colab_Captacion {
 				// 1.121.0: the contact's web and Instagram go to the shop too.
 				'url_web'     => (string) ( $c['web'] ?? '' ),
 				'instagram'   => (string) ( $c['instagram'] ?? '' ),
+				// 1.123.0: and its address.
+				'enderezo'    => (string) ( $c['enderezo'] ?? '' ),
+				'provincia'   => (string) ( $c['provincia'] ?? '' ),
+				'concello'    => (string) ( $c['concello'] ?? '' ),
+				'parroquia'   => (string) ( $c['parroquia'] ?? '' ),
+				'lugar'       => (string) ( $c['lugar'] ?? '' ),
 			)
 		);
 		if ( array() !== $r['erros'] ) {
@@ -1611,6 +1639,8 @@ final class ANPA_Socios_Colab_Captacion {
 				$cambios[ $k ] = (string) $r['datos'][ $k ];
 			}
 		}
+		// 1.123.0: the address, only the parts the shop does not have (a shop that comes back keeps its own).
+		$cambios = array_merge( $cambios, self::enderezo_para_comercio( (array) $r['datos'], (array) ANPA_Socios_Colab_Service::comercio( $comercio ) ) );
 		$wpdb->update( ANPA_Socios_Colab_DB::comercios(), $cambios, array( 'id' => $comercio ), array_fill( 0, count( $cambios ), '%s' ), array( '%d' ) );
 		$wpdb->update(
 			ANPA_Socios_Colab_DB::contactos(),
@@ -1752,6 +1782,27 @@ final class ANPA_Socios_Colab_Captacion {
 				ANPA_Socios_Colab_Service::descartar_imaxe( $id );
 			}
 		}
+	}
+
+	/**
+	 * 1.123.0: the parts of an address (street, lugar, parish, concello,
+	 * province) that go from a contact or an application to a shop: only the
+	 * ones the origin has and the shop does not (never over what the shop has).
+	 *
+	 * @param  array<string,mixed> $orixe    Contact, application or clean data.
+	 * @param  array<string,mixed> $comercio Shop row (a missing column counts as empty).
+	 * @return array<string,string> Column => value to write.
+	 */
+	public static function enderezo_para_comercio( array $orixe, array $comercio ): array {
+		$out = array();
+		foreach ( array( 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia' ) as $k ) {
+			$v = trim( (string) ( $orixe[ $k ] ?? '' ) );
+			if ( '' !== $v && '' === trim( (string) ( $comercio[ $k ] ?? '' ) ) ) {
+				$out[ $k ] = $v;
+			}
+		}
+
+		return $out;
 	}
 
 	/**
@@ -2026,7 +2077,7 @@ final class ANPA_Socios_Colab_Captacion {
 		foreach ( array( 'id', 'acordo_version', 'aceptado_ts', 'resolta_ts', 'comercio_id', 'contacto_id', 'logo_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
-		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
+		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'provincia', 'concello', 'parroquia', 'lugar', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
 			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
 		}
 		unset( $r['token_digest'], $r['codigo_hash'], $r['codigo_expira_ts'], $r['intentos'], $r['disp'] );
@@ -2042,7 +2093,7 @@ final class ANPA_Socios_Colab_Captacion {
 		foreach ( array( 'id', 'contactado_ts', 'solicitude_id', 'comercio_id', 'logo_id', 'logo_revisar', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
-		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe', 'estado', 'contactado_por', 'observacions' ) as $k ) {
+		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'enderezo', 'provincia', 'concello', 'parroquia', 'lugar', 'web', 'instagram', 'logo_orixe', 'estado', 'contactado_por', 'observacions' ) as $k ) {
 			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
 		}
 

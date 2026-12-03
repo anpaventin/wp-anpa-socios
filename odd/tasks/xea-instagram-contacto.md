@@ -20,11 +20,11 @@ Production load of the XEA list happens only after release and with the user's g
 
 ## Tasks
 
-- T1 S2, S3 — schema 1.7.0: comercios.instagram + publicar_telefono/enderezo/email flags; solicitudes.instagram; contactos.instagram + web; backup/purge; validation (limpar_*), proposal fields, admin, panel, form. Route: worker A. Commit: —
-- T2 S3 — public card contact icon button (directory page, REST publicas, member-area card if feasible) honouring the flags; tests. Route: worker A (same unit as T1, depends on it). Commit: —
-- T3 S1 — «Importar CSV» in Captación: upload, preview with category mapping and duplicates, confirm import; tests. Route: worker B. Commit: —
-- T4 S1 — prepare xea-socios CSV mapped to plugin categories. Route: parent. Commit: n/a (data file outside repo)
-- T5 — merge, version 1.121.0, CHANGELOG/help, PHPUnit, LXC 103 batteries + screenshots, release beta. Route: parent. Commit: —
+- T1 S2, S3 — schema 1.7.0: comercios.instagram + publicar_telefono/enderezo/email flags; solicitudes.instagram; contactos.instagram + web; backup/purge; validation (limpar_*), proposal fields, admin, panel, form. Route: worker A. Commit: db8cdd5 (done)
+- T2 S3 — public card contact icon button (directory page, REST publicas, member-area card if feasible) honouring the flags; tests. Route: worker A (same unit as T1, depends on it). Commit: db8cdd5 (done)
+- T3 S1 — «Importar CSV» in Captación: upload, preview with category mapping and duplicates, confirm import; tests. Route: worker B. Commit: db8cdd5 (done)
+- T4 S1 — prepare xea-socios CSV mapped to plugin categories. Route: parent. Commit: n/a — done: Nextcloud output/xea/XEA-socios-captacion.csv, 104 rows
+- T5 — merge, version 1.121.0, CHANGELOG/help, PHPUnit, LXC 103 batteries + screenshots, release beta. Route: parent. Commit: db8cdd5 + metadata (done: v1.121.0 beta)
 - T6 S1 — load CSV in production (user, or parent with access). Route: user.
 
 ## Log
@@ -33,3 +33,6 @@ Production load of the XEA list happens only after release and with the user's g
 - L2 (user answers): import = «Botón Importar CSV na Captación»; contact icon shows Teléfono, Enderezo, Correo, Web e Instagram; XEA data = «Todo o público».
 - L4 (user, 2026-12-02): "impedir que se incorporen filas duplicadas e que de un erro se intentan dar de alta un establecemento co mesmo correo dun colaborador xa dado de alta. Se está en captación editase os datos anteriores tras confirmación da xunta directiva." → S1b added; T3 reopened; shop-email uniqueness check added.
 - L3 (evidence): XEA site uses the TeamPress plugin; full list via admin-ajax action extp_loadmore, 11 pages → 104 members (102 phone, 68 email, 97 Instagram, 95 Facebook, 48 web, 76 distinct activity texts).
+
+- L5 (evidence, 2026-12-02): suite 2328 green. LXC 103 (rolled back to 1.109.0 by the user) upgraded to 1.121.0: schema 1.7.0 with all new columns; backup-v9 115/0, menu 41, modulos 92, gardar 27, asistente 108, paso1 57, paso2 27, colab-proba 77, acceso 88, acordo-fabrica 15, captacion 105, curso 52, difusion 43; paso3 33/3 and acordo-papel 23/1 are the known outdated checks. Real XEA import through the plugin path: 1st pass 104 created (0 errors), 2nd pass 104 «sen cambios», 0 created. Browser: contact button desktop and 375 px, import preview. First CSV had Instagram links shifted between members (parser bug) — regenerated and verified.
+- L6: v1.121.0 published as beta (zip sha256 215e25db…); details-prerelease → 1.121.0; stable stays 1.120.1.

@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.123.0] - Unreleased
+
+### Added
+
+- **Enderezo estruturado nos Colaboradores.** Contactos, solicitudes «Quero colaborar» e establecementos gardan
+  agora a `provincia`, o `concello`, a `parroquia` e o `lugar` (esquema colab 1.9.0), ademais do `enderezo`, que
+  segue sendo a rúa e o número (os contactos non tiñan enderezo). Provincia e concello veñen cubertos coa
+  provincia e a poboación da ANPA (Axustes), e pódense cambiar en cada rexistro. Para Ames hai as 11 parroquias
+  oficiais (Agrón, A Ameixenda, Ames, Biduído, Bugallido, Covas, Lens, Ortoño, Piñeiro, Tapia, Trasmonte) e os
+  lugares coñecidos coa súa parroquia (O Milladoiro → Biduído, Bertamiráns → Ortoño); noutros concellos a
+  parroquia e o lugar son texto libre. Se o lugar é un dos coñecidos e non hai parroquia, énchese soa (tamén ao
+  gardar e ao importar).
+- **Formularios:** o contacto, a corrección da solicitude e a ficha do establecemento, o formulario público
+  «Quero colaborar» e o panel do comercio levan Enderezo (rúa e número), Lugar, Parroquia, Concello e Provincia;
+  só o enderezo segue sendo obrigatorio onde xa o era. Os cambios do comercio no seu panel quedan pendentes de
+  aprobación como o enderezo.
+- **Conversión:** ao pasar un contacto a establecemento ou aprobar unha solicitude, o enderezo, o lugar, a
+  parroquia, o concello e a provincia pasan ao establecemento onde este non os teña (nunca por riba dos seus).
+- **Importar CSV:** columnas `enderezo` (direccion, address, rua), `lugar` (localidade, nucleo), `parroquia`,
+  `concello` (municipio, ayuntamiento, concelho) e `provincia`; actualizan só os valores que cambian e unha cela
+  baleira nunca borra o que está gardado.
+- **Listados:** o enderezo que ven as familias (só se o establecemento o amosa) é «rúa, lugar» e, se o concello non
+  é o da ANPA, tamén o concello. A lista de contactos ten unha columna «Lugar» (o lugar, ou a parroquia se non hai).
+
 ## [1.122.0] - 2026-12-03
 
 ### Added

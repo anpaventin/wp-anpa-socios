@@ -214,6 +214,7 @@
       <file>tests/Test_ANPA_Socios_Colab_Acordo_Fabrica.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Procedemento.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Duplicados.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Enderezo.php</file>
       <file>tests/importar/Test_ANPA_Socios_Colab_Importar.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Instagram.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Contacto_Publico.php</file>

@@ -23,8 +23,8 @@
 	var TOKEN_HEADER = 'X-Anpa-Colab-Token';
 	var ESTADOS = ['pendente', 'aprobada', 'rexeitada', 'retirada'];
 	var LIMITES = { titulo: 80, desconto: 60, descricion: 300, condicions: 400 };
-	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, instagram: 190, enderezo: 200, descricion: 400 };
-	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'descricion'];
+	var LIMITES_DATOS = { nome: 120, responsable: 60, telefono: 30, url_web: 512, instagram: 190, enderezo: 200, lugar: 80, parroquia: 80, concello: 80, provincia: 60, descricion: 400 };
+	var CAMPOS_DATOS = ['nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'descricion'];
 	// 1.121.0: the shop's switches to show its phone, address and email to the families (saved at once).
 	var PUBLICAR = ['publicar_telefono', 'publicar_enderezo', 'publicar_email'];
 	var USOS_MODOS = ['sen', 'dia', 'total']; // No limit (the default since 1.106.0), one a day, a number in total.
@@ -1140,8 +1140,39 @@
 			url_web: __( 'Web', 'anpa-socios' ),
 			instagram: __( 'Instagram', 'anpa-socios' ),
 			enderezo: __( 'Enderezo', 'anpa-socios' ),
+			lugar: __( 'Lugar', 'anpa-socios' ),
+			parroquia: __( 'Parroquia', 'anpa-socios' ),
+			concello: __( 'Concello', 'anpa-socios' ),
+			provincia: __( 'Provincia', 'anpa-socios' ),
 			descricion: __( 'Descrición', 'anpa-socios' ),
 		};
+	}
+
+	/** 1.123.0: the ANPA's province and concello and the parishes / lugares by concello that the server sends. */
+	function datosEnderezo() {
+		var e = panel && panel.enderezo_datos;
+		e = e && typeof e === 'object' ? e : {};
+		return {
+			provincia: typeof e.provincia === 'string' ? e.provincia : '',
+			concello: typeof e.concello === 'string' ? e.concello : '',
+			concellos: e.concellos && typeof e.concellos === 'object' ? e.concellos : {},
+		};
+	}
+
+	/** 1.123.0: a name without accents, in lower case, for comparing places. */
+	function normalizarLugar(s) {
+		return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+	}
+
+	/** 1.123.0: { parroquias, lugares } of a concello when it is a known one, else null. */
+	function datosConcello(nome) {
+		var n = normalizarLugar(nome);
+		var todos = datosEnderezo().concellos;
+		var achado = null;
+		Object.keys(todos).forEach(function (k) {
+			if (n && normalizarLugar(k) === n) { achado = todos[k]; }
+		});
+		return achado;
 	}
 
 	/** The categories the server offers ({ slug: label }), or an empty object. */
@@ -1355,7 +1386,54 @@
 		engadir({ name: 'url_web', type: 'url', counter: false, hint: __( 'Ten que comezar por https:// ou http://. Na web, o nome do teu comercio leva a ela.', 'anpa-socios' ), placeholder: 'https://', attrs: { autocomplete: 'url', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } });
 		// 1.121.0: optional; the server keeps it as https://www.instagram.com/<usuario>/.
 		engadir({ name: 'instagram', counter: false, hint: __( 'Opcional. O teu usuario (@atuatenda) ou a ligazón ao teu perfil. Vese na web, no botón de contacto.', 'anpa-socios' ), placeholder: '@', attrs: { autocapitalize: 'off', spellcheck: 'false', autocomplete: 'off' } });
-		engadir({ name: 'enderezo', obrigatorio: true, hint: __( 'Só se ve na web se marcas «Amosar o enderezo ás familias».', 'anpa-socios' ), attrs: { autocomplete: 'street-address' } });
+		engadir({ name: 'enderezo', obrigatorio: true, hint: __( 'Rúa e número. Só se ve na web se marcas «Amosar o enderezo ás familias».', 'anpa-socios' ), attrs: { autocomplete: 'street-address' } });
+		// 1.123.0: where it is: lugar (with the known ones as suggestions), parroquia (a list for a known concello, a text otherwise), concello and provincia (the ANPA's while empty). All optional.
+		var enderezoIni = datosEnderezo();
+		if (!base.concello && !base.provincia) {
+			base.concello = enderezoIni.concello;
+			base.provincia = enderezoIni.provincia;
+		}
+		engadir({ name: 'lugar', hint: __( 'Núcleo ou lugar, por exemplo O Milladoiro ou Bertamiráns. Se é un dos coñecidos, énchese a parroquia.', 'anpa-socios' ), counter: false });
+		engadir({ name: 'parroquia', counter: false });
+		engadir({ name: 'concello', counter: false, attrs: { autocomplete: 'address-level2' } });
+		engadir({ name: 'provincia', counter: false, attrs: { autocomplete: 'address-level1' } });
+		(function () {
+			var lista = el('datalist', { id: campos.lugar.input.id + '-lista' });
+			campos.lugar.input.setAttribute('list', lista.id);
+			campos.lugar.wrap.appendChild(lista);
+			var seleccion = el('select', { id: campos.parroquia.input.id + '-lista', class: 'anpa-colab-select', attrs: { 'aria-label': et.parroquia } });
+			campos.parroquia.wrap.insertBefore(seleccion, campos.parroquia.input);
+			function pintar() {
+				var c = datosConcello(campos.concello.input.value);
+				var actual = linha(campos.parroquia.input.value);
+				while (lista.firstChild) { lista.removeChild(lista.firstChild); }
+				while (seleccion.firstChild) { seleccion.removeChild(seleccion.firstChild); }
+				if (c) {
+					Object.keys(c.lugares || {}).forEach(function (nome) { lista.appendChild(el('option', { value: nome })); });
+					seleccion.appendChild(el('option', { value: '', text: __( 'Escolle a parroquia', 'anpa-socios' ) }));
+					var parroquias = (c.parroquias || []).slice();
+					if (actual && parroquias.indexOf(actual) === -1) { parroquias.push(actual); }
+					parroquias.forEach(function (p) {
+						var o = el('option', { value: p, text: p });
+						o.selected = p === actual;
+						seleccion.appendChild(o);
+					});
+				}
+				seleccion.hidden = !c;
+				campos.parroquia.input.hidden = !!c;
+			}
+			seleccion.addEventListener('change', function () { campos.parroquia.input.value = seleccion.value; });
+			campos.concello.input.addEventListener('input', pintar);
+			campos.lugar.input.addEventListener('input', function () {
+				var c = datosConcello(campos.concello.input.value);
+				if (!c || linha(campos.parroquia.input.value)) { return; }
+				var n = linha(campos.lugar.input.value).toLowerCase();
+				Object.keys(c.lugares || {}).forEach(function (nome) {
+					if (nome.toLowerCase() === n) { campos.parroquia.input.value = c.lugares[nome]; pintar(); }
+				});
+			});
+			pintar();
+		}());
 		engadir({ name: 'descricion', multiline: true, rows: 4, hint: __( 'Que fas, horario, o que queiras contar ás familias.', 'anpa-socios' ) });
 
 		var logoActual = (p && p.logo_url) || c.logo_url || '';

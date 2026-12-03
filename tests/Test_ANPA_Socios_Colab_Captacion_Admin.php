@@ -194,7 +194,7 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 		$this->assertStringContainsString( 'absint(', $this->fn( 'id_post' ) );
 		$this->assertStringContainsString( 'strtolower( (string) $u->user_email )', $this->fn( 'actor' ), 'the actor is the admin e-mail' );
 		// The form fields are exactly the ones the pure rules read.
-		$this->assertSame( array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' ), ANPA_Socios_Colab_Captacion_Admin::CAMPOS_SOLICITUDE );
+		$this->assertSame( array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' ), ANPA_Socios_Colab_Captacion_Admin::CAMPOS_SOLICITUDE );
 		$this->assertContains( 'contactado_data', ANPA_Socios_Colab_Captacion_Admin::CAMPOS_CONTACTO );
 	}
 

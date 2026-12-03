@@ -76,7 +76,7 @@ final class Test_ANPA_Socios_Colab_Instagram extends TestCase {
 	}
 
 	public function test_the_shop_proposes_it_from_its_panel(): void {
-		$this->assertSame( array( 'nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'descricion', 'categoria' ), ANPA_Socios_Colab::campos_perfil() );
+		$this->assertSame( array( 'nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'descricion', 'categoria' ), ANPA_Socios_Colab::campos_perfil() );
 		$r = ANPA_Socios_Colab::limpar_perfil( array( 'nome' => 'Tenda', 'instagram' => 'instagram.com/tenda' ) );
 		$this->assertSame( array(), $r['erros'] );
 		$this->assertSame( 'https://www.instagram.com/tenda/', $r['datos']['instagram'] );

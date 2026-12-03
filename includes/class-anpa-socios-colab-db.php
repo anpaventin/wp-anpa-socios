@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.8.0';
+	const DB_VERSION     = '1.9.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
 
 	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
@@ -230,6 +230,10 @@ final class ANPA_Socios_Colab_DB {
 			telefono varchar(30) not null default '',
 			url_web varchar(512) not null default '',
 			enderezo varchar(200) not null default '',
+			provincia varchar(60) not null default '',
+			concello varchar(80) not null default '',
+			parroquia varchar(80) not null default '',
+			lugar varchar(80) not null default '',
 			descricion text not null,
 			estado varchar(10) not null default 'activo',
 			logo_id bigint(20) unsigned not null default 0,
@@ -429,6 +433,10 @@ final class ANPA_Socios_Colab_DB {
 			email varchar(190) not null,
 			telefono varchar(30) not null default '',
 			enderezo varchar(200) not null default '',
+			provincia varchar(60) not null default '',
+			concello varchar(80) not null default '',
+			parroquia varchar(80) not null default '',
+			lugar varchar(80) not null default '',
 			url_web varchar(512) not null default '',
 			instagram varchar(190) not null default '',
 			logo_id bigint(20) unsigned not null default 0,
@@ -466,6 +474,11 @@ final class ANPA_Socios_Colab_DB {
 			persoa varchar(60) not null default '',
 			telefono varchar(30) not null default '',
 			email varchar(190) not null default '',
+			enderezo varchar(200) not null default '',
+			provincia varchar(60) not null default '',
+			concello varchar(80) not null default '',
+			parroquia varchar(80) not null default '',
+			lugar varchar(80) not null default '',
 			web varchar(512) not null default '',
 			instagram varchar(190) not null default '',
 			logo_id bigint(20) unsigned not null default 0,
@@ -510,6 +523,10 @@ final class ANPA_Socios_Colab_DB {
 		$col_ct_ig    = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'instagram'" );
 		$col_sol_logo = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'logo_id'" );
 		$col_ct_logo  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'logo_revisar'" );
+		$col_com_lug  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::comercios() . " LIKE 'provincia'" );
+		$col_sol_lug  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'provincia'" );
+		$col_ct_lug   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'provincia'" );
+		$col_ct_end   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'enderezo'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		$acordos      = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::acordos() ) ) );
 		$solicitudes  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::solicitudes() ) ) );
@@ -552,6 +569,12 @@ final class ANPA_Socios_Colab_DB {
 		// 1.122.0 (schema 1.8.0): the logo of applications and contacts (and the
 		// link it comes from, and the «Logo para revisar» mark of contacts).
 		if ( null === $col_sol_logo || null === $col_ct_logo ) {
+			return;
+		}
+		// 1.123.0 (schema 1.9.0): the structured address (province, concello,
+		// parish and lugar) of shops, applications and contacts, and the street
+		// line of contacts.
+		if ( null === $col_com_lug || null === $col_sol_lug || null === $col_ct_lug || null === $col_ct_end ) {
 			return;
 		}
 

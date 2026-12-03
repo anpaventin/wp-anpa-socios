@@ -279,8 +279,8 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 		$this->assertStringContainsString( "register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_desactivar_plugin' ) );", $p );
 		$this->assertStringContainsString( "register_activation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_activar_plugin' ) );", $p );
 		$this->assertLessThan( strpos( $p, 'ANPA_Socios_Modulos::iniciar();' ), strpos( $p, "class-anpa-socios-colab-modulo.php'" ), 'files first, then the registration' );
-		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.122.0' );", $p );
-		$this->assertStringContainsString( ' * Version: 1.122.0', $p );
+		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.123.0' );", $p );
+		$this->assertStringContainsString( ' * Version: 1.123.0', $p );
 	}
 
 	// ── The collaborators module boots itself ─────────────────────────

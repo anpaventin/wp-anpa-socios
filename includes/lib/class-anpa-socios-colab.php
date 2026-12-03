@@ -517,6 +517,7 @@ final class ANPA_Socios_Colab {
 			'enderezo'    => self::texto( $in['enderezo'] ?? '', 200 ),
 			'descricion'  => self::parrafo( $in['descricion'] ?? '', 400 ),
 		);
+		$d     = self::completar_lugar( $in, $d );
 		$e     = array();
 		if ( self::lonxitude( $d['nome'] ) < 2 ) {
 			$e['nome'] = 'Escribe o nome do comercio.';
@@ -630,7 +631,126 @@ final class ANPA_Socios_Colab {
 	 * @return array<int,string>
 	 */
 	public static function campos_perfil(): array {
-		return array( 'nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'descricion', 'categoria' );
+		return array( 'nome', 'responsable', 'telefono', 'url_web', 'instagram', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'descricion', 'categoria' );
+	}
+
+	/**
+	 * 1.123.0: the places the module knows. Only the concello of the ANPA has
+	 * its parishes and the lugares that point to one (an official parish is
+	 * what tells O Milladoiro from Bertamiráns); in any other concello the
+	 * parish and the lugar are free text.
+	 */
+	const CONCELLOS = array(
+		'Ames' => array(
+			'parroquias' => array( 'Agrón', 'A Ameixenda', 'Ames', 'Biduído', 'Bugallido', 'Covas', 'Lens', 'Ortoño', 'Piñeiro', 'Tapia', 'Trasmonte' ),
+			'lugares'    => array(
+				'O Milladoiro' => 'Biduído',
+				'Bertamiráns'  => 'Ortoño',
+			),
+		),
+	);
+
+	/** 1.123.0: the key of CONCELLOS a typed concello is ('' = not a known one). */
+	private static function concello_coñecido( string $concello ): string {
+		$n = self::normalizar_nome( $concello );
+		foreach ( array_keys( self::CONCELLOS ) as $k ) {
+			if ( self::normalizar_nome( (string) $k ) === $n && '' !== $n ) {
+				return (string) $k;
+			}
+		}
+
+		return '';
+	}
+
+	/** 1.123.0: the concello the ANPA is in (its setting; '' when not set). */
+	private static function concello_defecto(): string {
+		return class_exists( 'ANPA_Socios_Config' ) ? ANPA_Socios_Config::default_town() : '';
+	}
+
+	/**
+	 * 1.123.0: the official parishes of a concello (array() when it is not a known one).
+	 *
+	 * @param  string $concello Concello as typed.
+	 * @return array<int,string>
+	 */
+	public static function parroquias( string $concello ): array {
+		$k = self::concello_coñecido( $concello );
+
+		return '' !== $k ? self::CONCELLOS[ $k ]['parroquias'] : array();
+	}
+
+	/**
+	 * 1.123.0: the known lugares of a concello and their parish.
+	 *
+	 * @param  string $concello Concello as typed.
+	 * @return array<string,string> Lugar => parish.
+	 */
+	public static function lugares( string $concello ): array {
+		$k = self::concello_coñecido( $concello );
+
+		return '' !== $k ? self::CONCELLOS[ $k ]['lugares'] : array();
+	}
+
+	/**
+	 * 1.123.0: the parish of a known lugar ('' when it is not one). An empty
+	 * concello is the ANPA's own.
+	 *
+	 * @param  string $lugar    Lugar as typed.
+	 * @param  string $concello Concello as typed ('' = the ANPA's).
+	 * @return string
+	 */
+	public static function parroquia_do_lugar( string $lugar, string $concello = '' ): string {
+		$n = self::normalizar_nome( $lugar );
+		if ( '' === $n ) {
+			return '';
+		}
+		foreach ( self::lugares( '' !== trim( $concello ) ? $concello : self::concello_defecto() ) as $nome => $parroquia ) {
+			if ( self::normalizar_nome( (string) $nome ) === $n ) {
+				return (string) $parroquia;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * 1.123.0: what the forms need about places: the province and the concello
+	 * of the ANPA (the defaults of a new address, editable) and, by concello,
+	 * its parishes and known lugares.
+	 *
+	 * @return array{provincia:string,concello:string,concellos:array<string,array{parroquias:array<int,string>,lugares:array<string,string>}>}
+	 */
+	public static function datos_enderezo(): array {
+		return array(
+			'provincia' => class_exists( 'ANPA_Socios_Config' ) ? ANPA_Socios_Config::default_province() : '',
+			'concello'  => self::concello_defecto(),
+			'concellos' => self::CONCELLOS,
+		);
+	}
+
+	/**
+	 * 1.123.0: the place fields of an address (lugar, parroquia, concello,
+	 * provincia), each one only when the input has the key (a form without
+	 * them keeps the stored ones). A known lugar fills an empty parish.
+	 *
+	 * @param  array<string,mixed>   $in Raw fields.
+	 * @param  array<string,mixed>   $d  Clean fields so far.
+	 * @return array<string,mixed>
+	 */
+	private static function completar_lugar( array $in, array $d ): array {
+		foreach ( array( 'lugar' => 80, 'parroquia' => 80, 'concello' => 80, 'provincia' => 60 ) as $k => $max ) {
+			if ( array_key_exists( $k, $in ) ) {
+				$d[ $k ] = self::texto( $in[ $k ], $max );
+			}
+		}
+		if ( array_key_exists( 'lugar', $in ) && '' === (string) ( $d['parroquia'] ?? '' ) ) {
+			$p = self::parroquia_do_lugar( (string) $d['lugar'], (string) ( $d['concello'] ?? '' ) );
+			if ( '' !== $p ) {
+				$d['parroquia'] = $p;
+			}
+		}
+
+		return $d;
 	}
 
 	/** 1.121.0: the message of an Instagram link that is not one. */
@@ -1205,6 +1325,14 @@ final class ANPA_Socios_Colab {
 				continue;
 			}
 			$out[ $k ] = (string) ( $d[ $k ] ?? '' );
+			// 1.123.0: the place of the address follows the street, when sent.
+			if ( 'enderezo' === $k ) {
+				foreach ( array( 'lugar', 'parroquia', 'concello', 'provincia' ) as $l ) {
+					if ( array_key_exists( $l, $d ) ) {
+						$out[ $l ] = (string) $d[ $l ];
+					}
+				}
+			}
 		}
 
 		return array( 'datos' => $out, 'erros' => $e );
@@ -1500,6 +1628,11 @@ final class ANPA_Socios_Colab {
 			'contactado_ts' => 0,
 			'observacions'  => self::parrafo( $in['observacions'] ?? '', 1000 ),
 		);
+		// 1.123.0: the address (street and place), only when sent.
+		if ( array_key_exists( 'enderezo', $in ) ) {
+			$d['enderezo'] = self::texto( $in['enderezo'], 200 );
+		}
+		$d      = self::completar_lugar( $in, $d );
 		$e      = array();
 		if ( self::lonxitude( $d['nome'] ) < 2 ) {
 			$e['nome'] = 'Escribe o nome do establecemento.';
@@ -2340,10 +2473,36 @@ final class ANPA_Socios_Colab {
 			$v         = 1 === (int) ( is_scalar( $c[ $flag ] ?? null ) ? $c[ $flag ] : 0 ) ? self::texto( $c[ $k ] ?? '', 'email' === $k ? 190 : 200 ) : '';
 			$out[ $k ] = ( 'email' === $k && '' !== $v && false === filter_var( $v, FILTER_VALIDATE_EMAIL ) ) ? '' : $v;
 		}
+		$out['enderezo'] = self::enderezo_publico( $out['enderezo'], $c );
 		$out['url_web']   = self::web_publica( $c['url_web'] ?? '' );
 		$out['instagram'] = self::instagram( $c['instagram'] ?? '' );
 
 		return $out;
+	}
+
+	/**
+	 * 1.123.0: the address the families see: the street, the lugar and, when
+	 * it is not the ANPA's own, the concello. '' without a street.
+	 *
+	 * @param  string              $rua Street line (already allowed to be seen).
+	 * @param  array<string,mixed> $c   Shop row (lugar, concello).
+	 * @return string
+	 */
+	private static function enderezo_publico( string $rua, array $c ): string {
+		if ( '' === $rua ) {
+			return '';
+		}
+		$partes   = array( $rua );
+		$lugar    = self::texto( $c['lugar'] ?? '', 80 );
+		$concello = self::texto( $c['concello'] ?? '', 80 );
+		if ( '' !== $lugar ) {
+			$partes[] = $lugar;
+		}
+		if ( '' !== $concello && self::normalizar_nome( $concello ) !== self::normalizar_nome( self::concello_defecto() ) ) {
+			$partes[] = $concello;
+		}
+
+		return implode( ', ', $partes );
 	}
 
 	/**

@@ -50,6 +50,12 @@ final class ANPA_Socios_Colab_Importar {
 		'fonte'        => array( 'fonte', 'fuente' ),
 		// 1.122.0: the link of the logo (an image), downloaded once after the import.
 		'logo'         => array( 'logo', 'logotipo', 'logourl', 'imaxe', 'imagen' ),
+		// 1.123.0: the address: street line, lugar, parish, concello and province.
+		'enderezo'     => array( 'enderezo', 'direccion', 'address', 'rua' ),
+		'lugar'        => array( 'lugar', 'localidade', 'nucleo' ),
+		'parroquia'    => array( 'parroquia' ),
+		'concello'     => array( 'concello', 'municipio', 'ayuntamiento', 'concelho' ),
+		'provincia'    => array( 'provincia' ),
 	);
 
 	/**
@@ -103,7 +109,7 @@ final class ANPA_Socios_Colab_Importar {
 			}
 		}
 		if ( array() === $cols ) {
-			return self::erro( 'A primeira fila ten que ser a cabeceira cos nomes das columnas (nome, categoria, actividade, persoa, telefono, email, web, instagram, logo, descricion, observacions, fonte).' );
+			return self::erro( 'A primeira fila ten que ser a cabeceira cos nomes das columnas (nome, categoria, actividade, persoa, telefono, email, web, instagram, logo, enderezo, lugar, parroquia, concello, provincia, descricion, observacions, fonte).' );
 		}
 		if ( ! in_array( 'nome', $cols, true ) ) {
 			return self::erro( 'Falta a columna «nome» (ou «nombre») na cabeceira.' );
@@ -242,7 +248,7 @@ final class ANPA_Socios_Colab_Importar {
 	}
 
 	/** 1.121.0 (S1b): fields an import may change in an existing contact. */
-	const CAMPOS_ACTUALIZAR = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe' );
+	const CAMPOS_ACTUALIZAR = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia' );
 
 	/**
 	 * The state of a row in the preview (S1b):
@@ -412,8 +418,8 @@ final class ANPA_Socios_Colab_Importar {
 	 * @return string
 	 */
 	public static function exemplo(): string {
-		return "nome;categoria;actividade;persoa;telefono;email;web;instagram;logo;descricion;observacions;fonte\n"
-			. "Café Exemplo;;Cafetería;Ana Pérez;981 000 000;ola@cafeexemplo.gal;https://cafeexemplo.gal;@cafeexemplo;https://cafeexemplo.gal/logo.png;\"Cafés e bolería caseira\";;XEA https://www.xuntanzadeempresariosdeames.gal/asociados/\n";
+		return "nome;categoria;actividade;persoa;telefono;email;web;instagram;logo;enderezo;lugar;parroquia;concello;provincia;descricion;observacions;fonte\n"
+			. "Café Exemplo;;Cafetería;Ana Pérez;981 000 000;ola@cafeexemplo.gal;https://cafeexemplo.gal;@cafeexemplo;https://cafeexemplo.gal/logo.png;Rúa Maior 1;O Milladoiro;;Ames;A Coruña;\"Cafés e bolería caseira\";;XEA https://www.xuntanzadeempresariosdeames.gal/asociados/\n";
 	}
 
 	// ── Helpers ───────────────────────────────────────────────────────
@@ -437,6 +443,11 @@ final class ANPA_Socios_Colab_Importar {
 			'web'          => (string) ( $raw['web'] ?? '' ),
 			'instagram'    => (string) ( $raw['instagram'] ?? '' ),
 			'logo_orixe'   => (string) ( $raw['logo'] ?? '' ),
+			'enderezo'     => (string) ( $raw['enderezo'] ?? '' ),
+			'lugar'        => (string) ( $raw['lugar'] ?? '' ),
+			'parroquia'    => (string) ( $raw['parroquia'] ?? '' ),
+			'concello'     => (string) ( $raw['concello'] ?? '' ),
+			'provincia'    => (string) ( $raw['provincia'] ?? '' ),
 			'estado'       => 'pendente',
 			'observacions' => self::observacions( $actividade, (string) ( $raw['descricion'] ?? '' ), (string) ( $raw['fonte'] ?? '' ), (string) ( $raw['observacions'] ?? '' ) ),
 		);

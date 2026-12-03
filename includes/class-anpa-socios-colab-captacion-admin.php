@@ -47,10 +47,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	const SC_ADHESION = 'anpa_colaboradores_adhesion';
 
 	/** Fields of an application the junta can correct before approving. */
-	const CAMPOS_SOLICITUDE = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' );
+	const CAMPOS_SOLICITUDE = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' );
 
 	/** Fields of a contact typed by the junta (the date arrives as `contactado_data`). */
-	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe', 'logo_revisar', 'logo_quitar', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
+	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'enderezo', 'lugar', 'parroquia', 'concello', 'provincia', 'web', 'instagram', 'logo_orixe', 'logo_revisar', 'logo_quitar', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
 
 	/**
 	 * Hooks.
@@ -1095,6 +1095,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			__( 'Correo', 'anpa-socios' )               => esc_html( (string) ( $s['email'] ?? '' ) ),
 			__( 'Teléfono', 'anpa-socios' )             => esc_html( (string) ( $s['telefono'] ?? '' ) ),
 			__( 'Enderezo', 'anpa-socios' )             => self::texto_plano( (string) ( $s['enderezo'] ?? '' ) ),
+			// 1.123.0: where it is (lugar, parroquia, concello, provincia).
+			__( 'Lugar', 'anpa-socios' )                => esc_html( implode( ', ', array_filter( array( (string) ( $s['lugar'] ?? '' ), (string) ( $s['parroquia'] ?? '' ), (string) ( $s['concello'] ?? '' ), (string) ( $s['provincia'] ?? '' ) ), 'strlen' ) ) ),
 			__( 'Web', 'anpa-socios' )                  => '' !== $web && '' !== esc_url( $web ) ? '<a href="' . esc_url( $web ) . '" rel="noopener noreferrer" target="_blank">' . esc_html( $web ) . '</a>' : '—',
 			__( 'Descrición', 'anpa-socios' )           => self::texto_plano( (string) ( $s['descricion'] ?? '' ) ),
 			__( 'Que propón ofrecer', 'anpa-socios' )   => self::texto_plano( (string) ( $s['vantaxe'] ?? '' ) ),
@@ -1170,6 +1172,10 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			'instagram'   => array( __( 'Instagram', 'anpa-socios' ), 'text', 190, false ),
 		);
 		foreach ( $campos as $k => $def ) {
+			if ( 'enderezo' === $k ) {
+				echo self::filas_enderezo( 'solicitude', 'colab-sol-' . $id, $s, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- filas_enderezo() escapes.
+				continue;
+			}
 			echo self::fila_input( 'solicitude', 'colab-sol-' . $id . '-' . $k, $k, $def[0], $def[1], (int) $def[2], (string) ( $s[ $k ] ?? '' ), (bool) $def[3], $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 			if ( 'nome' === $k ) {
 				echo self::fila_categoria( 'solicitude', 'colab-sol-' . $id . '-categoria', (string) ( $s['categoria'] ?? '' ), $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_categoria() escapes.
@@ -1323,7 +1329,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		if ( array() === $lista ) {
 			echo '<p>' . esc_html( array() === $filtros ? __( 'Aínda non hai contactos.', 'anpa-socios' ) : __( 'Non hai contactos con este filtro.', 'anpa-socios' ) ) . '</p>';
 		} else {
-			echo '<table class="widefat striped" style="max-width:1300px"><thead><tr><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Persoa', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Contactou', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Cando', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Observacións', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
+			echo '<table class="widefat striped" style="max-width:1300px"><thead><tr><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Lugar', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Persoa', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Contactou', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Cando', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Observacións', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( $lista as $c ) {
 				$c      = (array) $c;
 				$id     = (int) ( $c['id'] ?? 0 );
@@ -1331,7 +1337,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				$cando  = (int) ( $c['contactado_ts'] ?? 0 );
 				$colab  = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c );
 				$etiq   = $colab ? (string) ( $estados['colaborador'] ?? 'Colaborador' ) : (string) ( $estados[ $estado ] ?? $estado );
-				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td>' . self::logo_html( (int) ( $c['logo_id'] ?? 0 ), 32, false ) . '<strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() and ligazons_contacto() escape.
+				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td>' . self::logo_html( (int) ( $c['logo_id'] ?? 0 ), 32, false ) . '<strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( '' !== (string) ( $c['lugar'] ?? '' ) ? (string) $c['lugar'] : (string) ( $c['parroquia'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() and ligazons_contacto() escape.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'contacto', $id, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'borrar_contacto', $id, $aqui ) . '#colab-contacto-borrar' ) . '">' . esc_html__( 'Borrar', 'anpa-socios' ) . '</a>';
 				if ( ! $colab ) {
@@ -1451,6 +1457,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		echo self::fila_input( 'contacto', 'colab-ct-persoa', 'persoa', __( 'Persoa de contacto', 'anpa-socios' ), 'text', 60, (string) ( $c['persoa'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-telefono', 'telefono', __( 'Teléfono', 'anpa-socios' ), 'text', 30, (string) ( $c['telefono'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-email', 'email', __( 'Correo', 'anpa-socios' ), 'email', 190, (string) ( $c['email'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
+		// 1.123.0: the address: street, lugar, parroquia, concello and provincia.
+		echo self::filas_enderezo( 'contacto', 'colab-ct', $c, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- filas_enderezo() escapes.
 		// 1.121.0: web and Instagram of the contact.
 		echo self::fila_input( 'contacto', 'colab-ct-web', 'web', __( 'Web', 'anpa-socios' ), 'url', 512, (string) ( $c['web'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-instagram', 'instagram', __( 'Instagram', 'anpa-socios' ), 'text', 190, (string) ( $c['instagram'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
@@ -1517,6 +1525,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			__( 'categoria: unha das categorías da rede (o nome ou o código). Se está baleira, propóñese a partir da actividade.', 'anpa-socios' ),
 			__( 'actividade (ou actividad): o que fai o comercio, por exemplo «Cafetería» ou «Clínica dental».', 'anpa-socios' ),
 			__( 'persoa (persona ou contacto), telefono, email (ou correo), web e instagram.', 'anpa-socios' ),
+			__( 'enderezo (direccion, address ou rúa): a rúa e o número; lugar (localidade ou núcleo), parroquia, concello (municipio) e provincia. Se o lugar é O Milladoiro ou Bertamiráns e non hai parroquia, énchese soa. Unha cela baleira nunca borra o que xa está gardado.', 'anpa-socios' ),
 			__( 'logo: o enlace a unha imaxe (JPG, PNG ou WebP). Descárgase unha soa vez despois de importar; se non dá tempo, preme «Descargar logos pendentes».', 'anpa-socios' ),
 			__( 'descricion (descripción), observacions (observaciones) e fonte (fuente): van ás observacións do contacto xunto coa actividade.', 'anpa-socios' ),
 		) as $linha ) {
@@ -1557,6 +1566,11 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			'web'          => __( 'Web', 'anpa-socios' ),
 			'instagram'    => __( 'Instagram', 'anpa-socios' ),
 			'logo_orixe'   => __( 'Logo (enlace)', 'anpa-socios' ),
+			'enderezo'     => __( 'Enderezo', 'anpa-socios' ),
+			'lugar'        => __( 'Lugar', 'anpa-socios' ),
+			'parroquia'    => __( 'Parroquia', 'anpa-socios' ),
+			'concello'     => __( 'Concello', 'anpa-socios' ),
+			'provincia'    => __( 'Provincia', 'anpa-socios' ),
 			'observacions' => __( 'Observacións', 'anpa-socios' ),
 		);
 		$cor    = array( 'nova' => '#1e7e34', 'actualizar' => '#996800', 'sen_cambios' => '#50575e', 'erro' => '#b32d2e' );
@@ -2169,6 +2183,81 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	 */
 	private static function erro_campo( array $erros, string $k ): string {
 		return isset( $erros[ $k ] ) ? '<p style="color:#b32d2e">' . esc_html( (string) $erros[ $k ] ) . '</p>' : '';
+	}
+
+	/**
+	 * 1.123.0: the address rows of a form table: Enderezo (street and number),
+	 * Lugar (a text with the known lugares), Parroquia (a select of the parishes
+	 * when the concello is a known one, a text otherwise), Concello and Provincia
+	 * (the ANPA's own while empty, editable). A little script fills the parish
+	 * when a known lugar is typed and swaps the parish field with the concello.
+	 *
+	 * @param  string              $grupo   Form group (`name="grupo[campo]"`).
+	 * @param  string              $base    Prefix of the element ids.
+	 * @param  array<string,mixed> $v       Current values.
+	 * @param  array<string,mixed> $erros   Errors by field.
+	 * @param  bool                $enderezo Whether the street row is printed too.
+	 * @return string Escaped HTML.
+	 */
+	public static function filas_enderezo( string $grupo, string $base, array $v, array $erros, bool $enderezo = true ): string {
+		$datos    = ANPA_Socios_Colab::datos_enderezo();
+		$concello = '' !== trim( (string) ( $v['concello'] ?? '' ) ) ? (string) $v['concello'] : $datos['concello'];
+		$provin   = '' !== trim( (string) ( $v['provincia'] ?? '' ) ) ? (string) $v['provincia'] : $datos['provincia'];
+		$lugar    = (string) ( $v['lugar'] ?? '' );
+		$parro    = (string) ( $v['parroquia'] ?? '' );
+		$lista    = ANPA_Socios_Colab::parroquias( $concello );
+		$lugares  = ANPA_Socios_Colab::lugares( $concello );
+		$nome     = static function ( string $k ) use ( $grupo ): string {
+			return esc_attr( $grupo . '[' . $k . ']' );
+		};
+		$out = '';
+		if ( $enderezo ) {
+			$out .= '<tr><th scope="row"><label for="' . esc_attr( $base . '-enderezo' ) . '">' . esc_html__( 'Enderezo (rúa e número)', 'anpa-socios' ) . '</label></th><td><input type="text" id="' . esc_attr( $base . '-enderezo' ) . '" name="' . $nome( 'enderezo' ) . '" value="' . esc_attr( (string) ( $v['enderezo'] ?? '' ) ) . '" class="regular-text" maxlength="200">' . self::erro_campo( $erros, 'enderezo' ) . '</td></tr>';
+		}
+		$opcions = '';
+		foreach ( array_keys( $lugares ) as $nl ) {
+			$opcions .= '<option value="' . esc_attr( (string) $nl ) . '">';
+		}
+		$out .= '<tr data-anpa-enderezo="' . esc_attr( (string) wp_json_encode( $datos['concellos'] ) ) . '" data-grupo="' . esc_attr( $grupo ) . '"><th scope="row"><label for="' . esc_attr( $base . '-lugar' ) . '">' . esc_html__( 'Lugar', 'anpa-socios' ) . '</label></th><td><input type="text" id="' . esc_attr( $base . '-lugar' ) . '" name="' . $nome( 'lugar' ) . '" value="' . esc_attr( $lugar ) . '" class="regular-text" maxlength="80" list="' . esc_attr( $base . '-lugares' ) . '"><datalist id="' . esc_attr( $base . '-lugares' ) . '">' . $opcions . '</datalist>' . self::erro_campo( $erros, 'lugar' ) . '<p class="description">' . esc_html__( 'Núcleo ou lugar (por exemplo, O Milladoiro ou Bertamiráns). Se é un dos coñecidos, a parroquia énchese soa.', 'anpa-socios' ) . '</p></td></tr>';
+		// Parish: a select when the concello is a known one (what is stored stays even if it is not in the list), a text otherwise; the script swaps them.
+		$sel = '<select id="' . esc_attr( $base . '-parroquia' ) . '" name="' . $nome( 'parroquia' ) . '"' . ( array() === $lista ? ' disabled hidden' : '' ) . '><option value="">' . esc_html__( 'Escolle a parroquia', 'anpa-socios' ) . '</option>';
+		$fora = '' !== $parro && ! in_array( $parro, $lista, true );
+		foreach ( array_merge( $lista, $fora ? array( $parro ) : array() ) as $p ) {
+			$sel .= '<option value="' . esc_attr( (string) $p ) . '"' . selected( $parro, (string) $p, false ) . '>' . esc_html( (string) $p ) . '</option>';
+		}
+		$sel .= '</select>';
+		$txt  = '<input type="text" id="' . esc_attr( $base . '-parroquia-texto' ) . '" name="' . $nome( 'parroquia' ) . '" value="' . esc_attr( $parro ) . '" class="regular-text" maxlength="80"' . ( array() !== $lista ? ' disabled hidden' : '' ) . '>';
+		$out .= '<tr><th scope="row"><label for="' . esc_attr( $base . '-parroquia' ) . '">' . esc_html__( 'Parroquia', 'anpa-socios' ) . '</label></th><td>' . $sel . $txt . self::erro_campo( $erros, 'parroquia' ) . '</td></tr>';
+		$out .= '<tr><th scope="row"><label for="' . esc_attr( $base . '-concello' ) . '">' . esc_html__( 'Concello', 'anpa-socios' ) . '</label></th><td><input type="text" id="' . esc_attr( $base . '-concello' ) . '" name="' . $nome( 'concello' ) . '" value="' . esc_attr( $concello ) . '" class="regular-text" maxlength="80">' . self::erro_campo( $erros, 'concello' ) . '</td></tr>';
+		$out .= '<tr><th scope="row"><label for="' . esc_attr( $base . '-provincia' ) . '">' . esc_html__( 'Provincia', 'anpa-socios' ) . '</label></th><td><input type="text" id="' . esc_attr( $base . '-provincia' ) . '" name="' . $nome( 'provincia' ) . '" value="' . esc_attr( $provin ) . '" class="regular-text" maxlength="60">' . self::erro_campo( $erros, 'provincia' ) . '<p class="description">' . esc_html__( 'Concello e provincia veñen cubertos cos da ANPA; cámbiaos se o establecemento é doutro lugar.', 'anpa-socios' ) . '</p></td></tr>';
+
+		return $out . self::script_enderezo();
+	}
+
+	/**
+	 * 1.123.0: the script of filas_enderezo(), printed once per page.
+	 *
+	 * @return string Inline script.
+	 */
+	private static function script_enderezo(): string {
+		static $feito = false;
+		if ( $feito ) {
+			return '';
+		}
+		$feito = true;
+
+		return '<script>(function(){function n(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}'
+			. 'function init(r){var m;try{m=JSON.parse(r.getAttribute("data-anpa-enderezo"))}catch(e){return}var f=r.closest("form"),g=r.getAttribute("data-grupo");if(!f){return}'
+			. 'function q(k,t){return f.querySelector((t||"")+"[name=\\""+g+"["+k+"]\\"]")}'
+			. 'var lu=q("lugar"),co=q("concello"),ps=q("parroquia","select"),pt=q("parroquia","input");if(!lu||!co||!ps||!pt){return}'
+			. 'function cd(){var c=n(co.value),k=null;Object.keys(m).forEach(function(x){if(n(x)===c){k=m[x]}});return k}'
+			. 'function pv(){return ps.disabled?pt.value:ps.value}'
+			. 'function sp(v){if(ps.disabled){pt.value=v;return}for(var i=0;i<ps.options.length;i++){if(ps.options[i].value===v){ps.value=v;return}}var o=document.createElement("option");o.value=v;o.textContent=v;ps.appendChild(o);ps.value=v}'
+			. 'function modo(){var c=cd(),v=pv(),sel=!!c;ps.disabled=!sel;ps.hidden=!sel;pt.disabled=sel;pt.hidden=sel;if(sel){var h={};for(var i=ps.options.length-1;i>0;i--){ps.remove(i)}c.parroquias.forEach(function(p){var o=document.createElement("option");o.value=p;o.textContent=p;ps.appendChild(o)});sp(v)}else{pt.value=v}}'
+			. 'lu.addEventListener("input",function(){var c=cd();if(!c||pv()){return}var k=n(lu.value);Object.keys(c.lugares).forEach(function(x){if(n(x)===k){sp(c.lugares[x])}})});'
+			. 'co.addEventListener("change",modo)}'
+			. 'function go(){var l=document.querySelectorAll("tr[data-anpa-enderezo]");for(var i=0;i<l.length;i++){init(l[i])}}'
+			. 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",go)}else{go()}})();</script>';
 	}
 
 	/**
