@@ -54,7 +54,7 @@
 	// Every text is ≥ 4.5:1 on its background, and the badge stays readable
 	// printed in black and white (dark text on white or very light fills,
 	// white text on the dark green header).
-	var COR = {
+	var COR_BASE = {
 		verde: '#1d4f42',
 		textoVerde: '#0f4a2e',
 		pilula: '#bfe3f7',
@@ -69,6 +69,24 @@
 		// 1.120.1: the lines and the shop icon of the badge (≥ 4.5:1 on white).
 		terracota: '#a0492f',
 	};
+	// 1.124.0: the colours in use. aplicarCores() sets them from the config
+	// at the start of every drawing; without `cores` they are COR_BASE.
+	var COR = {};
+	var ROL_COR = { verde: 'principal', verdeEscuro: 'escuro', terracota: 'acento', crema: 'fondo', pilula: 'suave', texto: 'texto' };
+	var HEX_COR = /^#[0-9a-fA-F]{6}$/;
+
+	/** The colour of a role from `cfg.cores`: only a plain #rrggbb, else the default one. */
+	function corDe(cfg, rol) {
+		var c = cfg && cfg.cores && typeof cfg.cores === 'object' ? cfg.cores[ROL_COR[rol]] : '';
+		return typeof c === 'string' && HEX_COR.test(c) ? c.toLowerCase() : COR_BASE[rol];
+	}
+
+	function aplicarCores(cfg) {
+		Object.keys(COR_BASE).forEach(function (k) {
+			COR[k] = Object.prototype.hasOwnProperty.call(ROL_COR, k) ? corDe(cfg, k) : COR_BASE[k];
+		});
+	}
+	aplicarCores(null);
 	var ORDE = ['a5', 'cadrado'];
 	var LOGO_MAX = 3 * 1024 * 1024;
 	var LOGO_TIPOS = /^image\/(png|jpe?g|gif|webp)$/;
@@ -509,6 +527,7 @@
 	 * ({w, h}) sizes it in pixels for the PNG; without it the size is in mm.
 	 */
 	function svgDistintivo(formato, cfg, logo, px) {
+		aplicarCores(cfg);
 		var q = matrizQr(cfg && cfg.url);
 		if (!q) { return ''; }
 		seq += 1;
@@ -545,6 +564,11 @@
 		var href = escXml(img.src);
 		return '<image x="' + n(x) + '" y="' + n(y) + '" width="' + n(w) + '" height="' + n(h) + '"'
 			+ ' preserveAspectRatio="' + (aspecto || 'xMidYMid slice') + '" xlink:href="' + href + '"/>';
+	}
+
+	/** 1.124.0: whether the junta replaced the illustration `k` (cfg.imaxes_propias). */
+	function propia(cfg, k) {
+		return !!(cfg && Array.isArray(cfg.imaxes_propias) && cfg.imaxes_propias.indexOf(k) !== -1);
 	}
 
 	/** A rounded box with one line of text centred in it. */
@@ -673,7 +697,10 @@
 		var max = dir - esq;
 		var g = Math.max(0.6, s);
 		var o = '<rect width="' + W + '" height="' + H + '" fill="' + COR.crema + '"/>'
-			+ ilustracion(rec.imx.cartel, 0, 0, W, 315, 'none');
+			+ (propia(cfg, 'cartel')
+				// 1.124.0: the junta's image fills the page, cropped to cover.
+				? ilustracion(rec.imx.cartel, 0, 0, W, H, 'xMidYMid slice')
+				: ilustracion(rec.imx.cartel, 0, 0, W, 315, 'none'));
 		var cab = cabeceiraFila(cfg, rec.logo, ids, esq, dir, 10, 9, 3.5, mx(4.4, 3.4, s), 3.4, mx(3.8, 3, s), 3, 0.35);
 		o += cab.svg;
 		var halo = ' stroke="' + COR.crema + '" stroke-width="' + n(1.2 * g) + '" stroke-linejoin="round" paint-order="stroke"';
@@ -884,6 +911,7 @@
 	function svgPeza(tipo, formato, cfg, rec, px) {
 		var f = cfg && cfg.formatos && Object.prototype.hasOwnProperty.call(cfg.formatos, formato) ? cfg.formatos[formato] : null;
 		if (!f || !definicion(tipo)) { return ''; }
+		aplicarCores(cfg);
 		rec = rec || { logo: null, imx: {} };
 		rec.imx = rec.imx || {};
 		seq += 1;

@@ -207,6 +207,7 @@
       <file>tests/Test_ANPA_Socios_Plantillas_Paso3.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Materiais.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Materiais_Textos.php</file>
+      <file>tests/Test_ANPA_Socios_Colab_Materiais_Cores.php</file>
       <file>tests/Test_ANPA_Socios_Seguridade_1117.php</file>
       <file>tests/Test_ANPA_Socios_Revision_1117_Colab.php</file>
       <file>tests/Test_ANPA_Socios_Revision_1117_Plantillas.php</file>

@@ -255,7 +255,7 @@ final class Test_ANPA_Socios_Colab_Materiais extends TestCase {
 		$this->assertStringNotContainsString( 'Axustes', $panel['textos']['sen_logo'], 'a shop cannot change the logo' );
 
 		// The badge carries no data of a shop or a family.
-		$this->assertSame( array( 'asociacion', 'logo', 'url', 'dominio', 'formatos', 'qr_px', 'boton', 'aviso', 'textos' ), array_keys( $c ) );
+		$this->assertSame( array( 'asociacion', 'logo', 'url', 'dominio', 'formatos', 'qr_px', 'boton', 'aviso', 'textos', 'cores' ), array_keys( $c ) );
 		$actual = $this->fn( self::MATERIAIS, 'config_actual' );
 		foreach ( array( 'ANPA_Socios_Config::association_name()', 'ANPA_Socios_Colab_Service::logo_carne_url()', 'ANPA_Socios_Colab_Page::url_directorio()', "self::dominio( home_url( '/' ) )" ) as $s ) {
 			$this->assertStringContainsString( $s, $actual );

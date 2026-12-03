@@ -45,3 +45,22 @@ th.anpa-sortable:hover {
 		flex: 1 1 100%;
 	}
 }
+
+/* 1.124.0: palettes of the printable materials (Axustes). */
+.anpa-colab-paleta label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.anpa-colab-mostras {
+	display: inline-flex;
+}
+
+.anpa-colab-mostra {
+	display: inline-block;
+	width: 28px;
+	height: 28px;
+	border: 1px solid #c3c4c7;
+	margin-right: -1px;
+}

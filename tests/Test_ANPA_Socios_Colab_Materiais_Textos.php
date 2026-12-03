@@ -317,7 +317,7 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 		}
 		// No new setting for any of them.
 		$m = $this->src( self::MATERIAIS );
-		$this->assertSame( 1, preg_match_all( "/const OPT_[A-Z_]+\s*=/", $m ), 'one option only: the texts' );
+		$this->assertSame( 2, preg_match_all( "/const OPT_[A-Z_]+\s*=/", $m ), 'two options: the texts and (1.124.0) the colours and images' );
 		$this->assertStringNotContainsString( 'get_option( ANPA_Socios_Config', $m );
 
 		// A stored text named like a contact field changes nothing.
@@ -366,7 +366,7 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 
 	public function test_config_of_the_pieces(): void {
 		$c = $this->pezas( array( 'cartel_chamada' => 'Únete' ) );
-		$this->assertSame( array( 'asociacion', 'logo', 'url', 'enderezo', 'dominio', 'correo', 'imaxes', 'formatos', 'boton', 'aviso', 'textos' ), array_keys( $c ) );
+		$this->assertSame( array( 'asociacion', 'logo', 'url', 'enderezo', 'dominio', 'correo', 'imaxes', 'formatos', 'boton', 'aviso', 'textos', 'cores', 'imaxes_propias' ), array_keys( $c ) );
 		$this->assertSame( 'https://anpa-exemplo.gal/quero-colaborar/', $c['url'] );
 		$this->assertSame( 'anpa-exemplo.gal/quero-colaborar', $c['enderezo'] );
 		$this->assertSame( ANPA_Socios_Colab_Materiais::FORMATOS_PEZAS, $c['formatos'] );
@@ -551,7 +551,7 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 		$this->assertNull( $this->backup( 'normalize_restore_options', array( 'colab' => array( 'anpa_colab_materiais_textos' => $json ) ), 8 )['colab'] );
 		// Written back as an array, inside the transaction.
 		$w = $this->fn( self::BACKUP, 'restore_options' );
-		$this->assertStringContainsString( "if ( self::OPCION_TEXTOS_MATERIAIS === \$key && null !== \$value ) {\n\t\t\t\t\t\$value = json_decode( (string) \$value, true );", $w );
+		$this->assertStringContainsString( "if ( ( self::OPCION_TEXTOS_MATERIAIS === \$key || self::OPCION_ASPECTO_MATERIAIS === \$key ) && null !== \$value ) {\n\t\t\t\t\t\$value = json_decode( (string) \$value, true );", $w );
 		$this->assertStringContainsString( 'private static function write_option( string $key, $value, string $autoload ): bool {', $this->src( self::BACKUP ) );
 		// And the stored option is read through the catalogue again.
 		global $wp_options;

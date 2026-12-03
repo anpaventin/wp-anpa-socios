@@ -104,6 +104,24 @@ final class ANPA_Socios_Colab_Materiais {
 	/** 1.118.0: notice key after saving them. */
 	const AVISO_TEXTOS = 'materiais_textos';
 
+	/** 1.124.0: the chosen palette and the replaced illustrations (autoload off). */
+	const OPT_ASPECTO = 'anpa_colab_materiais_aspecto';
+
+	/** 1.124.0: admin-post action (also the nonce action) that saves them. */
+	const ACCION_ASPECTO = 'anpa_colab_aspecto_materiais';
+
+	/** 1.124.0: id of their block in Axustes. */
+	const ANCORA_ASPECTO = 'colab-materiais-aspecto';
+
+	/** 1.124.0: notice key after saving them (with a suffix when the image is refused). */
+	const AVISO_ASPECTO = 'materiais_aspecto';
+
+	/** 1.124.0: the largest image the browser may load for a material (the engine's limit). */
+	const IMAXE_MAX = 3 * 1024 * 1024;
+
+	/** 1.124.0: the illustrations the junta may replace (keys of IMAXES). */
+	const IMAXES_PROPIAS = array( 'cartel', 'redes' );
+
 	/**
 	 * Hooks.
 	 *
@@ -114,6 +132,9 @@ final class ANPA_Socios_Colab_Materiais {
 		// 1.118.0: the «Textos dos materiais» block of Axustes.
 		add_action( 'admin_post_' . self::ACCION_TEXTOS, array( __CLASS__, 'handle_textos' ) );
 		add_filter( 'anpa_colab_admin_avisos', array( __CLASS__, 'avisos' ) );
+		// 1.124.0: the «Cores e imaxe dos materiais» block of Axustes.
+		add_action( 'admin_post_' . self::ACCION_ASPECTO, array( __CLASS__, 'handle_aspecto' ) );
+		add_filter( 'anpa_colab_admin_avisos', array( __CLASS__, 'avisos_aspecto' ) );
 	}
 
 	/**
@@ -370,6 +391,485 @@ final class ANPA_Socios_Colab_Materiais {
 		echo '</form>';
 	}
 
+
+	// ── Colours and background image (1.124.0) ────────────────────────
+
+	/**
+	 * The palettes on offer, by key. The roles are the colours the engine
+	 * draws: principal (headers, titles), escuro (dark text), acento (lines
+	 * and icons), fondo (page), suave (pills and foot) and texto. White stays
+	 * #ffffff. Every palette meets WCAG AA (4.5:1): principal on white,
+	 * escuro, acento and texto on fondo, and escuro on suave. «tema» comes
+	 * from the active theme and is offered only when it has a usable colour.
+	 *
+	 * @return array<string,array{etiqueta:string,cores:array<string,string>}>
+	 */
+	public static function paletas(): array {
+		$p = array(
+			'actual'   => array(
+				'etiqueta' => __( 'Verde e terracota (a actual)', 'anpa-socios' ),
+				'cores'    => array( 'principal' => '#1d4f42', 'escuro' => '#153d34', 'acento' => '#a0492f', 'fondo' => '#f8f0e4', 'suave' => '#bfe3f7', 'texto' => '#1f1f1f' ),
+			),
+			'marino'   => array(
+				'etiqueta' => __( 'Azul mariño e mostaza', 'anpa-socios' ),
+				'cores'    => array( 'principal' => '#1f3a5f', 'escuro' => '#14273f', 'acento' => '#a05414', 'fondo' => '#f7f3e8', 'suave' => '#cfe0f2', 'texto' => '#1f1f1f' ),
+			),
+			'tomate'   => array(
+				'etiqueta' => __( 'Vermello e crema', 'anpa-socios' ),
+				'cores'    => array( 'principal' => '#9b2226', 'escuro' => '#6a1518', 'acento' => '#905700', 'fondo' => '#fff4e3', 'suave' => '#f8d9c4', 'texto' => '#1f1f1f' ),
+			),
+			'petroleo' => array(
+				'etiqueta' => __( 'Petróleo e coral', 'anpa-socios' ),
+				'cores'    => array( 'principal' => '#0b4f5c', 'escuro' => '#073841', 'acento' => '#b7472a', 'fondo' => '#f3f7f6', 'suave' => '#c9e7e3', 'texto' => '#1f1f1f' ),
+			),
+			'carbon'   => array(
+				'etiqueta' => __( 'Negro e amarelo (alto contraste)', 'anpa-socios' ),
+				'cores'    => array( 'principal' => '#222222', 'escuro' => '#111111', 'acento' => '#8a5a00', 'fondo' => '#fffbea', 'suave' => '#ffe7a3', 'texto' => '#111111' ),
+			),
+		);
+		$tema = self::cores_do_tema();
+		if ( null !== $tema ) {
+			$p['tema'] = array( 'etiqueta' => __( 'Cores do tema', 'anpa-socios' ), 'cores' => $tema );
+		}
+
+		return $p;
+	}
+
+	/**
+	 * #rgb or #rrggbb as lower case #rrggbb (null for anything else).
+	 *
+	 * @param  mixed $c Colour.
+	 * @return string|null
+	 */
+	private static function hex( $c ): ?string {
+		if ( ! is_string( $c ) || 1 !== preg_match( '/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $c, $m ) ) {
+			return null;
+		}
+		$h = strtolower( $m[1] );
+		if ( 3 === strlen( $h ) ) {
+			$h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
+		}
+
+		return '#' . $h;
+	}
+
+	/**
+	 * @param  string $h #rrggbb.
+	 * @return array<int,int> Red, green, blue (0–255).
+	 */
+	private static function rgb( string $h ): array {
+		return array( (int) hexdec( substr( $h, 1, 2 ) ), (int) hexdec( substr( $h, 3, 2 ) ), (int) hexdec( substr( $h, 5, 2 ) ) );
+	}
+
+	/** WCAG relative luminance of #rrggbb. */
+	private static function luminancia( string $h ): float {
+		$l = array();
+		foreach ( self::rgb( $h ) as $v ) {
+			$v   = $v / 255;
+			$l[] = $v <= 0.03928 ? $v / 12.92 : pow( ( $v + 0.055 ) / 1.055, 2.4 );
+		}
+
+		return 0.2126 * $l[0] + 0.7152 * $l[1] + 0.0722 * $l[2];
+	}
+
+	/** WCAG contrast ratio of two #rrggbb colours. */
+	public static function contraste( string $a, string $b ): float {
+		$x = self::luminancia( $a );
+		$y = self::luminancia( $b );
+
+		return ( max( $x, $y ) + 0.05 ) / ( min( $x, $y ) + 0.05 );
+	}
+
+	/**
+	 * A colour mixed with another (share 0–1 of `$con`).
+	 *
+	 * @param  string $h   #rrggbb.
+	 * @param  string $con #rrggbb.
+	 * @param  float  $x   Share of `$con`.
+	 * @return string
+	 */
+	private static function mesturar( string $h, string $con, float $x ): string {
+		$a = self::rgb( $h );
+		$b = self::rgb( $con );
+		$m = static function ( int $i ) use ( $a, $b, $x ): int {
+			return max( 0, min( 255, (int) round( $a[ $i ] + ( $b[ $i ] - $a[ $i ] ) * $x ) ) );
+		};
+
+		return sprintf( '#%02x%02x%02x', $m( 0 ), $m( 1 ), $m( 2 ) );
+	}
+
+	/**
+	 * Darkens a colour, step by step, until it has 4.5:1 against every
+	 * background (black always does).
+	 *
+	 * @param  string            $h      #rrggbb.
+	 * @param  array<int,string> $fondos Backgrounds.
+	 * @return string
+	 */
+	private static function escurecer( string $h, array $fondos ): string {
+		for ( $i = 0; $i < 100; $i++ ) {
+			$ok = true;
+			foreach ( $fondos as $f ) {
+				if ( self::contraste( $h, $f ) < 4.5 ) {
+					$ok = false;
+				}
+			}
+			if ( $ok ) {
+				break;
+			}
+			$h = self::mesturar( $h, '#000000', 0.06 );
+		}
+
+		return $h;
+	}
+
+	/**
+	 * Hue (degrees) and saturation (0–1) of #rrggbb.
+	 *
+	 * @param  string $h #rrggbb.
+	 * @return array{0:float,1:float}
+	 */
+	private static function tom_e_saturacion( string $h ): array {
+		list( $r, $g, $b ) = array_map( static fn( $v ) => $v / 255, self::rgb( $h ) );
+		$max = max( $r, $g, $b );
+		$min = min( $r, $g, $b );
+		$l   = ( $max + $min ) / 2;
+		$d   = $max - $min;
+		if ( $d < 0.00001 ) {
+			return array( 0.0, 0.0 );
+		}
+		$s = $d / ( 1 - abs( 2 * $l - 1 ) );
+		if ( $max === $r ) {
+			$t = fmod( ( $g - $b ) / $d, 6 );
+		} elseif ( $max === $g ) {
+			$t = ( $b - $r ) / $d + 2;
+		} else {
+			$t = ( $r - $g ) / $d + 4;
+		}
+
+		return array( fmod( $t * 60 + 360, 360 ), $s );
+	}
+
+	/**
+	 * The palette derived from the active theme (null = no usable colour).
+	 * Colours come from the theme palette, then the default one; greys,
+	 * white and black are skipped. Every role is then made to meet the
+	 * contrast rule of paletas().
+	 *
+	 * @return array<string,string>|null
+	 */
+	private static function cores_do_tema(): ?array {
+		if ( ! function_exists( 'wp_get_global_settings' ) ) {
+			return null;
+		}
+		$lista = wp_get_global_settings( array( 'color', 'palette' ) );
+		if ( ! is_array( $lista ) ) {
+			return null;
+		}
+		$cores = array();
+		foreach ( array( 'theme', 'default' ) as $origen ) {
+			foreach ( is_array( $lista[ $origen ] ?? null ) ? $lista[ $origen ] : array() as $c ) {
+				$h = is_array( $c ) ? self::hex( $c['color'] ?? null ) : null;
+				if ( null !== $h && self::tom_e_saturacion( $h )[1] >= 0.25 && ! in_array( $h, $cores, true ) ) {
+					$cores[] = $h;
+				}
+			}
+			if ( array() !== $cores ) {
+				break;
+			}
+		}
+		if ( array() === $cores ) {
+			return null;
+		}
+		// A colour that already works as the principal is preferred; else the first, darkened.
+		$principal = $cores[0];
+		foreach ( $cores as $h ) {
+			if ( self::contraste( $h, '#ffffff' ) >= 4.5 ) {
+				$principal = $h;
+				break;
+			}
+		}
+		$principal = self::escurecer( $principal, array( '#ffffff' ) );
+		$fondo     = self::mesturar( $principal, '#ffffff', 0.92 );
+		$suave     = self::mesturar( $principal, '#ffffff', 0.78 );
+		$escuro    = self::escurecer( self::mesturar( $principal, '#000000', 0.3 ), array( $fondo, $suave ) );
+		$acento    = '#a0492f';
+		$tom       = self::tom_e_saturacion( $principal )[0];
+		foreach ( $cores as $h ) {
+			$d = abs( self::tom_e_saturacion( $h )[0] - $tom );
+			if ( min( $d, 360 - $d ) >= 30 ) {
+				$acento = $h;
+				break;
+			}
+		}
+
+		return array(
+			'principal' => $principal,
+			'escuro'    => $escuro,
+			'acento'    => self::escurecer( $acento, array( $fondo ) ),
+			'fondo'     => $fondo,
+			'suave'     => $suave,
+			'texto'     => '#1f1f1f',
+		);
+	}
+
+	/**
+	 * A palette key checked against the whitelist: anything else (and «tema»
+	 * when the theme has no usable colour) is «actual».
+	 *
+	 * @param  mixed $k Raw key.
+	 * @return string
+	 */
+	public static function limpar_paleta( $k ): string {
+		return is_string( $k ) && array_key_exists( $k, self::paletas() ) ? $k : 'actual';
+	}
+
+	/**
+	 * What is stored, read back cleaned: the palette when it is not the
+	 * current one, and the ids of the replaced illustrations.
+	 *
+	 * @return array<string,string|int>
+	 */
+	public static function aspecto_gardado(): array {
+		$in  = get_option( self::OPT_ASPECTO, array() );
+		$out = array();
+		if ( ! is_array( $in ) ) {
+			return $out;
+		}
+		$paleta = self::limpar_paleta( $in['paleta'] ?? 'actual' );
+		if ( 'actual' !== $paleta ) {
+			$out['paleta'] = $paleta;
+		}
+		foreach ( self::IMAXES_PROPIAS as $k ) {
+			$id = isset( $in[ $k ] ) && is_scalar( $in[ $k ] ) ? (int) $in[ $k ] : 0;
+			if ( $id > 0 ) {
+				$out[ $k ] = $id;
+			}
+		}
+
+		return $out;
+	}
+
+	/** @return string The palette in use (a key of paletas()). */
+	public static function paleta_gardada(): string {
+		$a = self::aspecto_gardado();
+
+		return (string) ( $a['paleta'] ?? 'actual' );
+	}
+
+	/** @return array<string,string> The colours in use. */
+	public static function cores_actuais(): array {
+		return self::paletas()[ self::paleta_gardada() ]['cores'];
+	}
+
+	/**
+	 * Colours as the engine gets them: the six roles, each #rrggbb, else the
+	 * current palette's (so nothing but a plain hex reaches the page).
+	 *
+	 * @param  mixed $cores Roles => colour.
+	 * @return array<string,string>
+	 */
+	private static function limpar_cores( $cores ): array {
+		$base = self::paletas()['actual']['cores'];
+		if ( ! is_array( $cores ) ) {
+			return $base;
+		}
+		$out = array();
+		foreach ( $base as $rol => $h ) {
+			$c = self::hex( $cores[ $rol ] ?? null );
+			if ( null === $c ) {
+				return $base;
+			}
+			$out[ $rol ] = $c;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Why an image is refused, by its type and size in bytes: 'tipo' (not a
+	 * JPG, PNG or WebP), 'peso' (over IMAXE_MAX) or '' (fine).
+	 *
+	 * @param  string $mime  MIME type.
+	 * @param  int    $bytes Size.
+	 * @return string
+	 */
+	public static function erro_imaxe_dados( string $mime, int $bytes ): string {
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return 'tipo';
+		}
+
+		return $bytes > self::IMAXE_MAX ? 'peso' : '';
+	}
+
+	/**
+	 * Why an attachment cannot be the background ('' = fine; 0 = the default
+	 * image, always fine). The size is the original file's: it is the one
+	 * the browser loads.
+	 *
+	 * @param  int $id Attachment id.
+	 * @return string
+	 */
+	public static function erro_imaxe( int $id ): string {
+		if ( $id <= 0 ) {
+			return '';
+		}
+		$mime = function_exists( 'get_post_mime_type' ) ? get_post_mime_type( $id ) : false;
+		$file = function_exists( 'get_attached_file' ) ? get_attached_file( $id ) : false;
+		if ( ! is_string( $mime ) || ! is_string( $file ) || ! is_file( $file ) ) {
+			return 'tipo';
+		}
+
+		return self::erro_imaxe_dados( $mime, (int) filesize( $file ) );
+	}
+
+	/**
+	 * What is saved from the posted form: the palette (whitelisted) and the
+	 * attachment ids (0 or anything else = the default image). One refused
+	 * image refuses everything: nothing is kept.
+	 *
+	 * @param  mixed $in Posted fields (paleta, imaxe_cartel, imaxe_redes).
+	 * @return array{aspecto:array<string,string|int>,erro:string}
+	 */
+	public static function preparar_aspecto( $in ): array {
+		$in      = is_array( $in ) ? $in : array();
+		$aspecto = array();
+		$paleta  = self::limpar_paleta( $in['paleta'] ?? 'actual' );
+		if ( 'actual' !== $paleta ) {
+			$aspecto['paleta'] = $paleta;
+		}
+		foreach ( self::IMAXES_PROPIAS as $k ) {
+			$raw = $in[ 'imaxe_' . $k ] ?? '';
+			$id  = is_string( $raw ) && 1 === preg_match( '/^\d{1,9}$/', trim( $raw ) ) ? (int) trim( $raw ) : 0;
+			if ( $id <= 0 ) {
+				continue;
+			}
+			$erro = self::erro_imaxe( $id );
+			if ( '' !== $erro ) {
+				return array( 'aspecto' => array(), 'erro' => $erro );
+			}
+			$aspecto[ $k ] = $id;
+		}
+
+		return array( 'aspecto' => $aspecto, 'erro' => '' );
+	}
+
+	/**
+	 * The URLs of the illustrations the junta replaced (key => URL).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function imaxes_propias(): array {
+		$out = array();
+		foreach ( self::aspecto_gardado() as $k => $id ) {
+			if ( 'paleta' === $k || ! function_exists( 'wp_get_attachment_url' ) ) {
+				continue;
+			}
+			$u = wp_get_attachment_url( (int) $id );
+			if ( is_string( $u ) && 1 === preg_match( '#^https?://#i', $u ) ) {
+				$out[ $k ] = $u;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Saves the palette and the images (capability + nonce; PRG back to the
+	 * block). A refused image saves nothing and says why.
+	 *
+	 * @return void
+	 */
+	public static function handle_aspecto(): void {
+		self::gardia( self::ACCION_ASPECTO );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- nonce checked in gardia(); preparar_aspecto() whitelists the palette and reads the ids as digits.
+		$r = self::preparar_aspecto( wp_unslash( $_POST ) );
+		if ( '' === $r['erro'] ) {
+			update_option( self::OPT_ASPECTO, $r['aspecto'], false );
+			ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'colaboradores', 'materiais', 'colab_materiais_aspecto' );
+		}
+		$aviso = '' === $r['erro'] ? self::AVISO_ASPECTO : self::AVISO_ASPECTO . '_' . $r['erro'];
+		wp_safe_redirect( add_query_arg( 'colab_msg', $aviso, ANPA_Socios_Colab_Admin::url( 'axustes' ) ) . '#' . self::ANCORA_ASPECTO );
+		exit;
+	}
+
+	/**
+	 * Its notices (filter `anpa_colab_admin_avisos`).
+	 *
+	 * @param  mixed $avisos Extra notices.
+	 * @return array<string,array{0:string,1:string}>
+	 */
+	public static function avisos_aspecto( $avisos ): array {
+		$avisos                                  = is_array( $avisos ) ? $avisos : array();
+		$avisos[ self::AVISO_ASPECTO ]           = array( 'success', __( 'Cores e imaxes dos materiais gardadas.', 'anpa-socios' ) );
+		$avisos[ self::AVISO_ASPECTO . '_tipo' ] = array( 'error', __( 'A imaxe ten que ser un JPG, un PNG ou un WebP da mediateca. Non se gardou nada.', 'anpa-socios' ) );
+		$avisos[ self::AVISO_ASPECTO . '_peso' ] = array( 'error', __( 'A imaxe pesa máis de 3 MB. Escolle outra máis lixeira (ou redúcea na mediateca). Non se gardou nada.', 'anpa-socios' ) );
+
+		return $avisos;
+	}
+
+	/**
+	 * «Cores e imaxe dos materiais» in Colaboradores → Axustes (called there
+	 * while the module is on, after the texts): one radio per palette with
+	 * its swatches, and the two illustrations from the media library.
+	 *
+	 * @param  string $post Escaped admin-post URL.
+	 * @return void
+	 */
+	public static function render_aspecto( string $post ): void {
+		if ( ! current_user_can( self::CAP ) ) {
+			return;
+		}
+		$gardado = self::aspecto_gardado();
+		$actual  = self::paleta_gardada();
+		$nomes   = array(
+			'principal' => __( 'principal', 'anpa-socios' ),
+			'escuro'    => __( 'escuro', 'anpa-socios' ),
+			'acento'    => __( 'acento', 'anpa-socios' ),
+			'fondo'     => __( 'fondo', 'anpa-socios' ),
+			'suave'     => __( 'suave', 'anpa-socios' ),
+		);
+
+		echo '<h2 id="' . esc_attr( self::ANCORA_ASPECTO ) . '">' . esc_html__( 'Cores e imaxe dos materiais', 'anpa-socios' ) . '</h2>';
+		echo '<div style="max-width:860px">';
+		echo '<p>' . esc_html__( 'Escolle as cores de todos os materiais (distintivo, cartel, imaxe para redes e folla de mostrador). Valen tamén para os que imprimen os establecementos dende o seu panel. Todas as combinacións manteñen o texto lexible, tamén ao imprimir.', 'anpa-socios' ) . '</p>';
+		echo '<p>' . esc_html__( 'Podes cambiar a ilustración do cartel e da imaxe para redes por unha imaxe da mediateca (JPG, PNG ou WebP, de 3 MB como moito): énchese o oco recortándoa, sen deformala. Co número 0 volve a ilustración de fábrica.', 'anpa-socios' ) . '</p>';
+		echo '</div>';
+		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_ASPECTO ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		wp_nonce_field( self::ACCION_ASPECTO );
+		echo '<fieldset class="anpa-colab-paletas"><legend class="screen-reader-text">' . esc_html__( 'Cores dos materiais', 'anpa-socios' ) . '</legend>';
+		foreach ( self::paletas() as $k => $d ) {
+			$id = 'colab-paleta-' . $k;
+			echo '<p class="anpa-colab-paleta"><label for="' . esc_attr( $id ) . '"><input type="radio" name="paleta" id="' . esc_attr( $id ) . '" value="' . esc_attr( $k ) . '"' . ( $k === $actual ? ' checked' : '' ) . '> ';
+			echo '<span class="anpa-colab-mostras">';
+			foreach ( $nomes as $rol => $nome ) {
+				$hex = $d['cores'][ $rol ];
+				echo '<span class="anpa-colab-mostra" title="' . esc_attr( $nome . ' ' . $hex ) . '" style="background:' . esc_attr( $hex ) . '"></span>';
+			}
+			echo '</span> <strong>' . esc_html( $d['etiqueta'] ) . '</strong></label></p>';
+		}
+		echo '</fieldset>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		$imaxes = array(
+			'cartel' => __( 'Imaxe do cartel de captación', 'anpa-socios' ),
+			'redes'  => __( 'Imaxe para redes sociais', 'anpa-socios' ),
+		);
+		foreach ( $imaxes as $k => $etiqueta ) {
+			$id     = 'colab-imaxe-' . $k;
+			$valor  = (int) ( $gardado[ $k ] ?? 0 );
+			$previa = $valor > 0 && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $valor, 'thumbnail' ) : '';
+			echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $etiqueta ) . '</label></th><td>';
+			if ( is_string( $previa ) && '' !== $previa ) {
+				echo '<img src="' . esc_url( $previa ) . '" alt="" style="max-height:64px;display:block;margin-bottom:6px">';
+			}
+			echo '<input type="number" id="' . esc_attr( $id ) . '" name="imaxe_' . esc_attr( $k ) . '" min="0" step="1" class="small-text" value="' . (int) $valor . '"> <button type="button" class="button" data-colab-media="' . esc_attr( $id ) . '">' . esc_html__( 'Escoller da mediateca', 'anpa-socios' ) . '</button>';
+			echo '<p class="description">' . esc_html__( 'Con 0 úsase a ilustración de fábrica.', 'anpa-socios' ) . '</p></td></tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( __( 'Gardar cores e imaxes', 'anpa-socios' ), 'primary', 'submit', false );
+		echo '</form>';
+	}
+
 	// ── Configuration of the engine ───────────────────────────────────
 
 	/**
@@ -441,9 +941,10 @@ final class ANPA_Socios_Colab_Materiais {
 	 * @param  string $dominio     Website host printed under the QR.
 	 * @param  string $contexto    'admin' or 'panel'.
 	 * @param  array<string,string>|null $valores 1.118.0: texts of the materials (null = the site's).
+	 * @param  array<string,string>|null $cores   1.124.0: colours by role (null = the site's palette).
 	 * @return array<string,mixed>
 	 */
-	public static function config( string $asociacion, string $logo, string $url, string $dominio, string $contexto = 'admin', ?array $valores = null ): array {
+	public static function config( string $asociacion, string $logo, string $url, string $dominio, string $contexto = 'admin', ?array $valores = null, ?array $cores = null ): array {
 		$panel = 'panel' === $contexto;
 
 		return array(
@@ -456,6 +957,7 @@ final class ANPA_Socios_Colab_Materiais {
 			'boton'      => $panel ? 'anpa-colab-boton anpa-colab-boton--secundario' : 'button',
 			'aviso'      => $panel ? 'anpa-colab-aviso' : 'notice notice-warning inline',
 			'textos'     => self::textos( $contexto, $valores ),
+			'cores'      => self::limpar_cores( null === $cores ? self::cores_actuais() : $cores ),
 		);
 	}
 
@@ -545,20 +1047,29 @@ final class ANPA_Socios_Colab_Materiais {
 	 * @param  array<string,string> $imaxes     Illustration URLs by key (IMAXES).
 	 * @param  array<string,string> $valores    Texts of the materials (valores()).
 	 * @param  string               $contexto   'admin' or 'panel' (the panel only gets the counter sheet).
+	 * @param  array<string,string>|null $cores   1.124.0: colours by role (null = the site's palette).
+	 * @param  array<string,string>|null $propias 1.124.0: URLs of the illustrations the junta replaced (null = the site's).
 	 * @return array<string,mixed>
 	 */
-	public static function config_pezas( string $asociacion, string $logo, string $url, string $dominio, string $correo, array $imaxes, array $valores, string $contexto = 'admin' ): array {
+	public static function config_pezas( string $asociacion, string $logo, string $url, string $dominio, string $correo, array $imaxes, array $valores, string $contexto = 'admin', ?array $cores = null, ?array $propias = null ): array {
 		$panel  = 'panel' === $contexto;
 		$correo = trim( $correo );
 		$segura = static function ( $u ): string {
 			return is_string( $u ) && 1 === preg_match( '#^https?://#i', $u ) ? $u : '';
 		};
-		$imx = array();
+		$imx     = array();
+		$propias = null === $propias ? self::imaxes_propias() : $propias;
+		$mudadas = array();
 		foreach ( array_keys( self::IMAXES ) as $k ) {
 			if ( $panel && 0 !== strpos( $k, 'icona_' ) ) {
 				continue;
 			}
 			$imx[ $k ] = $segura( $imaxes[ $k ] ?? '' );
+			// 1.124.0: the junta's image takes the place of the cartel and redes ones.
+			if ( in_array( $k, self::IMAXES_PROPIAS, true ) && '' !== $segura( $propias[ $k ] ?? '' ) ) {
+				$imx[ $k ] = $segura( $propias[ $k ] );
+				$mudadas[] = $k;
+			}
 		}
 		$textos = array();
 		foreach ( self::catalogo() as $k => $d ) {
@@ -581,6 +1092,9 @@ final class ANPA_Socios_Colab_Materiais {
 			'boton'      => $panel ? 'anpa-colab-boton anpa-colab-boton--secundario' : 'button',
 			'aviso'      => $panel ? 'anpa-colab-aviso' : 'notice notice-warning inline',
 			'textos'     => array_merge( $textos, self::textos_pezas( $contexto ) ),
+			// 1.124.0: the colours and the replaced illustrations.
+			'cores'      => self::limpar_cores( null === $cores ? self::cores_actuais() : $cores ),
+			'imaxes_propias' => $mudadas,
 		);
 	}
 
@@ -688,8 +1202,8 @@ final class ANPA_Socios_Colab_Materiais {
 
 		// 1.118.0: where the texts and the contact data come from.
 		echo '<div class="notice notice-info inline" style="max-width:860px"><p>'
-			. esc_html__( 'Os textos de todos os materiais cámbianse en Colaboradores → Axustes («Textos dos materiais»). O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné».', 'anpa-socios' )
-			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Cambiar os textos', 'anpa-socios' ) . '</a></p></div>';
+			. esc_html__( 'Os textos, as cores e a imaxe de fondo de todos os materiais cámbianse en Colaboradores → Axustes («Textos dos materiais» e «Cores e imaxe dos materiais»). O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné».', 'anpa-socios' )
+			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Cambiar os textos', 'anpa-socios' ) . '</a> · <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_ASPECTO ) . '">' . esc_html__( 'Cambiar as cores', 'anpa-socios' ) . '</a></p></div>';
 
 		echo '<h2>' . esc_html__( 'Distintivo «Establecemento colaborador»', 'anpa-socios' ) . '</h2>';
 		echo '<div style="max-width:860px">';

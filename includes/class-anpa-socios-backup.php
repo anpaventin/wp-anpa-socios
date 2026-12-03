@@ -79,6 +79,8 @@ final class ANPA_Socios_Backup {
 		'anpa_colab_curso_avisado',
 		// 1.118.0: the edited texts of the printable materials (an array, carried as JSON).
 		'anpa_colab_materiais_textos',
+		// 1.124.0: the palette of the materials (an array carried as JSON; the images are media of this site and are not).
+		'anpa_colab_materiais_aspecto',
 		// 1.118.0: the text with {{variables}} of the agreement in force (a JSON string).
 		'anpa_colab_acordo_modelo',
 	);
@@ -86,6 +88,9 @@ final class ANPA_Socios_Backup {
 	/** 1.118.0: the only array among OPCIONS_COLAB, and the most texts it may carry. */
 	const OPCION_TEXTOS_MATERIAIS     = 'anpa_colab_materiais_textos';
 	const OPCION_TEXTOS_MATERIAIS_MAX = 64;
+
+	/** 1.124.0: the other array among OPCIONS_COLAB (palette of the materials). */
+	const OPCION_ASPECTO_MATERIAIS = 'anpa_colab_materiais_aspecto';
 
 	/**
 	 * 1.110.0: what a v9 restore writes to the publication settings: off, and
@@ -319,6 +324,14 @@ final class ANPA_Socios_Backup {
 					}
 				}
 				return array() !== $out ? (string) wp_json_encode( $out ) : null;
+			case self::OPCION_ASPECTO_MATERIAIS:
+				// JSON {"paleta": key}; the module checks the key against its palettes when it reads it.
+				$in = json_decode( $value, true );
+				$k  = is_array( $in ) ? ( $in['paleta'] ?? null ) : null;
+				if ( ! is_string( $k ) || 1 !== preg_match( '/^[a-z0-9_]{1,20}$/', $k ) || 'actual' === $k ) {
+					return null;
+				}
+				return (string) wp_json_encode( array( 'paleta' => $k ) );
 			case 'anpa_colab_acordo_modelo':
 				// {"hash","modelo"}: read and cleaned again by the same rule the module uses.
 				$m = class_exists( 'ANPA_Socios_Colab' ) ? ANPA_Socios_Colab::acordo_modelo_ler( $value ) : null;
@@ -386,7 +399,7 @@ final class ANPA_Socios_Backup {
 			foreach ( self::OPCIONS_COLAB as $key ) {
 				$value = $options['colab'][ $key ] ?? null;
 				// 1.118.0: the texts of the materials came as JSON and are kept as an array.
-				if ( self::OPCION_TEXTOS_MATERIAIS === $key && null !== $value ) {
+				if ( ( self::OPCION_TEXTOS_MATERIAIS === $key || self::OPCION_ASPECTO_MATERIAIS === $key ) && null !== $value ) {
 					$value = json_decode( (string) $value, true );
 					$value = is_array( $value ) ? $value : null;
 				}
@@ -1159,6 +1172,8 @@ final class ANPA_Socios_Backup {
 			'anpa_colab_pub_correo_mes',
 			// 1.118.0: the edited texts of the printable materials.
 			self::OPCION_TEXTOS_MATERIAIS,
+			// 1.124.0: the palette and images of the materials.
+			self::OPCION_ASPECTO_MATERIAIS,
 			// 1.118.0: the text with variables of the agreement in force.
 			'anpa_colab_acordo_modelo',
 			'anpa_socios_db_version',

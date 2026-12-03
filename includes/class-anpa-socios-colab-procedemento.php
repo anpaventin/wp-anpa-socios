@@ -191,7 +191,7 @@ final class ANPA_Socios_Colab_Procedemento {
 		$out .= $li( __( 'Revisar a «Aprobación automática» en Colaboradores → Axustes: 24 horas por defecto; con 0, os datos e as vantaxes só se aproban a man.', 'anpa-socios' ), $a( 'axustes', __( 'Ir a Axustes', 'anpa-socios' ) ) );
 		$out .= $li( __( 'Escoller o modo de difusión en Colaboradores → Difusión. Vén «Desactivada»: mentres estea así non se anuncia nada só (ver o paso 5).', 'anpa-socios' ), $a( 'difusion', __( 'Ir a Difusión', 'anpa-socios' ) ) );
 		$out .= $li( __( 'Revisar os avisos á xunta en Axustes xerais → Correos e avisos: solicitudes novas, vantaxes e datos pendentes de aprobar, baixas e voltas de establecementos e resumo das publicacións, por correo, por Telegram ou polos dous.', 'anpa-socios' ), $a( 'correos', __( 'Ir a Correos e avisos', 'anpa-socios' ) ) );
-		$out .= $li( __( 'Revisar os textos dos materiais (Colaboradores → Axustes → «Textos dos materiais») e imprimir os distintivos e os carteis de captación en Colaboradores → Materiais.', 'anpa-socios' ), $a( 'materiais', __( 'Ir a Materiais', 'anpa-socios' ) ) );
+		$out .= $li( __( 'Revisar os textos, as cores e a imaxe de fondo dos materiais (Colaboradores → Axustes → «Textos dos materiais» e «Cores e imaxe dos materiais») e imprimir os distintivos e os carteis de captación en Colaboradores → Materiais.', 'anpa-socios' ), $a( 'materiais', __( 'Ir a Materiais', 'anpa-socios' ) ) );
 		$out .= $li( __( 'Facer unha proba completa cun establecemento ficticio e un correo da xunta: alta, entrada no panel, unha vantaxe, a súa aprobación e a comprobación dun carné. Ao rematar, darlle de baixa.', 'anpa-socios' ) );
 		$out .= '</ol>';
 

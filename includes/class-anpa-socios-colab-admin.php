@@ -1239,6 +1239,8 @@ final class ANPA_Socios_Colab_Admin {
 		// 1.118.0: the texts of the printable materials (the «Materiais» tab).
 		if ( class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
 			ANPA_Socios_Colab_Materiais::render_textos( $post );
+			// 1.124.0: their colours and background images.
+			ANPA_Socios_Colab_Materiais::render_aspecto( $post );
 		}
 
 		// ── Pages the module needs ─────────────────────────────────────

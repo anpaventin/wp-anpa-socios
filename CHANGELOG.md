@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.124.0] - Unreleased
+
+### Added
+
+- **Cores e imaxe de fondo dos materiais.** En Colaboradores → Axustes, xunto a «Textos dos materiais», hai un bloque novo «Cores e imaxe dos materiais». Alí a xunta escolle unha combinación de cores para o distintivo, o cartel de captación, a imaxe para redes e a folla de mostrador: a actual (verde e terracota), azul mariño e mostaza, vermello e crema, petróleo e coral, negro e amarelo (alto contraste) e, se o tema de WordPress ten cores propias, «Cores do tema». Cada opción amosa as súas cores e todas manteñen o texto lexible. A mesma elección vale para os materiais que cada establecemento imprime dende o seu panel. Tamén se pode cambiar a ilustración do cartel e da imaxe para redes por unha imaxe da mediateca (JPG, PNG ou WebP, de 3 MB como moito), que enche o oco recortándose sen deformarse; coa opción de fábrica sae igual que ata agora. A elección entra na copia de seguridade (só a combinación de cores; as imaxes son da mediateca de cada sitio).
+
 ## [1.123.1] - 2026-12-03
 
 ### Changed
