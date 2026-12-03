@@ -251,7 +251,7 @@ final class Test_ANPA_Socios_Colab_Acordo_Papel extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db );
 		$this->assertStringContainsString( "acordo_modo varchar(6) not null default '',", $db );
 		$this->assertStringContainsString( "acordo_doc varchar(80) not null default '',", $db );
 		$i = $this->fn( 'instalar', 'includes/class-anpa-socios-colab-db.php' );

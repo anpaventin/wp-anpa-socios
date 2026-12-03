@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class ANPA_Socios_Colab_DB {
 
-	const DB_VERSION     = '1.7.0';
+	const DB_VERSION     = '1.8.0';
 	const VERSION_OPTION = 'anpa_colab_db_version';
 
 	/** 1.106.0: hours a till device stays open before it asks for the QR again. */
@@ -431,6 +431,7 @@ final class ANPA_Socios_Colab_DB {
 			enderezo varchar(200) not null default '',
 			url_web varchar(512) not null default '',
 			instagram varchar(190) not null default '',
+			logo_id bigint(20) unsigned not null default 0,
 			descricion text not null,
 			vantaxe text not null,
 			acordo_version int(10) unsigned not null default 0,
@@ -467,6 +468,9 @@ final class ANPA_Socios_Colab_DB {
 			email varchar(190) not null default '',
 			web varchar(512) not null default '',
 			instagram varchar(190) not null default '',
+			logo_id bigint(20) unsigned not null default 0,
+			logo_orixe varchar(500) not null default '',
+			logo_revisar tinyint(1) unsigned not null default 0,
 			estado varchar(14) not null default 'pendente',
 			contactado_por varchar(190) not null default '',
 			contactado_ts int(10) unsigned not null default 0,
@@ -504,6 +508,8 @@ final class ANPA_Socios_Colab_DB {
 		$col_sol_ig   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'instagram'" );
 		$col_ct_web   = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'web'" );
 		$col_ct_ig    = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'instagram'" );
+		$col_sol_logo = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::solicitudes() . " LIKE 'logo_id'" );
+		$col_ct_logo  = $wpdb->get_var( 'SHOW COLUMNS FROM ' . self::contactos() . " LIKE 'logo_revisar'" );
 		$consultas    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::consultas() ) ) );
 		$acordos      = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::acordos() ) ) );
 		$solicitudes  = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::solicitudes() ) ) );
@@ -541,6 +547,11 @@ final class ANPA_Socios_Colab_DB {
 		// contacts, the web of a contact and the shop's switches to show its
 		// phone, address and email to the families (off by default).
 		if ( null === $col_insta || null === $col_pub_tel || null === $col_pub_end || null === $col_pub_mail || null === $col_sol_ig || null === $col_ct_web || null === $col_ct_ig ) {
+			return;
+		}
+		// 1.122.0 (schema 1.8.0): the logo of applications and contacts (and the
+		// link it comes from, and the «Logo para revisar» mark of contacts).
+		if ( null === $col_sol_logo || null === $col_ct_logo ) {
 			return;
 		}
 

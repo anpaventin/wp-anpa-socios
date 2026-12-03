@@ -23,7 +23,9 @@
 	'use strict';
 	const { __, sprintf } = wp.i18n;
 
-	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, url_web: 512, instagram: 190, descricion: 400, vantaxe: 400 };
+	var LOGO_MAX_BYTES = 3 * 1024 * 1024;
+	var LOGO_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
+	var LIMITES = { nome: 120, responsable: 60, cargo: 60, email: 190, telefono: 30, enderezo: 200, url_web: 512, instagram: 190, descricion: 400, vantaxe: 400, logo_url: 500 };
 	var MINIMOS = { nome: 2, responsable: 2, vantaxe: 5 };
 	var ORDE = ['nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acepta'];
 	var SELO_RENOVAR_MS = 100 * 60 * 1000; // The server takes a stamp up to 2 hours old.
@@ -183,7 +185,9 @@
 	/** JSON request. Returns {ok, status, data}, or null after a network error (already reported). */
 	async function api(method, url, body) {
 		var headers = { Accept: 'application/json' };
-		if (body !== undefined) { headers['Content-Type'] = 'application/json'; }
+		// 1.122.0: a FormData body (the logo file) sets its own multipart Content-Type.
+		var multipart = typeof FormData !== 'undefined' && body instanceof FormData;
+		if (body !== undefined && !multipart) { headers['Content-Type'] = 'application/json'; }
 		setBusy(true);
 		try {
 			var res;
@@ -191,7 +195,7 @@
 				res = await fetch(url, {
 					method: method,
 					headers: headers,
-					body: body === undefined ? undefined : JSON.stringify(body),
+					body: body === undefined ? undefined : (multipart ? body : JSON.stringify(body)),
 					credentials: 'same-origin',
 					cache: 'no-store',
 				});
@@ -492,6 +496,9 @@
 		campos.url_web = campo({ name: 'url_web', type: 'url', label: __( 'Web', 'anpa-socios' ), optional: true, value: d.url_web, attrs: { autocomplete: 'url', inputmode: 'url', placeholder: 'https://', spellcheck: 'false' } });
 		campos.instagram = campo({ name: 'instagram', label: __( 'Instagram', 'anpa-socios' ), optional: true, hint: __( 'O teu usuario (@atuatenda) ou a ligazón ao teu perfil.', 'anpa-socios' ), value: d.instagram, attrs: { placeholder: '@', autocapitalize: 'off', spellcheck: 'false' } });
 		campos.descricion = campo({ name: 'descricion', multiline: true, label: __( 'Descrición breve do establecemento', 'anpa-socios' ), optional: true, value: d.descricion });
+		// 1.122.0: optional logo, a file or a link to the image (not part of ORDE: it is read apart).
+		campos.logo_ficheiro = campo({ name: 'logo_ficheiro', type: 'file', label: __( 'Logo', 'anpa-socios' ), optional: true, hint: __( 'JPG, PNG ou WebP, ata 3 MB. Se non o tes á man, pega abaixo un enlace á imaxe.', 'anpa-socios' ), attrs: { accept: 'image/jpeg,image/png,image/webp' } });
+		campos.logo_url = campo({ name: 'logo_url', type: 'url', label: __( 'Enlace ao logo', 'anpa-socios' ), optional: true, value: d.logo_url, attrs: { placeholder: 'https://', inputmode: 'url', spellcheck: 'false' } });
 		campos.vantaxe = campo({ name: 'vantaxe', multiline: true, required: true, label: __( 'Que vantaxe ofrecerías', 'anpa-socios' ), hint: __( 'Por exemplo: «10 % de desconto en toda a tenda» ou «un agasallo por compras de máis de 20 €». Despois concretarala no teu panel.', 'anpa-socios' ), value: d.vantaxe });
 
 		// 1.109.0: no end date by default; the shop can change it later from its panel.
@@ -499,6 +506,10 @@
 
 		ORDE.forEach(function (k) {
 			if (campos[k]) { form.appendChild(campos[k].wrap); }
+			if (k === 'descricion') {
+				form.appendChild(campos.logo_ficheiro.wrap);
+				form.appendChild(campos.logo_url.wrap);
+			}
 		});
 
 		// 1.119.0: the acceptance in one line, as with a privacy policy: «acordo
@@ -586,11 +597,37 @@
 		return !!primeiro;
 	}
 
+	/** 1.122.0: the problems of the logo fields ('' = fine). */
+	function erroLogo(campos) {
+		var e = { ficheiro: '', url: '' };
+		var f = campos.logo_ficheiro.input.files && campos.logo_ficheiro.input.files[0];
+		var u = linha(campos.logo_url.input.value);
+		if (f) {
+			if (f.size > LOGO_MAX_BYTES) {
+				e.ficheiro = __( 'A imaxe non pode pasar de 3 MB.', 'anpa-socios' );
+			} else if (LOGO_TIPOS.indexOf(f.type) === -1) {
+				e.ficheiro = __( 'A imaxe ten que ser JPG, PNG ou WebP.', 'anpa-socios' );
+			}
+		} else if (u && !/^https?:\/\/\S+$/i.test(u)) {
+			e.url = __( 'O enlace á imaxe ten que comezar por http:// ou https://.', 'anpa-socios' );
+		}
+		return e;
+	}
+
 	async function enviarSolicitude(campos, hp) {
 		var v = ler(campos);
 		estado.datos = v;
 		var erros = validar(v);
 		if (mostrarErros(campos, erros)) {
+			showMessage(__( 'Revisa os campos marcados.', 'anpa-socios' ), 'error');
+			return;
+		}
+		// 1.122.0: the logo (optional) is checked here too: a file of at most 3 MB, JPG / PNG / WebP, or a link that starts with http(s)://.
+		var logoErro = erroLogo(campos);
+		marcarErro(campos.logo_ficheiro, logoErro.ficheiro);
+		marcarErro(campos.logo_url, logoErro.url);
+		if (logoErro.ficheiro || logoErro.url) {
+			enfocar(logoErro.ficheiro ? campos.logo_ficheiro.input : campos.logo_url.input);
 			showMessage(__( 'Revisa os campos marcados.', 'anpa-socios' ), 'error');
 			return;
 		}
@@ -605,7 +642,20 @@
 			selo: estado.selo,
 			web_empresa: hp.value,
 		});
-		var res = await api('POST', urls.adhesion, corpo);
+		// 1.122.0: a chosen file goes as multipart; otherwise the link (if any) goes in the JSON.
+		var logoFicheiro = campos.logo_ficheiro.input.files && campos.logo_ficheiro.input.files[0];
+		var logoUrl = linha(campos.logo_url.input.value);
+		estado.datos.logo_url = logoUrl;
+		var res;
+		if (logoFicheiro) {
+			var formData = new FormData();
+			Object.keys(corpo).forEach(function (k) { formData.append(k, String(corpo[k])); });
+			formData.append('logo', logoFicheiro, logoFicheiro.name);
+			res = await api('POST', urls.adhesion, formData);
+		} else {
+			if (logoUrl) { corpo.logo_url = logoUrl; }
+			res = await api('POST', urls.adhesion, corpo);
+		}
 		if (!res) { return; }
 		if (res.ok && res.data && typeof res.data.token === 'string') {
 			estado.token = res.data.token;
@@ -617,6 +667,15 @@
 		var fields = res.data && res.data.data && res.data.data.fields;
 		if (res.status === 400 && fields && typeof fields === 'object') {
 			mostrarErros(campos, fields);
+			showMessage(errorMessage(res), 'error');
+			return;
+		}
+		// 1.122.0: a problem with the logo is not an expired stamp: the message goes next to the logo field and the form (and the other answers) stays.
+		var codigo = res.data && typeof res.data.code === 'string' ? res.data.code : '';
+		if (codigo.indexOf('anpa_colab_imaxe') === 0 || codigo === 'anpa_colab_limite') {
+			var alvo = logoFicheiro ? campos.logo_ficheiro : campos.logo_url;
+			marcarErro(alvo, errorMessage(res));
+			enfocar(alvo.input);
 			showMessage(errorMessage(res), 'error');
 			return;
 		}

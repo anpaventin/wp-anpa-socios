@@ -76,6 +76,8 @@ final class Test_ANPA_Socios_Colab_Captacion_Admin extends TestCase {
 			// 1.121.0: «Importar CSV» of contacts (upload + preview, then confirm).
 			'handle_importar'           => 'anpa_colab_importar',
 			'handle_importar_confirmar' => 'anpa_colab_importar_confirmar',
+			// 1.122.0: «Descargar logos pendentes».
+			'handle_logos_pendentes'    => 'anpa_colab_logos_pendentes',
 		);
 	}
 

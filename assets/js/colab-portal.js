@@ -31,7 +31,7 @@
 	var TIPOS = ['porcentaxe', 'euros', 'prezo', 'agasallo', 'outra'];
 	var TIPOS_VALOR = ['porcentaxe', 'euros', 'prezo']; // Types with a number; the server words their label.
 	var IMAXE_TIPOS = ['image/jpeg', 'image/png', 'image/webp'];
-	var IMAXE_MAX = 2 * 1024 * 1024;
+	var IMAXE_MAX = 3 * 1024 * 1024;
 
 	var root = document.getElementById('anpa-colab-portal');
 	if (!root) {
@@ -313,7 +313,7 @@
 			return __( 'A imaxe ten que ser JPG, PNG ou WebP.', 'anpa-socios' );
 		}
 		if (ficheiro.size > IMAXE_MAX) {
-			return __( 'A imaxe non pode pasar de 2 MB.', 'anpa-socios' );
+			return __( 'A imaxe non pode pasar de 3 MB.', 'anpa-socios' );
 		}
 		return '';
 	}
@@ -520,8 +520,17 @@
 		showMessage(msg || __( 'A sesión rematou. Entra de novo.', 'anpa-socios' ), tipo || 'error');
 	}
 
-	/** Uploads one image file (multipart) to `url` under `nomeCampo`. */
+	/**
+	 * Sends one image to `url`: a file (multipart, field `nomeCampo`) or, when
+	 * `ficheiro` is a string, a link (JSON, field `nomeCampo_url`) that the
+	 * server downloads once and checks like an upload.
+	 */
 	function subirImaxe(url, nomeCampo, ficheiro) {
+		if (typeof ficheiro === 'string') {
+			var corpoUrl = {};
+			corpoUrl[nomeCampo + '_url'] = ficheiro;
+			return api('POST', url, corpoUrl, true);
+		}
 		var fd = new FormData();
 		fd.append(nomeCampo, ficheiro, ficheiro.name || (nomeCampo + '.jpg'));
 		return api('POST', url, fd, true);
@@ -735,8 +744,28 @@
 			}
 			opts.onChange(f);
 		});
+		// 1.122.0: or a link to the image; `onChange` gets the link as a string.
+		var idUrl = id + '-url';
+		var entradaUrl = el('input', { type: 'url', id: idUrl, name: opts.name + '_url', attrs: { placeholder: 'https://', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false', maxlength: '500', 'aria-describedby': erro.id } });
+		entradaUrl.addEventListener('change', function () {
+			var u = linha(entradaUrl.value);
+			if (u && !/^https?:\/\/\S+$/i.test(u)) {
+				marcarErro(res, __( 'O enlace ten que comezar por https:// ou http://.', 'anpa-socios' ));
+				opts.onChange(null);
+				return;
+			}
+			marcarErro(res, '');
+			if (u) {
+				input.value = '';
+				amosar('', __( 'A imaxe do enlace descargarase ao enviar.', 'anpa-socios' ));
+			}
+			opts.onChange(u || null);
+		});
+		input.addEventListener('change', function () { entradaUrl.value = ''; });
 		wrap.appendChild(previa);
 		wrap.appendChild(input);
+		wrap.appendChild(el('label', { class: 'anpa-colab-axuda', attrs: { for: idUrl }, text: __( 'ou un enlace á imaxe:', 'anpa-socios' ) }));
+		wrap.appendChild(entradaUrl);
 		wrap.appendChild(erro);
 		return res;
 	}
@@ -1334,7 +1363,7 @@
 			name: 'logo',
 			label: __( 'Logo do comercio', 'anpa-socios' ),
 			optional: true,
-			hint: __( 'JPG, PNG ou WebP, ata 2 MB. Mellor cadrado e con fondo claro.', 'anpa-socios' ),
+			hint: __( 'JPG, PNG ou WebP, ata 3 MB. Mellor cadrado e con fondo claro.', 'anpa-socios' ),
 			actual: logoActual,
 			alt: __( 'Logo do comercio', 'anpa-socios' ),
 			textoActual: (p && p.logo_url) ? __( 'Logo enviado (pendente).', 'anpa-socios' ) : __( 'Logo actual.', 'anpa-socios' ),
@@ -2388,7 +2417,7 @@
 			name: 'imaxe',
 			label: __( 'Imaxe da oferta', 'anpa-socios' ),
 			optional: true,
-			hint: __( 'Unha foto pequena do produto ou servizo. JPG, PNG ou WebP, ata 2 MB.', 'anpa-socios' ),
+			hint: __( 'Unha foto pequena do produto ou servizo. JPG, PNG ou WebP, ata 3 MB.', 'anpa-socios' ),
 			actual: actual,
 			alt: __( 'Imaxe da oferta', 'anpa-socios' ),
 			textoActual: __( 'Imaxe actual.', 'anpa-socios' ),
@@ -2400,7 +2429,7 @@
 				if (f) { a.quitarImaxe = false; }
 			},
 		});
-		if (a.imaxeNova) {
+		if (a.imaxeNova && typeof a.imaxeNova !== 'string') {
 			cImaxe.amosar(urlLocal(a.imaxeNova), __( 'Imaxe nova (aínda sen enviar).', 'anpa-socios' ));
 		}
 		if (a.erros.imaxe) { marcarErro(cImaxe, a.erros.imaxe); }

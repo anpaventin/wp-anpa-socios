@@ -492,8 +492,7 @@ final class ANPA_Socios_Colab_REST {
 	public static function handle_logo( WP_REST_Request $request ) {
 		$id    = self::id_comercio( $request );
 		$c     = ANPA_Socios_Colab_Service::comercio( $id );
-		$files = $request->get_file_params();
-		$att   = ANPA_Socios_Colab_Service::recibir_imaxe( $id, $files['logo'] ?? null, (string) ( $c['nome'] ?? '' ) );
+		$att   = self::imaxe_da_peticion( $request, 'logo', $id, (string) ( $c['nome'] ?? '' ), (string) $id );
 		if ( is_wp_error( $att ) ) {
 			return $att;
 		}
@@ -685,8 +684,7 @@ final class ANPA_Socios_Colab_REST {
 		if ( ! self::oferta_propia( $id, $oferta ) ) {
 			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou a oferta.', 'anpa-socios' ), array( 'status' => 404 ) );
 		}
-		$files = $request->get_file_params();
-		$att   = ANPA_Socios_Colab_Service::recibir_imaxe( $id, $files['imaxe'] ?? null, (string) ( $c['nome'] ?? '' ) );
+		$att   = self::imaxe_da_peticion( $request, 'imaxe', $id, (string) ( $c['nome'] ?? '' ), (string) $id );
 		if ( is_wp_error( $att ) ) {
 			return $att;
 		}
@@ -1111,7 +1109,22 @@ final class ANPA_Socios_Colab_REST {
 		}
 		$version = is_numeric( $body['acordo_version'] ?? null ) ? (int) $body['acordo_version'] : 0;
 		$disp    = ANPA_Socios_Colab_Service::pegada_dispositivo( self::ip(), (string) $request->get_header( 'user_agent' ) );
-		$res     = ANPA_Socios_Colab_Captacion::crear_solicitude( $r['datos'], $version, $disp );
+		// 1.122.0: the optional logo (a file or a link), made only when the
+		// application is about to be stored and counted per network, not per shop.
+		$ficheiros = $request->get_file_params();
+		$logo      = null;
+		$logo_url  = is_scalar( $body['logo_url'] ?? null ) ? trim( (string) $body['logo_url'] ) : '';
+		$chave_ip  = self::chave_ip( self::ip() );
+		if ( isset( $ficheiros['logo'] ) ) {
+			$logo = static function () use ( $ficheiros, $r, $chave_ip ) {
+				return ANPA_Socios_Colab_Service::recibir_imaxe( 0, $ficheiros['logo'], (string) $r['datos']['nome'], 'adh_' . $chave_ip );
+			};
+		} elseif ( '' !== $logo_url ) {
+			$logo = static function () use ( $logo_url, $r, $chave_ip ) {
+				return ANPA_Socios_Colab_Service::imaxe_dende_url( $logo_url, (string) $r['datos']['nome'], 'adh_' . $chave_ip );
+			};
+		}
+		$res = ANPA_Socios_Colab_Captacion::crear_solicitude( $r['datos'], $version, $disp, $logo );
 		if ( is_wp_error( $res ) ) {
 			return $res;
 		}
@@ -1343,6 +1356,28 @@ final class ANPA_Socios_Colab_REST {
 		}
 
 		return false;
+	}
+
+	/**
+	 * 1.122.0: the image of a shop request: the uploaded file `<campo>` or, without
+	 * one, the link `<campo>_url` (downloaded once). Both pass the same checks.
+	 *
+	 * @param  WP_REST_Request $request      Request.
+	 * @param  string          $campo        Field of the file.
+	 * @param  int             $comercio_id  Shop id.
+	 * @param  string          $titulo       Title of the image.
+	 * @param  string          $chave_limite What the hourly limit counts by.
+	 * @return int|WP_Error Attachment id.
+	 */
+	private static function imaxe_da_peticion( WP_REST_Request $request, string $campo, int $comercio_id, string $titulo, string $chave_limite ) {
+		$files = $request->get_file_params();
+		$url   = self::corpo( $request, $campo . '_url' );
+		$url   = is_scalar( $url ) ? trim( (string) $url ) : '';
+		if ( '' !== $url && ! isset( $files[ $campo ] ) ) {
+			return ANPA_Socios_Colab_Service::imaxe_dende_url( $url, $titulo, $chave_limite, $comercio_id );
+		}
+
+		return ANPA_Socios_Colab_Service::recibir_imaxe( $comercio_id, $files[ $campo ] ?? null, $titulo, $chave_limite );
 	}
 
 	/**

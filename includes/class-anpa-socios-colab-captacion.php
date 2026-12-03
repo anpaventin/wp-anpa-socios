@@ -70,7 +70,7 @@ final class ANPA_Socios_Colab_Captacion {
 	const DOC_TIPOS = array( 'application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png' );
 
 	/** Columns of an application that may leave this class (never the hashes). */
-	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, instagram, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
+	const COLUMNAS = 'id, estado, nome, categoria, responsable, cargo, email, telefono, enderezo, url_web, instagram, logo_id, descricion, vantaxe, colabora_ata, acordo_version, acordo_hash, aceptado_ts, motivo, resolta_ts, resolta_por, comercio_id, contacto_id, creado_ts, actualizado_ts';
 
 	// ── Agreement ─────────────────────────────────────────────────────
 
@@ -332,9 +332,10 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @param  array<string,mixed> $datos          Fields (ANPA_Socios_Colab::limpar_solicitude()).
 	 * @param  int                 $acordo_version Version of the agreement the applicant accepted.
 	 * @param  string              $disp           Keyed digest of the device.
+	 * @param  callable|null       $logo           1.122.0: makes the logo (an attachment id or a WP_Error); called only when the application is about to be stored.
 	 * @return array{token:string}|WP_Error
 	 */
-	public static function crear_solicitude( array $datos, int $acordo_version, string $disp ) {
+	public static function crear_solicitude( array $datos, int $acordo_version, string $disp, ?callable $logo = null ) {
 		global $wpdb;
 		if ( ! self::solicitudes_abertas() ) {
 			return new WP_Error( 'anpa_colab_adhesion_pechada', __( 'A adhesión de novos establecementos non está aberta.', 'anpa-socios' ), array( 'status' => 403 ) );
@@ -357,6 +358,16 @@ final class ANPA_Socios_Colab_Captacion {
 		}
 		$t     = ANPA_Socios_Colab_DB::solicitudes();
 		$agora = time();
+		// 1.122.0: the image is made last, after every other check; an image
+		// error rejects the application with its message.
+		$logo_id = 0;
+		if ( null !== $logo ) {
+			$feito = $logo();
+			if ( is_wp_error( $feito ) ) {
+				return $feito;
+			}
+			$logo_id = (int) $feito;
+		}
 		// Earlier unverified applications of the same address are left alone
 		// (anyone can type an address: a stranger must not be able to void the
 		// code its owner is about to use). They go when one is confirmed, or
@@ -375,6 +386,7 @@ final class ANPA_Socios_Colab_Captacion {
 				'enderezo'         => $d['enderezo'],
 				'url_web'          => $d['url_web'],
 				'instagram'        => (string) ( $d['instagram'] ?? '' ),
+				'logo_id'          => $logo_id,
 				'descricion'       => $d['descricion'],
 				'vantaxe'          => $d['vantaxe'],
 				'colabora_ata'     => $d['colabora_ata'],
@@ -389,9 +401,10 @@ final class ANPA_Socios_Colab_Captacion {
 				'creado_ts'        => $agora,
 				'actualizado_ts'   => $agora,
 			),
-			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
+			array( '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%d', '%d', '%s', '%d', '%d' )
 		);
 		if ( false === $ok ) {
+			ANPA_Socios_Colab_Service::descartar_imaxe( $logo_id ); // Made for an application that was not stored.
 			return new WP_Error( 'anpa_colab_db', __( 'Non se puido enviar a solicitude. Téntao de novo.', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
 		self::enviar_codigo( $d['email'], $codigo );
@@ -443,8 +456,10 @@ final class ANPA_Socios_Colab_Captacion {
 			// The address is now proven: this application replaces the open
 			// ones the same address had sent before (one per establishment
 			// for the junta to decide, never two).
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			self::descartar_logos( (array) $wpdb->get_col( $wpdb->prepare( "SELECT logo_id FROM {$t} WHERE email = %s AND id <> %d AND estado IN ('sen_verificar','pendente','correccions')", (string) $s['email'], $id ) ) );
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE email = %s AND id <> %d AND estado IN ('sen_verificar','pendente','correccions')", (string) $s['email'], $id ) );
+			// phpcs:enable
 			self::vincular_contacto( $s );
 			self::avisar_xunta_solicitude( (string) $s['nome'] );
 			self::avisar_solicitante_recibida( $s );
@@ -657,6 +672,20 @@ final class ANPA_Socios_Colab_Captacion {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::contactos() . " SET estado = 'colaborador', comercio_id = %d, solicitude_id = %d, actualizado_ts = %d WHERE id = %d", $comercio, $id, time(), $contacto ) );
 		}
+		// 1.122.0: the application's logo (or, without one, its contact's) becomes
+		// the shop's logo when the shop has none; the application's is dropped otherwise.
+		if ( (int) $s['logo_id'] > 0 ) {
+			if ( ! ANPA_Socios_Colab_Service::logo_para_comercio( $comercio, (int) $s['logo_id'] ) ) {
+				ANPA_Socios_Colab_Service::descartar_imaxe( (int) $s['logo_id'] );
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET logo_id = 0 WHERE id = %d", $id ) );
+		} elseif ( $contacto > 0 ) {
+			$ct = self::contacto( $contacto );
+			if ( is_array( $ct ) ) {
+				self::logo_do_contacto_a_comercio( $ct, $comercio );
+			}
+		}
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_aprobada' );
 		$enviada = false;
 		if ( $benvida ) {
@@ -694,6 +723,10 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( 1 !== (int) $n ) {
 			return false;
 		}
+		// 1.122.0: a rejected application keeps no logo.
+		self::descartar_logos( array( (int) $s['logo_id'] ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . ' SET logo_id = 0 WHERE id = %d', $id ) );
 		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'solicitude_colab', (string) $id, 'solicitude_rexeitada' );
 		self::avisar_resolucion( $s, false, $motivo );
 
@@ -1385,6 +1418,13 @@ final class ANPA_Socios_Colab_Captacion {
 				$fmt[]      = '%s';
 			}
 		}
+		// 1.122.0: the link of the logo and the «Logo para revisar» mark, when sent.
+		foreach ( array( 'logo_orixe' => '%s', 'logo_revisar' => '%d' ) as $k => $f ) {
+			if ( array_key_exists( $k, $d ) || null === $vello ) {
+				$fila[ $k ] = '%d' === $f ? (int) ( $d[ $k ] ?? 0 ) : (string) ( $d[ $k ] ?? '' );
+				$fmt[]      = $f;
+			}
+		}
 		if ( null !== $vello ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
 			$ok = $wpdb->update( ANPA_Socios_Colab_DB::contactos(), $fila, array( 'id' => $id ), $fmt, array( '%d' ) );
@@ -1585,6 +1625,7 @@ final class ANPA_Socios_Colab_Captacion {
 			array( '%d' )
 		);
 		// phpcs:enable
+		self::logo_do_contacto_a_comercio( $c, $comercio );
 		if ( 'volver' !== $volta ) {
 			// A shop that came back was audited as «reactivated».
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $por ), 'admin', 'comercio_colab', (string) $comercio, 'create' );
@@ -1614,9 +1655,12 @@ final class ANPA_Socios_Colab_Captacion {
 		if ( $id <= 0 || ! self::esquema() ) {
 			return false;
 		}
+		$c = self::contacto( $id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
 		$n = $wpdb->delete( ANPA_Socios_Colab_DB::contactos(), array( 'id' => $id ), array( '%d' ) );
 		if ( (int) $n > 0 ) {
+			// 1.122.0: its logo goes too, unless a shop uses it now.
+			self::descartar_logos( array( (int) ( $c['logo_id'] ?? 0 ) ) );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::solicitudes() . ' SET contacto_id = 0 WHERE contacto_id = %d', $id ) );
 		}
@@ -1681,9 +1725,225 @@ final class ANPA_Socios_Colab_Captacion {
 		$agora = time();
 		$t     = ANPA_Socios_Colab_DB::solicitudes();
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'sen_verificar' AND creado_ts < %d", $agora - self::HORAS_SEN_VERIFICAR * HOUR_IN_SECONDS ) );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d", $agora - self::DIAS_REXEITADAS * DAY_IN_SECONDS ) );
+		// 1.122.0: the logos of the applications that go are deleted with them.
+		$a = $agora - self::HORAS_SEN_VERIFICAR * HOUR_IN_SECONDS;
+		$b = $agora - self::DIAS_REXEITADAS * DAY_IN_SECONDS;
+		self::descartar_logos( (array) $wpdb->get_col( $wpdb->prepare( "SELECT logo_id FROM {$t} WHERE ( estado = 'sen_verificar' AND creado_ts < %d ) OR ( estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d )", $a, $b ) ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'sen_verificar' AND creado_ts < %d", $a ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d", $b ) );
 		// phpcs:enable
+	}
+
+	// ── Logos (1.122.0) ───────────────────────────────────────────────
+
+	/** Seconds one request spends downloading logos (a download in progress is finished). */
+	const LOGOS_SEGUNDOS = 20;
+
+	/**
+	 * Deletes the images of contacts or applications that go (an approved
+	 * one, which a shop uses now, is never deleted).
+	 *
+	 * @param  array<int,mixed> $ids Attachment ids (0 and repeated ones are skipped).
+	 * @return void
+	 */
+	private static function descartar_logos( array $ids ): void {
+		foreach ( array_unique( array_map( 'intval', $ids ) ) as $id ) {
+			if ( $id > 0 ) {
+				ANPA_Socios_Colab_Service::descartar_imaxe( $id );
+			}
+		}
+	}
+
+	/**
+	 * The logo of a contact becomes its shop's when the shop has none. A
+	 * contact whose link is still pending tries one download now (it keeps
+	 * the logo it had if that fails).
+	 *
+	 * @param  array<string,mixed> $c        Contact row.
+	 * @param  int                 $comercio Shop id.
+	 * @return void
+	 */
+	private static function logo_do_contacto_a_comercio( array $c, int $comercio ): void {
+		$logo = (int) ( $c['logo_id'] ?? 0 );
+		if ( self::logo_pendente( $c ) ) {
+			$feito = self::gardar_logo_contacto( (int) $c['id'], array(), (string) $c['logo_orixe'], false );
+			if ( true === $feito ) {
+				$ct   = self::contacto( (int) $c['id'] );
+				$logo = null !== $ct ? (int) $ct['logo_id'] : $logo;
+			}
+		}
+		if ( $logo > 0 ) {
+			ANPA_Socios_Colab_Service::logo_para_comercio( $comercio, $logo );
+		}
+	}
+
+	/**
+	 * 1.122.0: whether a contact's logo link is still to download: it has a
+	 * link (`logo_orixe`) and either no logo, or a logo that came from a
+	 * different source (the attachment meta `_anpa_colab_orixe`; an uploaded
+	 * file has none). A contact keeps its old logo until the new one is
+	 * downloaded. The source lives on the attachment, so the rule is checked
+	 * here rather than in SQL.
+	 *
+	 * @param  array<string,mixed> $c Contact row (`logo_id`, `logo_orixe`).
+	 * @return bool
+	 */
+	public static function logo_pendente( array $c ): bool {
+		$orixe = trim( (string) ( $c['logo_orixe'] ?? '' ) );
+		if ( '' === $orixe ) {
+			return false;
+		}
+		$logo = (int) ( $c['logo_id'] ?? 0 );
+
+		return $logo <= 0 || (string) get_post_meta( $logo, ANPA_Socios_Colab_Service::META_ORIXE, true ) !== $orixe;
+	}
+
+	/**
+	 * The contacts with a pending logo link (logo_pendente()). One query for
+	 * the contacts that have a link and one for the meta of their logos.
+	 *
+	 * @return array<int,array<string,mixed>> Contact rows (id, logo_id, logo_orixe), by id.
+	 */
+	private static function logos_pendentes(): array {
+		global $wpdb;
+		if ( ! self::esquema() ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$rows = $wpdb->get_results( 'SELECT id, logo_id, logo_orixe FROM ' . ANPA_Socios_Colab_DB::contactos() . " WHERE logo_orixe <> '' ORDER BY id ASC", ARRAY_A );
+		$rows = is_array( $rows ) ? $rows : array();
+		$logo = array_filter( array_map( static fn( $r ) => (int) ( $r['logo_id'] ?? 0 ), $rows ) );
+		if ( array() !== $logo && function_exists( 'update_postmeta_cache' ) ) {
+			update_postmeta_cache( array_values( $logo ) );
+		}
+		$out = array();
+		foreach ( $rows as $r ) {
+			if ( self::logo_pendente( $r ) ) {
+				$out[ (int) $r['id'] ] = $r;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * The logo of a contact from the junta's form or the import: a new file,
+	 * a link (downloaded once, unless the stored logo already came from it)
+	 * or none (`$quitar`). The contact is already saved: a failure leaves it
+	 * as it is (it keeps the logo it had), with the link kept in
+	 * `logo_orixe`, which makes it pending (logo_pendente()) to try again.
+	 * The old image is deleted only when a new one replaces it or it is
+	 * removed (never one a shop uses). Whenever a new logo is stored,
+	 * «Logo para revisar» follows whether it is doubtful, so a good logo
+	 * clears the mark.
+	 *
+	 * @param  int                 $id       Contact id.
+	 * @param  array<string,mixed> $ficheiro The uploaded file (array() = none).
+	 * @param  string              $url      The link as typed ('' = none).
+	 * @param  bool                $quitar   Remove the logo.
+	 * @return true|WP_Error
+	 */
+	public static function gardar_logo_contacto( int $id, array $ficheiro, string $url, bool $quitar ) {
+		global $wpdb;
+		$c = self::contacto( $id );
+		if ( null === $c ) {
+			return new WP_Error( 'anpa_colab_non_atopada', __( 'Non se atopou o contacto.', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$vello  = (int) $c['logo_id'];
+		$url    = trim( $url );
+		$cambio = array();
+		$novo   = 0;
+		if ( $quitar ) {
+			$cambio = array( 'logo_id' => 0, 'logo_orixe' => '', 'logo_revisar' => 0 );
+		} elseif ( ANPA_Socios_Colab_Service::ficheiro_escollido_imaxe( $ficheiro ) ) {
+			$att = ANPA_Socios_Colab_Service::recibir_imaxe( 0, $ficheiro, (string) $c['nome'], '', false );
+			if ( is_wp_error( $att ) ) {
+				return $att;
+			}
+			$novo   = (int) $att;
+			$cambio = array( 'logo_id' => $novo, 'logo_orixe' => '' );
+		} elseif ( '' !== $url && self::logo_pendente( array( 'logo_id' => $vello, 'logo_orixe' => $url ) ) ) {
+			$att = ANPA_Socios_Colab_Service::imaxe_dende_url( $url, (string) $c['nome'], '' );
+			if ( is_wp_error( $att ) ) {
+				// The link stays (the contact is pending) and keeps what it had.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+				$wpdb->update( ANPA_Socios_Colab_DB::contactos(), array( 'logo_orixe' => $url ), array( 'id' => $id ), array( '%s' ), array( '%d' ) );
+				return $att;
+			}
+			$novo   = (int) $att;
+			$cambio = array( 'logo_id' => $novo, 'logo_orixe' => $url );
+		} else {
+			return true;
+		}
+		if ( $novo > 0 ) {
+			$cambio['logo_revisar'] = ANPA_Socios_Colab_Service::imaxe_dubidosa( $novo ) ? 1 : 0;
+		}
+		$cambio['actualizado_ts'] = time();
+		$formatos = array();
+		foreach ( $cambio as $v ) {
+			$formatos[] = is_int( $v ) ? '%d' : '%s';
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->update( ANPA_Socios_Colab_DB::contactos(), $cambio, array( 'id' => $id ), $formatos, array( '%d' ) );
+		if ( false === $ok ) {
+			ANPA_Socios_Colab_Service::descartar_imaxe( $novo );
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		if ( $vello > 0 && $vello !== $novo ) {
+			ANPA_Socios_Colab_Service::descartar_imaxe( $vello );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Contacts whose logo link is still to download (logo_pendente()),
+	 * including the ones blocked for six hours after a failure.
+	 *
+	 * @return int
+	 */
+	public static function contar_logos_pendentes(): int {
+		return count( self::logos_pendentes() );
+	}
+
+	/**
+	 * Downloads the logos that are still pending (logo_pendente()) until
+	 * `$segundos` have passed (a download in progress is finished, so a
+	 * request lasts that long plus one download). A contact whose link
+	 * failed is not tried again for six hours, so a broken link does not eat
+	 * the budget every time; it keeps the logo it had.
+	 *
+	 * @param  int $segundos Time budget.
+	 * @return array{feitos:int,fallados:int,restantes:int,bloqueados:int} Done, failed now, still pending, and pending but blocked by an earlier failure (the ones that failed now included).
+	 */
+	public static function descargar_logos_pendentes( int $segundos = self::LOGOS_SEGUNDOS ): array {
+		$feitos   = 0;
+		$fallados = 0;
+		$fin      = microtime( true ) + max( 1, $segundos );
+		foreach ( self::logos_pendentes() as $id => $c ) {
+			if ( microtime( true ) >= $fin ) {
+				break;
+			}
+			if ( false !== get_transient( 'anpa_colab_logo_fallo_' . $id ) ) {
+				continue;
+			}
+			$r = self::gardar_logo_contacto( $id, array(), (string) $c['logo_orixe'], false );
+			if ( is_wp_error( $r ) ) {
+				set_transient( 'anpa_colab_logo_fallo_' . $id, 1, 6 * HOUR_IN_SECONDS );
+				++$fallados;
+			} else {
+				++$feitos;
+			}
+		}
+		$resto      = self::logos_pendentes();
+		$bloqueados = 0;
+		foreach ( array_keys( $resto ) as $id ) {
+			if ( false !== get_transient( 'anpa_colab_logo_fallo_' . $id ) ) {
+				++$bloqueados;
+			}
+		}
+
+		return array( 'feitos' => $feitos, 'fallados' => $fallados, 'restantes' => count( $resto ), 'bloqueados' => $bloqueados );
 	}
 
 	// ── Helpers ───────────────────────────────────────────────────────
@@ -1763,7 +2023,7 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return array<string,mixed>
 	 */
 	private static function fila_solicitude( array $r ): array {
-		foreach ( array( 'id', 'acordo_version', 'aceptado_ts', 'resolta_ts', 'comercio_id', 'contacto_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
+		foreach ( array( 'id', 'acordo_version', 'aceptado_ts', 'resolta_ts', 'comercio_id', 'contacto_id', 'logo_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
 		foreach ( array( 'estado', 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata', 'acordo_hash', 'motivo', 'resolta_por' ) as $k ) {
@@ -1779,10 +2039,10 @@ final class ANPA_Socios_Colab_Captacion {
 	 * @return array<string,mixed>
 	 */
 	private static function fila_contacto( array $r ): array {
-		foreach ( array( 'id', 'contactado_ts', 'solicitude_id', 'comercio_id', 'creado_ts', 'actualizado_ts' ) as $k ) {
+		foreach ( array( 'id', 'contactado_ts', 'solicitude_id', 'comercio_id', 'logo_id', 'logo_revisar', 'creado_ts', 'actualizado_ts' ) as $k ) {
 			$r[ $k ] = (int) ( $r[ $k ] ?? 0 );
 		}
-		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'estado', 'contactado_por', 'observacions' ) as $k ) {
+		foreach ( array( 'nome', 'nome_norm', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe', 'estado', 'contactado_por', 'observacions' ) as $k ) {
 			$r[ $k ] = (string) ( $r[ $k ] ?? '' );
 		}
 

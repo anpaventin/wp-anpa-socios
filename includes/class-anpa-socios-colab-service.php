@@ -30,7 +30,7 @@ final class ANPA_Socios_Colab_Service {
 	const SUBIDAS_HORA = 10;
 
 	/** Largest image a shop may upload, in bytes. */
-	const MAX_BYTES_IMAXE = 2097152;
+	const MAX_BYTES_IMAXE = 3145728;
 
 	/** Longest side of a stored image, in pixels. */
 	const LADO_IMAXE = 800;
@@ -40,6 +40,12 @@ final class ANPA_Socios_Colab_Service {
 
 	/** Attachment meta: the image was approved once (it may be in a post: never deleted). */
 	const META_APROBADA = '_anpa_colab_aprobada';
+
+	/** 1.122.0: attachment meta: the link the image was downloaded from. */
+	const META_ORIXE = '_anpa_colab_orixe';
+
+	/** 1.122.0: attachment meta: loaded as doubtful (a screenshot or very wide). */
+	const META_DUBIDOSA = '_anpa_colab_dubidosa';
 
 	/**
 	 * 1.120.0: seconds around a log row logged before 1.120.0 (no use id) in
@@ -2647,37 +2653,132 @@ final class ANPA_Socios_Colab_Service {
 	// ── Images ────────────────────────────────────────────────────────
 
 	/**
-	 * Takes an uploaded logo or offer image: at most 2 MB, only JPEG / PNG /
+	 * Takes an uploaded logo or offer image: at most 3 MB, only JPEG / PNG /
 	 * WebP (checked by name and by content), ALWAYS decoded and re-encoded (at
 	 * most 800×800, metadata dropped) and only the re-encoded file is stored,
-	 * as an attachment with no parent.
+	 * as an attachment with no parent. This is the upload gate (a real
+	 * uploaded file, the hourly limit); the rest is crear_imaxe(), shared with
+	 * the images that come from a link.
 	 *
-	 * @param  int   $comercio_id Shop id (from the session).
-	 * @param  mixed $ficheiro    One entry of the request's file params.
-	 * @param  string $titulo     Attachment title (the shop name).
+	 * @param  int    $comercio_id  Shop id (from the session; 0 for a contact or an application).
+	 * @param  mixed  $ficheiro     One entry of the request's file params.
+	 * @param  string $titulo       Attachment title (the shop name).
+	 * @param  string $chave_limite 1.122.0: what the hourly limit counts by ('' = the shop id).
+	 * @param  bool   $limitar      1.122.0: false only on the junta's own screens (behind a capability check).
 	 * @return int|WP_Error Attachment id.
 	 */
-	public static function recibir_imaxe( int $comercio_id, $ficheiro, string $titulo ) {
-		$non = new WP_Error( 'anpa_colab_imaxe', __( 'A imaxe ten que ser JPG, PNG ou WebP.', 'anpa-socios' ), array( 'status' => 415 ) );
+	public static function recibir_imaxe( int $comercio_id, $ficheiro, string $titulo, string $chave_limite = '', bool $limitar = true ) {
 		if ( ! is_array( $ficheiro ) || UPLOAD_ERR_OK !== (int) ( $ficheiro['error'] ?? UPLOAD_ERR_NO_FILE ) || empty( $ficheiro['tmp_name'] ) || ! is_uploaded_file( (string) $ficheiro['tmp_name'] ) ) {
 			return new WP_Error( 'anpa_colab_imaxe', __( 'Non se recibiu a imaxe. Téntao de novo.', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
-		$chave = 'anpa_colab_subidas_' . $comercio_id;
-		$feito = (int) get_transient( $chave );
-		if ( $feito >= self::SUBIDAS_HORA ) {
-			return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas imaxes seguidas. Téntao de novo dentro dunha hora.', 'anpa-socios' ), array( 'status' => 429 ) );
+		if ( $limitar ) {
+			$chave = 'anpa_colab_subidas_' . ( '' !== $chave_limite ? $chave_limite : (string) $comercio_id );
+			$feito = (int) get_transient( $chave );
+			if ( $feito >= self::SUBIDAS_HORA ) {
+				return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas imaxes seguidas. Téntao de novo dentro dunha hora.', 'anpa-socios' ), array( 'status' => 429 ) );
+			}
+			set_transient( $chave, $feito + 1, HOUR_IN_SECONDS );
 		}
-		set_transient( $chave, $feito + 1, HOUR_IN_SECONDS );
-		$tmp = (string) $ficheiro['tmp_name'];
+
+		return self::crear_imaxe( $comercio_id, (string) $ficheiro['tmp_name'], (string) ( $ficheiro['name'] ?? '' ), $titulo, '' );
+	}
+
+	/**
+	 * 1.122.0: the image behind a link, downloaded ONCE and handled exactly
+	 * like an upload (same checks, reduced to 800 px, metadata dropped, same
+	 * moderation by the junta). Only http / https, wp_safe_remote_get(), at
+	 * most MAX_BYTES_IMAXE; the temporary file is always deleted. The link is
+	 * kept as attachment meta so the image can be downloaded again.
+	 *
+	 * @param  string $url          Image link.
+	 * @param  string $titulo       Attachment title.
+	 * @param  string $chave_limite What the hourly limit counts by (the same counter as the uploads); '' = not limited (junta screens, behind a capability check).
+	 * @param  int    $comercio_id  Shop that owns it (0 = none yet: a contact or an application).
+	 * @return int|WP_Error Attachment id.
+	 */
+	public static function imaxe_dende_url( string $url, string $titulo, string $chave_limite, int $comercio_id = 0 ) {
+		$url = trim( $url );
+		if ( '' === ANPA_Socios_Colab::web_publica( $url ) || strlen( $url ) > ANPA_Socios_Colab::LIGAZON_IMAXE_MAX ) {
+			return new WP_Error( 'anpa_colab_imaxe', __( 'O enlace á imaxe ten que comezar por http:// ou https://.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		if ( '' !== $chave_limite ) {
+			$chave = 'anpa_colab_subidas_' . $chave_limite;
+			$feito = (int) get_transient( $chave );
+			if ( $feito >= self::SUBIDAS_HORA ) {
+				return new WP_Error( 'anpa_colab_limite', __( 'Demasiadas imaxes seguidas. Téntao de novo dentro dunha hora.', 'anpa-socios' ), array( 'status' => 429 ) );
+			}
+			set_transient( $chave, $feito + 1, HOUR_IN_SECONDS );
+		}
+		$non = new WP_Error( 'anpa_colab_imaxe', __( 'Non se puido descargar a imaxe do enlace. Comproba que o enlace leva a unha imaxe pública.', 'anpa-socios' ), array( 'status' => 422 ) );
+		$res = wp_safe_remote_get(
+			$url,
+			array(
+				'timeout'             => 15,
+				'redirection'         => 3,
+				'limit_response_size' => self::MAX_BYTES_IMAXE + 1,
+				'headers'             => array( 'Accept' => 'image/jpeg,image/png,image/webp' ),
+			)
+		);
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return $non;
+		}
+		$corpo = (string) wp_remote_retrieve_body( $res );
+		if ( strlen( $corpo ) > self::MAX_BYTES_IMAXE ) {
+			return new WP_Error( 'anpa_colab_imaxe_grande', __( 'A imaxe non pode pasar de 3 MB.', 'anpa-socios' ), array( 'status' => 413 ) );
+		}
+		if ( ! function_exists( 'wp_tempnam' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$tmp = wp_tempnam( 'logo' );
+		if ( ! is_string( $tmp ) || '' === $tmp ) {
+			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
+		}
+		try {
+			if ( '' === $corpo || false === file_put_contents( $tmp, $corpo ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- the temporary file of the download.
+				return $non;
+			}
+			// The link's name may have no (or a wrong) extension: the name given to the checks carries the real type.
+			$gi   = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- not an image = rejected.
+			$ext  = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' )[ is_array( $gi ) ? (string) ( $gi['mime'] ?? '' ) : '' ] ?? '';
+			$nome = (string) wp_basename( (string) parse_url( $url, PHP_URL_PATH ) );
+
+			return self::crear_imaxe( $comercio_id, $tmp, '' !== $ext ? 'imaxe.' . $ext : $nome, $titulo, $url, $nome );
+		} finally {
+			wp_delete_file( $tmp );
+		}
+	}
+
+	/**
+	 * 1.122.0: whether the image was loaded as doubtful: more than twice as
+	 * wide as tall, or a file name that looks like a screenshot.
+	 *
+	 * @param  int $id Attachment id.
+	 * @return bool
+	 */
+	public static function imaxe_dubidosa( int $id ): bool {
+		return $id > 0 && '' !== (string) get_post_meta( $id, self::META_DUBIDOSA, true );
+	}
+
+	/**
+	 * The validation, re-encoding and attachment of one image file, whatever
+	 * its origin (an upload or a download).
+	 *
+	 * @param  int    $comercio_id Shop that owns it (0 = none yet).
+	 * @param  string $tmp         File to read (never kept).
+	 * @param  string $nome        Name whose extension is checked.
+	 * @param  string $titulo      Attachment title.
+	 * @param  string $orixe       Link it was downloaded from ('' = an upload).
+	 * @param  string $nome_orixe  Name the doubtful check reads ('' = `$nome`).
+	 * @return int|WP_Error Attachment id.
+	 */
+	private static function crear_imaxe( int $comercio_id, string $tmp, string $nome, string $titulo, string $orixe, string $nome_orixe = '' ) {
+		$non = new WP_Error( 'anpa_colab_imaxe', __( 'A imaxe ten que ser JPG, PNG ou WebP.', 'anpa-socios' ), array( 'status' => 415 ) );
 		$tam = (int) @filesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unreadable = rejected below.
 		if ( $tam <= 0 || $tam > self::MAX_BYTES_IMAXE ) {
-			return new WP_Error( 'anpa_colab_imaxe_grande', __( 'A imaxe non pode pasar de 2 MB.', 'anpa-socios' ), array( 'status' => 413 ) );
+			return new WP_Error( 'anpa_colab_imaxe_grande', __( 'A imaxe non pode pasar de 3 MB.', 'anpa-socios' ), array( 'status' => 413 ) );
 		}
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
 		$tipos = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
-		$ft    = wp_check_filetype_and_ext( $tmp, sanitize_file_name( (string) ( $ficheiro['name'] ?? '' ) ), array( 'jpg|jpeg|jpe' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp' ) );
+		$ft    = wp_check_filetype_and_ext( $tmp, sanitize_file_name( $nome ), array( 'jpg|jpeg|jpe' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp' ) );
 		$gi    = @getimagesize( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- not an image = rejected.
 		if ( empty( $ft['type'] ) || ! isset( $tipos[ (string) $ft['type'] ] ) || ! is_array( $gi ) || (string) ( $gi['mime'] ?? '' ) !== (string) $ft['type'] ) {
 			return $non;
@@ -2687,6 +2788,9 @@ final class ANPA_Socios_Colab_Service {
 		if ( $w < 1 || $h < 1 || $w * $h > 40000000 ) {
 			return $non;
 		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
 		// GD decodes to pixels and writes a new file: nothing of the original
 		// (metadata, extra chunks, trailing data) survives.
 		$so_gd = static function ( $editores ) {
@@ -2715,8 +2819,8 @@ final class ANPA_Socios_Colab_Service {
 			remove_filter( 'wp_image_editors', $so_gd );
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
-		$nome  = wp_unique_filename( $up['path'], 'colab-' . strtolower( wp_generate_password( 12, false, false ) ) . '.' . $tipos[ $mime ] );
-		$saved = $ed->save( trailingslashit( $up['path'] ) . $nome, $mime );
+		$nome_novo = wp_unique_filename( $up['path'], 'colab-' . strtolower( wp_generate_password( 12, false, false ) ) . '.' . $tipos[ $mime ] );
+		$saved     = $ed->save( trailingslashit( $up['path'] ) . $nome_novo, $mime );
 		remove_filter( 'wp_image_editors', $so_gd );
 		if ( is_wp_error( $saved ) || empty( $saved['path'] ) ) {
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
@@ -2737,9 +2841,64 @@ final class ANPA_Socios_Colab_Service {
 			return new WP_Error( 'anpa_colab_db', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
 		update_post_meta( (int) $att, self::META_COMERCIO, $comercio_id );
+		if ( '' !== $orixe ) {
+			update_post_meta( (int) $att, self::META_ORIXE, $orixe );
+		}
+		// 1.122.0: loaded anyway, but marked for the junta to look at.
+		if ( ANPA_Socios_Colab::imaxe_dubidosa( $w, $h, '' !== $nome_orixe ? $nome_orixe : $nome ) ) {
+			update_post_meta( (int) $att, self::META_DUBIDOSA, 1 );
+		}
 		wp_update_attachment_metadata( (int) $att, wp_generate_attachment_metadata( (int) $att, (string) $saved['path'] ) );
 
 		return (int) $att;
+	}
+
+	/**
+	 * 1.122.0: the logo of a contact or an application becomes the logo of a
+	 * shop that has none yet: the shop owns it and it is approved (the junta
+	 * approved the conversion). A shop that already has a logo keeps it.
+	 *
+	 * @param  int $comercio_id Shop id.
+	 * @param  int $attachment  Attachment id of the contact's or application's logo.
+	 * @return bool Whether the shop took it.
+	 */
+	public static function logo_para_comercio( int $comercio_id, int $attachment ): bool {
+		global $wpdb;
+		$c = $attachment > 0 ? self::comercio( $comercio_id ) : null;
+		if ( null === $c || (int) $c['logo_id'] > 0 || '' === (string) get_post_meta( $attachment, self::META_COMERCIO, true ) ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
+		$ok = $wpdb->update( ANPA_Socios_Colab_DB::comercios(), array( 'logo_id' => $attachment, 'actualizado_en' => current_time( 'mysql' ) ), array( 'id' => $comercio_id ), array( '%d', '%s' ), array( '%d' ) );
+		if ( false === $ok ) {
+			return false;
+		}
+		update_post_meta( $attachment, self::META_COMERCIO, $comercio_id );
+		update_post_meta( $attachment, self::META_APROBADA, 1 );
+		self::limpar_cache();
+
+		return true;
+	}
+
+	/**
+	 * 1.122.0: whether the form sent a file (a chosen one, even a failed upload).
+	 *
+	 * @param  array<string,mixed> $ficheiro Entry of the file params.
+	 * @return bool
+	 */
+	public static function ficheiro_escollido_imaxe( array $ficheiro ): bool {
+		return array() !== $ficheiro && is_scalar( $ficheiro['error'] ?? null ) && UPLOAD_ERR_NO_FILE !== (int) $ficheiro['error'];
+	}
+
+	/**
+	 * 1.122.0: deletes the image of a contact or an application that no shop
+	 * uses (never an approved one, never anything that is not the module's own).
+	 *
+	 * @param  int $id Attachment id.
+	 * @return void
+	 */
+	public static function descartar_imaxe( int $id ): void {
+		self::borrar_imaxe_non_aprobada( $id );
 	}
 
 	/**

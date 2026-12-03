@@ -50,7 +50,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	const CAMPOS_SOLICITUDE = array( 'nome', 'categoria', 'responsable', 'cargo', 'email', 'telefono', 'enderezo', 'url_web', 'instagram', 'descricion', 'vantaxe', 'colabora_ata' );
 
 	/** Fields of a contact typed by the junta (the date arrives as `contactado_data`). */
-	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
+	const CAMPOS_CONTACTO = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe', 'logo_revisar', 'logo_quitar', 'estado', 'contactado_por', 'contactado_data', 'observacions' );
 
 	/**
 	 * Hooks.
@@ -69,6 +69,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		// 1.121.0: «Importar CSV» of contacts: upload + preview, then confirm.
 		add_action( 'admin_post_anpa_colab_importar', array( __CLASS__, 'handle_importar' ) );
 		add_action( 'admin_post_anpa_colab_importar_confirmar', array( __CLASS__, 'handle_importar_confirmar' ) );
+		// 1.122.0: downloads the logo links of the contacts that are still pending.
+		add_action( 'admin_post_anpa_colab_logos_pendentes', array( __CLASS__, 'handle_logos_pendentes' ) );
 		add_action( 'admin_post_anpa_colab_acordo', array( __CLASS__, 'handle_acordo' ) );
 		add_action( 'admin_post_anpa_colab_adhesion', array( __CLASS__, 'handle_adhesion' ) );
 		add_action( 'admin_post_anpa_colab_aceptacion', array( __CLASS__, 'handle_aceptacion' ) );
@@ -301,6 +303,24 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	}
 
 	/**
+	 * 1.122.0: one uploaded image of a form: the name only for its extension
+	 * (the service checks the real type and never keeps the name).
+	 *
+	 * @param  string $k Field.
+	 * @return array<string,mixed>
+	 */
+	private static function imaxe_post( string $k = 'logo_ficheiro' ): array {
+		$f = self::ficheiro_post( $k );
+		if ( array() === $f ) {
+			return array();
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput -- checked by the caller's gate; only the extension is read.
+		$f['name'] = isset( $_FILES[ $k ]['name'] ) && is_scalar( $_FILES[ $k ]['name'] ) ? sanitize_file_name( (string) $_FILES[ $k ]['name'] ) : '';
+
+		return $f;
+	}
+
+	/**
 	 * 1.110.0: the link to a signed document sent by a form (checked by
 	 * ANPA_Socios_Colab::limpar_ligazon_acordo(); only the length is cut here).
 	 *
@@ -454,6 +474,14 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			self::fallo( $res, self::VISTA, array( 'contacto' => $id ), '#colab-contacto-form' );
 		}
 		$gardado = (int) $res;
+		// 1.122.0: the logo, file or link (the contact is already saved: a failure only warns).
+		$url_logo = (string) ( $datos['logo_orixe'] ?? '' );
+		$res_logo = ANPA_Socios_Colab_Captacion::gardar_logo_contacto(
+			$gardado,
+			self::imaxe_post(),
+			$url_logo,
+			'' !== (string) ( $in['logo_quitar'] ?? '' )
+		);
 		$fila    = ANPA_Socios_Colab_Captacion::contacto( $gardado );
 		$dups    = self::duplicados_propios(
 			ANPA_Socios_Colab_Captacion::duplicados( (string) ( $datos['nome'] ?? '' ), (string) ( $datos['email'] ?? '' ), $gardado ),
@@ -461,9 +489,19 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			$gardado,
 			is_array( $fila ) ? $fila : array()
 		);
+		// 1.122.0: one notice with both warnings (aviso() redirects at once).
+		$avisos = array();
 		if ( array() !== $dups ) {
 			/* translators: %s: list of what was found */
-			self::aviso( 'warning', sprintf( __( 'Contacto gardado, pero xa hai algo co mesmo nome ou correo: %s.', 'anpa-socios' ), self::texto_duplicados( $dups ) ), self::VISTA, array(), '#colab-contactos' );
+			$avisos[] = sprintf( __( 'xa hai algo co mesmo nome ou correo: %s', 'anpa-socios' ), self::texto_duplicados( $dups ) );
+		}
+		if ( is_wp_error( $res_logo ) ) {
+			/* translators: %s: why the logo was not loaded */
+			$avisos[] = sprintf( __( 'o logo non: %s', 'anpa-socios' ), $res_logo->get_error_message() );
+		}
+		if ( array() !== $avisos ) {
+			/* translators: %s: the warnings, separated by a semicolon */
+			self::aviso( 'warning', sprintf( __( 'Contacto gardado, pero %s.', 'anpa-socios' ), implode( '; ', array_map( static fn( $t ) => rtrim( $t, '.' ), $avisos ) ) ), self::VISTA, array(), '#colab-contactos' );
 		}
 		self::volver( 'cap_contacto_gardado', self::VISTA, array(), '#colab-contactos' );
 	}
@@ -616,10 +654,15 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		$novos   = 0;
 		$mudados = 0;
 		$plan    = ANPA_Socios_Colab_Importar::plan( $filas, $sel, $act, array( __CLASS__, 'estado_importar' ) );
+		$gardados = array();
 		foreach ( $plan as list( $que, $id, $datos ) ) {
 			$res = ANPA_Socios_Colab_Captacion::gardar_contacto( $datos, $id, self::actor() );
 			if ( is_wp_error( $res ) || (int) $res <= 0 ) {
 				continue;
+			}
+			// 1.122.0: a contact with a link (new or changed) is downloaded below, if it is pending.
+			if ( '' !== (string) ( $datos['logo_orixe'] ?? '' ) ) {
+				$gardados[ (int) $res ] = (string) $datos['logo_orixe'];
 			}
 			if ( 'crear' === $que ) {
 				ANPA_Socios_Admin_Shared::write_audit_actor( self::actor(), 'admin', 'contacto_colab', (string) (int) $res, 'import' );
@@ -629,9 +672,61 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				++$mudados;
 			}
 		}
+		$logos = self::logos_tras_importar( $gardados );
 		/* translators: 1: contacts created, 2: contacts updated, 3: rows of the file left out */
-		$texto = sprintf( __( 'Importados %1$d contactos novos; actualizados %2$d; omitidos %3$d.', 'anpa-socios' ), $novos, $mudados, count( $filas ) - $novos - $mudados );
+		$texto = sprintf( __( 'Importados %1$d contactos novos; actualizados %2$d; omitidos %3$d.', 'anpa-socios' ), $novos, $mudados, count( $filas ) - $novos - $mudados ) . $logos;
 		self::aviso( $novos + $mudados > 0 ? 'success' : 'warning', $texto, self::VISTA, array(), '#colab-contactos' );
+	}
+
+	/**
+	 * 1.122.0: after an import, downloads the logos of the contacts that got a
+	 * link, within one time budget. A contact keeps the logo it had until the
+	 * new one downloads; the ones not done (a failure or no time) stay pending
+	 * (ANPA_Socios_Colab_Captacion::logo_pendente()).
+	 *
+	 * @param  array<int,string> $gardados Contact id => its link.
+	 * @return string Sentence for the notice ('' = no links).
+	 */
+	private static function logos_tras_importar( array $gardados ): string {
+		if ( array() === $gardados ) {
+			return '';
+		}
+		$fin = microtime( true ) + ANPA_Socios_Colab_Captacion::LOGOS_SEGUNDOS;
+		foreach ( $gardados as $id => $url ) {
+			if ( microtime( true ) >= $fin ) {
+				break;
+			}
+			ANPA_Socios_Colab_Captacion::gardar_logo_contacto( (int) $id, array(), $url, false );
+		}
+		$resto = ANPA_Socios_Colab_Captacion::contar_logos_pendentes();
+		if ( $resto <= 0 ) {
+			return ' ' . __( 'Logos descargados.', 'anpa-socios' );
+		}
+		/* translators: %d: contacts whose logo is still to download */
+		return ' ' . sprintf( __( 'Quedan %d logos por descargar: preme «Descargar logos pendentes» en Contactos.', 'anpa-socios' ), $resto );
+	}
+
+	/**
+	 * 1.122.0: «Descargar logos pendentes»: downloads the pending logo links
+	 * (no logo yet, or a link that is not the source of the current logo),
+	 * within one time budget, and says how many remain. The ones that failed
+	 * are tried again only after six hours and are reported apart.
+	 *
+	 * @return void
+	 */
+	public static function handle_logos_pendentes(): void {
+		self::gardar( 'anpa_colab_logos_pendentes' );
+		$r = ANPA_Socios_Colab_Captacion::descargar_logos_pendentes();
+		/* translators: 1: logos downloaded, 2: links that failed, 3: contacts still pending */
+		$texto = sprintf( __( 'Logos descargados: %1$d. Con erro: %2$d. Pendentes: %3$d.', 'anpa-socios' ), $r['feitos'], $r['fallados'], $r['restantes'] );
+		if ( $r['bloqueados'] > 0 ) {
+			/* translators: %d: links that failed and are blocked */
+			$texto .= ' ' . sprintf( _n( '%d enlace fallou e volverá intentarse dentro de 6 horas.', '%d enlaces fallaron e volverán intentarse dentro de 6 horas.', $r['bloqueados'], 'anpa-socios' ), $r['bloqueados'] );
+		}
+		if ( $r['restantes'] > $r['bloqueados'] ) {
+			$texto .= ' ' . __( 'Preme o botón outra vez para seguir.', 'anpa-socios' );
+		}
+		self::aviso( $r['restantes'] > 0 ? 'warning' : 'success', $texto, self::VISTA, array(), '#colab-contactos' );
 	}
 
 	/**
@@ -1008,6 +1103,8 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			/* translators: 1: agreement version, 2: date and time */
 			__( 'Acordo aceptado', 'anpa-socios' )      => esc_html( $acordo_v > 0 ? sprintf( __( 'Versión %1$d, o %2$s', 'anpa-socios' ), $acordo_v, self::data_hora( $aceptado ) ) : '—' ),
 			__( 'Solicitude enviada', 'anpa-socios' )   => esc_html( self::data_hora( (int) ( $s['creado_ts'] ?? 0 ) ) ),
+			// 1.122.0: the logo the application came with (the junta reviews it).
+			__( 'Logo', 'anpa-socios' )                 => self::logo_html( (int) ( $s['logo_id'] ?? 0 ), 96 ),
 		);
 		echo '<table class="widefat striped"><tbody>';
 		foreach ( $filas as $etiqueta => $html ) {
@@ -1202,6 +1299,14 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		echo ' <a class="button" href="' . esc_url( add_query_arg( 'contacto', 0, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Engadir contacto', 'anpa-socios' ) . '</a>';
 		echo ' <a class="button" href="' . esc_url( add_query_arg( 'importar', 1, $aqui ) . '#colab-importar' ) . '">' . esc_html__( 'Importar CSV', 'anpa-socios' ) . '</a>';
 		echo '</form>';
+		// 1.122.0: links of logos that are still to download (a CSV import that ran out of time).
+		$pendentes = ANPA_Socios_Colab_Captacion::contar_logos_pendentes();
+		if ( $pendentes > 0 ) {
+			echo '<form method="post" action="' . $post . '" style="margin:0 0 12px"><input type="hidden" name="action" value="anpa_colab_logos_pendentes">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+			wp_nonce_field( 'anpa_colab_logos_pendentes' );
+			/* translators: %d: contacts whose logo link is still to download */
+			echo esc_html( sprintf( _n( 'Hai %d logo por descargar. ', 'Hai %d logos por descargar. ', $pendentes, 'anpa-socios' ), $pendentes ) ) . '<button type="submit" class="button">' . esc_html__( 'Descargar logos pendentes', 'anpa-socios' ) . '</button></form>';
+		}
 
 		self::render_contacto_borrar( $post );
 
@@ -1226,7 +1331,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				$cando  = (int) ( $c['contactado_ts'] ?? 0 );
 				$colab  = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c );
 				$etiq   = $colab ? (string) ( $estados['colaborador'] ?? 'Colaborador' ) : (string) ( $estados[ $estado ] ?? $estado );
-				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td><strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ligazons_contacto() escapes.
+				echo '<tr id="colab-contacto-' . (int) $id . '"' . ( $colab ? ' class="anpa-colab-contacto-colaborador" style="background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34"' : '' ) . '><td>' . self::logo_html( (int) ( $c['logo_id'] ?? 0 ), 32, false ) . '<strong>' . esc_html( (string) ( $c['nome'] ?? '' ) ) . '</strong>' . self::ligazons_contacto( $c ) . '</td><td>' . esc_html( self::categoria( (string) ( $c['categoria'] ?? '' ) ) ) . '</td><td>' . esc_html( (string) ( $c['persoa'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['telefono'] ?? '' ) ) . '</td><td>' . esc_html( (string) ( $c['email'] ?? '' ) ) . '</td><td>' . ( $colab ? '<strong style="color:#1e7e34">' . esc_html( $etiq ) . '</strong>' : esc_html( $etiq ) ) . '</td><td>' . esc_html( (string) ( $c['contactado_por'] ?? '' ) ) . '</td><td>' . esc_html( $cando > 0 ? wp_date( 'j/n/Y', $cando ) : '—' ) . '</td><td>' . esc_html( self::curto( (string) ( $c['observacions'] ?? '' ), 80 ) ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- logo_html() and ligazons_contacto() escape.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'contacto', $id, $aqui ) . '#colab-contacto-form' ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'borrar_contacto', $id, $aqui ) . '#colab-contacto-borrar' ) . '">' . esc_html__( 'Borrar', 'anpa-socios' ) . '</a>';
 				if ( ! $colab ) {
@@ -1282,6 +1387,11 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			$out[] = '<a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'establecementos' ) ) . '">' . esc_html( $texto ) . '</a>';
 		}
 
+		// 1.122.0: a doubtful logo, for the junta to look at.
+		if ( ! empty( $c['logo_revisar'] ) ) {
+			$out[] = '<strong>' . esc_html__( 'Logo para revisar', 'anpa-socios' ) . '</strong>';
+		}
+
 		return array() === $out ? '' : '<br><small>' . implode( ' · ', $out ) . '</small>';
 	}
 
@@ -1333,7 +1443,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		$data = $ts > 0 ? wp_date( 'Y-m-d', $ts ) : '';
 
 		echo '<details id="colab-contacto-form" style="max-width:860px;margin:16px 0"' . ( $pedido ? ' open' : '' ) . '><summary><strong>' . esc_html( $id > 0 ? __( 'Editar contacto', 'anpa-socios' ) : __( 'Engadir contacto', 'anpa-socios' ) ) . '</strong></summary>';
-		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_contacto"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		echo '<form method="post" action="' . $post . '" enctype="multipart/form-data"><input type="hidden" name="action" value="anpa_colab_contacto"><input type="hidden" name="id" value="' . (int) $id . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_contacto' );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo self::fila_input( 'contacto', 'colab-ct-nome', 'nome', __( 'Establecemento', 'anpa-socios' ), 'text', 120, (string) ( $c['nome'] ?? '' ), true, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
@@ -1344,6 +1454,18 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		// 1.121.0: web and Instagram of the contact.
 		echo self::fila_input( 'contacto', 'colab-ct-web', 'web', __( 'Web', 'anpa-socios' ), 'url', 512, (string) ( $c['web'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
 		echo self::fila_input( 'contacto', 'colab-ct-instagram', 'instagram', __( 'Instagram', 'anpa-socios' ), 'text', 190, (string) ( $c['instagram'] ?? '' ), false, $erros ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fila_input() escapes.
+		// 1.122.0: the logo, a file or a link, and the «Logo para revisar» mark.
+		$logo_id = (int) ( $c['logo_id'] ?? 0 );
+		$previa  = $logo_id > 0 ? wp_get_attachment_image_url( $logo_id, 'thumbnail' ) : '';
+		echo '<tr><th scope="row"><label for="colab-ct-logo-ficheiro">' . esc_html__( 'Logo', 'anpa-socios' ) . '</label></th><td>';
+		if ( is_string( $previa ) && '' !== $previa ) {
+			echo '<p><img src="' . esc_url( $previa ) . '" alt="' . esc_attr__( 'Logo actual', 'anpa-socios' ) . '" style="max-width:120px;max-height:120px"></p>';
+			echo '<p><label><input type="checkbox" name="contacto[logo_quitar]" value="1"> ' . esc_html__( 'Quitar o logo', 'anpa-socios' ) . '</label></p>';
+		}
+		echo '<input type="file" id="colab-ct-logo-ficheiro" name="logo_ficheiro" accept="image/jpeg,image/png,image/webp"> ' . esc_html__( 'ou un enlace á imaxe:', 'anpa-socios' ) . ' <input type="url" id="colab-ct-logo-orixe" name="contacto[logo_orixe]" maxlength="500" class="regular-text" value="' . esc_attr( (string) ( $c['logo_orixe'] ?? '' ) ) . '">' . self::erro_campo( $erros, 'logo_orixe' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- erro_campo() escapes.
+		echo '<p class="description">' . esc_html__( 'JPG, PNG ou WebP. O enlace descárgase unha soa vez e a imaxe pásase ao establecemento cando se faga colaborador.', 'anpa-socios' ) . '</p>';
+		echo '<p><label><input type="checkbox" name="contacto[logo_revisar]" value="1"' . checked( ! empty( $c['logo_revisar'] ), true, false ) . '> ' . esc_html__( 'Logo para revisar', 'anpa-socios' ) . '</label></p>';
+		echo '</td></tr>';
 		$estado = (string) ( $c['estado'] ?? '' );
 		echo '<tr><th scope="row"><label for="colab-ct-estado">' . esc_html__( 'Estado', 'anpa-socios' ) . '</label></th><td><select id="colab-ct-estado" name="contacto[estado]">';
 		foreach ( self::estados_contacto() as $slug => $etiqueta ) {
@@ -1395,6 +1517,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			__( 'categoria: unha das categorías da rede (o nome ou o código). Se está baleira, propóñese a partir da actividade.', 'anpa-socios' ),
 			__( 'actividade (ou actividad): o que fai o comercio, por exemplo «Cafetería» ou «Clínica dental».', 'anpa-socios' ),
 			__( 'persoa (persona ou contacto), telefono, email (ou correo), web e instagram.', 'anpa-socios' ),
+			__( 'logo: o enlace a unha imaxe (JPG, PNG ou WebP). Descárgase unha soa vez despois de importar; se non dá tempo, preme «Descargar logos pendentes».', 'anpa-socios' ),
 			__( 'descricion (descripción), observacions (observaciones) e fonte (fuente): van ás observacións do contacto xunto coa actividade.', 'anpa-socios' ),
 		) as $linha ) {
 			echo '<li>' . esc_html( $linha ) . '</li>';
@@ -1433,6 +1556,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 			'email'        => __( 'Correo', 'anpa-socios' ),
 			'web'          => __( 'Web', 'anpa-socios' ),
 			'instagram'    => __( 'Instagram', 'anpa-socios' ),
+			'logo_orixe'   => __( 'Logo (enlace)', 'anpa-socios' ),
 			'observacions' => __( 'Observacións', 'anpa-socios' ),
 		);
 		$cor    = array( 'nova' => '#1e7e34', 'actualizar' => '#996800', 'sen_cambios' => '#50575e', 'erro' => '#b32d2e' );
@@ -1479,6 +1603,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 				. '<td>' . esc_html( (string) ( $d['email'] ?? '' ) ) . '</td>'
 				. '<td>' . esc_html( (string) ( $d['web'] ?? '' ) ) . '</td>'
 				. '<td>' . esc_html( (string) ( $d['instagram'] ?? '' ) ) . '</td>'
+				. '<td>' . self::logo_ligazon( (string) ( $d['logo_orixe'] ?? '' ) ) . '</td>'
 				. '<td>' . $est . '</td></tr>';
 		}
 		echo '<h3>' . esc_html__( 'Vista previa da importación', 'anpa-socios' ) . '</h3>';
@@ -1487,7 +1612,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		echo '<p class="description">' . esc_html__( 'Non se crea nada duplicado. As filas novas van marcadas. As que xa están en captación non se crean outra vez: se traen datos distintos, vese que cambiaría e só se actualiza o contacto se marcas «Actualizar os datos» (o estado e o historial do contacto mantéñense; as observacións novas engádense ao final). Son erros, e non se poden importar, as filas dun establecemento colaborador ou dunha solicitude xa existente (mesmo nome ou correo), as repetidas no ficheiro (conta a primeira) e as que teñen datos mal: corríxeas no ficheiro e sóbeo outra vez. Ao importar compróbase todo de novo.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="anpa_colab_importar_confirmar"><input type="hidden" name="importar_token" value="' . esc_attr( $token ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( 'anpa_colab_importar_confirmar' );
-		echo '<div style="max-height:600px;overflow:auto"><table class="widefat striped"><thead><tr><th><span class="screen-reader-text">' . esc_html__( 'Importar', 'anpa-socios' ) . '</span></th><th>' . esc_html__( 'Liña', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Web', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Instagram', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo '<div style="max-height:600px;overflow:auto"><table class="widefat striped"><thead><tr><th><span class="screen-reader-text">' . esc_html__( 'Importar', 'anpa-socios' ) . '</span></th><th>' . esc_html__( 'Liña', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Establecemento', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Teléfono', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Web', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Instagram', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Logo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 		echo $corpo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every cell escaped above.
 		echo '</tbody></table></div>';
 		/* translators: 1: new rows ticked, 2: updates ticked */
@@ -1969,6 +2094,35 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 	 */
 	private static function texto_plano( string $t ): string {
 		return nl2br( esc_html( $t ) );
+	}
+
+	/**
+	 * 1.122.0: the logo of a contact or an application as a thumbnail.
+	 *
+	 * @param  int  $id    Attachment id (0 = none).
+	 * @param  int  $lado  Max side in pixels.
+	 * @param  bool $texto Say «Sen logo» when there is none (false = nothing).
+	 * @return string Escaped HTML.
+	 */
+	private static function logo_html( int $id, int $lado, bool $texto = true ): string {
+		$url = ANPA_Socios_Colab_Service::imaxe_url( $id, 'thumbnail' );
+		if ( '' === $url ) {
+			return $texto ? esc_html__( 'Sen logo', 'anpa-socios' ) : '';
+		}
+
+		return '<img src="' . esc_url( $url ) . '" alt="' . esc_attr__( 'Logo', 'anpa-socios' ) . '" style="max-width:' . (int) $lado . 'px;max-height:' . (int) $lado . 'px;vertical-align:middle;margin-right:6px">';
+	}
+
+	/**
+	 * 1.122.0: the link of a logo in the import preview (only http / https).
+	 *
+	 * @param  string $url Link as read from the file.
+	 * @return string Escaped HTML ('—' = none).
+	 */
+	private static function logo_ligazon( string $url ): string {
+		$ok = ANPA_Socios_Colab::web_publica( $url );
+
+		return '' === $ok ? '—' : '<a href="' . esc_url( $ok ) . '" rel="noopener noreferrer" target="_blank">' . esc_html__( 'Logo', 'anpa-socios' ) . '</a>';
 	}
 
 	/**

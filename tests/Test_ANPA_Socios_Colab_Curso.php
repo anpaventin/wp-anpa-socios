@@ -134,7 +134,7 @@ final class Test_ANPA_Socios_Colab_Curso extends TestCase {
 
 	public function test_schema_columns_and_hourly_wiring(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db, 'still the unreleased schema version' );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db, 'still the unreleased schema version' );
 		$cm = $this->tramo( $db, "dbDelta( 'CREATE TABLE ' . self::comercios()", '{$cc};' );
 		foreach ( array(
 			'correo_curso tinyint(1) unsigned not null default 1,',

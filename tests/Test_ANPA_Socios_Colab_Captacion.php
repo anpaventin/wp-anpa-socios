@@ -220,7 +220,7 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 
 	public function test_schema(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db );
 		foreach ( array( 'acordos', 'solicitudes', 'contactos' ) as $t ) {
 			$this->assertStringContainsString( "public static function {$t}(): string {", $db );
 			$this->assertStringContainsString( "return \$wpdb->prefix . 'anpa_colab_{$t}';", $db );
@@ -384,8 +384,11 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 
 	public function test_clean_up(): void {
 		$fn = $this->fn( 'limpar_caducados' );
-		$this->assertStringContainsString( "WHERE estado = 'sen_verificar' AND creado_ts < %d\", \$agora - self::HORAS_SEN_VERIFICAR * HOUR_IN_SECONDS", $fn );
-		$this->assertStringContainsString( "WHERE estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d\", \$agora - self::DIAS_REXEITADAS * DAY_IN_SECONDS", $fn );
+		$this->assertStringContainsString( "WHERE estado = 'sen_verificar' AND creado_ts < %d\", \$a )", $fn );
+		$this->assertStringContainsString( "WHERE estado = 'rexeitada' AND resolta_ts > 0 AND resolta_ts < %d\", \$b )", $fn );
+		$this->assertStringContainsString( '$a = $agora - self::HORAS_SEN_VERIFICAR * HOUR_IN_SECONDS;', $fn );
+		$this->assertStringContainsString( '$b = $agora - self::DIAS_REXEITADAS * DAY_IN_SECONDS;', $fn );
+		$this->assertStringContainsString( 'self::descartar_logos(', $fn, '1.122.0: their logos go with them' );
 		$db = $this->tramo( $this->src( 'includes/class-anpa-socios-colab-db.php' ), 'public static function limpar_caducados', "\n\t}\n" );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Captacion::limpar_caducados();', $db, 'from the module\'s hourly clean-up' );
 	}
@@ -468,7 +471,8 @@ final class Test_ANPA_Socios_Colab_Captacion extends TestCase {
 		$this->assertStringContainsString( "__( 'Lin e acepto o %s', 'anpa-socios' )", $js );
 		$this->assertStringContainsString( 'Escribe o código de 6 díxitos que che enviamos a %s.', $js );
 		$this->assertStringContainsString( "autocomplete: 'one-time-code'", $js );
-		$this->assertStringNotContainsString( 'FormData', $js, 'no upload in this flow' );
+		// 1.122.0: the optional logo goes as multipart only when a file was chosen.
+		$this->assertStringContainsString( "formData.append('logo', logoFicheiro", $js );
 		$this->assertStringContainsString( '.anpa-colab-acordo-texto', $this->src( 'assets/css/colab.css' ) );
 	}
 }

@@ -259,6 +259,9 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$s    = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$from = (int) strpos( $s, 'public static function recibir_imaxe' );
 		$fn   = substr( $s, $from, (int) strpos( $s, 'public static function imaxe_url' ) - $from );
+		// 1.122.0: the checks live in crear_imaxe(), shared by the upload and the link.
+		$this->assertStringContainsString( 'self::crear_imaxe(', $fn );
+		$this->assertStringContainsString( 'self::crear_imaxe(', substr( $s, (int) strpos( $s, 'public static function imaxe_dende_url' ) ) );
 		foreach ( array( 'is_uploaded_file(', 'wp_check_filetype_and_ext(', 'getimagesize(', 'wp_get_image_editor(', '->resize( self::LADO_IMAXE, self::LADO_IMAXE, false )', '$ed->save(', "'WP_Image_Editor_GD'", 'self::SUBIDAS_HORA', 'self::MAX_BYTES_IMAXE' ) as $paso ) {
 			$this->assertStringContainsString( $paso, $fn, $paso );
 		}
@@ -267,13 +270,14 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		foreach ( array( 'svg', 'gif' ) as $non ) {
 			$this->assertStringNotContainsString( $non, strtolower( $fn ), $non );
 		}
-		$this->assertStringContainsString( 'const MAX_BYTES_IMAXE = 2097152;', $s );
+		$this->assertStringContainsString( 'const MAX_BYTES_IMAXE = 3145728;', $s );
 		$this->assertStringContainsString( 'const SUBIDAS_HORA = 10;', $s );
 		$this->assertStringContainsString( 'const LADO_IMAXE = 800;', $s );
 		$this->assertStringContainsString( "'' === (string) get_post_meta( \$id, self::META_COMERCIO, true )", $s, "only the module's own uploads are ever deleted" );
 		$r = $this->src( 'includes/class-anpa-socios-colab-rest.php' );
-		$this->assertStringContainsString( "\$files['logo'] ?? null", $r );
-		$this->assertStringContainsString( "\$files['imaxe'] ?? null", $r );
+		$this->assertStringContainsString( "\$files[ \$campo ] ?? null", $r, '1.122.0: file or link, same checks' );
+		$this->assertStringContainsString( "imaxe_da_peticion( \$request, 'logo'", $r );
+		$this->assertStringContainsString( "imaxe_da_peticion( \$request, 'imaxe'", $r );
 	}
 
 	/** 1.105.0 v2: codes never travel in a query string. */
@@ -374,7 +378,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 	/** 1.105.0 v2: schema of the uses and the family cards. */
 	public function test_schema_keeps_no_secret_and_no_personal_data(): void {
 		$db = $this->src( 'includes/class-anpa-socios-colab-db.php' );
-		$this->assertStringContainsString( "const DB_VERSION     = '1.7.0';", $db );
+		$this->assertStringContainsString( "const DB_VERSION     = '1.8.0';", $db );
 		$cut = static function ( string $from ) use ( $db ): string {
 			$i = (int) strpos( $db, $from );
 			return substr( $db, $i, (int) strpos( $db, ') {$cc};', $i ) - $i );

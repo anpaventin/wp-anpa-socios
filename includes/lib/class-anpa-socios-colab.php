@@ -1542,8 +1542,36 @@ final class ANPA_Socios_Colab {
 				$e['instagram'] = $erro;
 			}
 		}
+		// 1.122.0: the link of the logo (still to download, or the one it came
+		// from) and the «Logo para revisar» mark, only when sent.
+		if ( array_key_exists( 'logo_orixe', $in ) ) {
+			$d['logo_orixe'] = self::texto( $in['logo_orixe'], self::LIGAZON_IMAXE_MAX );
+			if ( '' !== $d['logo_orixe'] && '' === self::web_publica( $d['logo_orixe'] ) ) {
+				$e['logo_orixe'] = 'O enlace á imaxe ten que comezar por http:// ou https://.';
+			}
+		}
+		if ( array_key_exists( 'logo_revisar', $in ) ) {
+			$d['logo_revisar'] = self::si( $in['logo_revisar'] ) ? 1 : 0;
+		}
 
 		return array( 'datos' => $d, 'erros' => $e );
+	}
+
+	/** 1.122.0: longest image link kept (the column `logo_orixe`). */
+	const LIGAZON_IMAXE_MAX = 500;
+
+	/**
+	 * 1.122.0: whether a logo is doubtful and the junta should look at it:
+	 * more than twice as wide as tall, or the name of the file it came from
+	 * looks like a screenshot. A doubtful logo is loaded anyway.
+	 *
+	 * @param  int    $ancho Width in pixels of the original.
+	 * @param  int    $alto  Height in pixels of the original.
+	 * @param  string $nome  Name of the file or the link it came from.
+	 * @return bool
+	 */
+	public static function imaxe_dubidosa( int $ancho, int $alto, string $nome ): bool {
+		return $ancho > 2 * $alto || 1 === preg_match( '/captura|screenshot|pantalla|whatsapp/i', $nome );
 	}
 
 	/**

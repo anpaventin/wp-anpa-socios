@@ -48,6 +48,8 @@ final class ANPA_Socios_Colab_Importar {
 		'descricion'   => array( 'descricion', 'descripcion' ),
 		'observacions' => array( 'observacions', 'observaciones', 'notas' ),
 		'fonte'        => array( 'fonte', 'fuente' ),
+		// 1.122.0: the link of the logo (an image), downloaded once after the import.
+		'logo'         => array( 'logo', 'logotipo', 'logourl', 'imaxe', 'imagen' ),
 	);
 
 	/**
@@ -101,7 +103,7 @@ final class ANPA_Socios_Colab_Importar {
 			}
 		}
 		if ( array() === $cols ) {
-			return self::erro( 'A primeira fila ten que ser a cabeceira cos nomes das columnas (nome, categoria, actividade, persoa, telefono, email, web, instagram, descricion, observacions, fonte).' );
+			return self::erro( 'A primeira fila ten que ser a cabeceira cos nomes das columnas (nome, categoria, actividade, persoa, telefono, email, web, instagram, logo, descricion, observacions, fonte).' );
 		}
 		if ( ! in_array( 'nome', $cols, true ) ) {
 			return self::erro( 'Falta a columna «nome» (ou «nombre») na cabeceira.' );
@@ -240,7 +242,7 @@ final class ANPA_Socios_Colab_Importar {
 	}
 
 	/** 1.121.0 (S1b): fields an import may change in an existing contact. */
-	const CAMPOS_ACTUALIZAR = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram' );
+	const CAMPOS_ACTUALIZAR = array( 'nome', 'categoria', 'persoa', 'telefono', 'email', 'web', 'instagram', 'logo_orixe' );
 
 	/**
 	 * The state of a row in the preview (S1b):
@@ -410,8 +412,8 @@ final class ANPA_Socios_Colab_Importar {
 	 * @return string
 	 */
 	public static function exemplo(): string {
-		return "nome;categoria;actividade;persoa;telefono;email;web;instagram;descricion;observacions;fonte\n"
-			. "Café Exemplo;;Cafetería;Ana Pérez;981 000 000;ola@cafeexemplo.gal;https://cafeexemplo.gal;@cafeexemplo;\"Cafés e bolería caseira\";;XEA https://www.xuntanzadeempresariosdeames.gal/asociados/\n";
+		return "nome;categoria;actividade;persoa;telefono;email;web;instagram;logo;descricion;observacions;fonte\n"
+			. "Café Exemplo;;Cafetería;Ana Pérez;981 000 000;ola@cafeexemplo.gal;https://cafeexemplo.gal;@cafeexemplo;https://cafeexemplo.gal/logo.png;\"Cafés e bolería caseira\";;XEA https://www.xuntanzadeempresariosdeames.gal/asociados/\n";
 	}
 
 	// ── Helpers ───────────────────────────────────────────────────────
@@ -434,6 +436,7 @@ final class ANPA_Socios_Colab_Importar {
 			'email'        => (string) ( $raw['email'] ?? '' ),
 			'web'          => (string) ( $raw['web'] ?? '' ),
 			'instagram'    => (string) ( $raw['instagram'] ?? '' ),
+			'logo_orixe'   => (string) ( $raw['logo'] ?? '' ),
 			'estado'       => 'pendente',
 			'observacions' => self::observacions( $actividade, (string) ( $raw['descricion'] ?? '' ), (string) ( $raw['fonte'] ?? '' ), (string) ( $raw['observacions'] ?? '' ) ),
 		);

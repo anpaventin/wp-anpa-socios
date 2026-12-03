@@ -343,7 +343,8 @@ final class Test_ANPA_Socios_Colab_Importar extends TestCase {
 		$this->assertNotSame( '', $r['filas'][0]['datos']['instagram'], 'passed on to gardar_contacto()' );
 		$this->assertSame( 'https://cafeexemplo.gal', $r['filas'][0]['datos']['web'] );
 		$this->assertSame( array(), $r['filas'][0]['erros'] );
-		$this->assertStringStartsWith( 'nome;categoria;actividade;persoa;telefono;email;web;instagram;descricion;observacions;fonte', ANPA_Socios_Colab_Importar::exemplo() );
+		$this->assertSame( 'https://cafeexemplo.gal/logo.png', $r['filas'][0]['datos']['logo_orixe'], '1.122.0: the link of the logo travels with the row' );
+		$this->assertStringStartsWith( 'nome;categoria;actividade;persoa;telefono;email;web;instagram;logo;descricion;observacions;fonte', ANPA_Socios_Colab_Importar::exemplo() );
 	}
 
 	// ── The admin handlers ────────────────────────────────────────────

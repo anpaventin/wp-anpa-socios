@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.122.0] - 2026-12-03
+
+### Added
+
+- **Logos por enlace.** Os contactos, as solicitudes «Quero colaborar», o panel do comercio e as ofertas aceptan o
+  logo (ou a imaxe da oferta) como ficheiro ou como enlace a unha imaxe. O enlace descárgase unha soa vez
+  (`wp_safe_remote_get`, 3 MB como máximo) e pasa polas mesmas comprobacións que unha subida: tipo real, volta a
+  codificar a 800 px e sen metadatos. Un logo dubidoso (moi apaisado ou cun nome de captura) cárgase igual e o
+  contacto queda marcado «Logo para revisar».
+- **Contactos:** o formulario leva logo (ficheiro ou enlace), «Quitar o logo» e «Logo para revisar»; o CSV ten a
+  columna `logo`, descargada nun tempo limitado, e o botón «Descargar logos pendentes» remata o que quedou.
+  Un enlace está pendente se non coincide coa orixe do logo actual: o contacto conserva o logo vello ata que
+  baixa o novo, e un enlace que falla volve intentarse co botón (os fallidos, cada 6 horas, indícanse á parte).
+  A xunta ve o logo na lista de contactos, na solicitude e (como enlace) na vista previa do CSV; cada logo novo
+  actualiza a marca «Logo para revisar». O formulario público móstrase o erro do logo xunto ao campo sen perder
+  as respostas e comproba antes ficheiro (3 MB, JPG/PNG/WebP) e enlace (http/https).
+- O logo do contacto ou da solicitude pasa ao establecemento ao facelo colaborador ou aprobar a solicitude (só se
+  o establecemento non ten logo) e bórrase ao borrar o contacto, rexeitar a solicitude ou purgar as caducadas.
+- A base de datos pasa á versión 1.8.0 (`logo_id` en contactos e solicitudes, `logo_orixe` e `logo_revisar` en contactos).
+
 ## [1.121.0] - 2026-12-02
 
 ### Added

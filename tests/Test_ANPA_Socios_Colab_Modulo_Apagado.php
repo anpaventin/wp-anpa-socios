@@ -81,7 +81,8 @@ final class Test_ANPA_Socios_Colab_Modulo_Apagado extends TestCase {
 		$accions = $this->accions();
 		// 1.120.0: + anpa_colab_anular_uso (the junta cancels a use); not while off.
 		// 1.121.0: + anpa_colab_importar, anpa_colab_importar_confirmar; not while off.
-		$this->assertCount( 34, $accions,'a new handler must be added here (and decide whether it works while off)' );
+		// 1.122.0: + anpa_colab_logos_pendentes; not while off.
+		$this->assertCount( 35, $accions,'a new handler must be added here (and decide whether it works while off)' );
 		$this->assertNotContains( 'anpa_colab_anular_uso', ANPA_Socios_Colab::ACCIONS_CON_MODULO_APAGADO );
 		$this->assertNotContains( 'anpa_colab_importar', ANPA_Socios_Colab::ACCIONS_CON_MODULO_APAGADO );
 		$this->assertNotContains( 'anpa_colab_importar_confirmar', ANPA_Socios_Colab::ACCIONS_CON_MODULO_APAGADO );
