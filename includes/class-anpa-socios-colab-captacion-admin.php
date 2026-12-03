@@ -1467,7 +1467,7 @@ final class ANPA_Socios_Colab_Captacion_Admin {
 		$previa  = $logo_id > 0 ? wp_get_attachment_image_url( $logo_id, 'thumbnail' ) : '';
 		echo '<tr><th scope="row"><label for="colab-ct-logo-ficheiro">' . esc_html__( 'Logo', 'anpa-socios' ) . '</label></th><td>';
 		if ( is_string( $previa ) && '' !== $previa ) {
-			echo '<p><img src="' . esc_url( $previa ) . '" alt="' . esc_attr__( 'Logo actual', 'anpa-socios' ) . '" style="max-width:120px;max-height:120px"></p>';
+			echo '<p><img src="' . esc_url( $previa ) . '" alt="' . esc_attr__( 'Logo actual', 'anpa-socios' ) . '" style="max-width:120px;max-height:120px">' . ANPA_Socios_Colab_Admin::editar_imaxe( $logo_id ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- editar_imaxe() escapes.
 			echo '<p><label><input type="checkbox" name="contacto[logo_quitar]" value="1"> ' . esc_html__( 'Quitar o logo', 'anpa-socios' ) . '</label></p>';
 		}
 		echo '<input type="file" id="colab-ct-logo-ficheiro" name="logo_ficheiro" accept="image/jpeg,image/png,image/webp"> ' . esc_html__( 'ou un enlace á imaxe:', 'anpa-socios' ) . ' <input type="url" id="colab-ct-logo-orixe" name="contacto[logo_orixe]" maxlength="500" class="regular-text" value="' . esc_attr( (string) ( $c['logo_orixe'] ?? '' ) ) . '">' . self::erro_campo( $erros, 'logo_orixe' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- erro_campo() escapes.

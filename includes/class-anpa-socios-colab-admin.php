@@ -67,6 +67,7 @@ final class ANPA_Socios_Colab_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ), 30 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_action( 'admin_post_anpa_colab_axustes', array( __CLASS__, 'handle_axustes' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'aviso_editor_imaxe' ) );
 		add_action( 'admin_post_anpa_colab_comercio', array( __CLASS__, 'handle_comercio' ) );
 		// 1.109.0: the old one-click switch stays registered (forms already open), but it is no longer printed.
 		add_action( 'admin_post_anpa_colab_comercio_estado', array( __CLASS__, 'handle_comercio_estado' ) );
@@ -1572,7 +1573,7 @@ final class ANPA_Socios_Colab_Admin {
 				$cat    = (string) ( $cats[ (string) ( $c['categoria'] ?? '' ) ] ?? '—' );
 				$ts     = (int) ( $col['baixa_ts'] ?? 0 );
 				$estado = self::texto_estado( $col, ANPA_Socios_Colab::motivos_baixa(), $ts > 0 ? wp_date( 'j/n/Y', $ts ) : '' );
-				echo '<tr id="colab-comercio-' . (int) $c['id'] . '"><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 32 ) . ' <strong>' . esc_html( (string) $c['nome'] ) . '</strong></td><td>' . esc_html( $cat ) . '</td><td>' . esc_html( (string) $c['email'] ) . '</td><td>' . esc_html( $datos ) . '</td>' . ( $acordo ? '<td>' . ANPA_Socios_Colab_Captacion_Admin::celda_acordo( $c, $post ) . '</td>' : '' ) . '<td>' . esc_html( $estado['estado'] ) . ( '' !== $estado['motivo'] ? '<br><small>' . esc_html( $estado['motivo'] ) . '</small>' : '' ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() and celda_acordo() escape.
+				echo '<tr id="colab-comercio-' . (int) $c['id'] . '"><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 32 ) . self::editar_imaxe( (int) $c['logo_id'] ) . ' <strong>' . esc_html( (string) $c['nome'] ) . '</strong></td><td>' . esc_html( $cat ) . '</td><td>' . esc_html( (string) $c['email'] ) . '</td><td>' . esc_html( $datos ) . '</td>' . ( $acordo ? '<td>' . ANPA_Socios_Colab_Captacion_Admin::celda_acordo( $c, $post ) . '</td>' : '' ) . '<td>' . esc_html( $estado['estado'] ) . ( '' !== $estado['motivo'] ? '<br><small>' . esc_html( $estado['motivo'] ) . '</small>' : '' ) . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura(), editar_imaxe() and celda_acordo() escape.
 				echo '<a class="button button-small" href="' . esc_url( add_query_arg( 'editar', (int) $c['id'], self::url( 'establecementos' ) ) ) . '#colab-comercio">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				if ( $activo ) {
 					self::render_baixa_form( $post, (int) $c['id'], (int) ( $baixa_form['id'] ?? 0 ) === (int) $c['id'] ? $baixa_form : array() );
@@ -1633,6 +1634,10 @@ final class ANPA_Socios_Colab_Admin {
 			echo '<p id="colab-colabora-ata-erro" style="color:#b32d2e">' . esc_html( $erro_ata ) . '</p>';
 		}
 		echo '</td></tr>';
+		// 1.123.0: the shop's logo, with «Editar imaxe» (the shop re-uploads it in its panel).
+		if ( $editar > 0 && is_array( $c ) && (int) ( $c['logo_id'] ?? 0 ) > 0 ) {
+			echo '<tr><th scope="row">' . esc_html__( 'Logo', 'anpa-socios' ) . '</th><td>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $c['logo_id'], 'thumbnail' ), 120 ) . self::editar_imaxe( (int) $c['logo_id'] ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() and editar_imaxe() escape.
+		}
 		// 1.121.0: what of its contact the shop shows to the families (the shop
 		// sets it in its panel; the junta can too). Only for an existing shop.
 		if ( $editar > 0 && is_array( $c ) ) {
@@ -1803,6 +1808,9 @@ final class ANPA_Socios_Colab_Admin {
 		echo '<h2 id="colab-oferta-editar">' . esc_html( $viva ? __( 'Corrixir a oferta', 'anpa-socios' ) : __( 'Recuperar a oferta', 'anpa-socios' ) ) . '</h2>';
 		echo '<p>' . esc_html( (string) $o['comercio_nome'] ) . ' · ' . esc_html( ANPA_Socios_Colab::etiqueta_estado( (string) $o['estado'], (int) $o['publicada_ts'] > 0 ) ) . '</p>';
 		echo '<p class="description">' . esc_html__( 'Ao gardar, a oferta queda aprobada e en vigor ao momento (mentres as datas o permitan) e avísase ao comercio. Se aínda non se anunciou, anunciarase na seguinte publicación. Para que unha oferta caducada volva estar en vigor, cambia ou borra a data de fin.', 'anpa-socios' ) . '</p>';
+		if ( (int) $o['imaxe_id'] > 0 ) {
+			echo '<p>' . self::miniatura( ANPA_Socios_Colab_Service::imaxe_url( (int) $o['imaxe_id'], 'thumbnail' ), 96 ) . self::editar_imaxe( (int) $o['imaxe_id'] ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() and editar_imaxe() escape.
+		}
 		// 1.106.0: after a failed save, what was typed and each error.
 		$erros = array();
 		$garda = get_transient( 'anpa_colab_oferta_form_' . get_current_user_id() );
@@ -1896,10 +1904,12 @@ final class ANPA_Socios_Colab_Admin {
 			}
 			$limite = (int) $o['usos_familia'] > 0;
 			$imaxe = ANPA_Socios_Colab_Service::imaxe_url( (int) $o['imaxe_id'], 'thumbnail' );
+			$imaxe_id = (int) $o['imaxe_id'];
 			if ( '' === $imaxe ) {
-				$imaxe = ANPA_Socios_Colab_Service::imaxe_url( (int) ( $o['comercio_logo_id'] ?? 0 ), 'thumbnail' );
+				$imaxe    = ANPA_Socios_Colab_Service::imaxe_url( (int) ( $o['comercio_logo_id'] ?? 0 ), 'thumbnail' );
+				$imaxe_id = (int) ( $o['comercio_logo_id'] ?? 0 );
 			}
-			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td data-orde="' . esc_attr( (string) $o['valida_dende'] ) . '">' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td data-orde="' . (int) $u['total'] . '">' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
+			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . ( '' !== $imaxe ? self::editar_imaxe( $imaxe_id ) : '' ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td data-orde="' . esc_attr( (string) $o['valida_dende'] ) . '">' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td data-orde="' . (int) $u['total'] . '">' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
 			if ( ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ) {
 				echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_oferta"><input type="hidden" name="id" value="' . (int) $o['id'] . '">';
 				wp_nonce_field( 'anpa_colab_oferta' );
@@ -1953,6 +1963,37 @@ final class ANPA_Socios_Colab_Admin {
 	 * @param  int    $lado Max side in pixels.
 	 * @return string Escaped HTML.
 	 */
+	/**
+	 * 1.123.0: «Editar imaxe» — a link to the attachment's own WordPress image
+	 * editor (crop, scale, rotate), only for the colab admin and only when
+	 * there is an image. The editor keeps the attachment id (and so its colab
+	 * meta) and the lists read the current file, so the thumbnail updates.
+	 *
+	 * @param  int $id Attachment id (0 = none).
+	 * @return string Escaped HTML ('' = no action).
+	 */
+	public static function editar_imaxe( int $id ): string {
+		if ( $id <= 0 || ! current_user_can( self::CAP ) ) {
+			return '';
+		}
+
+		return '<br><a class="button-link anpa-colab-editar-imaxe" href="' . esc_url( admin_url( 'post.php?post=' . $id . '&action=edit&image-editor' ) ) . '">' . esc_html__( 'Editar imaxe', 'anpa-socios' ) . '</a>';
+	}
+
+	/**
+	 * 1.123.0: on the attachment screen of a colab image, a way back to
+	 * Colaboradores (the native editor has none).
+	 */
+	public static function aviso_editor_imaxe(): void {
+		global $pagenow;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: which attachment is open.
+		$id = isset( $_GET['post'] ) ? (int) wp_unslash( $_GET['post'] ) : 0;
+		if ( 'post.php' !== $pagenow || $id <= 0 || ! current_user_can( self::CAP ) || '' === (string) get_post_meta( $id, ANPA_Socios_Colab_Service::META_COMERCIO, true ) ) {
+			return;
+		}
+		echo '<div class="notice notice-info"><p>' . esc_html__( 'Imaxe dos colaboradores.', 'anpa-socios' ) . ' <a href="' . esc_url( self::url( 'establecementos' ) ) . '">' . esc_html__( 'Volver a Colaboradores', 'anpa-socios' ) . '</a></p></div>';
+	}
+
 	private static function miniatura( string $url, int $lado = 96 ): string {
 		if ( '' === $url ) {
 			return '—';

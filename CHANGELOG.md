@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Editar imaxe dos logos e das ofertas.** A xunta ten un botón «Editar imaxe» ao lado do logo do contacto, do
+  establecemento e da imaxe da oferta: abre o editor de imaxes de WordPress (recortar, redimensionar, xirar) sobre a
+  mesma imaxe, así que se manteñen o seu rexistro e as marcas dos colaboradores, e as listas amosan a versión editada.
+  Só o ve quen administra os colaboradores; o comercio segue subindo o logo de novo no seu panel.
 - **Enderezo estruturado nos Colaboradores.** Contactos, solicitudes «Quero colaborar» e establecementos gardan
   agora a `provincia`, o `concello`, a `parroquia` e o `lugar` (esquema colab 1.9.0), ademais do `enderezo`, que
   segue sendo a rúa e o número (os contactos non tiñan enderezo). Provincia e concello veñen cubertos coa
