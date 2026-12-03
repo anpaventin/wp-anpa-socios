@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   «Quero colaborar» e o panel do comercio levan Enderezo (rúa e número), Lugar, Parroquia, Concello e Provincia;
   só o enderezo segue sendo obrigatorio onde xa o era. Os cambios do comercio no seu panel quedan pendentes de
   aprobación como o enderezo.
+- **Listados de Colaboradores máis áxiles.** Contactos (captación), solicitudes resoltas, establecementos e ofertas
+  poden ordearse premendo na cabeceira (▲/▼), teñen un buscador «Buscar…» instantáneo, contador «N de M» e
+  paxinación (10, 50, 100 ou todos), co mesmo código e aspecto dos listados de Xestión (`admin-table.js`). Sen
+  JavaScript a táboa móstrase completa. «Consultas» mantén a paxinación do servidor.
 - **Conversión:** ao pasar un contacto a establecemento ou aprobar unha solicitude, o enderezo, o lugar, a
   parroquia, o concello e a provincia pasan ao establecemento onde este non os teña (nunca por riba dos seus).
 - **Importar CSV:** columnas `enderezo` (direccion, address, rua), `lugar` (localidade, nucleo), `parroquia`,

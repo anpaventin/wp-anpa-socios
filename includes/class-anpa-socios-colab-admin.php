@@ -117,6 +117,13 @@ final class ANPA_Socios_Colab_Admin {
 			return;
 		}
 		wp_enqueue_media();
+		// 1.123.0: sort, search and pages of the lists (the Xestión helpers, admin-table.js).
+		$taboa = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/admin-table.js';
+		wp_enqueue_script( 'anpa-socios-admin-table', plugins_url( 'assets/js/admin-table.js', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $taboa ) ? (string) filemtime( $taboa ) : ANPA_SOCIOS_VERSION, true );
+		$js = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/colab-taboa.js';
+		wp_enqueue_script( 'anpa-socios-colab-taboa', plugins_url( 'assets/js/colab-taboa.js', ANPA_SOCIOS_PLUGIN_FILE ), array( 'anpa-socios-admin-table' ), file_exists( $js ) ? (string) filemtime( $js ) : ANPA_SOCIOS_VERSION, true );
+		$css = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/colab-admin.css';
+		wp_enqueue_style( 'anpa-socios-colab-admin', plugins_url( 'assets/css/colab-admin.css', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $css ) ? (string) filemtime( $css ) : ANPA_SOCIOS_VERSION );
 		wp_add_inline_script(
 			'media-editor',
 			"document.addEventListener('click',function(e){var b=e.target.closest('[data-colab-media]');if(!b||!window.wp||!wp.media){return;}e.preventDefault();"
@@ -1554,7 +1561,7 @@ final class ANPA_Socios_Colab_Admin {
 			} else {
 				$baixa_form = array();
 			}
-			echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo de acceso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Datos', 'anpa-socios' ) . '</th>' . ( $acordo ? '<th>' . esc_html__( 'Acordo', 'anpa-socios' ) . '</th>' : '' ) . '<th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
+			echo '<table class="widefat striped" style="max-width:1100px" data-colab-taboa><thead><tr><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Categoría', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Correo de acceso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Datos', 'anpa-socios' ) . '</th>' . ( $acordo ? '<th>' . esc_html__( 'Acordo', 'anpa-socios' ) . '</th>' : '' ) . '<th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th data-sen-orde></th></tr></thead><tbody>';
 			foreach ( $lista as $c ) {
 				// 1.109.0: active or not, and how and why it left, from the service.
 				$col    = ANPA_Socios_Colab_Service::colaboracion( $c );
@@ -1866,7 +1873,7 @@ final class ANPA_Socios_Colab_Admin {
 			return;
 		}
 		self::render_renovar( $post, $todas );
-		echo '<table class="widefat striped" style="max-width:1200px"><thead><tr><th></th><th>' . esc_html__( 'Oferta', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Vixencia', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Condicións de uso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Resolta por', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Usos (30 días / total)', 'anpa-socios' ) . '</th><th></th></tr></thead><tbody>';
+		echo '<table class="widefat striped" style="max-width:1200px" data-colab-taboa><thead><tr><th data-sen-orde></th><th>' . esc_html__( 'Oferta', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Comercio', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Estado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Vixencia', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Condicións de uso', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Resolta por', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Usos (30 días / total)', 'anpa-socios' ) . '</th><th data-sen-orde></th></tr></thead><tbody>';
 		foreach ( $todas as $o ) {
 			$u         = $usos[ (int) $o['id'] ] ?? array( 'total' => 0, 'mes' => 0 );
 			$por       = (string) $o['resolta_por'];
@@ -1892,7 +1899,7 @@ final class ANPA_Socios_Colab_Admin {
 			if ( '' === $imaxe ) {
 				$imaxe = ANPA_Socios_Colab_Service::imaxe_url( (int) ( $o['comercio_logo_id'] ?? 0 ), 'thumbnail' );
 			}
-			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td>' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td>' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
+			echo '<tr><td>' . self::miniatura( $imaxe, 40 ) . '</td><td><strong>' . esc_html( (string) $o['titulo'] ) . '</strong><br>' . esc_html( self::vantaxe( $o ) ) . '</td><td>' . esc_html( (string) $o['comercio_nome'] ) . '</td><td>' . esc_html( $estado ) . ( '' !== $anuncio ? '<br><small>' . esc_html( $anuncio ) . '</small>' : '' ) . '</td><td data-orde="' . esc_attr( (string) $o['valida_dende'] ) . '">' . esc_html( self::vixencia( $o ) ) . '</td><td>' . esc_html( ANPA_Socios_Colab_Page::texto_usos( (int) $o['usos_familia'], (string) ( $o['usos_periodo'] ?? 'total' ) ) ) . '<br>' . esc_html( 1 === (int) $o['acumulable'] ? __( 'Acumulable', 'anpa-socios' ) : __( 'Non acumulable', 'anpa-socios' ) ) . '</td><td>' . esc_html( $por ) . '</td><td data-orde="' . (int) $u['total'] . '">' . (int) $u['mes'] . ' / ' . (int) $u['total'] . '</td><td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- miniatura() escapes.
 			if ( ANPA_Socios_Colab::APROBADA === (string) $o['estado'] ) {
 				echo '<form method="post" action="' . $post . '" style="display:inline"><input type="hidden" name="action" value="anpa_colab_oferta"><input type="hidden" name="id" value="' . (int) $o['id'] . '">';
 				wp_nonce_field( 'anpa_colab_oferta' );

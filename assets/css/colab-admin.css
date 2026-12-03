@@ -1,0 +1,47 @@
+/* Colaboradores admin lists (colab-taboa.js): same look as the Xestión lists. */
+th.anpa-sortable {
+	cursor: pointer;
+	user-select: none;
+}
+
+th.anpa-sortable:hover {
+	background: #e8eaec;
+}
+
+.anpa-colab-taboa-barra {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	margin: 8px 0;
+}
+
+.anpa-colab-taboa-conta {
+	color: #646970;
+	font-size: 12px;
+}
+
+.anpa-colab-taboa-cadro {
+	overflow-x: auto;
+	max-width: 100%;
+}
+
+.anpa-colab-taboa-envolt .anpa-mgmt-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+	font-size: 13px;
+}
+
+.anpa-colab-taboa-envolt .anpa-mgmt-pagination select {
+	font-size: 12px;
+	padding: 0.2rem 0.4rem;
+}
+
+@media (max-width: 600px) {
+	.anpa-colab-taboa-barra input[type="search"] {
+		flex: 1 1 100%;
+	}
+}
