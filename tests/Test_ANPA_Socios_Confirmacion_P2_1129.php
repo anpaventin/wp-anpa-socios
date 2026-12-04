@@ -346,6 +346,19 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 		$this->assertStringContainsString( '$aviso_sen_confirmar', $this->src( 'includes/class-anpa-socios-area-rest.php' ), 'the «datos modificados» notice' );
 	}
 
+	/** Verifier T1b: the activity baixa notices go to the pupil's socio_email, which an email change can point at an unconfirmed P2. */
+	public function test_activity_baixa_notices_to_an_unconfirmed_second_parent_are_not_sent(): void {
+		$this->db->add( 101, self::P2, 100, 'secundario', 1 );
+		$this->assertFalse( ANPA_Socios_Email::enviar_baixa_extraescolar_rexeitada( self::P2, 'Nena Proba', 'Xadrez' ), 'rejected baixa' );
+		$this->assertFalse( ANPA_Socios_Email::enviar_baixa_extraescolar_confirmada( self::P2, 'Nena Proba', 'Xadrez', '1 de xaneiro' ), 'confirmed baixa' );
+		$this->assertStringContainsString( "'' !== \$one && ! ANPA_Socios_Confirmacion_P2::sen_confirmar( \$one )", $this->src( 'includes/class-anpa-socios-admin-matriculas-handler.php' ), 'the pupil fallback address is filtered too' );
+	}
+
+	/** Verifier T1b advisory: the resend counter runs under the shared lock. */
+	public function test_the_resend_counter_uses_the_shared_lock(): void {
+		$this->assertMatchesRegularExpression( '/baixo_bloqueo\(\s*\$chave/', $this->src( 'includes/class-anpa-socios-confirmacion-p2.php' ) );
+	}
+
 	public function test_the_welcome_and_notices_to_the_second_parent_are_not_sent_while_pending(): void {
 		$this->db->add( 101, self::P2, 100, 'secundario', 1 );
 		$this->assertTrue( ANPA_Socios_Confirmacion_P2::sen_confirmar( self::P2 ) );

@@ -778,7 +778,7 @@ final class ANPA_Socios_Admin_Matriculas_Handler {
 		if ( array() === $emails ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only fallback.
 			$one = (string) $wpdb->get_var( $wpdb->prepare( "SELECT socio_email FROM {$fil_t} WHERE id = %d", $fillo_id ) );
-			if ( '' !== $one ) {
+			if ( '' !== $one && ! ANPA_Socios_Confirmacion_P2::sen_confirmar( $one ) ) {
 				$emails[] = $one;
 			}
 		}

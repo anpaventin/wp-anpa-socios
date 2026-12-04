@@ -1003,6 +1003,9 @@ class ANPA_Socios_Email {
 	 * @return bool
 	 */
 	public static function enviar_baixa_extraescolar_confirmada( string $email_socio, string $alumno, string $actividade, string $efectos ): bool {
+		if ( ANPA_Socios_Confirmacion_P2::sen_confirmar( $email_socio ) ) {
+			return false; // 1.129.0: an unconfirmed second parent gets no family mail.
+		}
 		return self::send_template( $email_socio, 'baixa_extraescolar_confirmada', array( 'alumno' => $alumno, 'actividade' => $actividade, 'efectos' => $efectos ) );
 	}
 
@@ -1016,6 +1019,9 @@ class ANPA_Socios_Email {
 	 * @return bool
 	 */
 	public static function enviar_baixa_extraescolar_rexeitada( string $email_socio, string $alumno, string $actividade ): bool {
+		if ( ANPA_Socios_Confirmacion_P2::sen_confirmar( $email_socio ) ) {
+			return false; // 1.129.0: an unconfirmed second parent gets no family mail.
+		}
 		return self::send_template( $email_socio, 'baixa_extraescolar_rexeitada', array( 'alumno' => $alumno, 'actividade' => $actividade ) );
 	}
 

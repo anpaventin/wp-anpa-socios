@@ -115,15 +115,24 @@ final class ANPA_Socios_Confirmacion_P2 {
 		if ( ! self::sen_confirmar( $email ) ) {
 			return new WP_Error( 'anpa_p2_nada_pendente', __( 'Ese correo non está pendente de confirmar.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
-		$chave = 'anpa_p2_reenvio_' . $socio_id;
-		$hist  = get_transient( $chave );
-		$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-		$agora = time();
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, $agora ) ) {
+		$chave    = 'anpa_p2_reenvio_' . $socio_id;
+		$admitido = ANPA_Socios_Rate_Limiter::baixo_bloqueo(
+			$chave,
+			static function () use ( $chave ): bool {
+				$hist  = get_transient( $chave );
+				$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+				$agora = time();
+				if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, $agora ) ) {
+					return false;
+				}
+				$hist[] = $agora;
+				set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
+				return true;
+			}
+		);
+		if ( ! $admitido ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Xa se enviou o correo varias veces. Agarda un pouco e téntao de novo.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
-		$hist[] = $agora;
-		set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
 		if ( ! self::enviar( $socio_id, $email, $nome ) ) {
 			return new WP_Error( 'anpa_area_email_send_failed', __( 'Non se puido enviar o correo. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
