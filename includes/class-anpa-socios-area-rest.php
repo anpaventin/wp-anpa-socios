@@ -157,6 +157,38 @@ class ANPA_Socios_Area_REST {
 			)
 		);
 
+		// 1.129.0: the second parent's confirmation link (POST only: a GET never confirms anything).
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/area/confirmar-p2',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_confirmar_p2' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'token' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => static function ( $value ) {
+							return is_string( $value ) && '' !== $value && strlen( $value ) <= 64;
+						},
+					),
+				),
+			)
+		);
+
+		// 1.129.0: «Reenviar confirmación» of the other parent, from the first parent's area.
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/area/me/proxenitor2/reenviar',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_reenviar_p2' ),
+				'permission_callback' => array( __CLASS__, 'permission_area_session' ),
+			)
+		);
+
 		// 1.129.0: the link of the email-change mail, for a member signed in in this browser.
 		register_rest_route(
 			self::REST_NAMESPACE,
@@ -713,6 +745,48 @@ class ANPA_Socios_Area_REST {
 			),
 			200
 		);
+	}
+
+	/**
+	 * POST /area/confirmar-p2 — 1.129.0: the button of the interstitial of the second parent's
+	 * confirmation link. Confirms the address once; it does NOT sign anybody in (the page then
+	 * says «Xa podes entrar» and shows the code form).
+	 *
+	 * @param  WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_confirmar_p2( WP_REST_Request $request ) {
+		$email = ANPA_Socios_Confirmacion_P2::confirmar( (string) $request->get_param( 'token' ), self::get_request_ip() );
+		if ( is_wp_error( $email ) ) {
+			return $email;
+		}
+		ANPA_Socios_Admin_Shared::write_audit_actor( $email, 'socio', 'socio', $email, 'proxenitor2_confirmado' );
+
+		return new WP_REST_Response( array( 'confirmado' => true, 'email' => $email ), 200 );
+	}
+
+	/**
+	 * POST /area/me/proxenitor2/reenviar — 1.129.0: the first parent asks for the confirmation
+	 * email of the other parent again (limited per second parent and hour).
+	 *
+	 * @param  WP_REST_Request $request Incoming request (session of the first parent).
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_reenviar_p2( WP_REST_Request $request ) {
+		$profile = self::request_profile( $request );
+		if ( null === $profile ) {
+			return self::invalid_session_error();
+		}
+		$p2 = self::resolve_segundo_proxenitor( $profile );
+		if ( ! is_array( $p2 ) || empty( $p2['email'] ) || empty( $p2['email_sen_confirmar'] ) ) {
+			return new WP_Error( 'anpa_p2_nada_pendente', __( 'Ese correo non está pendente de confirmar.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$r = ANPA_Socios_Confirmacion_P2::reenviar( (int) $p2['id'], (string) $p2['email'], (string) $p2['nome'] );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+
+		return new WP_REST_Response( array( 'enviado' => true ), 200 );
 	}
 
 	/**
@@ -1280,12 +1354,17 @@ class ANPA_Socios_Area_REST {
 				if ( $cambia_mail ) {
 					ANPA_Socios_Admin_Shared::write_audit_actor( $actor, 'socio', 'socio', $email_agora, 'email_cambiado' );
 				}
+				$destino_aviso = '' !== $email_antes ? $email_antes : $email_agora;
+				// 1.129.0: an unconfirmed second parent gets no notice (only the confirmation email).
+				$aviso_sen_confirmar = '' !== $email_antes ? ! empty( $p2_antes['email_sen_confirmar'] ) : ANPA_Socios_Confirmacion_P2::sen_confirmar( $email_agora );
+				if ( ! $aviso_sen_confirmar ) {
 				ANPA_Socios_Email::enviar_aviso_datos_modificados(
-					'' !== $email_antes ? $email_antes : $email_agora,
+					$destino_aviso,
 					trim( $nome . ' ' . $apelidos ),
 					$cambios,
 					$cambia_mail
 				);
+				}
 			}
 		}
 
@@ -1400,6 +1479,7 @@ class ANPA_Socios_Area_REST {
 			ARRAY_A
 		);
 
+		$p2_confirmar = 0; // 1.129.0: id of the row whose new address needs the confirmation email.
 		if ( is_array( $existing ) ) {
 			// Update existing 2nd parent row.
 			$p2_update = array(
@@ -1441,6 +1521,12 @@ class ANPA_Socios_Area_REST {
 				}
 				$p2_update['email'] = $email;
 				$p2_format[]        = '%s';
+				// 1.129.0: a new or changed address of the second parent has to be confirmed by them.
+				if ( null === $current_email || '' === (string) $current_email || strtolower( (string) $current_email ) !== $email ) {
+					$p2_update['email_sen_confirmar'] = 1;
+					$p2_format[]                      = '%d';
+					$p2_confirmar                     = (int) $existing['id'];
+				}
 			}
 
 			// 1.84.0: a changed 2nd-parent email and the rows that follow it go together.
@@ -1496,6 +1582,11 @@ class ANPA_Socios_Area_REST {
 				'actualizado_en' => current_time( 'mysql' ),
 			);
 			$insert_format = array( '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' );
+			// 1.129.0: a new second parent's address has to be confirmed by them.
+			if ( null !== $email ) {
+				$insert_data['email_sen_confirmar'] = 1;
+				$insert_format[]                    = '%d';
+			}
 
 			// email may be NULL — handle null format.
 			if ( null === $email ) {
@@ -1509,6 +1600,14 @@ class ANPA_Socios_Area_REST {
 			if ( '' !== (string) $wpdb->last_error ) {
 				return new WP_Error( 'anpa_area_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 			}
+			if ( null !== $email ) {
+				$p2_confirmar = (int) $wpdb->insert_id;
+			}
+		}
+
+		// 1.129.0: the confirmation email (the only one that address gets until it confirms).
+		if ( $p2_confirmar > 0 && null !== $email ) {
+			ANPA_Socios_Confirmacion_P2::enviar( $p2_confirmar, (string) $email, (string) $nome_val );
 		}
 
 		return true;
@@ -1655,7 +1754,7 @@ class ANPA_Socios_Area_REST {
 		self::clear_db_error();
 		$profile = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, email, nome, apelidos, nif, telefono, estado, rol, familia_id, rol_familia, baixa_estado, baixa_solicitada_en, creado_en, actualizado_en FROM {$table_name} WHERE email = %s LIMIT 1",
+				"SELECT id, email, nome, apelidos, nif, telefono, estado, rol, familia_id, rol_familia, baixa_estado, baixa_solicitada_en, creado_en, actualizado_en, email_sen_confirmar FROM {$table_name} WHERE email = %s LIMIT 1",
 				$email
 			),
 			ARRAY_A
@@ -1666,6 +1765,10 @@ class ANPA_Socios_Area_REST {
 		}
 
 		if ( ! is_array( $profile ) || 'activo' !== (string) $profile['estado'] ) {
+			return null;
+		}
+		// 1.129.0: a second parent whose address is not confirmed has no session and no login.
+		if ( 1 === (int) ( $profile['email_sen_confirmar'] ?? 0 ) ) {
 			return null;
 		}
 
@@ -1768,7 +1871,7 @@ class ANPA_Socios_Area_REST {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- family-scoped lookup.
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT id, nome, apelidos, email, nif, telefono
+				"SELECT id, nome, apelidos, email, nif, telefono, email_sen_confirmar
 				 FROM {$table}
 				 WHERE ( familia_id = %d OR id = %d )
 				   AND id <> %d
@@ -1791,6 +1894,8 @@ class ANPA_Socios_Area_REST {
 			'email'    => null !== $row['email'] ? (string) $row['email'] : null,
 			'nif'      => (string) ( $row['nif'] ?? '' ),
 			'telefono' => (string) ( $row['telefono'] ?? '' ),
+			// 1.129.0: «pendente de confirmar» (the first parent's area shows it and offers the resend).
+			'email_sen_confirmar' => 1 === (int) ( $row['email_sen_confirmar'] ?? 0 ),
 		);
 	}
 }

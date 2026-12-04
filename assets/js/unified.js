@@ -54,6 +54,7 @@
 			enlaceUrl: root.dataset.enlaceUrl || '',
 			empresaEnlaceUrl: root.dataset.empresaEnlaceUrl || '',
 			enlaceCorreoUrl: root.dataset.enlaceCorreoUrl || '',
+			confirmarP2Url: root.dataset.confirmarP2Url || '',
 		};
 	}
 
@@ -644,7 +645,7 @@
 	}
 
 	/**
-	 * 1.129.0: the magic link of an email (#anpa_enlace=<token>[&tipo=empresa|correo]).
+	 * 1.129.0: the magic link of an email (#anpa_enlace=<token>[&tipo=empresa|correo|confirmar]).
 	 * Read and removed from the address bar at once (history.replaceState): the
 	 * token never stays in the history. Nothing is sent here: a GET (opening the
 	 * page) never uses the link up, only the button of the interstitial does.
@@ -654,7 +655,7 @@
 	function takeEnlace() {
 		var h = '';
 		try { h = String(window.location.hash || ''); } catch (_) {}
-		var m = /^#anpa_enlace=([A-Za-z0-9_-]{1,128})(?:&tipo=(empresa|correo))?$/.exec(h);
+		var m = /^#anpa_enlace=([A-Za-z0-9_-]{1,128})(?:&tipo=(empresa|correo|confirmar))?$/.exec(h);
 		if (!m) { return null; }
 		try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
 		return { token: m[1], tipo: m[2] || '' };
@@ -674,7 +675,8 @@
 		var useBtn = step ? step.querySelector('[data-action="usar-enlace"]') : null;
 		var skipBtn = step ? step.querySelector('[data-action="enlace-cancelar"]') : null;
 		var correo = link.tipo === 'correo';
-		var url = correo ? cfg.enlaceCorreoUrl : (link.tipo === 'empresa' ? cfg.empresaEnlaceUrl : cfg.enlaceUrl);
+		var confirmar = link.tipo === 'confirmar';
+		var url = confirmar ? cfg.confirmarP2Url : (correo ? cfg.enlaceCorreoUrl : (link.tipo === 'empresa' ? cfg.empresaEnlaceUrl : cfg.enlaceUrl));
 		var logged = !!getToken();
 		var entry = function (msg, isError) {
 			showStep(cfg, 'alta');
@@ -692,11 +694,13 @@
 			entry(__( 'Para confirmar o novo correo, inicia sesión primeiro con ese correo e escribe o código que che enviamos.', 'anpa-socios' ), false);
 			return;
 		}
-		titulo.textContent = correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar na túa conta', 'anpa-socios' );
-		texto.textContent = correo
+		titulo.textContent = confirmar ? __( 'Confirmar o meu correo', 'anpa-socios' ) : (correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar na túa conta', 'anpa-socios' ));
+		texto.textContent = confirmar
+			? __( 'Preme o botón para confirmar o teu correo como segundo proxenitor/titor na área de socios/as. Se non sabes nada disto, non premas nada.', 'anpa-socios' )
+			: correo
 			? __( 'Preme o botón para confirmar o novo correo da túa conta. Se non pediches este cambio, non premas nada.', 'anpa-socios' )
 			: __( 'Preme o botón para entrar. Se non o pediches ti, non premas nada.', 'anpa-socios' );
-		useBtn.textContent = correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar', 'anpa-socios' );
+		useBtn.textContent = confirmar ? __( 'Confirmar o meu correo', 'anpa-socios' ) : (correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar', 'anpa-socios' ));
 		cfg.root.hidden = false;
 		var host = document.getElementById('anpa-area-host');
 		if (host) { host.hidden = true; }
@@ -706,6 +710,20 @@
 		useBtn.addEventListener('click', async function () {
 			useBtn.disabled = true;
 			var res = await apiPost(url, { token: token }, correo ? getToken() : null);
+			if (confirmar) {
+				if (!res || res.error || !res.confirmado) {
+					useBtn.disabled = false;
+					entry((res && res.error) || __( 'A ligazón non é válida ou xa non se pode usar.', 'anpa-socios' ), true);
+					return;
+				}
+				// Confirmed: nobody is signed in by this. Say so and show the code form with the address filled in.
+				token = '';
+				entry('', false);
+				var emailBox = cfg.root.querySelector('#anpa-unified-email');
+				if (emailBox && res.email) { emailBox.value = res.email; }
+				showNotice(cfg, __( 'Correo confirmado. Xa podes entrar: preme «Enviar código» e escribe o código que che chegue.', 'anpa-socios' ), false);
+				return;
+			}
 			if (!res || res.error || (!correo && !res.session_token)) {
 				useBtn.disabled = false;
 				if (correo) {

@@ -86,6 +86,13 @@ final class ANPA_Socios_Plantillas_Catalogo {
 			'destinatarios' => 'O correo NOVO, para comprobar que é de quen o escribiu.',
 			'descricion'    => 'O código de seis cifras que confirma o correo novo; ata entón segue valendo o de antes.',
 		),
+		'confirmacion_segundo_proxenitor'  => array(
+			'socios',
+			'Confirmar o correo do segundo proxenitor/titor',
+			'cando'         => 'Cando se engade un segundo proxenitor/titor (na alta ou na área de socios/as) ou se cambia o seu correo, e cada vez que se reenvía a confirmación.',
+			'destinatarios' => 'O correo do segundo proxenitor/titor, e só a el: ata que o confirma non recibe outros correos da asociación nin pode entrar.',
+			'descricion'    => 'Un botón co dato «Botón e ligazón» que confirma o correo; caduca en 72 horas e só se pode usar unha vez. Se o texto non o leva, engádese ao final.',
+		),
 		'verification_code'                => array(
 			'xeral',
 			'Código para entrar na web (texto antigo)',

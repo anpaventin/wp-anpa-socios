@@ -692,6 +692,25 @@
 		var p2nif = document.createElement('input'); p2nif.type = 'text'; p2nif.value = sp.nif || ''; addField('NIF / NIE (2\u00BA)', p2nif);
 		var p2tel = document.createElement('input'); p2tel.type = 'tel'; p2tel.value = sp.telefono || ''; addField('Tel\u00E9fono (2\u00BA)', p2tel);
 
+		// 1.129.0: state of the second parent's address and the resend (capability + nonce through anpaAdminFetch).
+		if (sp.email) {
+			var p2estado = document.createElement('p');
+			p2estado.style.fontSize = '12px';
+			p2estado.textContent = sp.email_sen_confirmar ? 'Correo do 2º proxenitor/titor: pendente de confirmar (non pode entrar nin recibe correos ata que o confirme).' : 'Correo do 2º proxenitor/titor: confirmado.';
+			form.appendChild(p2estado);
+			if (sp.email_sen_confirmar) {
+				var p2reenviar = document.createElement('button');
+				p2reenviar.type = 'button'; p2reenviar.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
+				p2reenviar.textContent = 'Reenviar confirmación';
+				p2reenviar.addEventListener('click', function () {
+					anpaAdminFetch('socio/' + encodeURIComponent(socio.email) + '/p2/reenviar', { method: 'POST', body: {} }).then(function () {
+						showMessage('Confirmación reenviada a ' + sp.email + '.', 'success');
+					}).catch(function (e) { showMessage(e.message, 'error'); });
+				});
+				form.appendChild(p2reenviar);
+			}
+		}
+
 		// ── Fillos section (placeholder, loaded async) ──
 		var h3f = document.createElement('h3');
 		h3f.textContent = 'Fillos/as';

@@ -228,6 +228,10 @@
 			}
 		}
 
+		// 1.129.0: «pendente de confirmar» and «Reenviar confirmación» of the other parent.
+		var p2Pendente = root.querySelector('[data-p2-pendente]');
+		if (p2Pendente) { p2Pendente.hidden = !(p2 && p2.email && p2.email_sen_confirmar); }
+
 		var p2CodigoBox = root.querySelector('[data-p2-email-codigo]');
 		var p2CodigoEl = root.querySelector('#anpa-area-p2-email-codigo');
 		if (p2CodigoEl) { p2CodigoEl.value = ''; }
@@ -2514,6 +2518,16 @@
 			var p2Section = root.querySelector('[data-p2-inline]');
 			if (p2Section) {
 				p2Section.hidden = !p2Section.hidden;
+			}
+		});
+
+		// 1.129.0: resend the confirmation email of the other parent (the server limits it per hour).
+		bind('[data-action="proxenitor2-reenviar"]', 'click', async () => {
+			showMessage(root, '', 'info');
+			if (!areaToken || !root.dataset.p2ReenviarUrl) { return; }
+			const r = await tokenRequest('POST', root.dataset.p2ReenviarUrl, areaToken, {}, root);
+			if (r && r.enviado) {
+				showMessage(root, __( 'Confirmación reenviada ao outro proxenitor/titor.', 'anpa-socios' ), 'success');
 			}
 		});
 

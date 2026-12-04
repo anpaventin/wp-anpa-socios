@@ -502,6 +502,10 @@ class ANPA_Socios_REST {
 			// must wait for the junta directiva's approval.
 			$nome_owner = trim( (string) ( $clean['parent1']['nome'] ?? '' ) . ' ' . (string) ( $clean['parent1']['apelidos'] ?? '' ) );
 			ANPA_Socios_Email::enviar_aviso_pendente_aprobacion( $email, $nome_owner );
+			// 1.129.0: the second parent's only email is the confirmation of their address.
+			if ( null !== $clean['parent2'] && ! empty( $clean['parent2']['email'] ) && strtolower( (string) $clean['parent2']['email'] ) !== strtolower( $email ) ) {
+				ANPA_Socios_Confirmacion_P2::enviar_se_pendente( (string) $clean['parent2']['email'], $familia_id );
+			}
 
 			$assoc = ANPA_Socios_Config::association_name();
 
@@ -526,7 +530,8 @@ class ANPA_Socios_REST {
 		$login_url = class_exists( 'ANPA_Socios_Admin_Settings' ) ? ANPA_Socios_Admin_Settings::landing_page_url() : '';
 		ANPA_Socios_Email::enviar_benvida_alta( $email, $login_url );
 		if ( null !== $clean['parent2'] && ! empty( $clean['parent2']['email'] ) && strtolower( (string) $clean['parent2']['email'] ) !== strtolower( $email ) ) {
-			ANPA_Socios_Email::enviar_benvida_alta( (string) $clean['parent2']['email'], $login_url );
+			// 1.129.0: not the welcome (they cannot sign in yet): the confirmation of their address.
+			ANPA_Socios_Confirmacion_P2::enviar_se_pendente( (string) $clean['parent2']['email'], $familia_id );
 		}
 
 		$response = array(
@@ -617,10 +622,11 @@ class ANPA_Socios_REST {
 			// no-op (email = email) so another person's alta can NEVER
 			// reassign, reactivate, or clobber that existing socio. Linking
 			// a pre-existing socio to a family requires its own verified flow.
-			$sql = "INSERT INTO {$socios} (email, nome, apelidos, nif, telefono, familia_id, rol_familia, estado, creado_en, actualizado_en)
-				VALUES (%s, %s, %s, %s, %s, %d, 'secundario', '{$estado}', NOW(), NOW())
+			// 1.129.0: a new second parent's address stays unconfirmed until the emailed link is used.
+			$sql = "INSERT INTO {$socios} (email, nome, apelidos, nif, telefono, familia_id, rol_familia, estado, email_sen_confirmar, creado_en, actualizado_en)
+				VALUES (%s, %s, %s, %s, %s, %d, 'secundario', '{$estado}', %d, NOW(), NOW())
 				ON DUPLICATE KEY UPDATE email = email";
-			$prepared = $wpdb->prepare( $sql, $email, $nome, $apelidos, $nif, $telefono, $fam );
+			$prepared = $wpdb->prepare( $sql, $email, $nome, $apelidos, $nif, $telefono, $fam, '' !== $email ? 1 : 0 );
 		} elseif ( null === $familia_id ) {
 			// $estado is whitelisted above to a fixed literal, safe to interpolate.
 			$sql = "INSERT INTO {$socios} (email, nome, apelidos, nif, telefono, estado, creado_en, actualizado_en)

@@ -108,6 +108,13 @@ final class ANPA_Socios_Acceso {
 		$hash     = ANPA_Socios_Codigo_Generator::hash_code( $codigo );
 		$expira   = date( 'Y-m-d H:i:s', ANPA_Socios_Codigo_Generator::expiry( time() ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- same clock as the other code writers.
 
+		// 1.129.0: a second parent who has not confirmed the address gets no code: nothing is stored
+		// or sent (the work above was the same as for any address and the answer is the same generic
+		// one); the only email that address receives is the confirmation of the address.
+		if ( ANPA_Socios_Confirmacion_P2::sen_confirmar( $email ) ) {
+			return 'enviado';
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- transaction keeps invalidation + insert atomic.
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
 			return 'erro_bd';
@@ -233,8 +240,9 @@ final class ANPA_Socios_Acceso {
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only lookup.
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, estado, baixa_estado FROM {$wpdb->prefix}anpa_socios WHERE email = %s LIMIT 1", $email ), ARRAY_A );
-		if ( is_array( $row ) ) {
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, estado, baixa_estado, email_sen_confirmar FROM {$wpdb->prefix}anpa_socios WHERE email = %s LIMIT 1", $email ), ARRAY_A );
+		// 1.129.0: a second parent whose address is not confirmed counts as a non-member (the same answer).
+		if ( is_array( $row ) && 1 !== (int) ( $row['email_sen_confirmar'] ?? 0 ) ) {
 			$estado = (string) $row['estado'];
 			if ( in_array( $estado, ANPA_Socios_Flow::FLAG_VALUES, true ) ) {
 				$flags['socio'] = $estado;

@@ -51,7 +51,7 @@ final class ANPA_Socios_Baixa_Familia {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- family lookup.
 		$membros = $wpdb->get_results( $wpdb->prepare(
-			"SELECT email, nome FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND ( id = %d OR familia_id = %d ) ORDER BY id ASC",
+			"SELECT email, nome, email_sen_confirmar FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND ( id = %d OR familia_id = %d ) ORDER BY id ASC",
 			$familia_id,
 			$familia_id
 		), ARRAY_A );
@@ -181,7 +181,13 @@ final class ANPA_Socios_Baixa_Familia {
 
 		$lista    = implode( ', ', $ctx['emails'] );
 		$enviados = 0;
+		$a_avisar = 0;
 		foreach ( $ctx['membros'] as $m ) {
+			// 1.129.0: a second parent whose address was never confirmed gets no mail.
+			if ( ! empty( $m['email_sen_confirmar'] ) ) {
+				continue;
+			}
+			++$a_avisar;
 			if ( ANPA_Socios_Email::enviar_baixa_socio_confirmada( (string) $m['email'], (string) $m['nome'], $lista ) ) {
 				++$enviados;
 			}
@@ -190,7 +196,7 @@ final class ANPA_Socios_Baixa_Familia {
 		return array(
 			'emails_baixa'     => $ctx['emails'],
 			'correos_enviados' => $enviados,
-			'correo_enviado'   => $enviados === count( $ctx['membros'] ),
+			'correo_enviado'   => $enviados === $a_avisar,
 			'fillos_baixa'     => $fillos_baixa,
 			'matriculas_baixa' => $matriculas_baixa,
 		);

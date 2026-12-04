@@ -60,6 +60,7 @@ class ANPA_Socios_Area_Page {
 		$fillos_url            = rest_url( 'anpa-socios/v1/fillos' );
 		$fillo_url             = rest_url( 'anpa-socios/v1/fillo/' );
 		$referencias_url       = rest_url( 'anpa-socios/v1/area/referencias' );
+		$p2_reenviar_url       = rest_url( 'anpa-socios/v1/area/me/proxenitor2/reenviar' ); // 1.129.0.
 
 		// Extraescolares enrolment endpoints (fase7).
 		$extra_oferta_url      = rest_url( 'anpa-socios/v1/area/extraescolares' );
@@ -98,6 +99,7 @@ class ANPA_Socios_Area_Page {
 			data-fillos-url="<?php echo esc_attr( $fillos_url ); ?>"
 			data-fillo-url="<?php echo esc_attr( $fillo_url ); ?>"
 			data-referencias-url="<?php echo esc_attr( $referencias_url ); ?>"
+			data-p2-reenviar-url="<?php echo esc_attr( $p2_reenviar_url ); ?>"
 			data-extra-oferta-url="<?php echo esc_attr( $extra_oferta_url ); ?>"
 			data-extra-matriculas-url="<?php echo esc_attr( $extra_matriculas_url ); ?>"
 			data-extra-fillo-base-url="<?php echo esc_attr( $extra_fillo_base_url ); ?>"
@@ -233,6 +235,11 @@ class ANPA_Socios_Area_Page {
 				<!-- ── Segundo proxenitor / inline edit (fase 20) ── -->
 				<div class="anpa-area-p2-inline" data-p2-inline hidden>
 					<h3><?php esc_html_e( 'Segundo proxenitor / titor', 'anpa-socios' ); ?></h3>
+					<!-- 1.129.0: the other parent has not confirmed the address yet. -->
+					<div class="anpa-area-p2-pendente" data-p2-pendente hidden>
+						<p class="anpa-area-warning"><strong><?php esc_html_e( 'Pendente de confirmar', 'anpa-socios' ); ?></strong> <?php esc_html_e( 'O outro proxenitor/titor aínda non confirmou o seu correo: ata que o faga non pode entrar nin recibe correos da asociación. Enviámoslle un correo cunha ligazón que caduca en 72 horas.', 'anpa-socios' ); ?></p>
+						<button type="button" class="anpa-area-secondary" data-action="proxenitor2-reenviar"><?php esc_html_e( 'Reenviar confirmación', 'anpa-socios' ); ?></button>
+					</div>
 					<p class="anpa-area-muted"><?php esc_html_e( 'Se cambias estes datos, o outro proxenitor/titor recibirá un correo cos cambios feitos.', 'anpa-socios' ); ?></p>
 					<p class="anpa-area-muted"><?php esc_html_e( 'Datos do outro proxenitor/titor da unidade familiar. O email é opcional; o NIF é obrigatorio.', 'anpa-socios' ); ?></p>
 					<label for="anpa-area-p2-nome"><?php esc_html_e( 'Nome', 'anpa-socios' ); ?></label>

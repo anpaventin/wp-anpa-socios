@@ -139,6 +139,31 @@ final class ANPA_Socios_Email_Template_Store {
 					array( 'association_name', 'codigo' ),
 				),
 			),
+			// 1.129.0: confirmation of the second parent's address (the only email they get until they confirm).
+			'confirmacion_segundo_proxenitor' => array(
+				'subject' => array(
+					__( 'Confirma o teu correo — %s', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+				'html' => array(
+					'<p>' . __( 'Ola:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Unha persoa da túa familia engadiu este correo como segundo proxenitor/titor na área de socios/as de %s. Para activalo e poder entrar, preme o botón:', 'anpa-socios' ) . '</p>' .
+					'%s' .
+					'<p>' . __( 'Mentres non o confirmes, non poderás entrar na área nin recibirás outros correos da asociación. A ligazón caduca en 72 horas; se caducou, pídelle ao outro proxenitor/titor que a reenvíe desde a área de socios/as.', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Se non sabes nada disto, ignora este correo: sen premer o botón non se activa nada.', 'anpa-socios' ) . '</p>',
+					array( 'association_name', 'enlace_html' ),
+				),
+				'text' => array(
+					__( 'Ola:', 'anpa-socios' ) . "
+
+" .
+					__( 'Unha persoa da túa familia engadiu este correo como segundo proxenitor/titor na área de socios/as de %s. Para activalo e poder entrar, abre a ligazón deste correo e preme o botón de confirmar.', 'anpa-socios' ) . "
+
+" .
+					__( 'Se non sabes nada disto, ignora este correo: sen premer o botón non se activa nada.', 'anpa-socios' ),
+					array( 'association_name' ),
+				),
+			),
 			// 1.114.0: plain wording for the junta (same variables, same order).
 			'baixa_socio' => array(
 				'subject' => array(

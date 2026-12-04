@@ -222,12 +222,12 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 		foreach ( ANPA_Socios_Email_Template_Store::get_all_defaults() as $id => $d ) {
 			$antes[ $id ] = array( $d, ANPA_Socios_Email_Template_Store::get_variables( $id ) );
 		}
-		$this->assertCount( 44, $antes );
+		$this->assertCount( 45, $antes );
 		$this->con_colab();
 		foreach ( $antes as $id => $a ) {
 			$this->assertSame( $a, array( ANPA_Socios_Email_Template_Store::get_default( $id ), ANPA_Socios_Email_Template_Store::get_variables( $id ) ), $id );
 		}
-		$this->assertSame( array_keys( $antes ), array_slice( array_keys( ANPA_Socios_Email_Template_Store::get_all_defaults() ), 0, 44 ), 'the core first, in its order' );
+		$this->assertSame( array_keys( $antes ), array_slice( array_keys( ANPA_Socios_Email_Template_Store::get_all_defaults() ), 0, 45 ), 'the core first, in its order' );
 	}
 
 	public function test_an_untouched_copy_of_a_module_template_follows_the_default(): void {
@@ -259,7 +259,7 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 	public function test_every_merged_template_has_catalogue_samples_and_valid_required_data(): void {
 		$ids = array_keys( ANPA_Socios_Email_Template_Store::get_all_defaults() );
 		// 1.120.0: + the two answers to a shop's changes of an offer in force.
-		$this->assertCount( 44 + 25, $ids, '44 core + 25 of the collaborators' );
+		$this->assertCount( 45 + 25, $ids, '45 core + 25 of the collaborators' );
 		foreach ( $ids as $id ) {
 			$f = ANPA_Socios_Plantillas_Catalogo::ficha( $id );
 			$this->assertNotSame( 'outros', $f['grupo'], $id );

@@ -180,7 +180,7 @@ final class ANPA_Socios_Admin_Contactos_Google_Handler {
 		}
 		$soc_t = ANPA_Socios_DB::tabela_socios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- read-only, ASCII SQL.
-		$activos = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> ''" );
+		$activos = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' AND email_sen_confirmar = 0" );
 		$r       = self::snapshot_sen_baixas( $snapshot, is_array( $activos ) ? $activos : array(), current_time( 'mysql' ) );
 		update_option( self::OPTION_SNAPSHOT, $r['snapshot'], false );
 		ANPA_Socios_Admin_Shared::write_audit( $request, 'export', 'contactos-google:' . $r['eliminadas'], 'baixas_eliminadas_google' );
@@ -290,7 +290,7 @@ final class ANPA_Socios_Admin_Contactos_Google_Handler {
 		$soc_t = ANPA_Socios_DB::tabela_socios();
 		$rows  = $wpdb->get_results(
 			"SELECT id, email, nome, apelidos, telefono, rol_familia, familia_id FROM {$soc_t}
-			 WHERE estado = 'activo' AND rol <> 'master' AND email <> ''
+			 WHERE estado = 'activo' AND rol <> 'master' AND email <> '' AND email_sen_confirmar = 0
 			 ORDER BY apelidos ASC, nome ASC, email ASC",
 			ARRAY_A
 		);
@@ -542,7 +542,7 @@ final class ANPA_Socios_Admin_Contactos_Google_Handler {
 		global $wpdb;
 		$soc_t = ANPA_Socios_DB::tabela_socios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- read-only, ASCII SQL.
-		$emails   = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> ''" );
+		$emails   = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' AND email_sen_confirmar = 0" );
 		$snapshot = get_option( self::OPTION_SNAPSHOT, null );
 		return self::conta_cambios( is_array( $emails ) ? $emails : array(), self::socios_do_snapshot( is_array( $snapshot ) ? $snapshot : null ) );
 	}

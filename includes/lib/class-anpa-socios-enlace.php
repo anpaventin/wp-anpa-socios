@@ -169,7 +169,7 @@ final class ANPA_Socios_Enlace {
 	 *
 	 * @param  string $pagina URL of the access page.
 	 * @param  string $token  Raw token.
-	 * @param  string $tipo   '' (member login), 'empresa' (company login) or 'correo' (email change).
+	 * @param  string $tipo   '' (member login), 'empresa' (company login), 'correo' (email change) or 'confirmar' (second parent).
 	 * @return string
 	 */
 	public static function url( string $pagina, string $token, string $tipo = '' ): string {
@@ -182,7 +182,7 @@ final class ANPA_Socios_Enlace {
 	 * The block of the email: a button and the plain URL. Everything escaped.
 	 *
 	 * @param  string $url   Link URL.
-	 * @param  string $tipo  '' (login) or 'correo' (email change).
+	 * @param  string $tipo  '' (login), 'correo' (email change) or 'confirmar' (second parent, 72 h).
 	 * @return string HTML ('' when the URL is empty or not a valid URL).
 	 */
 	public static function bloque_html( string $url, string $tipo = '' ): string {
@@ -190,10 +190,15 @@ final class ANPA_Socios_Enlace {
 		if ( '' === $href ) {
 			return '';
 		}
-		$boton = 'correo' === $tipo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar directamente', 'anpa-socios' );
+		$boton  = 'correo' === $tipo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar directamente', 'anpa-socios' );
+		$caduca = __( 'Caduca en 15 minutos e só se pode usar unha vez:', 'anpa-socios' );
+		if ( 'confirmar' === $tipo ) {
+			$boton  = __( 'Confirmar o meu correo', 'anpa-socios' );
+			$caduca = __( 'Caduca en 72 horas e só se pode usar unha vez:', 'anpa-socios' );
+		}
 
 		return '<p style="margin:24px 0"><a href="' . $href . '" style="display:inline-block;padding:12px 24px;background:#2271b1;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold">' . esc_html( $boton ) . '</a></p>'
-			. '<p>' . esc_html( __( 'Se o botón non funciona, copia esta ligazón no navegador. Caduca en 15 minutos e só se pode usar unha vez:', 'anpa-socios' ) ) . '</p>'
+			. '<p>' . esc_html( __( 'Se o botón non funciona, copia esta ligazón no navegador.', 'anpa-socios' ) . ' ' . $caduca ) . '</p>'
 			. '<p style="word-break:break-all">' . esc_html( $url ) . '</p>';
 	}
 

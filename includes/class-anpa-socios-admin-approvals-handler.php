@@ -343,7 +343,10 @@ final class ANPA_Socios_Admin_Approvals_Handler {
 						++$processed;
 						$processed_emails[] = $sibling;
 						ANPA_Socios_Admin_Shared::write_audit( $request, 'socio', $sibling, 'approval_approve' );
-						ANPA_Socios_Email::enviar_aprobacion( $sibling, $login_url );
+						// 1.129.0: a second parent who has not confirmed the address only gets the confirmation email.
+						if ( ! ANPA_Socios_Confirmacion_P2::sen_confirmar( $sibling ) ) {
+							ANPA_Socios_Email::enviar_aprobacion( $sibling, $login_url );
+						}
 					}
 				}
 			} else {

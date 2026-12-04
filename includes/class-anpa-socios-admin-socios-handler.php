@@ -58,6 +58,12 @@ final class ANPA_Socios_Admin_Socios_Handler {
 			'callback'            => array( __CLASS__, 'confirm_baixa' ),
 			'permission_callback' => array( 'ANPA_Socios_Admin_Shared', 'permission_master' ),
 		) );
+		// 1.129.0: «Reenviar confirmación» to a second parent whose address is not confirmed.
+		register_rest_route( ANPA_Socios_Admin_REST::REST_NAMESPACE, '/socio/(?P<email>[^/]+)/p2/reenviar', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'reenviar_confirmacion_p2' ),
+			'permission_callback' => array( 'ANPA_Socios_Admin_Shared', 'permission_master' ),
+		) );
 		register_rest_route( ANPA_Socios_Admin_REST::REST_NAMESPACE, '/socios/stats', array(
 			'methods'             => WP_REST_Server::READABLE,
 			'callback'            => array( __CLASS__, 'socios_stats' ),
@@ -84,7 +90,7 @@ final class ANPA_Socios_Admin_Socios_Handler {
 		// Exclude the master account: it is an operational admin, not a socio,
 		// so it must not appear as "one more socio" in the listing.
 		$rows = $wpdb->get_results(
-			"SELECT id, email, nome, apelidos, telefono, nif, estado, familia_id, rol_familia, baixa_estado, baixa_solicitada_en, creado_en, actualizado_en FROM {$table} WHERE rol <> 'master' ORDER BY email ASC",
+			"SELECT id, email, nome, apelidos, telefono, nif, estado, familia_id, rol_familia, baixa_estado, baixa_solicitada_en, creado_en, actualizado_en, email_sen_confirmar FROM {$table} WHERE rol <> 'master' ORDER BY email ASC",
 			ARRAY_A
 		);
 
@@ -118,6 +124,7 @@ final class ANPA_Socios_Admin_Socios_Handler {
 							'email'    => $member['email'] ?: null,
 							'nif'      => $member['nif'] ?: null,
 							'telefono' => $member['telefono'] ?: null,
+							'email_sen_confirmar' => 1 === (int) ( $member['email_sen_confirmar'] ?? 0 ),
 						);
 						break;
 					}
@@ -177,7 +184,7 @@ final class ANPA_Socios_Admin_Socios_Handler {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- family-scoped lookup.
 			$p2 = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT nome, apelidos, email, nif, telefono FROM {$wpdb->prefix}anpa_socios WHERE familia_id = %d AND id <> %d LIMIT 1",
+					"SELECT nome, apelidos, email, nif, telefono, email_sen_confirmar FROM {$wpdb->prefix}anpa_socios WHERE familia_id = %d AND id <> %d LIMIT 1",
 					$fam_id,
 					$principal_id
 				),
@@ -190,6 +197,8 @@ final class ANPA_Socios_Admin_Socios_Handler {
 					'email'    => $p2['email'] ?: null,
 					'nif'      => $p2['nif'] ?: null,
 					'telefono' => $p2['telefono'] ?: null,
+					// 1.129.0: the junta sees whether the second parent confirmed the address.
+					'email_sen_confirmar' => 1 === (int) ( $p2['email_sen_confirmar'] ?? 0 ),
 				);
 			}
 		}
@@ -482,6 +491,41 @@ final class ANPA_Socios_Admin_Socios_Handler {
 		ANPA_Socios_Admin_Shared::write_audit( $request, 'socio', $novo, 'email_cambiado' );
 		ANPA_Socios_Admin_Shared::write_audit( $request, 'socio', $vello, 'email_substituido' );
 		return new WP_REST_Response( array( 'email' => $novo ), 200 );
+	}
+
+	/**
+	 * POST /admin/socio/<email>/p2/reenviar — 1.129.0: the junta sends the confirmation email
+	 * of the second parent again (same limit per second parent and hour as the family's button).
+	 * <email> is the first parent's; master-only like every route of this handler.
+	 *
+	 * @param  WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function reenviar_confirmacion_p2( WP_REST_Request $request ) {
+		global $wpdb;
+		$email = ANPA_Socios_Admin_Payload::sanitise_email( rawurldecode( (string) $request->get_param( 'email' ) ) );
+		if ( null === $email ) {
+			return new WP_Error( 'anpa_admin_invalid', __( 'Email inválido', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$soc_t = ANPA_Socios_DB::tabela_socios();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- family-scoped lookup.
+		$fila = $wpdb->get_row( $wpdb->prepare( "SELECT id, familia_id FROM {$soc_t} WHERE email = %s", $email ), ARRAY_A );
+		if ( ! is_array( $fila ) ) {
+			return new WP_Error( 'anpa_admin_socio_not_found', __( 'Socio non atopado', 'anpa-socios' ), array( 'status' => 404 ) );
+		}
+		$fam_id = (int) ( ! empty( $fila['familia_id'] ) ? $fila['familia_id'] : $fila['id'] );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- family-scoped lookup.
+		$p2 = $wpdb->get_row( $wpdb->prepare( "SELECT id, nome, email, email_sen_confirmar FROM {$soc_t} WHERE familia_id = %d AND id <> %d LIMIT 1", $fam_id, (int) $fila['id'] ), ARRAY_A );
+		if ( ! is_array( $p2 ) || empty( $p2['email'] ) || 1 !== (int) $p2['email_sen_confirmar'] ) {
+			return new WP_Error( 'anpa_p2_nada_pendente', __( 'Ese correo non está pendente de confirmar.', 'anpa-socios' ), array( 'status' => 409 ) );
+		}
+		$r = ANPA_Socios_Confirmacion_P2::reenviar( (int) $p2['id'], (string) $p2['email'], (string) $p2['nome'] );
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		ANPA_Socios_Admin_Shared::write_audit( $request, 'socio', (string) $p2['email'], 'proxenitor2_reenvio' );
+
+		return new WP_REST_Response( array( 'enviado' => true, 'email' => (string) $p2['email'] ), 200 );
 	}
 
 	/**

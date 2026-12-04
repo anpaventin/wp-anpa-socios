@@ -180,6 +180,26 @@ class ANPA_Socios_Email {
 	}
 
 	/**
+	 * 1.129.0: the confirmation email of a second parent's address, with the link block
+	 * (a template without {{enlace_html}} still gets the block after its body). It is the
+	 * only email an unconfirmed second parent receives.
+	 *
+	 * @param  string $email Address to confirm.
+	 * @param  string $nome  Unused by the default text (kept for the callers' symmetry).
+	 * @param  string $url   Link URL (ANPA_Socios_Enlace::url()).
+	 * @return bool True if wp_mail() accepted the message.
+	 */
+	public static function enviar_confirmacion_segundo_proxenitor( string $email, string $nome, string $url ): bool {
+		$bloque  = ANPA_Socios_Enlace::bloque_html( $url, 'confirmar' );
+		$content = self::render_plantilla( 'confirmacion_segundo_proxenitor', array( 'nome' => $nome, 'enlace_html' => $bloque ) );
+		if ( '' === $bloque || '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
+			return false;
+		}
+
+		return self::send_from_master( $email, (string) $content['subject'], ANPA_Socios_Enlace::con_bloque( (string) $content['html'], $bloque ) );
+	}
+
+	/**
 	 * The code email as before 1.114.0 paso 3: the shared `verification_code`
 	 * (greeting with the address), or the built-in bodies when the store has no
 	 * copy of it.

@@ -274,6 +274,7 @@ require_once __DIR__ . '/../includes/class-anpa-socios-email-template-actions.ph
 require_once __DIR__ . '/../includes/class-anpa-socios-email-template-migration.php';
 require_once __DIR__ . '/trait-anpa-socios-inspection.php';
 require_once __DIR__ . '/../includes/class-anpa-socios-email.php';
+require_once __DIR__ . '/../includes/class-anpa-socios-confirmacion-p2.php'; // 1.129.0.
 // Fase 37 administrative content.
 require_once __DIR__ . '/../includes/class-anpa-socios-contenido-shortcode.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-xunta-directiva.php';

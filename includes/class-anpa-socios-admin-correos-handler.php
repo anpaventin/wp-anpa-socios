@@ -41,7 +41,7 @@ final class ANPA_Socios_Admin_Correos_Handler {
 		global $wpdb;
 		$soc_t = ANPA_Socios_DB::tabela_socios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- read-only count, ASCII SQL.
-		$activos = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> ''" );
+		$activos = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' AND email_sen_confirmar = 0" );
 		$lote    = ANPA_Socios_Envio_Masivo::TAMANO_LOTE;
 
 		$aud_t = ANPA_Socios_DB::tabela_audit_log();

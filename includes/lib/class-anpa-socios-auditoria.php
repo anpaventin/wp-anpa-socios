@@ -95,6 +95,8 @@ final class ANPA_Socios_Auditoria {
 		'retencion_purga'            => 'Borrado automático por prazo de conservación',
 		'email_cambiado'             => 'Correo do socio/a cambiado',
 		'proxenitor2_engadido'       => 'Segundo proxenitor/titor engadido dende a área',
+		'proxenitor2_confirmado'     => 'Correo do segundo proxenitor/titor confirmado coa ligazón',
+		'proxenitor2_reenvio'        => 'Confirmación do segundo proxenitor/titor reenviada',
 		'frase_cambiada'             => 'Frase da clave bancaria cambiada',
 		// 1.112.0: the collaborators' labels live in their module
 		// and reach the screen through the `anpa_socios_auditoria_etiquetas` filter.

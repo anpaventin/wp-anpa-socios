@@ -105,7 +105,7 @@ class ANPA_Socios_DB {
 	 * @since 1.1.0
 	 * @var string
 	 */
-	const DB_VERSION = '1.51.0';
+	const DB_VERSION = '1.52.0';
 
 	/**
 	 * Cron hook used to remove expired member-area sessions.
@@ -428,6 +428,12 @@ class ANPA_Socios_DB {
 			error_log( '[anpa-socios] Migration halted at step 1.51.0 (migrate_to_1_51_0): ' . $wpdb->last_error );
 			return;
 		}
+		// 1.52.0 (1.129.0): socios.email_sen_confirmar — a second parent's address that has not confirmed yet.
+		if ( version_compare( $installed_version, '1.52.0', '<' ) && ! self::migrate_to_1_52_0() ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			error_log( '[anpa-socios] Migration halted at step 1.52.0 (migrate_to_1_52_0): ' . $wpdb->last_error );
+			return;
+		}
 
 		// Ensure the configured master email holds the master role so the
 		// legacy master-only guards (root-baixa block + preseason preflight)
@@ -530,6 +536,8 @@ class ANPA_Socios_DB {
 	 * Extraescolares handler (which keeps delegating here), so the modules
 	 * do not depend on Extraescolares for it.
 	 *
+	 * 1.129.0: a second parent who has not confirmed the address yet is left out.
+	 *
 	 * @since  1.112.0
 	 * @return array<int,string>
 	 */
@@ -537,7 +545,7 @@ class ANPA_Socios_DB {
 		global $wpdb;
 		$soc_t = self::tabela_socios();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only recipients list.
-		$rows = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' ORDER BY email ASC" );
+		$rows = $wpdb->get_col( "SELECT email FROM {$soc_t} WHERE estado = 'activo' AND rol <> 'master' AND email <> '' AND email_sen_confirmar = 0 ORDER BY email ASC" );
 		return is_array( $rows ) ? array_map( 'strval', $rows ) : array();
 	}
 
@@ -4516,5 +4524,25 @@ class ANPA_Socios_DB {
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- guarded schema migration.
 		return false !== $wpdb->query( "ALTER TABLE {$mat} ADD COLUMN baixa_efectiva_en datetime NULL DEFAULT NULL AFTER baixa_en" );
+	}
+
+	/**
+	 * Migration 1.51.0 → 1.52.0 (1.129.0): socios.email_sen_confirmar, 1 = the address of a
+	 * second parent added (or changed) after this version and not yet confirmed with the
+	 * emailed link. The default is 0 on purpose: every row that exists when the column is
+	 * added, every current second parent included, stays confirmed (no backfill, no forced
+	 * re-confirmation). Idempotent.
+	 *
+	 * @since  1.129.0
+	 * @return bool
+	 */
+	private static function migrate_to_1_52_0(): bool {
+		global $wpdb;
+		$soc = self::tabela_socios();
+		if ( self::tem_columna( $soc, 'email_sen_confirmar' ) ) {
+			return true;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- guarded schema migration.
+		return false !== $wpdb->query( "ALTER TABLE {$soc} ADD COLUMN email_sen_confirmar tinyint(1) unsigned NOT NULL DEFAULT 0" );
 	}
 }

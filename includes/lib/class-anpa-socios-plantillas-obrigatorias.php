@@ -39,6 +39,8 @@ final class ANPA_Socios_Plantillas_Obrigatorias {
 		'verification_code_alta'           => array( 'html' => array( 'codigo' ) ),
 		'verification_code_empresa'        => array( 'html' => array( 'codigo' ) ),
 		'verification_code_cambio_correo'  => array( 'html' => array( 'codigo' ) ),
+		// 1.129.0: the button is the whole point of the confirmation email.
+		'confirmacion_segundo_proxenitor'  => array( 'html' => array( 'enlace_html' ) ),
 		// Notices to the junta: who asks.
 		'baixa_socio'                      => array( 'html' => array( 'email_socio' ) ),
 		'reactivacion'                     => array( 'html' => array( 'email_socio' ) ),

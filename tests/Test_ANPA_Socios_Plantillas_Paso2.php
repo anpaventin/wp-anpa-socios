@@ -133,7 +133,7 @@ final class Test_ANPA_Socios_Plantillas_Paso2 extends TestCase {
 				$n++;
 			}
 		}
-		$this->assertSame( 132, $n, '1.114.0 paso 3: 44 core templates' );
+		$this->assertSame( 135, $n, '1.129.0: 45 core templates' );
 	}
 
 	public function test_editing_only_the_words_keeps_every_token_of_a_default(): void {

@@ -757,7 +757,8 @@ final class ANPA_Socios_Admin_Matriculas_Handler {
 
 	/**
 	 * Every active member of the pupil's family unit (falls back to the
-	 * pupil's socio_email when the family has no id yet).
+	 * pupil's socio_email when the family has no id yet). 1.129.0: a second
+	 * parent whose address is not confirmed yet is left out of every notice.
 	 *
 	 * @since  1.68.0
 	 * @param  int $fillo_id Pupil id.
@@ -770,7 +771,7 @@ final class ANPA_Socios_Admin_Matriculas_Handler {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only recipients lookup.
 		$rows = $wpdb->get_col( $wpdb->prepare(
 			"SELECT s.email FROM {$soc_t} s INNER JOIN {$fil_t} f ON f.familia_id = s.familia_id
-			 WHERE f.id = %d AND f.familia_id > 0 AND s.estado = 'activo' AND s.email <> ''",
+			 WHERE f.id = %d AND f.familia_id > 0 AND s.estado = 'activo' AND s.email <> '' AND s.email_sen_confirmar = 0",
 			$fillo_id
 		) );
 		$emails = is_array( $rows ) ? array_map( 'strval', $rows ) : array();

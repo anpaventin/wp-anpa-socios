@@ -97,7 +97,7 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 	// ── Plantillas_Mostras ───────────────────────────────────────────
 
 	public function test_every_variable_of_every_template_has_a_sample(): void {
-		$this->assertCount( 44, $this->ids(), '1.114.0 paso 3: + 4 code emails per audience' );
+		$this->assertCount( 45, $this->ids(), '1.114.0 paso 3: + 4 code emails per audience; 1.129.0: + 1' );
 		$nomes = array();
 		foreach ( $this->ids() as $id ) {
 			foreach ( ANPA_Socios_Email_Template_Store::get_variables( $id ) as $lista ) {

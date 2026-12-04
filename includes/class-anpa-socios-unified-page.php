@@ -88,6 +88,7 @@ class ANPA_Socios_Unified_Page {
 		$enlace_url        = rest_url( 'anpa-socios/v1/area/enlace' );
 		$empresa_enlace_url = rest_url( 'anpa-socios/v1/empresa/enlace' );
 		$enlace_correo_url = rest_url( 'anpa-socios/v1/area/me/enlace-correo' );
+		$confirmar_p2_url  = rest_url( 'anpa-socios/v1/area/confirmar-p2' ); // 1.129.0: second parent's confirmation.
 
 		ob_start();
 		?>
@@ -118,7 +119,8 @@ class ANPA_Socios_Unified_Page {
 			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>"
 			data-enlace-url="<?php echo esc_attr( $enlace_url ); ?>"
 			data-empresa-enlace-url="<?php echo esc_attr( $empresa_enlace_url ); ?>"
-			data-enlace-correo-url="<?php echo esc_attr( $enlace_correo_url ); ?>">
+			data-enlace-correo-url="<?php echo esc_attr( $enlace_correo_url ); ?>"
+			data-confirmar-p2-url="<?php echo esc_attr( $confirmar_p2_url ); ?>">
 
 			<?php if ( $is_preseason ) : ?>
 			<!-- PRE-SEASON: course not started yet; only admins can log in. -->
