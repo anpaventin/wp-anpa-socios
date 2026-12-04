@@ -120,7 +120,10 @@ final class Test_ANPA_Socios_Colab_Revision_1106 extends TestCase {
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::familia_de_alta( max( 1, $familia ) )', $this->tramo( $r, 'private static function familia_valida' ) );
 		$this->assertStringNotContainsString( 'md5( self::ip() )', $r, 'limits are keyed by a keyed digest, not md5 of the address' );
 		$k = $this->tramo( $r, 'public static function chave_ip' );
-		$this->assertStringContainsString( "bin2hex( substr( \$bin, 0, 8 ) ) . '/64'", $k, 'IPv6 is limited per /64' );
-		$this->assertStringContainsString( "hash_hmac( 'sha256', \$ip, wp_salt( 'nonce' ) )", $k );
+		// 1.128.0: one grouping for the whole plugin (ANPA_Socios_Ip): IPv6 per /64, keyed digest.
+		$this->assertStringContainsString( 'return ANPA_Socios_Ip::chave( $ip );', $k, 'IPv6 is limited per /64, by the shared helper' );
+		$ip = (string) file_get_contents( dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-ip.php' );
+		$this->assertStringContainsString( "bin2hex( substr( \$bin, 0, 8 ) ) . '/64'", $ip );
+		$this->assertStringContainsString( "wp_salt( 'nonce' )", $ip );
 	}
 }

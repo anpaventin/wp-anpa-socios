@@ -118,7 +118,9 @@ final class Test_ANPA_Socios_Aviso_Listado_Matriculas extends TestCase {
 		$css = $this->src( 'assets/css/area.css' );
 		$this->assertStringContainsString( '.anpa-empresa-aviso--abertas', $css );
 		$this->assertStringContainsString( '.anpa-empresa-aviso--pechadas', $css );
-		$this->assertStringContainsString( '.anpa-area-notice[data-type="warning"]', $css );
+		// 1.128.0: the amber warning notice lives in the shared base stylesheet, not in area.css.
+		$this->assertStringNotContainsString( '.anpa-area-notice[data-type="warning"]', $css );
+		$this->assertStringContainsString( '#anpa-area .anpa-area-notice[data-type="warning"],', $this->src( 'assets/css/anpa-base.css' ) );
 	}
 
 	public function test_admin_matriculas_header_and_csv_download_use_the_notice(): void {

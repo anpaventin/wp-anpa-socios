@@ -32,6 +32,9 @@ final class ANPA_Socios_Colab_Service {
 	/** Largest image a shop may upload, in bytes. */
 	const MAX_BYTES_IMAXE = 3145728;
 
+	/** 1.128.0: redirects followed by hand when an image is downloaded from a link. */
+	const MAX_SALTOS_IMAXE = 3;
+
 	/** Longest side of a stored image, in pixels. */
 	const LADO_IMAXE = 800;
 
@@ -2740,15 +2743,7 @@ final class ANPA_Socios_Colab_Service {
 			set_transient( $chave, $feito + 1, HOUR_IN_SECONDS );
 		}
 		$non = new WP_Error( 'anpa_colab_imaxe', __( 'Non se puido descargar a imaxe do enlace. Comproba que o enlace leva a unha imaxe pública.', 'anpa-socios' ), array( 'status' => 422 ) );
-		$res = wp_safe_remote_get(
-			$url,
-			array(
-				'timeout'             => 15,
-				'redirection'         => 3,
-				'limit_response_size' => self::MAX_BYTES_IMAXE + 1,
-				'headers'             => array( 'Accept' => 'image/jpeg,image/png,image/webp' ),
-			)
-		);
+		$res = self::descargar_publica( $url );
 		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
 			return $non;
 		}
@@ -2776,6 +2771,130 @@ final class ANPA_Socios_Colab_Service {
 		} finally {
 			wp_delete_file( $tmp );
 		}
+	}
+
+	/**
+	 * 1.128.0: GET of a public link that never reaches the site's own network.
+	 * Redirects are not followed by the HTTP API: each hop (the first link and
+	 * up to MAX_SALTOS_IMAXE redirects) is checked with wp_http_validate_url()
+	 * AND against the addresses its host resolves to (private, loopback,
+	 * link-local and reserved ranges refused), so a redirect or a host that
+	 * answers with an internal address is not fetched.
+	 *
+	 * @param  string $url Link (http / https).
+	 * @return array|WP_Error Final response, or an error when a hop is refused or fails.
+	 */
+	private static function descargar_publica( string $url ) {
+		for ( $salto = 0; $salto <= self::MAX_SALTOS_IMAXE; $salto++ ) {
+			if ( ! self::url_publica( $url ) ) {
+				return new WP_Error( 'anpa_colab_url_interna', 'Enlace non público' );
+			}
+			$res = wp_safe_remote_get(
+				$url,
+				array(
+					'timeout'             => 10,
+					'redirection'         => 0,
+					'reject_unsafe_urls'  => true,
+					'limit_response_size' => self::MAX_BYTES_IMAXE + 1,
+					'headers'             => array( 'Accept' => 'image/jpeg,image/png,image/webp' ),
+				)
+			);
+			if ( is_wp_error( $res ) ) {
+				return $res;
+			}
+			$codigo = (int) wp_remote_retrieve_response_code( $res );
+			if ( ! in_array( $codigo, array( 301, 302, 303, 307, 308 ), true ) ) {
+				return $res;
+			}
+			$destino = trim( (string) wp_remote_retrieve_header( $res, 'location' ) );
+			if ( '' !== $destino && '/' === $destino[0] && '/' !== ( $destino[1] ?? '' ) ) {
+				$p       = parse_url( $url );
+				$destino = (string) ( $p['scheme'] ?? '' ) . '://' . (string) ( $p['host'] ?? '' ) . ( isset( $p['port'] ) ? ':' . (int) $p['port'] : '' ) . $destino;
+			}
+			$url = $destino;
+		}
+
+		return new WP_Error( 'anpa_colab_url_saltos', 'Demasiadas redireccións' );
+	}
+
+	/**
+	 * Whether a link may be fetched: http(s), accepted by WordPress and every
+	 * address of its host public. Pure apart from the DNS lookup.
+	 *
+	 * @param  string $url Link.
+	 * @return bool
+	 */
+	public static function url_publica( string $url ): bool {
+		if ( '' === ANPA_Socios_Colab::web_publica( $url ) || false === wp_http_validate_url( $url ) ) {
+			return false;
+		}
+		$ips = self::ips_do_host( (string) parse_url( $url, PHP_URL_HOST ) );
+		if ( array() === $ips ) {
+			return false;
+		}
+		foreach ( $ips as $ip ) {
+			if ( false === filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+				return false;
+			}
+			// IPv4-mapped (::ffff:a.b.c.d) is judged as its IPv4 address.
+			$bin = @inet_pton( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- already validated above.
+			if ( is_string( $bin ) && 16 === strlen( $bin ) && "\0\0\0\0\0\0\0\0\0\0\xff\xff" === substr( $bin, 0, 12 )
+				&& false === filter_var( (string) inet_ntop( substr( $bin, 12 ) ), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
+				return false;
+			}
+			// Link-local (fe80::/10) and unique-local (fc00::/7) IPv6 are not in every PHP version's lists.
+			if ( is_string( $bin ) && 16 === strlen( $bin ) && ( ( 0xfe === ord( $bin[0] ) && 0x80 === ( ord( $bin[1] ) & 0xc0 ) ) || 0xfc === ( ord( $bin[0] ) & 0xfe ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Test seam: replaces the DNS lookup (host => addresses). Null = the real one.
+	 *
+	 * @var callable|null
+	 */
+	private static $resolutor = null;
+
+	/**
+	 * Installs (or, with null, removes) the test resolver.
+	 *
+	 * @param  callable|null $resolutor fn( string $host ): string[].
+	 * @return void
+	 */
+	public static function probar_resolutor( ?callable $resolutor ): void {
+		self::$resolutor = $resolutor;
+	}
+
+	/**
+	 * Addresses (A and AAAA) a host name resolves to; an IP literal is itself.
+	 *
+	 * @param  string $host Host of a link.
+	 * @return string[] Empty when it does not resolve.
+	 */
+	public static function ips_do_host( string $host ): array {
+		$host = trim( $host, '[]' );
+		if ( '' === $host ) {
+			return array();
+		}
+		if ( false !== filter_var( $host, FILTER_VALIDATE_IP ) ) {
+			return array( $host );
+		}
+		if ( null !== self::$resolutor ) {
+			return array_map( 'strval', (array) call_user_func( self::$resolutor, $host ) );
+		}
+		$v4    = @gethostbynamel( $host ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a name that does not resolve is refused.
+		$ips   = is_array( $v4 ) ? $v4 : array();
+		$aaaa  = @dns_get_record( $host, DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- same.
+		foreach ( is_array( $aaaa ) ? $aaaa : array() as $r ) {
+			if ( ! empty( $r['ipv6'] ) ) {
+				$ips[] = (string) $r['ipv6'];
+			}
+		}
+
+		return $ips;
 	}
 
 	/**

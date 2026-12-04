@@ -74,7 +74,7 @@ class ANPA_Socios_Area_REST {
 			array(
 				'methods'             => array( 'GET', 'POST' ),
 				'callback'            => array( __CLASS__, 'handle_session_status' ),
-				'permission_callback' => array( __CLASS__, 'permission_area_session' ),
+				'permission_callback' => array( __CLASS__, 'permission_area_session_status' ),
 			)
 		);
 
@@ -277,11 +277,11 @@ class ANPA_Socios_Area_REST {
 		if ( '' === $token || strlen( $token ) > 64 ) {
 			return false;
 		}
-		$verificado = get_transient( 'anpa_token_' . $token );
+		$verificado = get_transient( ANPA_Socios_Area_Session::chave_token_fase1( $token ) );
 		if ( ! is_string( $verificado ) || '' === $verificado || ! hash_equals( strtolower( trim( $verificado ) ), strtolower( trim( $email ) ) ) ) {
 			return false;
 		}
-		delete_transient( 'anpa_token_' . $token );
+		delete_transient( ANPA_Socios_Area_Session::chave_token_fase1( $token ) );
 
 		return true;
 	}
@@ -596,13 +596,16 @@ class ANPA_Socios_Area_REST {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function handle_create_session( WP_REST_Request $request ) {
-		if ( ! self::consume_rate_limit( 'anpa_area_session_rl_', 10, HOUR_IN_SECONDS ) ) {
+		// 1.128.0: only a token that does not open a session counts against the limit
+		// (10/h per network), so several families behind one IP are never locked out.
+		if ( ! self::consume_rate_limit( 'anpa_area_session_rl_', 10, HOUR_IN_SECONDS, false ) ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Demasiadas solicitudes', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
 
 		$fase1_token = sanitize_text_field( (string) $request->get_param( 'token' ) );
-		$email       = get_transient( 'anpa_token_' . $fase1_token );
+		$email       = get_transient( ANPA_Socios_Area_Session::chave_token_fase1( $fase1_token ) );
 		if ( false === $email || ! is_string( $email ) || '' === $email ) {
+			self::consume_rate_limit( 'anpa_area_session_rl_', 10, HOUR_IN_SECONDS );
 			return self::invalid_session_error();
 		}
 
@@ -611,6 +614,7 @@ class ANPA_Socios_Area_REST {
 			return $profile;
 		}
 		if ( null === $profile ) {
+			self::consume_rate_limit( 'anpa_area_session_rl_', 10, HOUR_IN_SECONDS );
 			return self::invalid_session_error();
 		}
 
@@ -619,7 +623,7 @@ class ANPA_Socios_Area_REST {
 			return $result;
 		}
 
-		delete_transient( 'anpa_token_' . $fase1_token );
+		delete_transient( ANPA_Socios_Area_Session::chave_token_fase1( $fase1_token ) );
 
 		return new WP_REST_Response(
 			array(
@@ -644,7 +648,27 @@ class ANPA_Socios_Area_REST {
 	 * @return true|WP_Error
 	 */
 	public static function permission_area_session( WP_REST_Request $request ) {
-		$auth = self::authenticate_area_session( $request, 'anpa_area_me_rl_' );
+		return self::permiso_sesion( $request, false );
+	}
+
+	/**
+	 * 1.128.0: permission of the session restore: same checks, but only an
+	 * invalid token counts against the rate limit.
+	 *
+	 * @param  WP_REST_Request $request Incoming request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_area_session_status( WP_REST_Request $request ) {
+		return self::permiso_sesion( $request, true );
+	}
+
+	/**
+	 * @param  WP_REST_Request $request   Incoming request.
+	 * @param  bool            $so_fallos Count only invalid sessions.
+	 * @return true|WP_Error
+	 */
+	private static function permiso_sesion( WP_REST_Request $request, bool $so_fallos ) {
+		$auth = self::authenticate_area_session( $request, 'anpa_area_me_rl_', null, $so_fallos );
 		if ( is_wp_error( $auth ) ) {
 			return $auth;
 		}
@@ -704,18 +728,28 @@ class ANPA_Socios_Area_REST {
 	 * @param  WP_REST_Request $request   Incoming request.
 	 * @param  string          $rl_prefix Rate-limit transient prefix (per surface).
 	 * @param  array|null      $ctx       Optional session context descriptor.
+	 * @param  bool            $so_fallos 1.128.0: count only invalid sessions against the limit.
 	 * @return array{session_id:int,profile:array<string,string>}|WP_Error
 	 */
-	public static function authenticate_area_session( WP_REST_Request $request, string $rl_prefix, ?array $ctx = null ) {
+	public static function authenticate_area_session( WP_REST_Request $request, string $rl_prefix, ?array $ctx = null, bool $so_fallos = false ) {
 		$ctx = $ctx ?? self::socio_session_context();
 
-		if ( ! self::consume_rate_limit( $rl_prefix, 60, MINUTE_IN_SECONDS ) ) {
+		// 1.128.0: with $so_fallos (the session restore) only an invalid session counts
+		// against the limit, so a family reloading with a valid session is never locked out.
+		if ( ! self::consume_rate_limit( $rl_prefix, 60, MINUTE_IN_SECONDS, ! $so_fallos ) ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Demasiadas solicitudes', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
+		$invalida = static function () use ( $so_fallos, $rl_prefix ) {
+			if ( $so_fallos ) {
+				self::consume_rate_limit( $rl_prefix, 60, MINUTE_IN_SECONDS );
+			}
+
+			return self::invalid_session_error();
+		};
 
 		$token = self::get_session_token( $request, $ctx['token_header'] );
 		if ( '' === $token ) {
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		global $wpdb;
@@ -733,7 +767,7 @@ class ANPA_Socios_Area_REST {
 		);
 
 		if ( ! is_array( $session ) ) {
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		$session_id = (int) $session['id'];
@@ -743,7 +777,7 @@ class ANPA_Socios_Area_REST {
 
 		if ( ! hash_equals( (string) $session['ua_hash'], ANPA_Socios_Area_Session::ua_hash( self::get_user_agent(), self::auth_key() ) ) ) {
 			self::delete_session_row( $table_name, $session_id );
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		$profile = call_user_func( $ctx['principal'], (string) $session[ $email_column ] );
@@ -752,7 +786,7 @@ class ANPA_Socios_Area_REST {
 		}
 		if ( null === $profile ) {
 			self::delete_session_row( $table_name, $session_id );
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		$validation_session               = $session;
@@ -760,7 +794,7 @@ class ANPA_Socios_Area_REST {
 
 		if ( ! ANPA_Socios_Area_Session::assert_valid( $validation_session, current_time( 'timestamp' ) ) ) {
 			self::delete_session_row( $table_name, $session_id );
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- atomic usage increment enforces the session cap race-free.
@@ -775,7 +809,7 @@ class ANPA_Socios_Area_REST {
 
 		if ( 1 !== (int) $updated ) {
 			self::delete_session_row( $table_name, $session_id );
-			return self::invalid_session_error();
+			return $invalida();
 		}
 
 		return array(
@@ -1470,9 +1504,10 @@ class ANPA_Socios_Area_REST {
 	 * @param  string $prefix         Transient key prefix.
 	 * @param  int    $max            Maximum requests inside the window.
 	 * @param  int    $window_seconds Window size in seconds.
+	 * @param  bool   $registrar      1.128.0: false = only check, do not count this request.
 	 * @return bool
 	 */
-	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds ): bool {
+	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds, bool $registrar = true ): bool {
 		$now       = time();
 		$ip        = self::get_request_ip();
 		$key       = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
@@ -1482,6 +1517,9 @@ class ANPA_Socios_Area_REST {
 
 		if ( ! $permitted ) {
 			return false;
+		}
+		if ( ! $registrar ) {
+			return true;
 		}
 
 		$history[] = $now;

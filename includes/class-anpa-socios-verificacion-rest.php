@@ -221,10 +221,10 @@ final class ANPA_Socios_Verificacion_REST {
 			return new WP_Error( 'invalid_code', __( 'Código incorrecto', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
 
-		delete_transient( self::FALLOS_PREFIX . self::chave_email( $email ) );
+		self::limpar_fallos( $email );
 
 		$token = wp_generate_password( 32, false );
-		set_transient( 'anpa_token_' . $token, $email, 30 * MINUTE_IN_SECONDS );
+		set_transient( ANPA_Socios_Area_Session::chave_token_fase1( $token ), $email, 30 * MINUTE_IN_SECONDS );
 
 		// 1.77.0: the address is proved; say whether it opens the company/canteen panel
 		// so the page does not depend on what this browser stored when asking for the code.
@@ -249,24 +249,37 @@ final class ANPA_Socios_Verificacion_REST {
 	}
 
 	/**
+	 * Clears the wrong-code counter of an address after a right code.
+	 *
+	 * @param  string $email  Address.
+	 * @param  string $ambito Counter scope ('' = the member flow; the collaborators use their own).
+	 * @return void
+	 */
+	public static function limpar_fallos( string $email, string $ambito = '' ): void {
+		delete_transient( self::FALLOS_PREFIX . $ambito . self::chave_email( $email ) );
+	}
+
+	/**
 	 * Whether the address is blocked after too many wrong codes (1.117.0).
 	 *
-	 * @param  string $email Address.
+	 * @param  string $email  Address.
+	 * @param  string $ambito Counter scope ('' = the member flow).
 	 * @return bool
 	 */
-	private static function bloqueado( string $email ): bool {
-		return false !== get_transient( self::BLOQUEO_PREFIX . self::chave_email( $email ) );
+	public static function bloqueado( string $email, string $ambito = '' ): bool {
+		return false !== get_transient( self::BLOQUEO_PREFIX . $ambito . self::chave_email( $email ) );
 	}
 
 	/**
 	 * Counts a wrong code for the address; blocks it when the limit is reached.
 	 *
-	 * @param  string $email Address.
+	 * @param  string $email  Address.
+	 * @param  string $ambito Counter scope ('' = the member flow; the collaborators use their own).
 	 * @return void
 	 */
-	private static function rexistrar_fallo( string $email ): void {
+	public static function rexistrar_fallo( string $email, string $ambito = '' ): void {
 		$agora  = time();
-		$chave  = self::chave_email( $email );
+		$chave  = $ambito . self::chave_email( $email );
 		$fallos = get_transient( self::FALLOS_PREFIX . $chave );
 		$fallos = ANPA_Socios_Rate_Limiter::recentes( is_array( $fallos ) ? $fallos : array(), ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA, $agora );
 		$fallos[] = $agora;

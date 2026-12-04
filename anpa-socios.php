@@ -282,6 +282,11 @@ add_action( 'admin_init', static function () {
 // the code — e.g. an automatic update on a site no admin opens. One cheap option read
 // per request; the migration itself runs once (a 10-minute lock against parallel runs).
 add_action( 'init', static function () {
+	// 1.128.0: never for an anonymous visitor (front end, REST, anonymous admin-ajax /
+	// admin-post): only an administrator in the admin, cron or WP-CLI.
+	if ( ! ANPA_Socios_DB::pode_migrar_en_init( defined( 'WP_CLI' ) && WP_CLI, is_admin() && current_user_can( 'manage_options' ), wp_doing_cron() ) ) {
+		return;
+	}
 	if ( version_compare( (string) get_option( ANPA_Socios_DB::VERSION_OPTION, '0.0.0' ), ANPA_Socios_DB::DB_VERSION, '>=' ) ) {
 		return;
 	}

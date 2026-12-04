@@ -619,12 +619,6 @@
 	border-color: #9cc6b4;
 	border-left-width: 6px;
 }
-#anpa-area .anpa-area-notice[data-type="warning"] {
-	border-color: var(--anpa-warning-border);
-	background: var(--anpa-warning-bg);
-	color: var(--anpa-warning-text);
-}
-
 /* 1.60.1: company/canteen panel — waiting-list rows in yellow. */
 #anpa-area .anpa-empresa-alumnos tr.anpa-empresa-estado-lista_espera td { background: #fff9c4; }
 

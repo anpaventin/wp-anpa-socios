@@ -158,6 +158,7 @@
 /* Colours only; the border width/style is set by each module. */
 
 /* Warning (amber). */
+#anpa-area .anpa-area-notice[data-type="warning"],
 #anpa-area .anpa-area-baixa-status {
 	border-color: var(--anpa-warning-border);
 	background: var(--anpa-warning-bg);

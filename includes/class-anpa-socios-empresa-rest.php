@@ -438,7 +438,7 @@ class ANPA_Socios_Empresa_REST {
 		}
 
 		$fase1_token = sanitize_text_field( (string) $request->get_param( 'token' ) );
-		$email       = get_transient( 'anpa_token_' . $fase1_token );
+		$email       = get_transient( ANPA_Socios_Area_Session::chave_token_fase1( $fase1_token ) );
 		if ( false === $email || ! is_string( $email ) || '' === $email ) {
 			return self::invalid_session_error();
 		}
@@ -459,7 +459,7 @@ class ANPA_Socios_Empresa_REST {
 			return $result;
 		}
 
-		delete_transient( 'anpa_token_' . $fase1_token );
+		delete_transient( ANPA_Socios_Area_Session::chave_token_fase1( $fase1_token ) );
 
 		return new WP_REST_Response(
 			array(

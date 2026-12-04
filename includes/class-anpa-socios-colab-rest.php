@@ -47,6 +47,9 @@ final class ANPA_Socios_Colab_REST {
 	/** Login codes one address may be sent per hour, whatever the IP. */
 	const CODIGOS_EMAIL_HORA = 10;
 
+	/** 1.128.0: scope of the wrong-code counter, apart from the members' one. */
+	const AMBITO_FALLOS = 'colab_';
+
 	/** Till requests one shop may make in ten minutes. */
 	const CAIXA_COMERCIO = 120;
 
@@ -403,10 +406,57 @@ final class ANPA_Socios_Colab_REST {
 			array( '%s', '%s', '%d', '%d', '%d', '%s', '%d' )
 		);
 		if ( false !== $ok ) {
-			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'colab' );
+			self::enviar_codigo_tras_resposta( $email, $codigo );
 		}
 
 		return $xenerica;
+	}
+
+	/**
+	 * Codes waiting for the end of the request (1.128.0). The mail of a shop's
+	 * code is the slow step; sending it after the answer keeps the time of the
+	 * answer the same for a shop and for any other address.
+	 *
+	 * @var array<int,array{0:string,1:string}>
+	 */
+	private static $cola_codigos = array();
+
+	/**
+	 * Queues the login-code mail; it goes out on shutdown.
+	 *
+	 * @param  string $email  Shop address.
+	 * @param  string $codigo Plain code (never logged).
+	 * @return void
+	 */
+	private static function enviar_codigo_tras_resposta( string $email, string $codigo ): void {
+		self::$cola_codigos[] = array( $email, $codigo );
+		if ( 1 === count( self::$cola_codigos ) ) {
+			add_action( 'shutdown', array( __CLASS__, 'baleirar_codigos' ), 100 );
+		}
+	}
+
+	/**
+	 * shutdown: sends the queued login codes. With PHP-FPM the answer is handed
+	 * to the browser first.
+	 *
+	 * @return void
+	 */
+	public static function baleirar_codigos(): void {
+		$cola               = self::$cola_codigos;
+		self::$cola_codigos = array();
+		if ( array() === $cola ) {
+			return;
+		}
+		if ( function_exists( 'fastcgi_finish_request' ) && doing_action( 'shutdown' ) ) {
+			try {
+				fastcgi_finish_request();
+			} catch ( \Throwable $e ) {
+				unset( $e );
+			}
+		}
+		foreach ( $cola as list( $email, $codigo ) ) {
+			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'colab' );
+		}
 	}
 
 	/**
@@ -427,16 +477,24 @@ final class ANPA_Socios_Colab_REST {
 		if ( ! is_email( $email ) || 6 !== strlen( $codigo ) ) {
 			return $erro;
 		}
+		// 1.128.0: wrong codes are also counted per ADDRESS across all its codes, like
+		// the member flow (ANPA_Socios_Verificacion_REST): too many and every code for
+		// it is refused for a while. Any valid address counts, shop or not.
+		if ( ANPA_Socios_Verificacion_REST::bloqueado( $email, self::AMBITO_FALLOS ) ) {
+			return new WP_Error( 'anpa_colab_limite', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
 		$t = ANPA_Socios_Colab_DB::codigos();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, codigo_hash, expira_ts FROM {$t} WHERE email = %s AND usado = 0 ORDER BY id DESC LIMIT 1", $email ), ARRAY_A );
 		if ( ! is_array( $row ) || (int) $row['expira_ts'] < time() ) {
 			ANPA_Socios_Codigo_Generator::hash_code( $codigo );
+			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email, self::AMBITO_FALLOS );
 			return $erro;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		$contado = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET intentos = intentos + 1 WHERE id = %d AND usado = 0 AND intentos < %d", (int) $row['id'], self::CODIGO_INTENTOS ) );
 		if ( 1 !== (int) $contado || ! ANPA_Socios_Codigo_Generator::verify( $codigo, (string) $row['codigo_hash'] ) ) {
+			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email, self::AMBITO_FALLOS );
 			return $erro;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
@@ -444,6 +502,7 @@ final class ANPA_Socios_Colab_REST {
 		if ( 1 !== (int) $usado || null === ANPA_Socios_Colab_Service::comercio_activo( $email ) ) {
 			return $erro;
 		}
+		ANPA_Socios_Verificacion_REST::limpar_fallos( $email, self::AMBITO_FALLOS );
 		$sesion = ANPA_Socios_Area_REST::issue_session( ANPA_Socios_Colab_DB::sesions(), $email );
 		if ( is_wp_error( $sesion ) ) {
 			return $sesion;
@@ -1520,13 +1579,8 @@ final class ANPA_Socios_Colab_REST {
 	 * @return string 32 hex characters.
 	 */
 	public static function chave_ip( string $ip ): string {
-		$bin = '' !== $ip ? @inet_pton( $ip ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an odd address is just kept as text.
-		if ( is_string( $bin ) && 16 === strlen( $bin ) ) {
-			// ::ffff:a.b.c.d is an IPv4 address: its own, not a shared network.
-			$ip = "\0\0\0\0\0\0\0\0\0\0\xff\xff" === substr( $bin, 0, 12 ) ? (string) inet_ntop( substr( $bin, 12 ) ) : bin2hex( substr( $bin, 0, 8 ) ) . '/64';
-		}
-
-		return substr( hash_hmac( 'sha256', $ip, wp_salt( 'nonce' ) ), 0, 32 );
+		// 1.128.0: the core's own grouping (ANPA_Socios_Ip), the same keys as before.
+		return ANPA_Socios_Ip::chave( $ip );
 	}
 
 	/**

@@ -116,6 +116,20 @@ class ANPA_Socios_DB {
 	const CLEANUP_HOOK = 'anpa_area_sessions_cleanup';
 
 	/**
+	 * 1.128.0: whether the `init` migration fallback may run in this request:
+	 * only an administrator in the admin, cron or WP-CLI, never an anonymous
+	 * front-end, REST or admin-ajax visitor. Pure.
+	 *
+	 * @param  bool $cli   Running under WP-CLI.
+	 * @param  bool $admin Admin screen request by a user who can manage_options.
+	 * @param  bool $cron  WP-Cron request.
+	 * @return bool
+	 */
+	public static function pode_migrar_en_init( bool $cli, bool $admin, bool $cron ): bool {
+		return $cli || $admin || $cron;
+	}
+
+	/**
 	 * Creates or upgrades anpa-socios-owned tables.
 	 *
 	 * This method is intended to be called from register_activation_hook().

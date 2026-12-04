@@ -63,12 +63,27 @@ if ( ! function_exists( 'update_post_meta' ) ) {
 if ( ! function_exists( 'wp_safe_remote_get' ) ) {
 	function wp_safe_remote_get( $url, $args = array() ) {
 		$GLOBALS['anpa_logos_url']['pedidos'][] = array( $url, $args );
+		if ( ! empty( $GLOBALS['anpa_logos_url']['cola'] ) ) {
+			return array_shift( $GLOBALS['anpa_logos_url']['cola'] );
+		}
 		return $GLOBALS['anpa_logos_url']['resposta'] ?? new WP_Error( 'sen_resposta', 'sen resposta' );
 	}
 }
 if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) {
 	function wp_remote_retrieve_response_code( $r ) {
 		return is_array( $r ) ? ( $r['response']['code'] ?? '' ) : '';
+	}
+}
+if ( ! function_exists( 'wp_remote_retrieve_header' ) ) {
+	function wp_remote_retrieve_header( $r, $header ) {
+		return is_array( $r ) ? ( $r['headers'][ strtolower( (string) $header ) ] ?? '' ) : '';
+	}
+}
+if ( ! function_exists( 'wp_http_validate_url' ) ) {
+	/** Stub: http(s) with a host (the real one adds checks; the plugin's own address checks are what is tested). */
+	function wp_http_validate_url( $url ) {
+		$p = parse_url( (string) $url );
+		return is_array( $p ) && in_array( strtolower( (string) ( $p['scheme'] ?? '' ) ), array( 'http', 'https' ), true ) && ! empty( $p['host'] ) ? $url : false;
 	}
 }
 if ( ! function_exists( 'wp_remote_retrieve_body' ) ) {
@@ -166,9 +181,12 @@ final class Test_ANPA_Socios_Colab_Logos_Url extends TestCase {
 		$GLOBALS['anpa_test_transients'] = array();
 		$GLOBALS['anpa_1117_adxuntos']   = array();
 		update_option( ANPA_Socios_Colab_DB::VERSION_OPTION, ANPA_Socios_Colab_DB::DB_VERSION );
+		// 1.128.0: no real DNS in the tests; every name is public unless a test says otherwise.
+		ANPA_Socios_Colab_Service::probar_resolutor( static fn( string $host ): array => $GLOBALS['anpa_logos_url']['dns'][ $host ] ?? array( '93.184.216.34' ) );
 	}
 
 	protected function tearDown(): void {
+		ANPA_Socios_Colab_Service::probar_resolutor( null );
 		foreach ( (array) ( $GLOBALS['anpa_logos_url']['temporais'] ?? array() ) as $f ) {
 			if ( is_file( $f ) ) {
 				unlink( $f );
@@ -222,9 +240,92 @@ final class Test_ANPA_Socios_Colab_Logos_Url extends TestCase {
 		$this->assertCount( 1, $this->pedidos() );
 		list( $url, $args ) = $this->pedidos()[0];
 		$this->assertSame( 'https://x.gal/logo.png', $url );
-		$this->assertSame( 15, $args['timeout'] );
-		$this->assertSame( 3, $args['redirection'] );
+		$this->assertSame( 10, $args['timeout'] );
+		$this->assertSame( 0, $args['redirection'], '1.128.0: redirects are followed by hand, each one checked' );
+		$this->assertTrue( $args['reject_unsafe_urls'] );
 		$this->assertSame( ANPA_Socios_Colab_Service::MAX_BYTES_IMAXE + 1, $args['limit_response_size'] );
+	}
+
+	// ── 1.128.0 (S5): never the site's own network ────────────────────
+
+	/** @return array<string,array{0:string}> */
+	public function ligazons_internas(): array {
+		return array(
+			'loopback'       => array( 'http://127.0.0.1/logo.png' ),
+			'private 10'     => array( 'http://10.0.0.5/logo.png' ),
+			'private 192'    => array( 'https://192.168.0.1/logo.png' ),
+			'private 172'    => array( 'http://172.16.3.4/logo.png' ),
+			'metadata'       => array( 'http://169.254.169.254/latest/meta-data' ),
+			'unspecified'    => array( 'http://0.0.0.0/logo.png' ),
+			'ipv6 loopback'  => array( 'http://[::1]/logo.png' ),
+			'ipv6 link'      => array( 'http://[fe80::1]/logo.png' ),
+			'ipv6 unique'    => array( 'http://[fc00::1]/logo.png' ),
+			'ipv4-mapped'    => array( 'http://[::ffff:10.0.0.1]/logo.png' ),
+			'name to local'  => array( 'http://interno.gal/logo.png' ),
+			'name mixed'     => array( 'http://mesturado.gal/logo.png' ),
+		);
+	}
+
+	/** @dataProvider ligazons_internas */
+	public function test_a_link_to_an_internal_address_is_not_fetched( string $url ): void {
+		$GLOBALS['anpa_logos_url']['dns'] = array( 'interno.gal' => array( '127.0.0.1' ), 'mesturado.gal' => array( '93.184.216.34', '10.1.2.3' ) );
+		$this->resposta( 200, 'imaxe' );
+		$r = ANPA_Socios_Colab_Service::imaxe_dende_url( $url, 'Bar Sol', '' );
+		$this->assertInstanceOf( WP_Error::class, $r );
+		$this->assertSame( 'anpa_colab_imaxe', $r->get_error_code() );
+		$this->assertSame( 422, $r->get_error_data()['status'] );
+		$this->assertSame( 'Non se puido descargar a imaxe do enlace. Comproba que o enlace leva a unha imaxe pública.', $r->get_error_message(), 'same message as any other failed download' );
+		$this->assertSame( array(), $this->pedidos(), 'no request left the server' );
+		$this->assertSame( array(), $GLOBALS['anpa_logos_url']['temporais'], 'nothing was written' );
+	}
+
+	public function test_a_name_that_does_not_resolve_is_not_fetched(): void {
+		$GLOBALS['anpa_logos_url']['dns'] = array( 'nonexiste.gal' => array() );
+		$r = ANPA_Socios_Colab_Service::imaxe_dende_url( 'https://nonexiste.gal/logo.png', 'Bar Sol', '' );
+		$this->assertSame( 422, $r->get_error_data()['status'] );
+		$this->assertSame( array(), $this->pedidos() );
+	}
+
+	private function redireccion( string $destino, int $codigo = 302 ): array {
+		return array( 'response' => array( 'code' => $codigo ), 'headers' => array( 'location' => $destino ), 'body' => '' );
+	}
+
+	public function test_a_redirect_to_an_internal_address_is_not_followed(): void {
+		$GLOBALS['anpa_logos_url']['dns'] = array( 'rebinding.gal' => array( '192.168.1.20' ) );
+		foreach ( array( 'http://169.254.169.254/latest', 'http://127.0.0.1:8080/x.png', 'https://rebinding.gal/logo.png' ) as $destino ) {
+			$GLOBALS['anpa_logos_url']['pedidos'] = array();
+			$GLOBALS['anpa_logos_url']['cola']    = array( $this->redireccion( $destino ), array( 'response' => array( 'code' => 200 ), 'body' => 'imaxe' ) );
+			$r = ANPA_Socios_Colab_Service::imaxe_dende_url( 'https://x.gal/logo.png', 'Bar Sol', '' );
+			$this->assertInstanceOf( WP_Error::class, $r, $destino );
+			$this->assertSame( 422, $r->get_error_data()['status'], $destino );
+			$this->assertCount( 1, $this->pedidos(), 'only the public first link was asked: ' . $destino );
+			$this->assertSame( array(), $GLOBALS['anpa_logos_url']['temporais'], 'nothing was written' );
+		}
+	}
+
+	public function test_public_redirects_are_followed_by_hand_up_to_three(): void {
+		$GLOBALS['anpa_logos_url']['cola'] = array(
+			$this->redireccion( 'https://y.gal/a.png', 301 ),
+			$this->redireccion( '/b.png', 307 ),
+			$this->redireccion( 'https://z.gal:8443/c.png', 308 ),
+			array( 'response' => array( 'code' => 200 ), 'body' => '<html>non é unha imaxe</html>' ),
+		);
+		$r = ANPA_Socios_Colab_Service::imaxe_dende_url( 'https://x.gal/logo.png', 'Bar Sol', '' );
+		$this->assertSame( 415, $r->get_error_data()['status'], 'the last answer was read and checked as an image' );
+		$this->assertSame( array( 'https://x.gal/logo.png', 'https://y.gal/a.png', 'https://y.gal/b.png', 'https://z.gal:8443/c.png' ), array_column( $this->pedidos(), 0 ), 'a relative Location is resolved against the hop' );
+		foreach ( $this->pedidos() as $p ) {
+			$this->assertSame( 0, $p[1]['redirection'], 'the HTTP API never follows by itself' );
+			$this->assertTrue( $p[1]['reject_unsafe_urls'] );
+			$this->assertSame( ANPA_Socios_Colab_Service::MAX_BYTES_IMAXE + 1, $p[1]['limit_response_size'] );
+		}
+	}
+
+	public function test_a_fourth_redirect_is_refused(): void {
+		$GLOBALS['anpa_logos_url']['cola'] = array_fill( 0, 6, $this->redireccion( 'https://y.gal/a.png' ) );
+		$r = ANPA_Socios_Colab_Service::imaxe_dende_url( 'https://x.gal/logo.png', 'Bar Sol', '' );
+		$this->assertSame( 422, $r->get_error_data()['status'] );
+		$this->assertCount( 4, $this->pedidos(), 'the first link and three redirects, no more' );
+		$this->assertSame( array(), $GLOBALS['anpa_logos_url']['temporais'] );
 	}
 
 	public function test_a_wp_error_and_a_404_are_a_422(): void {

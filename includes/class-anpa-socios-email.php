@@ -34,8 +34,14 @@ class ANPA_Socios_Email {
 	 * @return string[]
 	 */
 	private static function notice_headers(): array {
-		$assoc = ANPA_Socios_Config::association_name();
+		// 1.128.0: no CR/LF (or other control character) or angle bracket can get out of
+		// the name into the header block, and an address that is not one is never sent:
+		// without From/Reply-To wp_mail() uses the site's own sender.
+		$assoc = trim( (string) preg_replace( '/[\x00-\x1F\x7F<>]+/', ' ', ANPA_Socios_Config::association_name() ) );
 		$from  = ANPA_Socios_Config::master_email();
+		if ( '' === $assoc || false === filter_var( $from, FILTER_VALIDATE_EMAIL ) ) {
+			return array();
+		}
 
 		return array(
 			'From: ' . $assoc . ' <' . $from . '>',

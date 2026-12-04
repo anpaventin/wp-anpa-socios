@@ -259,7 +259,7 @@ class ANPA_Socios_REST {
 		}
 
 		// Single-use token -> parent1 email. Mirrors crear-socio.
-		$email = get_transient( 'anpa_token_' . $token );
+		$email = get_transient( ANPA_Socios_Area_Session::chave_token_fase1( $token ) );
 		if ( false === $email || ! is_string( $email ) || '' === $email ) {
 			return new WP_Error( 'anpa_socios_invalid_token', __( 'Token inválido ou caducado', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
@@ -486,7 +486,7 @@ class ANPA_Socios_REST {
 		}
 
 		// Single-use enforcement: consume the token only after commit.
-		delete_transient( 'anpa_token_' . $token );
+		delete_transient( ANPA_Socios_Area_Session::chave_token_fase1( $token ) );
 
 		// Audit trail (fase E2): every self-service alta is recorded, whether or
 		// not the junta must approve it. Never stores personal data beyond the

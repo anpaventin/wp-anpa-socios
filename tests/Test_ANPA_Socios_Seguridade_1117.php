@@ -243,11 +243,12 @@ final class Test_ANPA_Socios_Seguridade_1117 extends TestCase {
 
 	public function test_reactivation_needs_the_token_of_that_address(): void {
 		$m = $this->priv( 'ANPA_Socios_Area_REST', 'token_do_correo' );
-		$GLOBALS['anpa_test_transients']['anpa_token_abc123'] = 'Ex@Example.com';
+		$chave_token = ANPA_Socios_Area_Session::chave_token_fase1( 'abc123' ); // 1.128.0: stored under a digest of the token.
+		$GLOBALS['anpa_test_transients'][ $chave_token ] = 'Ex@Example.com';
 		$this->assertFalse( $m->invoke( null, '', 'ex@example.com' ), 'no token' );
 		$this->assertFalse( $m->invoke( null, 'outro', 'ex@example.com' ), 'unknown token' );
 		$this->assertFalse( $m->invoke( null, 'abc123', 'outra@example.com' ), 'token of another address' );
-		$this->assertArrayHasKey( 'anpa_token_abc123', $GLOBALS['anpa_test_transients'], 'a refused attempt does not burn the token' );
+		$this->assertArrayHasKey( $chave_token, $GLOBALS['anpa_test_transients'], 'a refused attempt does not burn the token' );
 		$this->assertTrue( $m->invoke( null, 'abc123', ' EX@example.com' ) );
 		$this->assertFalse( $m->invoke( null, 'abc123', 'ex@example.com' ), 'single use' );
 
@@ -387,9 +388,9 @@ final class Test_ANPA_Socios_Seguridade_1117 extends TestCase {
 		$admin = strpos( $p, "add_action( 'admin_init', static function () {\n\tif ( ! current_user_can( 'manage_options' ) ) {\n\t\treturn;\n\t}" );
 		$this->assertNotFalse( $admin, 'admin_init leaves early for anyone else' );
 		$this->assertLessThan( (int) strpos( $p, 'ANPA_Socios_DB::crear_tabelas();', (int) $admin ), (int) $admin );
-		$init = strpos( $p, "add_action( 'init', static function () {\n\tif ( version_compare( (string) get_option( ANPA_Socios_DB::VERSION_OPTION, '0.0.0' ), ANPA_Socios_DB::DB_VERSION, '>=' ) ) {" );
+		$init = strpos( $p, "add_action( 'init', static function () {\n" );
 		$this->assertNotFalse( $init, 'fallback for a site without admin visits' );
-		$tramo = substr( $p, (int) $init, 900 );
+		$tramo = substr( $p, (int) $init, 1400 );
 		$this->assertStringContainsString( "get_transient( 'anpa_socios_migracion_en_curso' )", $tramo, 'one run at a time' );
 		$this->assertStringContainsString( 'ANPA_Socios_DB::crear_tabelas();', $tramo );
 		$this->assertStringContainsString( "register_activation_hook( __FILE__, array( 'ANPA_Socios_DB', 'crear_tabelas' ) );", $p );

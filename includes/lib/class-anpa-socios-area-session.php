@@ -92,4 +92,20 @@ final class ANPA_Socios_Area_Session {
 	public static function ip_hash( string $ip, string $key ): string {
 		return hash_hmac( 'sha256', $ip, $key );
 	}
+
+	/**
+	 * Transient name of a phase-1 verification token (1.128.0): a keyed digest,
+	 * so the raw token (the credential) is never stored in the options table.
+	 *
+	 * @param  string      $token Raw phase-1 token, as the client holds it.
+	 * @param  string|null $key   HMAC key (default: the site's auth salt).
+	 * @return string «anpa_token_» + 64 hex characters.
+	 */
+	public static function chave_token_fase1( string $token, ?string $key = null ): string {
+		if ( null === $key ) {
+			$key = function_exists( 'wp_salt' ) ? (string) wp_salt( 'auth' ) : '';
+		}
+
+		return 'anpa_token_' . hash_hmac( 'sha256', $token, $key );
+	}
 }

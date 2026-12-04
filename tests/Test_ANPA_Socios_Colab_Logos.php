@@ -72,7 +72,9 @@ final class Test_ANPA_Socios_Colab_Logos extends TestCase {
 	public function test_the_link_is_downloaded_once_through_the_same_checks(): void {
 		$s   = $this->src( 'includes/class-anpa-socios-colab-service.php' );
 		$url = $this->fn( 'includes/class-anpa-socios-colab-service.php', 'imaxe_dende_url' );
-		$this->assertStringContainsString( 'wp_safe_remote_get(', $url );
+		// 1.128.0: the request itself lives in descargar_publica() (every hop checked), still wp_safe_remote_get().
+		$this->assertStringContainsString( 'self::descargar_publica( $url )', $url );
+		$this->assertStringContainsString( 'wp_safe_remote_get(', $this->fn( 'includes/class-anpa-socios-colab-service.php', 'descargar_publica' ) );
 		$this->assertStringNotContainsString( 'wp_remote_get(', $url );
 		$this->assertStringContainsString( 'self::crear_imaxe(', $url, 'the validation of an upload' );
 		$this->assertStringContainsString( 'wp_delete_file(', $url, 'the temporary file always goes' );
