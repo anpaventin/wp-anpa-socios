@@ -1,8 +1,9 @@
 <?php
 /**
- * Pure timestamp-window rate limiter for ANPA Socios signup flow.
+ * Timestamp-window rate limiter for ANPA Socios signup flow.
  *
- * No WordPress dependencies and no database access.
+ * The window maths are pure. Only baixo_bloqueo() touches the database (a MySQL
+ * named lock through $wpdb, no table).
  *
  * @since  1.0.0
  * @package ANPA_Socios
@@ -35,6 +36,30 @@ class ANPA_Socios_Rate_Limiter {
 
 	/** How long an address stays blocked after too many wrong codes (1 h). */
 	const BLOQUEO_CODIGO = 3600;
+
+	/**
+	 * 1.129.0: runs a counter's read-check-write under one MySQL named lock, so a
+	 * burst of parallel requests cannot all read the same count and overshoot
+	 * the limit. Shared by every transient counter (collaborators, member area,
+	 * company area, code checks, wrong-code counter). The lock is released on
+	 * every path, also when the callback throws.
+	 *
+	 * @param  string   $chave Counter key; hashed, lock names are at most 64 characters.
+	 * @param  callable $paso  The read-check-write step; its result is returned.
+	 * @return mixed
+	 */
+	public static function baixo_bloqueo( string $chave, callable $paso ) {
+		global $wpdb;
+		$lock = 'anpa_lim_' . md5( $chave );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
+		try {
+			return $paso();
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+		}
+	}
 
 	/**
 	 * 1.117.0: whether the failures of an address reach the block. Pure.

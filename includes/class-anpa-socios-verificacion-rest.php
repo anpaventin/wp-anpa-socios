@@ -235,22 +235,26 @@ final class ANPA_Socios_Verificacion_REST {
 	 * @return bool True when the attempt may go on.
 	 */
 	public static function limite_ip_verificacion( string $ip ): bool {
-		$rl_key      = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
-		$rl_attempts = get_transient( $rl_key );
-		$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
-			return false;
-		}
-		$cutoff      = time() - 3600;
-		$rl_attempts = array_values( array_filter(
-			array_merge( $rl_attempts, array( time() ) ),
-			static function ( $ts ) use ( $cutoff ) {
-				return $ts >= $cutoff;
-			}
-		) );
-		set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
+		$rl_key = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
 
-		return true;
+		// 1.129.0: read, check and write as one step (shared named lock).
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $rl_key, static function () use ( $rl_key ): bool {
+			$rl_attempts = get_transient( $rl_key );
+			$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
+			if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
+				return false;
+			}
+			$cutoff      = time() - 3600;
+			$rl_attempts = array_values( array_filter(
+				array_merge( $rl_attempts, array( time() ) ),
+				static function ( $ts ) use ( $cutoff ) {
+					return $ts >= $cutoff;
+				}
+			) );
+			set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
+
+			return true;
+		} );
 	}
 
 	/**
@@ -293,17 +297,20 @@ final class ANPA_Socios_Verificacion_REST {
 	 * @return void
 	 */
 	public static function rexistrar_fallo( string $email, string $ambito = '' ): void {
-		$agora  = time();
-		$chave  = $ambito . self::chave_email( $email );
-		$fallos = get_transient( self::FALLOS_PREFIX . $chave );
-		$fallos = ANPA_Socios_Rate_Limiter::recentes( is_array( $fallos ) ? $fallos : array(), ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA, $agora );
-		$fallos[] = $agora;
-		if ( ANPA_Socios_Rate_Limiter::fallos_codigo_superados( $fallos, $agora ) ) {
-			set_transient( self::BLOQUEO_PREFIX . $chave, 1, ANPA_Socios_Rate_Limiter::BLOQUEO_CODIGO );
-			delete_transient( self::FALLOS_PREFIX . $chave );
-			return;
-		}
-		set_transient( self::FALLOS_PREFIX . $chave, $fallos, ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA );
+		$chave = $ambito . self::chave_email( $email );
+		// 1.129.0: read, check and write as one step (shared named lock).
+		ANPA_Socios_Rate_Limiter::baixo_bloqueo( self::FALLOS_PREFIX . $chave, static function () use ( $chave ): void {
+			$agora  = time();
+			$fallos = get_transient( self::FALLOS_PREFIX . $chave );
+			$fallos = ANPA_Socios_Rate_Limiter::recentes( is_array( $fallos ) ? $fallos : array(), ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA, $agora );
+			$fallos[] = $agora;
+			if ( ANPA_Socios_Rate_Limiter::fallos_codigo_superados( $fallos, $agora ) ) {
+				set_transient( self::BLOQUEO_PREFIX . $chave, 1, ANPA_Socios_Rate_Limiter::BLOQUEO_CODIGO );
+				delete_transient( self::FALLOS_PREFIX . $chave );
+				return;
+			}
+			set_transient( self::FALLOS_PREFIX . $chave, $fallos, ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA );
+		} );
 	}
 
 	/**

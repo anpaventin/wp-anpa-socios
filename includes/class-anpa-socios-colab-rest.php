@@ -1686,23 +1686,20 @@ final class ANPA_Socios_Colab_REST {
 	 * @return bool True when the request may go on.
 	 */
 	private static function limite( string $chave, int $max, int $segundos ): bool {
-		global $wpdb;
-		$lock = 'anpa_colab_lim_' . md5( $chave ); // Lock names are at most 64 characters.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
-		$agora = time();
-		$hist  = get_transient( $chave );
-		$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-		$pasa  = ANPA_Socios_Rate_Limiter::permitir( $hist, $max, $segundos, $agora );
-		if ( $pasa ) {
-			$hist[] = $agora;
-			set_transient( $chave, array_values( array_filter( $hist, static function ( $ts ) use ( $agora, $segundos ) {
-				return $ts >= $agora - $segundos;
-			} ) ), $segundos );
-		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+		// 1.129.0: the lock is the shared helper's (ANPA_Socios_Rate_Limiter::baixo_bloqueo).
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $chave, static function () use ( $chave, $max, $segundos ): bool {
+			$agora = time();
+			$hist  = get_transient( $chave );
+			$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+			$pasa  = ANPA_Socios_Rate_Limiter::permitir( $hist, $max, $segundos, $agora );
+			if ( $pasa ) {
+				$hist[] = $agora;
+				set_transient( $chave, array_values( array_filter( $hist, static function ( $ts ) use ( $agora, $segundos ) {
+					return $ts >= $agora - $segundos;
+				} ) ), $segundos );
+			}
 
-		return $pasa;
+			return $pasa;
+		} );
 	}
 }

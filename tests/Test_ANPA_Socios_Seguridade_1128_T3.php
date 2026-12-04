@@ -550,8 +550,13 @@ final class Test_ANPA_Socios_Seguridade_1128_T3 extends TestCase {
 		$this->assertStringContainsString( 'self::limite( $chave, self::ADHESION_EMAIL_DIA, DAY_IN_SECONDS )', $f );
 		$this->assertStringNotContainsString( 'GET_LOCK', $f, 'the lock lives in limite() only' );
 		$l = $this->fn( 'includes/class-anpa-socios-colab-rest.php', 'limite' );
-		$this->assertLessThan( strpos( $l, 'get_transient( $chave )' ), strpos( $l, 'GET_LOCK' ) );
-		$this->assertGreaterThan( strpos( $l, 'set_transient(' ), strpos( $l, 'RELEASE_LOCK' ) );
+		// 1.129.0: the lock moved to the shared helper; limite() reads and writes inside it.
+		$this->assertStringNotContainsString( 'GET_LOCK', $l, 'the lock lives in the shared helper' );
+		$this->assertLessThan( strpos( $l, 'get_transient( $chave )' ), strpos( $l, 'ANPA_Socios_Rate_Limiter::baixo_bloqueo(' ) );
+		$this->assertLessThan( strpos( $l, 'set_transient(' ), strpos( $l, 'ANPA_Socios_Rate_Limiter::baixo_bloqueo(' ) );
+		$h = $this->fn( 'includes/lib/class-anpa-socios-rate-limiter.php', 'baixo_bloqueo' );
+		$this->assertLessThan( strpos( $h, '$paso()' ), strpos( $h, 'GET_LOCK' ) );
+		$this->assertGreaterThan( strpos( $h, '$paso()' ), strpos( $h, 'RELEASE_LOCK' ) );
 	}
 
 	// ── S13: Telegram token encrypted ────────────────────────────────

@@ -827,24 +827,28 @@ class ANPA_Socios_Empresa_REST {
 	 * @return bool
 	 */
 	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds, bool $registrar = true ): bool {
-		$now       = time();
-		$ip        = self::get_request_ip();
-		$key       = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
-		$stored    = get_transient( $key );
-		$history   = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
-		$permitted = ANPA_Socios_Rate_Limiter::permitir( $history, $max, $window_seconds, $now );
+		$ip  = self::get_request_ip();
+		$key = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
 
-		if ( ! $permitted ) {
-			return false;
-		}
-		if ( ! $registrar ) {
+		// 1.129.0: read, check and write as one step (shared named lock).
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $key, static function () use ( $key, $max, $window_seconds, $registrar ): bool {
+			$now       = time();
+			$stored    = get_transient( $key );
+			$history   = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
+			$permitted = ANPA_Socios_Rate_Limiter::permitir( $history, $max, $window_seconds, $now );
+
+			if ( ! $permitted ) {
+				return false;
+			}
+			if ( ! $registrar ) {
+				return true;
+			}
+
+			$history[] = $now;
+			set_transient( $key, $history, $window_seconds );
+
 			return true;
-		}
-
-		$history[] = $now;
-		set_transient( $key, $history, $window_seconds );
-
-		return true;
+		} );
 	}
 
 	/**
