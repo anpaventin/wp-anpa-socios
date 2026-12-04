@@ -421,6 +421,7 @@
 	function initCodeStep(cfg) {
 		var codeInput = cfg.root.querySelector('#anpa-unified-code');
 		var verifyBtn = cfg.root.querySelector('[data-action="verify-code"]');
+		var resendBtn = cfg.root.querySelector('[data-action="resend-code"]');
 		var backBtn = cfg.root.querySelector('[data-action="back-email"]');
 		bindEnter(codeInput, verifyBtn);
 
@@ -544,6 +545,26 @@
 			});
 		}
 
+		// 1.129.0: «Reenviar código» replaces «Cambiar email» (as in the shop panel):
+		// the same send-code request as the first send; the server's limit message
+		// is shown as it comes.
+		if (resendBtn) {
+			resendBtn.addEventListener('click', async function () {
+				var email = getPendingEmail();
+				if (!email || email.indexOf('@') === -1) {
+					showNotice(cfg, 'Perdeuse o email. Volve comezar.', true);
+					showStep(cfg, 'alta');
+					return;
+				}
+				hideNotice(cfg);
+				resendBtn.disabled = true;
+				var tsEl = cfg.root.querySelector('#anpa-unified-ts');
+				await requestCode(cfg, email, tsEl ? tsEl.value : '0', resendBtn);
+				resendBtn.disabled = false;
+			});
+		}
+
+		// «Usar outro correo»: back to the address step.
 		if (backBtn) {
 			backBtn.addEventListener('click', function () {
 				showStep(cfg, 'alta');

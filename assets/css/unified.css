@@ -216,3 +216,18 @@
 		transition: none;
 	}
 }
+
+/* 1.129.0: «Usar outro correo», a quiet link under the code step buttons. */
+.anpa-unified-volver {
+	margin: 0.75rem 0 0;
+}
+
+.anpa-unified-ligazon {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}

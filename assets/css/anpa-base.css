@@ -195,16 +195,18 @@
 /* ── Tabs (1.126.0): shop panel and member area share bar, tab and states ──
    Behaviour: assets/js/anpa-pestanas.js. The colours are the tokens above, so
    each panel keeps its own look. */
+/* 1.129.0: overflow-x:auto makes the bar clip on every side, so the 3px ring
+   (+2px offset) of the selected/focused tab needs 0.4rem of room around the
+   tabs; the negative margin gives the layout back. No grey rule under the bar. */
 .anpa-colab-app .anpa-colab-pestanas,
 #anpa-area .anpa-pestanas {
 	display: flex;
 	gap: 0.35rem;
-	margin: 0 0 1rem;
-	padding: 0 0 0.35rem;
+	margin: -0.4rem -0.4rem 0.6rem;
+	padding: 0.4rem;
 	overflow-x: auto;
 	overscroll-behavior-x: contain;
 	scrollbar-width: thin;
-	border-bottom: 2px solid var(--anpa-border);
 	-webkit-overflow-scrolling: touch;
 }
 
@@ -250,12 +252,4 @@
 #anpa-area .anpa-pestanas .anpa-pestana:focus-visible {
 	outline: 3px solid var(--anpa-focus-ring);
 	outline-offset: 2px;
-}
-
-@media (max-width: 600px) {
-	.anpa-colab-app .anpa-colab-pestanas,
-	#anpa-area .anpa-pestanas {
-		margin-inline: -0.25rem;
-		padding-inline: 0.25rem;
-	}
 }

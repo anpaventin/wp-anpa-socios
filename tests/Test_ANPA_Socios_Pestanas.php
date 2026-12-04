@@ -70,4 +70,29 @@ final class Test_ANPA_Socios_Pestanas extends TestCase {
 		$this->assertStringNotContainsString( 'anpa-colab-pestana[aria-selected', $this->src( 'assets/css/colab.css' ) );
 		$this->assertStringNotContainsString( 'anpa-area-nav-btn', $this->src( 'assets/css/area.css' ) );
 	}
+
+	/** Rule block of the shared bar in anpa-base.css (1.129.0, S8). */
+	private function bar_rule(): string {
+		$base = str_replace( "\r\n", "\n", $this->src( 'assets/css/anpa-base.css' ) );
+		$this->assertSame( 1, preg_match( '/\.anpa-colab-app \.anpa-colab-pestanas,\n#anpa-area \.anpa-pestanas \{(.*?)\n\}/s', $base, $m ) );
+		return $m[1];
+	}
+
+	public function test_the_tab_ring_is_not_clipped_by_the_scrolling_bar(): void {
+		$rule = $this->bar_rule();
+		$this->assertStringContainsString( 'overflow-x: auto;', $rule, 'the bar still scrolls sideways' );
+		// The ring is 3px + 2px offset: the bar leaves room on all four sides (padding) and gives it back (margin).
+		$this->assertStringContainsString( 'padding: 0.4rem;', $rule );
+		$this->assertStringContainsString( 'margin: -0.4rem -0.4rem 0.6rem;', $rule );
+		$base = $this->src( 'assets/css/anpa-base.css' );
+		$this->assertStringContainsString( 'outline: 3px solid var(--anpa-focus-ring);', $base );
+		$this->assertStringContainsString( 'outline-offset: 2px;', $base );
+		// No narrow-screen override that would take the room away again.
+		$this->assertStringNotContainsString( 'padding-inline: 0.25rem', $base );
+		$this->assertStringNotContainsString( 'padding-inline: 0.25rem', $this->src( 'assets/css/colab.css' ) );
+	}
+
+	public function test_there_is_no_grey_rule_under_the_tab_bar(): void {
+		$this->assertStringNotContainsString( 'border-bottom', $this->bar_rule() );
+	}
 }

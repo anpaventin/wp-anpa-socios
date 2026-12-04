@@ -40,4 +40,21 @@ final class Test_ANPA_Socios_Login_Enter extends TestCase {
 		$this->assertStringContainsString( "enterClicks('#anpa-area-code', '[data-action=\"verify-code\"]');", $js );
 		$this->assertStringContainsString( "enterClicks('#anpa-area-email-alta', '[data-action=\"request-code-alta\"]');", $js );
 	}
+
+	/** 1.129.0 (S9): the code step resends the code like the shop panel; «Cambiar email» is gone. */
+	public function test_code_step_resends_the_code_instead_of_changing_email(): void {
+		$tpl = $this->src( 'includes/class-anpa-socios-unified-page.php' );
+		$this->assertStringContainsString( 'data-action="resend-code"><?php esc_html_e( \'Reenviar código\', \'anpa-socios\' ); ?>', $tpl );
+		$this->assertStringNotContainsString( 'Cambiar email', $tpl );
+		// A quiet way back for a mistyped email, not a second «code» button.
+		$this->assertStringContainsString( 'data-action="back-email"><?php esc_html_e( \'Usar outro correo\', \'anpa-socios\' ); ?>', $tpl );
+		$this->assertStringNotContainsString( 'Pedir outro código', $tpl );
+		$js = $this->src( 'assets/js/unified.js' );
+		$this->assertStringContainsString( 'cfg.root.querySelector(\'[data-action="resend-code"]\')', $js );
+		$this->assertStringContainsString( 'cfg.root.querySelector(\'[data-action="back-email"]\')', $js );
+		// Same send-code request as the first send (requestCode posts to the alta/request-code URL).
+		$this->assertMatchesRegularExpression( '/resendBtn\.addEventListener\(\'click\'.*?await requestCode\(cfg, email,/s', $js );
+		// The limit message is the server's, shown by requestCode.
+		$this->assertStringContainsString( 'showNotice(cfg, result.error, true);', $js );
+	}
 }

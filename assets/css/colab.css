@@ -2469,11 +2469,6 @@ html.anpa-colab-dialogo-aberto {
 }
 
 @media (max-width: 600px) {
-	.anpa-colab-app .anpa-colab-pestanas {
-		margin-inline: -0.25rem;
-		padding-inline: 0.25rem;
-	}
-
 	.anpa-colab-app .anpa-colab-axuda-pasos > li.anpa-colab-axuda-paso {
 		padding: 0.75rem;
 	}

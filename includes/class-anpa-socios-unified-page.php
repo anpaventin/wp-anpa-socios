@@ -152,8 +152,10 @@ class ANPA_Socios_Unified_Page {
 				<input id="anpa-unified-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required placeholder="123456">
 				<div class="anpa-unified-actions">
 					<button type="button" class="wp-element-button" data-action="verify-code"><?php esc_html_e( 'Verificar', 'anpa-socios' ); ?></button>
-					<button type="button" class="wp-element-button is-style-outline" data-action="back-email"><?php esc_html_e( 'Cambiar email', 'anpa-socios' ); ?></button>
+					<button type="button" class="wp-element-button is-style-outline" data-action="resend-code"><?php esc_html_e( 'Reenviar código', 'anpa-socios' ); ?></button>
 				</div>
+				<?php // Way back to the address step for a mistyped email, as a quiet link so it is not confused with the resend button. ?>
+				<p class="anpa-unified-volver"><button type="button" class="anpa-unified-ligazon" data-action="back-email"><?php esc_html_e( 'Usar outro correo', 'anpa-socios' ); ?></button></p>
 			</div>
 
 
