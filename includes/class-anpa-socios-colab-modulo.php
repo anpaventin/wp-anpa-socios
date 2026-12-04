@@ -757,7 +757,7 @@ final class ANPA_Socios_Colab_Modulo {
 		echo '<ul>';
 		$li( __( 'Rexistro das consultas do carné: só o ven as persoas administradoras; os comercios e as demais familias non. Non se garda a dirección IP. As consultas bórranse soas pasados os meses de Axustes (24 por defecto; 0 = non se borran) e, cando unha familia se elimina definitivamente, as súas quedan anónimas. As familias son informadas na pantalla do carné; a política de privacidade da web debe mencionalo.', 'anpa-socios' ) );
 		$li( __( 'Establecementos: os seus datos bórranse sós aos 24 meses da baixa. Dos dados de baixa pola xunta consérvanse só o nome, o correo, a categoría e o motivo, para recoñecelos se volven solicitar a alta.', 'anpa-socios' ) );
-		$li( __( 'O documento do acordo asinado en papel gárdase nunha carpeta privada do servidor e só a administración pode abrilo; non vai nas copias de seguridade.', 'anpa-socios' ) );
+		$li( __( 'O documento do acordo asinado en papel gárdase nunha carpeta privada do servidor (uploads/anpa-socios-privado) e só a administración pode abrilo; non vai nas copias de seguridade. Co servidor Apache (o habitual) protéxeo o ficheiro .htaccess que crea o plugin. Con nginx, que ignora o .htaccess, hai que bloquear esa carpeta na configuración do servidor, por exemplo con «location ^~ /wp-content/uploads/anpa-socios-privado/ { deny all; }»; os nomes dos ficheiros son aleatorios e nunca se amosan.', 'anpa-socios' ) );
 		echo '</ul>';
 	}
 

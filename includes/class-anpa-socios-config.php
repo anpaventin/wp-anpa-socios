@@ -265,7 +265,7 @@ final class ANPA_Socios_Config {
 	 * @return array{token:string,orixe:string} orixe: 'axustes', the constant name, 'filtro' or ''.
 	 */
 	public static function telegram_bot(): array {
-		$opt = trim( (string) get_option( self::OPTION_TELEGRAM_TOKEN, '' ) );
+		$opt = self::telegram_token_gardado();
 		if ( '' !== $opt ) {
 			return array( 'token' => $opt, 'orixe' => 'axustes' );
 		}
@@ -279,6 +279,54 @@ final class ANPA_Socios_Config {
 			return array( 'token' => $filtro, 'orixe' => 'filtro' );
 		}
 		return array( 'token' => '', 'orixe' => '' );
+	}
+
+	/** 1.128.0: prefix of the encrypted form of the saved token (nonce:cipher, base64). */
+	const TELEGRAM_TOKEN_CIFRADO = 'enc1:';
+
+	/**
+	 * Saves the bot token encrypted (sodium secretbox, the same key as the banking
+	 * data). Falls back to nothing saved when it cannot be encrypted: a token is
+	 * never stored in clear text any more.
+	 *
+	 * @since  1.128.0
+	 * @param  string $token Valid token.
+	 * @return bool Whether it was saved.
+	 */
+	public static function telegram_token_gardar( string $token ): bool {
+		$c = ANPA_Socios_Crypto::encrypt( trim( $token ), ANPA_Socios_Crypto::key() );
+		if ( null === $c ) {
+			return false;
+		}
+		update_option( self::OPTION_TELEGRAM_TOKEN, self::TELEGRAM_TOKEN_CIFRADO . $c['nonce'] . ':' . $c['cipher'], false );
+
+		return true;
+	}
+
+	/**
+	 * The token saved in Axustes, in clear for the sender only ('' = none or unreadable).
+	 * A token saved by an earlier version (clear text) is read as it is and encrypted
+	 * on the spot (migrated on read).
+	 *
+	 * @since  1.128.0
+	 * @return string
+	 */
+	private static function telegram_token_gardado(): string {
+		$raw = trim( (string) get_option( self::OPTION_TELEGRAM_TOKEN, '' ) );
+		if ( '' === $raw ) {
+			return '';
+		}
+		if ( 0 !== strpos( $raw, self::TELEGRAM_TOKEN_CIFRADO ) ) {
+			self::telegram_token_gardar( $raw ); // Legacy clear text: encrypt it now (kept as it is if that fails).
+			return $raw;
+		}
+		$partes = explode( ':', substr( $raw, strlen( self::TELEGRAM_TOKEN_CIFRADO ) ), 2 );
+		if ( 2 !== count( $partes ) ) {
+			return '';
+		}
+		$claro = ANPA_Socios_Crypto::decrypt( $partes[1], $partes[0], ANPA_Socios_Crypto::key() );
+
+		return null === $claro ? '' : trim( $claro );
 	}
 
 	/**

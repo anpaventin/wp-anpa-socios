@@ -351,7 +351,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "WHERE proposta_ts > 0 AND proposta_manual = 0 AND estado = 'activo' AND proposta_ts <= %d", $s );
 		$this->assertStringContainsString( "max( time(), (int) \$c['proposta_ts'] + 1 )", $s, 'every proposal version has its own stamp' );
 		// 1.117.0: only the offers that went out in the post (by id).
-		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', \$ids ) . ' )'", $s, 'the batch marks the approved offers it announced' );
+		$this->assertStringContainsString( "'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', \$ids ) . ' ) AND ( valida_dende IS NULL OR valida_dende <= %s )'", $s, 'the batch marks the approved offers it announced' );
 		$this->assertStringContainsString( "WHERE o.estado = %s AND c.estado = 'activo' ORDER BY c.nome ASC", $s, '1.106.0: the public list shows the approved offers at once' );
 		$a = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
 		// 1.120.0: the pending changes of an approved offer carry their version too.

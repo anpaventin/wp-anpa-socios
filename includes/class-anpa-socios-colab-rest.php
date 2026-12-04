@@ -1151,14 +1151,9 @@ final class ANPA_Socios_Colab_REST {
 			return new WP_Error( 'anpa_colab_datos_invalidos', __( 'Revisa os campos marcados.', 'anpa-socios' ), array( 'status' => 400, 'fields' => $erro ) );
 		}
 		$chave = 'anpa_colab_adh_em_' . substr( hash_hmac( 'sha256', $r['datos']['email'], wp_salt( 'nonce' ) ), 0, 32 );
-		// Read and write of the per-address counter as one step: parallel
-		// requests must not push more mails to one address than the limit.
-		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $chave ) );
+		// The per-address counter is read and written as one step inside limite():
+		// parallel requests must not push more mails to one address than the limit.
 		$pasa = self::limite( $chave, self::ADHESION_EMAIL_DIA, DAY_IN_SECONDS );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $chave ) );
 		if ( ! $pasa ) {
 			return self::erro_limite();
 		}
@@ -1618,23 +1613,34 @@ final class ANPA_Socios_Colab_REST {
 	/**
 	 * Transient-backed sliding-window limit.
 	 *
+	 * 1.128.0: the read, the check and the write of the counter happen under
+	 * one named lock (the same GET_LOCK pattern as the site-wide application
+	 * cap), so a burst of parallel requests cannot all read the same count and
+	 * overshoot the limit.
+	 *
 	 * @param  string $chave    Transient key.
 	 * @param  int    $max      Requests allowed in the window.
 	 * @param  int    $segundos Window in seconds.
 	 * @return bool True when the request may go on.
 	 */
 	private static function limite( string $chave, int $max, int $segundos ): bool {
+		global $wpdb;
+		$lock = 'anpa_colab_lim_' . md5( $chave ); // Lock names are at most 64 characters.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
 		$agora = time();
 		$hist  = get_transient( $chave );
 		$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, $max, $segundos, $agora ) ) {
-			return false;
+		$pasa  = ANPA_Socios_Rate_Limiter::permitir( $hist, $max, $segundos, $agora );
+		if ( $pasa ) {
+			$hist[] = $agora;
+			set_transient( $chave, array_values( array_filter( $hist, static function ( $ts ) use ( $agora, $segundos ) {
+				return $ts >= $agora - $segundos;
+			} ) ), $segundos );
 		}
-		$hist[] = $agora;
-		set_transient( $chave, array_values( array_filter( $hist, static function ( $ts ) use ( $agora, $segundos ) {
-			return $ts >= $agora - $segundos;
-		} ) ), $segundos );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
 
-		return true;
+		return $pasa;
 	}
 }

@@ -1771,6 +1771,9 @@ final class ANPA_Socios_Colab_Service {
 	 * marked, also one not in force yet (future start date: not in the post)
 	 * and also when no post was created, so it was never announced.
 	 *
+	 * 1.128.0: an offer whose start date is still in the future is never marked,
+	 * not even if its id is given: it is announced when it starts.
+	 *
 	 * @param  int            $agora Batch time (Unix).
 	 * @param  array<int,int> $ids   Offers in the post that were not announced.
 	 * @return int Offers marked.
@@ -1783,8 +1786,9 @@ final class ANPA_Socios_Colab_Service {
 		if ( array() === $ids ) {
 			return 0;
 		}
+		// 1.128.0: an offer that starts later is not announced yet: it goes out when it starts.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table; the ids are integers.
-		$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', $ids ) . ' )', max( 1, $agora ), ANPA_Socios_Colab::APROBADA ) );
+		$n = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_Colab_DB::ofertas() . ' SET publicada_ts = %d WHERE estado = %s AND publicada_ts = 0 AND id IN ( ' . implode( ',', $ids ) . ' ) AND ( valida_dende IS NULL OR valida_dende <= %s )', max( 1, $agora ), ANPA_Socios_Colab::APROBADA, wp_date( 'Y-m-d', $agora ) ) );
 		if ( $n > 0 ) {
 			self::limpar_cache();
 		}

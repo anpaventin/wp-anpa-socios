@@ -103,6 +103,10 @@ final class ANPA_Socios_Updater {
 		if ( ! $override ) {
 			add_filter( 'puc_request_info_result-' . self::SLUG, array( __CLASS__, 'pin_download_url' ), 10, 2 );
 		}
+		// 1.128.0: the sha256 the details JSON publishes for the package (when it does)
+		// is remembered at check time and verified when WordPress downloads the zip.
+		add_filter( 'puc_request_info_result-' . self::SLUG, array( __CLASS__, 'remember_download_sha256' ), 11, 2 );
+		add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 2 );
 
 		// 1.63.1: the library ships Spanish but no Galician, so the «Check for
 		// updates» link and its result notice on the Plugins screen stayed in
@@ -132,6 +136,72 @@ final class ANPA_Socios_Updater {
 		$download = isset( $info->download_url ) ? (string) $info->download_url : '';
 
 		return self::is_allowed_download_url( $download ) ? $info : null;
+	}
+
+	/**
+	 * Option that remembers the published sha256 of the package of the update on offer.
+	 *
+	 * @since 1.128.0
+	 * @var string
+	 */
+	const SHA256_OPTION = 'anpa_socios_update_sha256';
+
+	/**
+	 * Remembers `download_sha256` of the details JSON together with the package URL it
+	 * belongs to (the library's own update record drops unknown fields, and the download
+	 * happens in another request than the check). A JSON without the field clears it,
+	 * so the update behaves as before. Hooked after pin_download_url().
+	 *
+	 * @since  1.128.0
+	 * @param  object|null $info   Library PluginInfo, or null.
+	 * @param  mixed       $result Raw HTTP result (unused).
+	 * @return object|null The same info, untouched.
+	 */
+	public static function remember_download_sha256( $info, $result = null ) {
+		unset( $result );
+		if ( ! is_object( $info ) ) {
+			return $info;
+		}
+		$sha = isset( $info->download_sha256 ) ? strtolower( trim( (string) $info->download_sha256 ) ) : '';
+		if ( '' === $sha || ! isset( $info->download_url ) ) {
+			delete_option( self::SHA256_OPTION );
+			return $info;
+		}
+		update_option( self::SHA256_OPTION, array( 'url' => (string) $info->download_url, 'sha256' => $sha ), false );
+
+		return $info;
+	}
+
+	/**
+	 * `upgrader_pre_download`: when the details JSON published a sha256 for this very
+	 * package, downloads it, compares and refuses the update on a mismatch (nothing is
+	 * installed). Without a published sha256 for the package it returns `$reply` as it
+	 * came, so WordPress downloads as always.
+	 *
+	 * @since  1.128.0
+	 * @param  mixed $reply   False, or what an earlier filter answered.
+	 * @param  mixed $package Package URL.
+	 * @return mixed `$reply`, the path of the verified file, or a WP_Error.
+	 */
+	public static function verify_download( $reply, $package = '' ) {
+		$known = get_option( self::SHA256_OPTION, array() );
+		if ( false !== $reply || ! is_array( $known ) || ! is_string( $package ) || '' === $package || ( $known['url'] ?? '' ) !== $package ) {
+			return $reply;
+		}
+		$expected = (string) ( $known['sha256'] ?? '' );
+		$file     = download_url( $package );
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+		if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $expected ) || ! hash_equals( $expected, (string) hash_file( 'sha256', (string) $file ) ) ) {
+			wp_delete_file( (string) $file );
+			return new WP_Error(
+				'anpa_update_sha256',
+				__( 'A descarga da actualización non coincide coa pegada (SHA-256) que publicou o proxecto, así que non se instalou nada. Téntao de novo máis tarde ou instala a versión á man.', 'anpa-socios' )
+			);
+		}
+
+		return $file;
 	}
 
 	/**

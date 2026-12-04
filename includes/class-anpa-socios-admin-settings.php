@@ -423,6 +423,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		self::render_flash();
+		self::render_aviso_clave();
 		if ( self::is_setup_done() ) {
 			self::render_tabs();
 		} else {
@@ -432,6 +433,23 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<p style="margin-top:16px"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ) . '">' . esc_html__( 'Ver a axuda', 'anpa-socios' ) . '</a></p>';
 		echo '</div>';
+	}
+
+	/**
+	 * 1.128.0: notice on this settings page only: the data key falls back to the
+	 * WordPress salts, so changing them would make the encrypted data unreadable.
+	 *
+	 * @return void
+	 */
+	private static function render_aviso_clave(): void {
+		if ( ! ANPA_Socios_Crypto::using_fallback_key() ) {
+			return;
+		}
+		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'A clave dos datos cifrados non está definida.', 'anpa-socios' ) . '</strong> '
+			. esc_html__( 'Os datos bancarios, o token de Telegram e outros datos cifrados usan agora unha clave tirada das chaves de seguridade de WordPress: se esas chaves cambian, estes datos non se poderán ler. Para evitalo, engade en wp-config.php unha liña como', 'anpa-socios' )
+			. ' <code>define( \'ANPA_SOCIOS_DATA_KEY\', \'…\' );</code> '
+			. esc_html__( 'cunha clave propia de 64 caracteres (números e letras de a a f; por exemplo, a que dá o comando «openssl rand -hex 32»). Gárdaa nun sitio seguro e non a cambies despois.', 'anpa-socios' )
+			. '</p></div>';
 	}
 
 	/**
@@ -2733,7 +2751,10 @@ final class ANPA_Socios_Admin_Settings {
 			$token = trim( sanitize_text_field( (string) wp_unslash( $post['telegram_bot_token'] ) ) );
 			if ( '' !== $token ) {
 				if ( ANPA_Socios_Telegram::token_valido( $token ) ) {
-					update_option( ANPA_Socios_Config::OPTION_TELEGRAM_TOKEN, $token, false );
+					// 1.128.0: saved encrypted, never in clear text.
+					if ( ! ANPA_Socios_Config::telegram_token_gardar( $token ) ) {
+						$msg = 'telegram_token_non_cifrado';
+					}
 				} else {
 					$msg = 'telegram_token_invalid';
 				}
@@ -3168,17 +3189,20 @@ final class ANPA_Socios_Admin_Settings {
 		if ( empty( $_FILES['backup_file']['tmp_name'] ) || ! is_uploaded_file( (string) $_FILES['backup_file']['tmp_name'] ) ) {
 			self::redirect_msg( 'restore_nofile' );
 		}
-		// Application-level size cap (defence in depth on top of PHP's
-		// upload_max_filesize): a legit .anpabak for an ANPA is well under this.
-		$max_bytes = (int) apply_filters( 'anpa_socios_restore_max_bytes', 50 * 1024 * 1024 );
-		$size      = (int) ( $_FILES['backup_file']['size'] ?? 0 );
-		if ( $size <= 0 || $size > $max_bytes ) {
-			self::redirect_msg( 'restore_err' );
-		}
-		// Shared brute-force lockout on the banking passphrase.
+		// 1.128.0: the brute-force lockout on the banking passphrase comes first,
+		// before anything is read from the upload.
 		$actor = ANPA_Socios_Banking_Key::current_actor();
 		if ( ANPA_Socios_Banking_Key::passphrase_locked( $actor ) ) {
 			self::redirect_msg( 'pp_locked' );
+		}
+		// 1.128.0: only a `.anpabak` file, sized on disk (not by what the client declared).
+		$erro_ficheiro = self::erro_ficheiro_restore(
+			(string) wp_unslash( $_FILES['backup_file']['name'] ?? '' ),
+			(string) $_FILES['backup_file']['tmp_name'],
+			(int) apply_filters( 'anpa_socios_restore_max_bytes', 50 * 1024 * 1024 ) // Application-level cap, on top of PHP's upload_max_filesize.
+		);
+		if ( '' !== $erro_ficheiro ) {
+			self::redirect_msg( $erro_ficheiro );
 		}
 		$blob = (string) file_get_contents( (string) $_FILES['backup_file']['tmp_name'] );
 		$res  = ANPA_Socios_Backup::restore( $blob, $pass );
@@ -3192,6 +3216,24 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.103.0: written after the restore, so it lands in the restored log.
 		ANPA_Socios_Admin_Shared::write_audit_actor( $actor, 'admin', 'copia', 'anpabak', 'copia_recuperada' );
 		self::redirect_msg( 'restored' );
+	}
+
+	/**
+	 * 1.128.0: whether an uploaded backup file may be read at all: it has the
+	 * `.anpabak` extension and its size ON DISK is between 1 byte and the cap.
+	 *
+	 * @param  string $nome      Name the browser sent.
+	 * @param  string $tmp       Path of the uploaded temporary file.
+	 * @param  int    $max_bytes Largest size allowed.
+	 * @return string '' when it may be read, else the notice key ('restore_ext' or 'restore_err').
+	 */
+	public static function erro_ficheiro_restore( string $nome, string $tmp, int $max_bytes ): string {
+		if ( 'anpabak' !== strtolower( pathinfo( $nome, PATHINFO_EXTENSION ) ) ) {
+			return 'restore_ext';
+		}
+		$size = is_file( $tmp ) ? (int) filesize( $tmp ) : 0;
+
+		return ( $size <= 0 || $size > $max_bytes ) ? 'restore_err' : '';
 	}
 
 	/**
@@ -3621,6 +3663,7 @@ final class ANPA_Socios_Admin_Settings {
 			'data_invalida'          => array( 'error', __( 'Unha das datas das actividades non é válida. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'datas_orde'             => array( 'error', __( 'O remate das actividades é anterior ao comezo: revisa as dúas datas. Gardáronse tal como se escribiron.', 'anpa-socios' ) ),
 			'telegram_token_invalid' => array( 'error', __( 'O token de Telegram non ten o formato de BotFather («número:código») e non se gardou; o resto da configuración gardouse.', 'anpa-socios' ) ),
+			'telegram_token_non_cifrado' => array( 'error', __( 'Non se puido cifrar o token de Telegram e non se gardou; o resto da configuración gardouse.', 'anpa-socios' ) ),
 			'telegram_chat_invalid'  => array( 'error', __( 'O ID do chat de Telegram ten que ser un número (os grupos e canles empezan por -100) ou o @nome dunha canle pública; non se gardou. O resto da configuración gardouse.', 'anpa-socios' ) ),
 			'telegram_proba_ok'      => array( 'success', __( 'Mensaxe de proba enviada a Telegram. Comproba que chegou ao chat.', 'anpa-socios' ) ),
 			'contact_email_invalid'  => array( 'error', __( 'O correo de contacto non é válido e non se gardou (segue o que había); o resto da configuración gardouse.', 'anpa-socios' ) ),
@@ -3651,6 +3694,7 @@ final class ANPA_Socios_Admin_Settings {
 			'frase_espazos'  => array( 'error', __( 'A frase nova non pode comezar nin rematar con espazos.', 'anpa-socios' ) ),
 			'frase_igual'    => array( 'error', __( 'A frase nova ten que ser distinta da actual.', 'anpa-socios' ) ),
 			'restore_nofile' => array( 'error', __( 'Non se recibiu ningún ficheiro de copia.', 'anpa-socios' ) ),
+			'restore_ext'    => array( 'error', __( 'O ficheiro ten que ser unha copia de seguridade con extensión .anpabak.', 'anpa-socios' ) ),
 			'restore_err'    => array( 'error', __( 'Non se puido recuperar a copia (ficheiro ou contrasinal incorrectos).', 'anpa-socios' ) ),
 			'wiped'          => array( 'success', __( 'Base de datos borrada. Configura de novo o plugin.', 'anpa-socios' ) ),
 			'wipe_noconfirm' => array( 'error', __( 'Debes confirmar a casa de verificación para borrar a base de datos.', 'anpa-socios' ) ),
@@ -3869,6 +3913,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'A copia cífrase coa frase da clave bancaria e para recuperala pídese a frase coa que se fixo. Unha copia feita coa 1.110.0 ou posterior non se pode recuperar nunha versión anterior do plugin: rexéitase sen cambiar nada, así que actualiza primeiro o plugin. Recuperar unha copia substitúe os datos actuais polos da copia.', 'anpa-socios' ) );
 		$li( __( 'Se se recupera noutro WordPress: volver escoller os logos dos establecementos e as imaxes das vantaxes, configurar de novo a Difusión e subir outra vez os documentos do acordo que se queiran ter no servidor. Se as chaves dese WordPress (wp-config.php) son distintas, as familias teñen que descargar o carné de novo e os establecementos recibir un QR novo: os impresos deixan de valer.', 'anpa-socios' ) );
 		$li( __( '«Borrar base de datos» (na mesma pestana) borra todo o do plugin, igual que desinstalalo: todas as táboas (tamén as da Rede de colaboradores) e todas as opcións, incluídos os modelos de correo e Telegram. Fai antes unha copia.', 'anpa-socios' ) );
+		$li( __( 'Ao borrar o plugin desde WordPress (Plugins → Borrar) bórrase o mesmo e, ademais, todas as imaxes que os establecementos subiron á mediateca (logos e imaxes das vantaxes), tamén as aprobadas, e os documentos privados do acordo. Se queres conservalos, descárgaos antes.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
 		self::render_axuda_modulos( $modulos, 'exportacions-copias' );

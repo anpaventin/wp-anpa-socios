@@ -433,13 +433,16 @@ class ANPA_Socios_Empresa_REST {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function handle_create_session( WP_REST_Request $request ) {
-		if ( ! self::consume_rate_limit( 'anpa_empresa_session_rl_', 10, HOUR_IN_SECONDS ) ) {
+		// 1.128.0: as in the member area, only a token that does not open a session counts
+		// against the limit (10/h per network).
+		if ( ! self::consume_rate_limit( 'anpa_empresa_session_rl_', 10, HOUR_IN_SECONDS, false ) ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Demasiadas solicitudes', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
 
 		$fase1_token = sanitize_text_field( (string) $request->get_param( 'token' ) );
 		$email       = get_transient( ANPA_Socios_Area_Session::chave_token_fase1( $fase1_token ) );
 		if ( false === $email || ! is_string( $email ) || '' === $email ) {
+			self::consume_rate_limit( 'anpa_empresa_session_rl_', 10, HOUR_IN_SECONDS );
 			return self::invalid_session_error();
 		}
 
@@ -448,6 +451,7 @@ class ANPA_Socios_Empresa_REST {
 			return $profile;
 		}
 		if ( null === $profile ) {
+			self::consume_rate_limit( 'anpa_empresa_session_rl_', 10, HOUR_IN_SECONDS );
 			return self::invalid_session_error();
 		}
 
@@ -759,9 +763,10 @@ class ANPA_Socios_Empresa_REST {
 	 * @param  string $prefix         Transient key prefix.
 	 * @param  int    $max            Maximum requests inside the window.
 	 * @param  int    $window_seconds Window size in seconds.
+	 * @param  bool   $registrar      1.128.0: false = only check, do not count this request.
 	 * @return bool
 	 */
-	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds ): bool {
+	private static function consume_rate_limit( string $prefix, int $max, int $window_seconds, bool $registrar = true ): bool {
 		$now       = time();
 		$ip        = self::get_request_ip();
 		$key       = $prefix . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
@@ -771,6 +776,9 @@ class ANPA_Socios_Empresa_REST {
 
 		if ( ! $permitted ) {
 			return false;
+		}
+		if ( ! $registrar ) {
+			return true;
 		}
 
 		$history[] = $now;

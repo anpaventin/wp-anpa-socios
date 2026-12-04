@@ -4488,9 +4488,13 @@
 	function renderImportReport(container, data, entity) {
 		container.textContent = '';
 		var summary = document.createElement('p');
-		summary.innerHTML = '<strong>Total filas:</strong> ' + data.total +
-			' | <strong>A inserir:</strong> ' + data.to_insert_count +
-			' | <strong>Duplicados (omitidos):</strong> ' + data.duplicates_count;
+		// Server counts go in as text, never as markup.
+		[['Total filas:', data.total], [' | A inserir:', data.to_insert_count], [' | Duplicados (omitidos):', data.duplicates_count]].forEach(function (par) {
+			var label = document.createElement('strong');
+			label.textContent = par[0];
+			summary.appendChild(label);
+			summary.appendChild(document.createTextNode(' ' + par[1]));
+		});
 		container.appendChild(summary);
 
 		if (data.errors && data.errors.length > 0) {
@@ -4578,8 +4582,13 @@
 		container.textContent = '';
 		var p = document.createElement('p');
 		p.style.color = '#00a32a';
-		p.innerHTML = '<strong>Inseridos:</strong> ' + result.inserted +
-			' | <strong>Omitidos (xa exist\u00EDan):</strong> ' + result.skipped;
+		// Server counts go in as text, never as markup.
+		[['Inseridos:', result.inserted], [' | Omitidos (xa existían):', result.skipped]].forEach(function (par) {
+			var label = document.createElement('strong');
+			label.textContent = par[0];
+			p.appendChild(label);
+			p.appendChild(document.createTextNode(' ' + par[1]));
+		});
 		container.appendChild(p);
 		if (result.errors && result.errors.length > 0) {
 			var errP = document.createElement('p');

@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.128.0] - Unreleased
+
+### Security
+
+- **Seguridade:** o código de verificación temporal xa non se garda co valor en claro, senón cifrado.
+- **Colaboradores:** a entrada con código bloquea un correo durante unha hora tras demasiados intentos fallidos, como xa facían as familias.
+- **Colaboradores:** pedir un código dá a mesma resposta e tarda o mesmo se o correo é dun comercio ou non, e o correo envíase despois de responder.
+- **Colaboradores:** ao descargar un logo desde unha ligazón bloqueamos as direccións internas ou privadas (tamén nas redireccións, ata 3).
+- **Colaboradores:** os límites de peticións (caixa, solicitudes por correo, etc.) xa se len e se anotan dun só paso, así que moitas peticións á vez non poden pasar do límite.
+- **Colaboradores:** unha vantaxe aprobada que empeza máis adiante xa non se marca como anunciada na publicación: anúnciase cando empeza.
+- **Correo:** o nome e o enderezo do remitente límpanse e valídanse antes de montar as cabeceiras.
+- **Actualizacións:** a migración automática da base de datos xa non pode lanzala un visitante anónimo, só o admin, o cron ou WP-CLI.
+- **Actualizacións:** se a ficha da versión publica a pegada SHA-256 do paquete, comprobámola antes de instalar e, se non coincide, non se instala nada e móstrase un erro claro. Sen pegada publicada, todo segue como antes.
+- **Área de socios:** os límites de peticións agrupan as IPv6 por /64, e recargar a páxina cunha sesión válida xa non conta para o límite.
+- **Área de empresas:** a entrada con código conta para o límite só cando o código non abre sesión, como na área de socios; varias empresas tras a mesma conexión xa non se bloquean entre si.
+- **Telegram:** o token do bot gárdase cifrado. Os que xa estaban gardados en claro cífranse sós a primeira vez que se len; nunca se amosa o token.
+- **Axustes xerais:** se a clave dos datos cifrados non está definida e se usa a derivada das chaves de WordPress, aparece un aviso (só nesta páxina) que explica como definir `ANPA_SOCIOS_DATA_KEY` en `wp-config.php`.
+- **Copias de seguridade:** ao recuperar unha copia compróbase primeiro o bloqueo de intentos da frase, só se acepta a extensión `.anpabak` e o tamaño mídese no ficheiro, non co dato que envía o navegador. Os intentos da frase seguen limitados a 5 cada 15 minutos por persoa.
+- **Axustes xerais:** os totais do informe de importación escríbense como texto, non como HTML.
+- **Desinstalar:** ao borrar o plugin desde WordPress bórranse tamén todas as imaxes que os establecementos subiron á mediateca (antes quedaban as aprobadas). A axuda di agora o que se borra.
+- **Axuda:** a carpeta privada dos acordos asinados (`uploads/anpa-socios-privado`) xa leva un `index.php` e un `.htaccess`; en nginx, que ignora o `.htaccess`, hai que bloqueala na configuración do servidor e a axuda di como.
+- **Reactivar socios/as:** comprobado e fixado con probas: unha persoa de baixa que pide volver pasa a «pendiente de alta» e nunca queda activa sen que alguén a active, con ou sen aprobación.
+
+### Changed
+
+- **Estilos:** a regra do aviso amarelo pasou ao ficheiro base de estilos.
+
 ## [1.127.0] - 2026-12-04
 
 ### Added

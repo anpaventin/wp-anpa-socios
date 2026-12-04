@@ -159,8 +159,10 @@ final class Test_ANPA_Socios_Crypto extends TestCase {
 		$src = (string) file_get_contents( __DIR__ . '/../includes/class-anpa-socios-admin-settings.php' );
 		$start = strpos( $src, 'function handle_restore' );
 		$this->assertNotFalse( $start );
-		$method = substr( $src, $start, 900 );
+		$method = substr( $src, $start, 1600 );
 		$this->assertStringContainsString( 'anpa_socios_restore_max_bytes', $method );
-		$this->assertStringContainsString( "\$_FILES['backup_file']['size']", $method );
+		// 1.128.0: the size is the one on disk (erro_ficheiro_restore), not the declared one.
+		$this->assertStringContainsString( 'erro_ficheiro_restore(', $method );
+		$this->assertStringContainsString( 'filesize( $tmp )', $src );
 	}
 }

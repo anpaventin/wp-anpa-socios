@@ -118,7 +118,9 @@ final class Test_ANPA_Socios_Telegram_Xunta extends TestCase {
 		$this->assertStringContainsString( "add_action( 'admin_post_anpa_socios_telegram_proba', array( __CLASS__, 'handle_telegram_proba' ) );", $s );
 		$this->assertStringContainsString( "self::guard( 'anpa_socios_telegram_proba' );", $s );
 		$this->assertStringContainsString( 'ANPA_Socios_Telegram::token_valido( $token )', $s );
-		$this->assertStringContainsString( "update_option( ANPA_Socios_Config::OPTION_TELEGRAM_TOKEN, \$token, false );", $s, 'not autoloaded' );
+		// 1.128.0: saved encrypted through the config helper (the option is not autoloaded there).
+		$this->assertStringContainsString( 'ANPA_Socios_Config::telegram_token_gardar( $token )', $s );
+		$this->assertStringContainsString( "update_option( self::OPTION_TELEGRAM_TOKEN, self::TELEGRAM_TOKEN_CIFRADO . \$c['nonce'] . ':' . \$c['cipher'], false );", self::src( 'includes/class-anpa-socios-config.php' ), 'not autoloaded' );
 		$this->assertStringContainsString( 'ANPA_Socios_Telegram::chat_id( $raw )', $s );
 	}
 
