@@ -422,7 +422,7 @@ class ANPA_Socios_Area_Page {
 		wp_enqueue_style(
 			'anpa-socios-area',
 			plugins_url( 'assets/css/area.css', ANPA_SOCIOS_PLUGIN_FILE ),
-			array(),
+			array( ANPA_Socios_Assets::base_style() ),
 			$css_version
 		);
 		ANPA_Socios_Cifras_Page::enqueue_style();

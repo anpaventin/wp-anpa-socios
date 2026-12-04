@@ -5,13 +5,13 @@
  * member card (.anpa-carne and friends, member area).
  *
  * Everything is scoped under the module roots so nothing leaks into the
- * theme. Colour values match area.css (plugin-owned, AA on white).
+ * theme. Tokens and the base button/box/notice colours: anpa-base.css.
  *
  * @since  1.104.0
  * @package ANPA_Socios
  */
 
-/* ── Tokens ──────────────────────────────────────────────────────── */
+/* ── Module roots ────────────────────────────────────────────────── */
 .anpa-colab-app,
 .anpa-colab-directorio,
 .anpa-colab-lista,
@@ -20,34 +20,7 @@
 .anpa-carne,
 .anpa-carne-ofertas,
 .anpa-carne-correo {
-	--anpa-font: var(--theme-font-family, inherit);
-	--anpa-border: #d9d9d9;
-	--anpa-radius: 10px;
-	--anpa-surface: #ffffff;
-	--anpa-surface-muted: #eef7f2;
-	--anpa-text: #1f1f1f;
-	--anpa-text-muted: #4d4d4d;
-	--anpa-accent: #2d6a4f;
-	--anpa-accent-hover: #1f513b;
-	--anpa-on-accent: #ffffff;
-	--anpa-secondary-text: #1f513b;
-	--anpa-secondary-border: #9cc6b4;
-	--anpa-secondary-hover-bg: #eef7f2;
-	--anpa-danger: #b42318;
-	--anpa-danger-hover: #7a271a;
-	--anpa-focus-ring: #1a4b8b;
-	--anpa-ok-bg: #e7f4ec;
-	--anpa-ok-text: #1f513b;
-	--anpa-error-bg: #fff1f0;
-	--anpa-error-text: #7a271a;
-	--anpa-warning-bg: #fffbeb;
-	--anpa-warning-text: #7c2d12;
-	--anpa-warning-border: #d97706;
-	--anpa-info-bg: #e6f0fb;
-	--anpa-info-text: #163d70;
-	--anpa-muted-bg: #f2f2f2;
-	--anpa-muted-border: #8a8a8a;
-	--anpa-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+	/* Every --anpa-* token is defined once, in anpa-base.css (1.125.0). */
 	font-family: var(--anpa-font);
 }
 
@@ -226,10 +199,6 @@
 	margin-block: 1rem !important;
 	margin-inline: auto;
 	padding: 0.85rem 1rem;
-	border-radius: var(--anpa-radius);
-	background: var(--anpa-surface-muted);
-	color: var(--anpa-text);
-	border-left: 4px solid var(--anpa-accent);
 }
 
 /* ── App shell (panel + till) ────────────────────────────────────── */
@@ -337,15 +306,8 @@
 .anpa-colab-app .anpa-colab-aviso {
 	padding: 0.75rem 1rem;
 	border-radius: var(--anpa-radius);
-	border-left: 4px solid var(--anpa-warning-border);
-	background: var(--anpa-warning-bg);
-	color: var(--anpa-warning-text);
-}
-
-.anpa-colab-app .anpa-colab-aviso--info {
-	border-left-color: var(--anpa-focus-ring);
-	background: var(--anpa-info-bg);
-	color: var(--anpa-info-text);
+	border-left-width: 4px;
+	border-left-style: solid;
 }
 
 /* ── Forms ───────────────────────────────────────────────────────── */
@@ -494,10 +456,9 @@
 	min-height: 44px;
 	min-width: 44px;
 	padding: 0.6rem 1.15rem;
-	border: 2px solid var(--anpa-accent);
+	border-width: 2px;
+	border-style: solid;
 	border-radius: 8px;
-	background: var(--anpa-accent);
-	color: var(--anpa-on-accent);
 	font: inherit;
 	font-size: 1rem;
 	font-weight: 700;
@@ -507,26 +468,8 @@
 	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.anpa-colab-app .anpa-colab-boton:hover:not(:disabled) {
-	background: var(--anpa-accent-hover);
-	border-color: var(--anpa-accent-hover);
-}
-
-.anpa-colab-app .anpa-colab-boton--secundario {
-	background: #ffffff;
-	color: var(--anpa-secondary-text);
-	border-color: var(--anpa-secondary-border);
-}
-
-.anpa-colab-app .anpa-colab-boton--secundario:hover:not(:disabled) {
-	background: var(--anpa-secondary-hover-bg);
-	color: var(--anpa-secondary-text);
-	border-color: var(--anpa-accent);
-}
-
+/* Primary, secondary and danger colours: anpa-base.css. */
 .anpa-colab-app .anpa-colab-boton--perigo {
-	background: #ffffff;
-	color: var(--anpa-danger);
 	border-color: var(--anpa-danger);
 }
 
@@ -625,10 +568,7 @@
 	gap: 0.45rem;
 	margin: 0;
 	padding: 1rem;
-	border: 1px solid var(--anpa-border);
 	border-left: 4px solid var(--anpa-muted-border);
-	border-radius: var(--anpa-radius);
-	background: var(--anpa-surface);
 }
 
 .anpa-colab-app .anpa-colab-tarxeta--pendente { border-left-color: var(--anpa-warning-border); }
@@ -940,12 +880,6 @@
 .anpa-colab-app .anpa-colab-etiquetas .anpa-colab-etiqueta--suave {
 	font-weight: 400;
 	border-style: dashed;
-}
-
-.anpa-colab-app .anpa-colab-aviso--perigo {
-	border-left-color: var(--anpa-danger);
-	background: var(--anpa-error-bg);
-	color: var(--anpa-error-text);
 }
 
 .anpa-colab-app .anpa-colab-ligazon {

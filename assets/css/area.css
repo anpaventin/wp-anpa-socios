@@ -10,71 +10,8 @@
  * @package ANPA_Socios
  */
 
-/* ── Design tokens (fase32) ──────────────────────────────────────────
- * Two groups:
- *  A) Structural tokens — SAFE to inherit from the active theme, with a
- *     plugin fallback. Typography, borders, radii, neutral surfaces, width.
- *  B) Action/state colours — kept PLUGIN-OWNED and accessible on purpose.
- *     Inheriting the theme button/palette here previously caused contrast
- *     clashes (green-on-green, white-on-white); see the note near the end of
- *     this file. Do NOT route these through --theme-* palette vars.
- */
-#anpa-area {
-	/* A) Structural — theme-first with fallback */
-	--anpa-font: var(--theme-font-family, inherit);
-	--anpa-border: var(--theme-border-color, #d9d9d9);
-	--anpa-radius: var(--theme-border-radius, 10px);
-	--anpa-surface: var(--theme-palette-color-8, #ffffff);
-	--anpa-surface-muted: var(--theme-palette-color-7, #eef7f2);
-	/* Neutral by default: respect the active theme's content width so a site that
-	   wants a 720px column keeps it. Any site-specific widening of #anpa-area is
-	   done in the active (child) theme, NOT hardcoded here. */
-	/* 1.119.0: without a theme content width, the width of the page text
-	   (Blocksy's block width), so the area lines up with the paragraphs. */
-	--anpa-content-width: var(--theme-content-width, var(--theme-block-max-width, 100%));
-	--anpa-gap: clamp(0.65rem, 1.4vw, 1.1rem);
-	--anpa-measure: 34rem; /* readable width for form controls */
-
-	/* B) Action/state — plugin-owned, accessible (do NOT inherit from theme) */
-	--anpa-accent: #2d6a4f;
-	--anpa-accent-hover: #1f513b;
-	--anpa-on-accent: #ffffff;
-	--anpa-secondary-bg: #ffffff;
-	--anpa-secondary-text: #1f513b;
-	--anpa-secondary-border: #9cc6b4;
-	--anpa-secondary-hover-bg: #eef7f2;
-	--anpa-danger: #b42318;
-	--anpa-danger-hover: #7a271a;
-	--anpa-focus-ring: #1a4b8b;
-}
-
-/* ── Plugin-level semantic colour tokens ─────────────────────────── */
-#anpa-area {
-	--anpa-error-bg: #fff1f0;
-	--anpa-error-text: #7a271a;
-	--anpa-error-border: #b42318;
-	--anpa-warning-bg: #fffbeb;
-	--anpa-warning-text: #7c2d12;
-	--anpa-warning-border: #d97706;
-	--anpa-danger-bg: #b42318;
-	--anpa-danger-hover-bg: #7a271a;
-	--anpa-pendente-bg: #e6f0fb;
-	--anpa-baixa-pending-bg: #fffbeb;
-	--anpa-baixa-bg: #fde8e8;
-	--anpa-baixa-text: #7a271a;
-	--anpa-ocupacion-cheo-bg: #fff7ed;
-	--anpa-ocupacion-cheo-text: #9a3412;
-	--anpa-ocupacion-cheo-border: #d97706;
-	--anpa-idle-bg: #fffbeb;
-	--anpa-idle-text: #7c2d12;
-	--anpa-idle-border: #d97706;
-	--anpa-idle-btn-bg: #d97706;
-	--anpa-idle-btn-hover-bg: #b45309;
-	--anpa-copy-bg: #e0f2fe;
-	--anpa-copy-border: #0284c7;
-	--anpa-copy-text: #075985;
-	--anpa-copy-hover-bg: #bae6fd;
-}
+/* Design tokens: every --anpa-* token lives in anpa-base.css (1.125.0), the
+ * single stylesheet that owns them; this file only uses them. */
 
 #anpa-area {
 	/* fase32: fill the container and respect the theme's content width by default.
@@ -92,10 +29,6 @@
 	flex-direction: column;
 	gap: 0.85rem;
 	padding: 1.25rem;
-	border: 1px solid var(--anpa-border);
-	border-radius: var(--anpa-radius, 14px);
-	background: var(--anpa-surface);
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 #anpa-area .anpa-area-card[hidden],
@@ -135,25 +68,11 @@
 #anpa-area button {
 	align-self: flex-start;
 	padding: 0.7rem 1.1rem;
-	border: 1px solid var(--theme-palette-color-1);
+	border-width: 1px;
+	border-style: solid;
 	border-radius: 6px;
-	background: var(--theme-button-background-initial-color);
-	color: var(--theme-button-text-initial-color);
 	font-weight: 700;
 	cursor: pointer;
-}
-
-#anpa-area button:hover {
-	background: var(--theme-button-background-hover-color);
-}
-
-#anpa-area .anpa-area-secondary {
-	background: var(--theme-palette-color-8);
-	color: var(--theme-link-initial-color);
-}
-
-#anpa-area .anpa-area-secondary:hover {
-	background: var(--theme-palette-color-7);
 }
 
 
@@ -175,9 +94,8 @@
 
 /* Role-aware warning inside "Os teus datos". */
 #anpa-area .anpa-area-muted.anpa-area-warning {
-	color: #7a271a;
-	background: #fff1f0;
-	border: 1px solid #b42318;
+	border-width: 1px;
+	border-style: solid;
 	border-radius: 8px;
 	padding: 0.7rem 0.9rem;
 	font-weight: 600;
@@ -199,12 +117,6 @@
 	border-color: var(--theme-palette-color-1);
 	background: var(--theme-palette-color-7);
 	color: var(--theme-palette-color-1);
-}
-
-#anpa-area .anpa-area-notice[data-type="error"] {
-	border-color: #b42318;
-	background: #fff1f0;
-	color: #7a271a;
 }
 
 /* Fillos management rows (since 1.4.0) */
@@ -238,39 +150,14 @@
 
 
 
-/* fase6 PR-6 — socio baixa workflow */
-#anpa-area .anpa-area-danger {
-	background: #b42318;
-	border-color: #b42318;
-	color: var(--theme-button-text-initial-color);
-}
-
-#anpa-area .anpa-area-danger:hover {
-	background: #7a271a;
-	border-color: #7a271a;
-	color: var(--theme-button-text-initial-color);
-}
-
-/* Outlined danger variant (e.g. the socio "Solicitar baixa" button). */
-#anpa-area .anpa-area-secondary.anpa-area-danger {
-	background: var(--theme-palette-color-8);
-	color: #b42318;
-	border-color: #b42318;
-}
-
-#anpa-area .anpa-area-secondary.anpa-area-danger:hover {
-	background: #fff1f0;
-	color: #7a271a;
-	border-color: #7a271a;
-}
-
+/* fase6 PR-6 — socio baixa workflow (danger colours: see the outline variant
+   below and anpa-base.css). */
 #anpa-area .anpa-area-baixa-status {
 	margin: 0;
 	padding: 0.6rem 0.8rem;
-	border: 1px solid #d97706;
+	border-width: 1px;
+	border-style: solid;
 	border-radius: 8px;
-	background: #fffbeb;
-	color: #7c2d12;
 	font-weight: 600;
 }
 
@@ -561,40 +448,23 @@
    tokens on #anpa-area without us reintroducing the old theme-palette clashes. */
 #anpa-area button,
 #anpa-area .anpa-area-actions button {
-	background: var(--anpa-accent, #2d6a4f);
-	color: var(--anpa-on-accent, #ffffff);
-	border: 1px solid var(--anpa-accent, #2d6a4f);
+	border-width: 1px;
+	border-style: solid;
 	border-radius: 8px;
 	padding: 0.55rem 1rem;
 	font-weight: 600;
 	cursor: pointer;
 	transition: background .15s ease, border-color .15s ease;
 }
-#anpa-area button:hover,
-#anpa-area .anpa-area-actions button:hover {
-	background: var(--anpa-accent-hover, #1f513b);
-	border-color: var(--anpa-accent-hover, #1f513b);
-	color: var(--anpa-on-accent, #ffffff);
-}
-
-/* Secondary (outline) button — white bg, green text/border */
-#anpa-area .anpa-area-secondary {
-	background: var(--anpa-secondary-bg, #ffffff);
-	color: var(--anpa-secondary-text, #1f513b);
-	border: 1px solid var(--anpa-secondary-border, #9cc6b4);
-}
+/* Primary / secondary button colours: anpa-base.css. */
 #anpa-area .anpa-area-secondary:hover {
-	background: var(--anpa-secondary-hover-bg, #eef7f2);
 	color: #14402f;
-	border-color: var(--anpa-accent, #2d6a4f);
 }
 
 
 /* Danger (baixa, logout) — red */
 #anpa-area .anpa-area-secondary.anpa-area-danger,
 #anpa-area .anpa-area-danger {
-	background: var(--anpa-secondary-bg, #ffffff);
-	color: var(--anpa-danger, #b42318);
 	border: 1px solid #e6a49e;
 }
 #anpa-area .anpa-area-secondary.anpa-area-danger:hover,
@@ -815,9 +685,9 @@
 	border-left-width: 6px;
 }
 #anpa-area .anpa-area-notice[data-type="warning"] {
-	border-color: var(--anpa-warning-border, #d97706);
-	background: var(--anpa-warning-bg, #fffbeb);
-	color: var(--anpa-warning-text, #7c2d12);
+	border-color: var(--anpa-warning-border);
+	background: var(--anpa-warning-bg);
+	color: var(--anpa-warning-text);
 }
 
 /* 1.60.1: company/canteen panel — waiting-list rows in yellow. */

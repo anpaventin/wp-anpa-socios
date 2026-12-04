@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.125.0] - 2026-12-04
+
+### Changed
+
+- **Un só ficheiro de estilos para a área de socios e o panel das tendas.** As cores, os espazos, os botóns, as caixas e os avisos que antes estaban repetidos en tres ficheiros (área de socios, acceso e Colaboradores) pasan a un único ficheiro compartido, que as toma do tema de WordPress cando o tema as ten. Por fóra non cambia nada visible: as pantallas ven igual en ordenador e en móbil. A única diferenza posible é nas pantallas públicas de Colaboradores (listado, «Quero colaborar», carné e caixa): o gris das beiras, o branco e verde claro das caixas e o raio dos cantos agora seguen as cores e o raio do tema, como xa facía a área de socios; se o tema non as define, quedan os mesmos valores de antes.
+
 ## [1.124.0] - 2026-12-04
 
 ### Added

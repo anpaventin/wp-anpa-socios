@@ -240,7 +240,7 @@ class ANPA_Socios_Unified_Page {
 		wp_enqueue_style(
 			'anpa-socios-area',
 			plugins_url( 'assets/css/area.css', ANPA_SOCIOS_PLUGIN_FILE ),
-			array(),
+			array( ANPA_Socios_Assets::base_style() ),
 			$area_css_version
 		);
 
@@ -256,7 +256,7 @@ class ANPA_Socios_Unified_Page {
 		wp_enqueue_style(
 			'anpa-socios-unified',
 			plugins_url( 'assets/css/unified.css', ANPA_SOCIOS_PLUGIN_FILE ),
-			array(),
+			array( ANPA_Socios_Assets::base_style() ),
 			$css_version
 		);
 		// 1.95.0: «A ANPA en cifras» in the Inicio panel.

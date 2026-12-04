@@ -626,7 +626,7 @@ final class ANPA_Socios_Colab_Page {
 	 */
 	public static function enqueue_style(): void {
 		$path = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/colab.css';
-		wp_enqueue_style( 'anpa-colab', plugins_url( 'assets/css/colab.css', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $path ) ? (int) filemtime( $path ) : ANPA_SOCIOS_VERSION );
+		wp_enqueue_style( 'anpa-colab', plugins_url( 'assets/css/colab.css', ANPA_SOCIOS_PLUGIN_FILE ), array( ANPA_Socios_Assets::base_style() ), file_exists( $path ) ? (int) filemtime( $path ) : ANPA_SOCIOS_VERSION );
 	}
 
 	/**

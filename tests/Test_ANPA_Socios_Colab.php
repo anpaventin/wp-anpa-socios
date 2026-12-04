@@ -543,7 +543,7 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( "\tmargin-block: 1rem !important;\n\tmargin-inline: auto;", $css, 'only the vertical margins are forced' );
 		$this->assertStringNotContainsString( 'margin: 1rem 0 !important;', $css );
 		$this->assertStringContainsString( "\tmax-width: var(--theme-block-max-width, 46rem);\n\tmargin: 1.5rem auto;", $css, 'the app lines up with the page text' );
-		$this->assertStringContainsString( '--anpa-content-width: var(--theme-content-width, var(--theme-block-max-width, 100%));', $this->src( 'assets/css/area.css' ) );
+		$this->assertStringContainsString( '--anpa-content-width: var(--theme-content-width, var(--theme-block-max-width, 100%));', $this->src( 'assets/css/anpa-base.css' ) );
 		$this->assertStringContainsString( 'margin-block: 1.5em;', $this->src( 'assets/css/cifras.css' ) );
 		$this->assertStringContainsString( '.anpa-eventos { margin-block: 0 2rem; }', $this->src( 'assets/css/eventos.css' ) );
 	}
