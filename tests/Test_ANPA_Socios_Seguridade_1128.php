@@ -139,6 +139,7 @@ require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-rest.php';
 final class ANPA_Socios_Seg1128_Wpdb {
 	public $prefix     = 'wp_';
 	public $last_error = '';
+	public $insert_id  = 0;
 	/** @var array<int,array<string,mixed>> */
 	public $codigos = array();
 	/** @var array<string,array<string,mixed>> Shops by address. */
@@ -237,6 +238,7 @@ final class ANPA_Socios_Seg1128_Wpdb {
 	public function insert( $table, $data, $format = null ) {
 		if ( false !== strpos( (string) $table, 'anpa_colab_codigos' ) ) {
 			$data['id']           = ++$this->seq;
+			$this->insert_id      = $data['id'];
 			$this->codigos[ $data['id'] ] = $data;
 			return 1;
 		}

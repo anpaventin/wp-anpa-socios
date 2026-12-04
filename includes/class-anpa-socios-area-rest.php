@@ -136,6 +136,48 @@ class ANPA_Socios_Area_REST {
 			)
 		);
 
+		// 1.129.0: the magic link of the login email (POST only: a GET never consumes it).
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/area/enlace',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_enlace' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'token' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => static function ( $value ) {
+							return is_string( $value ) && '' !== $value && strlen( $value ) <= 64;
+						},
+					),
+				),
+			)
+		);
+
+		// 1.129.0: the link of the email-change mail, for a member signed in in this browser.
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/area/me/enlace-correo',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_enlace_correo' ),
+				'permission_callback' => array( __CLASS__, 'permission_area_session' ),
+				'args'                => array(
+					'token' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => static function ( $value ) {
+							return is_string( $value ) && '' !== $value && strlen( $value ) <= 64;
+						},
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/area/me/session',
@@ -637,6 +679,72 @@ class ANPA_Socios_Area_REST {
 	}
 
 	/**
+	 * POST /area/enlace — 1.129.0: the magic link of the login email. Same result as
+	 * entering the code: the link and its code are one record (using the link uses
+	 * up the code), the member's session is issued by issue_session() (bound to the
+	 * User-Agent of THIS request) and the answer has the shape of /area/session.
+	 *
+	 * @param  WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_enlace( WP_REST_Request $request ) {
+		$email = ANPA_Socios_Acceso::abrir_enlace( (string) $request->get_param( 'token' ), self::get_request_ip(), 'area' );
+		if ( is_wp_error( $email ) ) {
+			return $email;
+		}
+		$profile = self::get_active_profile_by_email( $email );
+		if ( is_wp_error( $profile ) ) {
+			return $profile;
+		}
+		if ( null === $profile ) {
+			return new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$result = self::issue_session( ANPA_Socios_DB::tabela_sesions(), $profile['email'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'session_token' => $result['session_token'],
+				'expires_in'    => $result['expires_in'],
+				'max_uses'      => $result['max_uses'],
+				'email'         => $profile['email'],
+			),
+			200
+		);
+	}
+
+	/**
+	 * POST /area/me/enlace-correo — 1.129.0: confirms the pending change of the signed-in
+	 * member's login address with the link of the mail, exactly as entering `email_codigo`
+	 * does: the same saving routine (handle_update_me) runs with the member's own name
+	 * and the pending address, and the link takes the place of the code. A link that is
+	 * not the pending one changes nothing.
+	 *
+	 * @param  WP_REST_Request $request Incoming request (session of the member).
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_enlace_correo( WP_REST_Request $request ) {
+		$profile = self::request_profile( $request );
+		if ( null === $profile ) {
+			return self::invalid_session_error();
+		}
+		$novo = ANPA_Socios_Cambio_Email::enderezo_pendente( (int) $profile['id'] );
+		if ( '' === $novo ) {
+			return new WP_Error( 'anpa_area_email_code_expired', __( 'A ligazón caducou ou xa non vale. Garda de novo para recibir outra.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$interna = new WP_REST_Request( 'POST', '/anpa-socios/v1/area/me' );
+		$interna->set_param( '_anpa_area_profile', $profile );
+		$interna->set_param( 'nome', (string) $profile['nome'] );
+		$interna->set_param( 'apelidos', (string) $profile['apelidos'] );
+		$interna->set_param( 'email_edit', $novo );
+		$interna->set_param( 'email_enlace', (string) $request->get_param( 'token' ) );
+
+		return self::handle_update_me( $interna );
+	}
+
+	/**
 	 * Permission callback for authenticated member-area endpoints.
 	 *
 	 * Thin wrapper over the canonical session authenticator. On success it
@@ -1063,14 +1171,17 @@ class ANPA_Socios_Area_REST {
 				// account moves to it. Without a code in the request one is sent and
 				// the rest of the form is saved; the email stays as it was.
 				$codigo_email = (string) preg_replace( '/\D/', '', (string) $request->get_param( 'email_codigo' ) );
-				if ( '' === $codigo_email ) {
+				$enlace_email = (string) $request->get_param( 'email_enlace' ); // 1.129.0: the link of the email, instead of the code.
+				if ( '' === $codigo_email && '' === $enlace_email ) {
 					$enviado = ANPA_Socios_Cambio_Email::solicitar_codigo( (int) $profile['id'], $new_email );
 					if ( is_wp_error( $enviado ) ) {
 						return $enviado;
 					}
 					$email_pendente = $new_email;
 				} else {
-					$comprobado = ANPA_Socios_Cambio_Email::comprobar_codigo( (int) $profile['id'], $new_email, $codigo_email );
+					$comprobado = '' !== $codigo_email
+						? ANPA_Socios_Cambio_Email::comprobar_codigo( (int) $profile['id'], $new_email, $codigo_email )
+						: ANPA_Socios_Cambio_Email::comprobar_enlace( (int) $profile['id'], $new_email, $enlace_email );
 					if ( is_wp_error( $comprobado ) ) {
 						return $comprobado;
 					}

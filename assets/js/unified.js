@@ -51,6 +51,9 @@
 			landingUrl: root.dataset.landingUrl || '',
 			empresaRequestCodeUrl: root.dataset.empresaRequestCodeUrl || '',
 			empresaSessionUrl: root.dataset.empresaSessionUrl || '',
+			enlaceUrl: root.dataset.enlaceUrl || '',
+			empresaEnlaceUrl: root.dataset.empresaEnlaceUrl || '',
+			enlaceCorreoUrl: root.dataset.enlaceCorreoUrl || '',
 		};
 	}
 
@@ -289,6 +292,17 @@
 		try { localStorage.removeItem('anpa_unified_flow'); } catch (_) {}
 		showNotice(cfg, __( 'Código verificado. Abrindo o panel da empresa...', 'anpa-socios' ));
 
+		return openEmpresaInline(cfg, session.session_token);
+	}
+
+	/**
+	 * Opens the company panel inside the shared area shell with a company session.
+	 *
+	 * @param {object} cfg
+	 * @param {string} sessionToken
+	 * @returns {Promise<boolean>}
+	 */
+	async function openEmpresaInline(cfg, sessionToken) {
 		var host = document.getElementById('anpa-area-host');
 		var areaRoot = host ? host.querySelector('#anpa-area') : null;
 		if (!host || !areaRoot || !window.AnpaArea || typeof window.AnpaArea.openEmpresa !== 'function') {
@@ -299,7 +313,7 @@
 		cfg.root.hidden = true;
 		host.hidden = false;
 
-		var opened = await window.AnpaArea.openEmpresa(areaRoot, session.session_token);
+		var opened = await window.AnpaArea.openEmpresa(areaRoot, sessionToken);
 		if (!opened) {
 			host.hidden = true;
 			cfg.root.hidden = false;
@@ -630,11 +644,117 @@
 	}
 
 	/**
+	 * 1.129.0: the magic link of an email (#anpa_enlace=<token>[&tipo=empresa|correo]).
+	 * Read and removed from the address bar at once (history.replaceState): the
+	 * token never stays in the history. Nothing is sent here: a GET (opening the
+	 * page) never uses the link up, only the button of the interstitial does.
+	 *
+	 * @returns {{token:string,tipo:string}|null}
+	 */
+	function takeEnlace() {
+		var h = '';
+		try { h = String(window.location.hash || ''); } catch (_) {}
+		var m = /^#anpa_enlace=([A-Za-z0-9_-]{1,128})(?:&tipo=(empresa|correo))?$/.exec(h);
+		if (!m) { return null; }
+		try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
+		return { token: m[1], tipo: m[2] || '' };
+	}
+
+	/**
+	 * The interstitial of a link: a short text and one button that sends the POST.
+	 * A wrong, expired or used link says so and leaves the normal «send code» form.
+	 *
+	 * @param {object} cfg
+	 * @param {{token:string,tipo:string}} link
+	 */
+	function showEnlace(cfg, link) {
+		var step = cfg.root.querySelector('[data-step="enlace"]');
+		var titulo = step ? step.querySelector('[data-enlace-titulo]') : null;
+		var texto = step ? step.querySelector('[data-enlace-texto]') : null;
+		var useBtn = step ? step.querySelector('[data-action="usar-enlace"]') : null;
+		var skipBtn = step ? step.querySelector('[data-action="enlace-cancelar"]') : null;
+		var correo = link.tipo === 'correo';
+		var url = correo ? cfg.enlaceCorreoUrl : (link.tipo === 'empresa' ? cfg.empresaEnlaceUrl : cfg.enlaceUrl);
+		var logged = !!getToken();
+		var entry = function (msg, isError) {
+			showStep(cfg, 'alta');
+			initAltaStep(cfg);
+			initCodeStep(cfg);
+			initInactivo(cfg);
+			if (msg) { showNotice(cfg, msg, !!isError); }
+		};
+		if (!step || !useBtn || !url) {
+			entry(__( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), true);
+			return;
+		}
+		if (correo && !logged) {
+			// Not signed in in this browser: the change is confirmed from the area, with the code.
+			entry(__( 'Para confirmar o novo correo, inicia sesión primeiro con ese correo e escribe o código que che enviamos.', 'anpa-socios' ), false);
+			return;
+		}
+		titulo.textContent = correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar na túa conta', 'anpa-socios' );
+		texto.textContent = correo
+			? __( 'Preme o botón para confirmar o novo correo da túa conta. Se non pediches este cambio, non premas nada.', 'anpa-socios' )
+			: __( 'Preme o botón para entrar. Se non o pediches ti, non premas nada.', 'anpa-socios' );
+		useBtn.textContent = correo ? __( 'Confirmar o novo correo', 'anpa-socios' ) : __( 'Entrar', 'anpa-socios' );
+		cfg.root.hidden = false;
+		var host = document.getElementById('anpa-area-host');
+		if (host) { host.hidden = true; }
+		showStep(cfg, 'enlace');
+		hideNotice(cfg);
+		var token = link.token;
+		useBtn.addEventListener('click', async function () {
+			useBtn.disabled = true;
+			var res = await apiPost(url, { token: token }, correo ? getToken() : null);
+			if (!res || res.error || (!correo && !res.session_token)) {
+				useBtn.disabled = false;
+				if (correo) {
+					showNotice(cfg, (res && res.error) || __( 'A ligazón non é válida ou xa non se pode usar.', 'anpa-socios' ), true);
+					return;
+				}
+				entry((res && res.error) || __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), true);
+				return;
+			}
+			token = '';
+			if (correo) {
+				// The old address's sessions are gone (as when the code is used): sign in again with the new one.
+				clearAllTokens();
+				entry(__( 'Correo cambiado. Volve entrar co novo correo.', 'anpa-socios' ), false);
+				return;
+			}
+			try { localStorage.removeItem('anpa_unified_flow'); } catch (_) {}
+			if (link.tipo === 'empresa') {
+				if (!await openEmpresaInline(cfg, res.session_token)) {
+					entry(__( 'Non se puido abrir o panel da empresa. Téntao de novo.', 'anpa-socios' ), true);
+				}
+				return;
+			}
+			saveToken(res.session_token, res.expires_in || 86400);
+			if (!await openAreaInline(cfg)) { redirectToLegacyArea(cfg); }
+		});
+		skipBtn.addEventListener('click', function () {
+			token = '';
+			if (correo) {
+				if (!openAreaInline(cfg)) { entry('', false); }
+				return;
+			}
+			entry('', false);
+		});
+	}
+
+	/**
 	 * Main init — check session and route.
 	 */
 	async function init() {
 		var cfg = parseConfig();
 		if (!cfg) { return; }
+
+		// 1.129.0: a magic link of an email wins over the stored session.
+		var enlace = takeEnlace();
+		if (enlace) {
+			showEnlace(cfg, enlace);
+			return;
+		}
 
 		// area.js owns canonical session restoration. The legacy status check
 		// remains only as a fallback when the inline API cannot initialise.

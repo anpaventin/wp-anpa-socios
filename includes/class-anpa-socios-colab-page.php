@@ -406,6 +406,7 @@ final class ANPA_Socios_Colab_Page {
 		return '<div id="anpa-colab-portal" class="anpa-colab-app"'
 			. ' data-codigo-url="' . esc_attr( rest_url( $base . 'solicitar-codigo' ) ) . '"'
 			. ' data-entrar-url="' . esc_attr( rest_url( $base . 'entrar' ) ) . '"'
+			. ' data-enlace-url="' . esc_attr( rest_url( $base . 'enlace' ) ) . '"' // 1.129.0: magic link of the code email.
 			. ' data-me-url="' . esc_attr( rest_url( $base . 'me' ) ) . '"'
 			. ' data-sair-url="' . esc_attr( rest_url( $base . 'me/session' ) ) . '"'
 			. ' data-logo-url="' . esc_attr( rest_url( $base . 'me/logo' ) ) . '"'

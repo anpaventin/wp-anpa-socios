@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.129.0] - Unreleased
+
+### Added
+
+- **Enlace para entrar:** o correo co código para entrar na área de socios/as, no panel das empresas e no dos establecementos colaboradores leva agora tamén un botón con unha ligazón. Premelo abre unha páxina cun botón «Entrar»; só ao premer ese botón se entra, así que un antivirus ou unha vista previa do correo non gastan a ligazón. Caduca aos 15 minutos, como o código, e só se pode usar unha vez.
+- **Código e ligazón son un só:** usar o código inutiliza a ligazón e usar a ligazón inutiliza o código. O código segue funcionando coma sempre.
+- **Seguridade da ligazón:** o enlace nunca vai na dirección que ve o servidor (vai despois do `#`), bórrase da barra do navegador ao abrir a páxina e gárdase só cifrado. Se a ligazón é incorrecta, caducou ou xa se usou, móstrase unha mensaxe e o formulario normal para pedir un código. A sesión queda ligada ao navegador que preme «Entrar». Valen os mesmos límites de intentos que co código.
+- **Cambio de correo:** o correo que chega ao novo enderezo leva tamén unha ligazón «Confirmar o novo correo». Se a persoa ten a sesión aberta nese navegador, preme o botón e o cambio aplícase como ao escribir o código; se non, a páxina di que entre primeiro e escriba o código.
+- **Correos editables:** os correos do código (área, alta, empresas, establecementos e cambio de correo) teñen un dato novo, `{{enlace_html}}`, co botón e a ligazón. Se un texto gardado ou personalizado non o leva, a ligazón engádese sola despois do texto.
+
+### Changed
+
+- **Acceso:** na pantalla «Revisa o teu correo» o botón «Cambiar email» pasa a ser «Reenviar código», como no panel dos establecementos, e hai unha ligazón discreta «Usar outro correo» para volver cambiar o enderezo.
+- **Menú das pestanas:** a pestana marcada xa non se ve cortada (o aro do foco xa non o recorta o contedor) e a liña gris debaixo da barra substitúese por unha separación máis limpa, na área de socios e no panel dos establecementos.
+- **Axuda:** o procedemento e a pantalla de acceso explican a ligazón do correo.
+
 ## [1.128.0] - 2026-12-04
 
 ### Security

@@ -90,6 +90,27 @@ class ANPA_Socios_Empresa_REST {
 			)
 		);
 
+		// 1.129.0: the magic link of the login email (POST only: a GET never consumes it).
+		register_rest_route(
+			self::REST_NAMESPACE,
+			'/empresa/enlace',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'handle_enlace' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'token' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => static function ( $value ) {
+							return is_string( $value ) && '' !== $value && strlen( $value ) <= 64;
+						},
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			self::REST_NAMESPACE,
 			'/empresa/me',
@@ -400,7 +421,9 @@ class ANPA_Socios_Empresa_REST {
 			);
 
 			if ( false !== $inserted ) {
-				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'empresa' );
+				// 1.129.0: the link of this code (one record with it).
+				$enlace = ANPA_Socios_Enlace::para_codigo( $email, (int) $wpdb->insert_id, ANPA_Socios_Codigo_Generator::expiry( time() ), 'empresa' );
+				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'empresa', $enlace );
 			}
 		} else {
 			// Step 5: dummy path — one bcrypt to match timing.
@@ -412,6 +435,43 @@ class ANPA_Socios_Empresa_REST {
 			array(
 				'success' => true,
 				'message' => 'Se o email está rexistrado, recibirás un código en breve',
+			),
+			200
+		);
+	}
+
+	/**
+	 * Handles POST /empresa/enlace — 1.129.0: the magic link of the login email, as
+	 * entering the code does (ANPA_Socios_Acceso::abrir_enlace uses up the code and
+	 * checks the same limits), then the company session is issued like /empresa/session.
+	 *
+	 * @param  WP_REST_Request $request Incoming request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_enlace( WP_REST_Request $request ) {
+		$email = ANPA_Socios_Acceso::abrir_enlace( (string) $request->get_param( 'token' ), self::get_request_ip(), 'empresa' );
+		if ( is_wp_error( $email ) ) {
+			return $email;
+		}
+		$profile = self::load_active_empresa( $email );
+		if ( is_wp_error( $profile ) ) {
+			return $profile;
+		}
+		if ( null === $profile ) {
+			return new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		$result = ANPA_Socios_Area_REST::issue_session( ANPA_Socios_DB::tabela_sesions_empresas(), (string) $profile['email'] );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return new WP_REST_Response(
+			array(
+				'session_token' => $result['session_token'],
+				'expires_in'    => $result['expires_in'],
+				'max_uses'      => $result['max_uses'],
+				'email'         => (string) $profile['email'],
+				'nome'          => (string) $profile['nome'],
 			),
 			200
 		);

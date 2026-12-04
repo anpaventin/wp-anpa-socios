@@ -48,6 +48,7 @@ final class ANPA_Socios_Plantillas_Mostras {
 		'proxenitor2'             => 'Brais López Rey · 600 000 002 · brais.lopez@example.com',
 		'opcions'                 => 'Comedor: autoriza ao persoal',
 		'codigo'                  => '482915',
+		'enlace_html'             => '<p><a href="https://example.org/area-de-socios/#anpa_enlace=exemplo">Entrar directamente</a></p>',
 		// Activities, groups and companies (fictitious).
 		'actividade'              => 'Xadrez',
 		'grupo'                   => 'Grupo A (luns e mércores, 16:00–17:00)',
@@ -115,6 +116,7 @@ final class ANPA_Socios_Plantillas_Mostras {
 		'proxenitor2'             => 'Pai/nai 2 (nome, teléfono e correo)',
 		'opcions'                 => 'Opcións da inscrición',
 		'codigo'                  => 'Código de verificación',
+		'enlace_html'             => 'Botón e ligazón para entrar sen escribir o código (bloque)',
 		'actividade'              => 'Actividade',
 		'grupo'                   => 'Grupo',
 		'grupo_orixe'             => 'Grupo anterior',

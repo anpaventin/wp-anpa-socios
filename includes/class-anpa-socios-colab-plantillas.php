@@ -86,8 +86,9 @@ final class ANPA_Socios_Colab_Plantillas {
 				. '<p>' . __( 'Pediches entrar no panel do teu establecemento na Rede de Colaboradores de %s. Este é o código:', 'anpa-socios' ) . '</p>'
 				. '<p><strong>%s</strong></p>'
 				. '<p>' . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ) . '</p>'
+				. '%s'
 				. '<p>' . __( 'Se non o pediches, ignora este correo: sen o código ninguén pode entrar.', 'anpa-socios' ) . '</p>',
-				array( 'association_name', 'codigo' ),
+				array( 'association_name', 'codigo', 'enlace_html' ),
 			),
 			'text'          => array(
 				__( 'Ola:', 'anpa-socios' ) . "\n\n" . __( 'Pediches entrar no panel do teu establecemento na Rede de Colaboradores de %s. Este é o código: %s', 'anpa-socios' ) . "\n\n" . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ),

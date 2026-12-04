@@ -152,20 +152,26 @@ class ANPA_Socios_Email {
 	 * @param  string $codigo Plain-text 6-digit code to embed in the email.
 	 * @param  string $context Audience: 'area', 'alta' (default), 'empresa',
 	 *                         'colab' or 'cambio_correo' ('verificacion' = 'area').
+	 * @param  string $enlace  1.129.0: URL of the magic link issued with this code ('' = none).
+	 *                         It fills {{enlace_html}} (a button and the plain URL); a
+	 *                         template without that placeholder gets the block after its body.
 	 * @return bool          True if wp_mail() accepted the message.
 	 */
-	public static function enviar_codigo( string $email, string $codigo, string $context = 'alta' ): bool {
+	public static function enviar_codigo( string $email, string $codigo, string $context = 'alta', string $enlace = '' ): bool {
 		$assoc     = ANPA_Socios_Config::association_name();
 		$audiencia = ANPA_Socios_Plantillas_Codigo::audiencia( $context );
 		$id        = ANPA_Socios_Email_Template_Store::plantilla_codigo( $audiencia );
+		$bloque    = ANPA_Socios_Enlace::bloque_html( $enlace, 'cambio_correo' === $audiencia ? 'correo' : '' );
 
 		$content = array( 'subject' => '', 'html' => '' );
 		if ( ANPA_Socios_Plantillas_Codigo::VELLA !== $id ) {
-			$content = self::render_plantilla( $id, array( 'codigo' => $codigo ) );
+			$content = self::render_plantilla( $id, array( 'codigo' => $codigo, 'enlace_html' => $bloque ) );
 		}
 		if ( '' === trim( (string) $content['subject'] ) || '' === trim( (string) $content['html'] ) ) {
-			$content = self::contido_codigo_vello( $email, $codigo, $assoc, 'alta' === $audiencia ? 'alta' : 'verificacion' );
+			$content = self::contido_codigo_vello( $email, $codigo, $assoc, 'alta' === $audiencia ? 'alta' : 'verificacion', $bloque );
 		}
+		// 1.129.0: a stored or custom template without the placeholder still carries the link.
+		$content['html'] = ANPA_Socios_Enlace::con_bloque( (string) $content['html'], $bloque );
 
 		// 1.65.1: one exit point for every email. The store template (seeded since
 		// fase36) is a fragment without </body>, so the old str_replace never added
@@ -182,15 +188,17 @@ class ANPA_Socios_Email {
 	 * @param  string $codigo  Code.
 	 * @param  string $assoc   Association name.
 	 * @param  string $context 'alta' or 'verificacion' (built-in bodies).
+	 * @param  string $bloque  1.129.0: the magic-link block ('' = none).
 	 * @return array{subject:string,html:string,text:string}
 	 */
-	private static function contido_codigo_vello( string $email, string $codigo, string $assoc, string $context ): array {
+	private static function contido_codigo_vello( string $email, string $codigo, string $assoc, string $context, string $bloque = '' ): array {
 		return self::render_with_template(
 			'verification_code',
 			array(
 				'association_name' => $assoc,
 				'nome'             => $email,
 				'codigo'           => $codigo,
+				'enlace_html'      => $bloque,
 			),
 			function () use ( $assoc, $codigo, $context ) {
 				if ( 'verificacion' === $context ) {

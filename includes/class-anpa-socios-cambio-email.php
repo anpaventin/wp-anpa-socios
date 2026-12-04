@@ -82,17 +82,23 @@ final class ANPA_Socios_Cambio_Email {
 		set_transient( $chave_n, $enviados + 1, HOUR_IN_SECONDS );
 
 		$codigo = ANPA_Socios_Codigo_Generator::generate();
-		set_transient(
-			'anpa_cambio_email_' . $ambito . $socio_id,
-			array(
-				'email'    => $novo,
-				'hash'     => ANPA_Socios_Codigo_Generator::hash_code( $codigo ),
-				'expira'   => ANPA_Socios_Codigo_Generator::expiry( time() ),
-				'intentos' => 0,
-			),
-			self::CODIGO_TTL
+		// 1.129.0: the mail also carries a link (for the member's own address): its token
+		// is kept only as a digest INSIDE the pending record, so the link and the code
+		// are one record: the code (or a new request) kills the link, the link kills the code.
+		$token  = '' === $ambito ? ANPA_Socios_Enlace::novo_token() : '';
+		$pagina = '' === $ambito ? ANPA_Socios_Enlace::pagina( 'area' ) : '';
+		$enlace = '' !== $pagina ? ANPA_Socios_Enlace::url( $pagina, $token, 'correo' ) : '';
+		$pend   = array(
+			'email'    => $novo,
+			'hash'     => ANPA_Socios_Codigo_Generator::hash_code( $codigo ),
+			'expira'   => ANPA_Socios_Codigo_Generator::expiry( time() ),
+			'intentos' => 0,
 		);
-		if ( ! ANPA_Socios_Email::enviar_codigo( $novo, $codigo, 'cambio_correo' ) ) {
+		if ( '' !== $enlace ) {
+			$pend['enlace'] = ANPA_Socios_Enlace::digest( $token );
+		}
+		set_transient( 'anpa_cambio_email_' . $ambito . $socio_id, $pend, self::CODIGO_TTL );
+		if ( ! ANPA_Socios_Email::enviar_codigo( $novo, $codigo, 'cambio_correo', $enlace ) ) {
 			delete_transient( 'anpa_cambio_email_' . $ambito . $socio_id );
 			return new WP_Error( 'anpa_area_email_send_failed', __( 'Non se puido enviar o código ao novo correo. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
@@ -123,6 +129,44 @@ final class ANPA_Socios_Cambio_Email {
 		set_transient( $chave, $pendente, max( 1, (int) $pendente['expira'] - time() ) );
 		if ( ! ANPA_Socios_Codigo_Generator::verify( $codigo, (string) $pendente['hash'] ) ) {
 			return new WP_Error( 'anpa_area_email_code_invalid', __( 'Código incorrecto', 'anpa-socios' ), array( 'status' => 400, 'fields' => array( $campo => __( 'Código incorrecto.', 'anpa-socios' ) ) ) );
+		}
+		delete_transient( $chave );
+		return true;
+	}
+
+	/**
+	 * 1.129.0: the pending change of the member's own address, if there is a live one
+	 * with a link (so the confirmation page knows which address it would confirm).
+	 *
+	 * @param  int $socio_id Member.
+	 * @return string The pending new address, or '' when there is none.
+	 */
+	public static function enderezo_pendente( int $socio_id ): string {
+		$p = get_transient( 'anpa_cambio_email_' . $socio_id );
+		return is_array( $p ) && isset( $p['email'], $p['expira'] ) && (int) $p['expira'] > time() ? (string) $p['email'] : '';
+	}
+
+	/**
+	 * 1.129.0: checks the LINK of a pending email change, as comprobar_codigo() checks
+	 * the code (same attempts count, same single use: the pending change is used up).
+	 * Only the member's own address has a link.
+	 *
+	 * @param  int    $socio_id Member asking for the change.
+	 * @param  string $novo     New address (must be the pending one).
+	 * @param  string $token    Raw token from the link.
+	 * @return true|WP_Error
+	 */
+	public static function comprobar_enlace( int $socio_id, string $novo, string $token ) {
+		$chave    = 'anpa_cambio_email_' . $socio_id;
+		$pendente = get_transient( $chave );
+		$caducado = new WP_Error( 'anpa_area_email_code_expired', __( 'A ligazón caducou ou xa non vale. Garda de novo para recibir outra.', 'anpa-socios' ), array( 'status' => 400 ) );
+		if ( ! self::pendente_vixente( $pendente, $novo, time() ) || ! isset( $pendente['enlace'] ) || ! ANPA_Socios_Enlace::formato_valido( $token ) ) {
+			return $caducado;
+		}
+		++$pendente['intentos'];
+		set_transient( $chave, $pendente, max( 1, (int) $pendente['expira'] - time() ) );
+		if ( ! hash_equals( (string) $pendente['enlace'], ANPA_Socios_Enlace::digest( $token ) ) ) {
+			return $caducado;
 		}
 		delete_transient( $chave );
 		return true;

@@ -41,8 +41,9 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Ola %s,', 'anpa-socios' ) . '</p>' .
 					'<p>' . __( 'O teu código de verificación é:', 'anpa-socios' ) . '</p>' .
 					'<p><strong>%s</strong></p>' .
-					'<p>' . __( 'Este código caduca en 15 minutos.', 'anpa-socios' ) . '</p>',
-					array( 'nome', 'codigo' ),
+					'<p>' . __( 'Este código caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'%s',
+					array( 'nome', 'codigo', 'enlace_html' ),
 				),
 				'text' => array(
 					__( 'Ola %s,', 'anpa-socios' ) . "\n\n" .
@@ -64,8 +65,9 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Pediches entrar na área de socios/as de %s. Este é o teu código:', 'anpa-socios' ) . '</p>' .
 					'<p><strong>%s</strong></p>' .
 					'<p>' . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'%s' .
 					'<p>' . __( 'Se non fuches ti, ignora este correo: sen o código ninguén pode entrar.', 'anpa-socios' ) . '</p>',
-					array( 'association_name', 'codigo' ),
+					array( 'association_name', 'codigo', 'enlace_html' ),
 				),
 				'text' => array(
 					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
@@ -84,8 +86,9 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Estás a facer a alta como socio/a de %s. Para seguir, escribe este código no formulario:', 'anpa-socios' ) . '</p>' .
 					'<p><strong>%s</strong></p>' .
 					'<p>' . __( 'Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'%s' .
 					'<p>' . __( 'Se non pediches a alta, ignora este correo.', 'anpa-socios' ) . '</p>',
-					array( 'association_name', 'codigo' ),
+					array( 'association_name', 'codigo', 'enlace_html' ),
 				),
 				'text' => array(
 					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
@@ -104,8 +107,9 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Pediches entrar no panel das empresas e do comedor de %s, onde están as listas do alumnado das actividades. Este é o código:', 'anpa-socios' ) . '</p>' .
 					'<p><strong>%s</strong></p>' .
 					'<p>' . __( 'Escríbeo na páxina onde o pediches. Caduca en 15 minutos.', 'anpa-socios' ) . '</p>' .
+					'%s' .
 					'<p>' . __( 'Se non o pediches, ignora este correo: sen o código ninguén pode entrar.', 'anpa-socios' ) . '</p>',
-					array( 'association_name', 'codigo' ),
+					array( 'association_name', 'codigo', 'enlace_html' ),
 				),
 				'text' => array(
 					__( 'Ola:', 'anpa-socios' ) . "\n\n" .
@@ -124,8 +128,9 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Na área de socios/as de %s pediuse que este enderezo sexa o novo correo de acceso dunha conta. Para confirmalo, escribe este código:', 'anpa-socios' ) . '</p>' .
 					'<p><strong>%s</strong></p>' .
 					'<p>' . __( 'Caduca en 15 minutos. Mentres non se escriba, o correo de acceso segue sendo o de antes.', 'anpa-socios' ) . '</p>' .
+					'%s' .
 					'<p>' . __( 'Se non sabes nada deste cambio, ignora este correo.', 'anpa-socios' ) . '</p>',
-					array( 'association_name', 'codigo' ),
+					array( 'association_name', 'codigo', 'enlace_html' ),
 				),
 				'text' => array(
 					__( 'Ola:', 'anpa-socios' ) . "\n\n" .

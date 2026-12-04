@@ -165,21 +165,9 @@ final class ANPA_Socios_Verificacion_REST {
 		if ( '' === $ip ) {
 			return new WP_Error( 'origin_unknown', __( 'Non se puido determinar a orixe da solicitude', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
-		// 1.117.0: IPv6 grouped by /64 (ANPA_Socios_Ip).
-		$rl_key      = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
-		$rl_attempts = get_transient( $rl_key );
-		$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
+		if ( ! self::limite_ip_verificacion( $ip ) ) {
 			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
-		$cutoff      = time() - 3600;
-		$rl_attempts = array_values( array_filter(
-			array_merge( $rl_attempts, array( time() ) ),
-			static function ( $ts ) use ( $cutoff ) {
-				return $ts >= $cutoff;
-			}
-		) );
-		set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
 
 		// 1.117.0: wrong codes are also counted per ADDRESS across all its codes
 		// (FALLOS_CODIGO_MAX in 24 h → every code for it refused for an hour). The
@@ -236,6 +224,33 @@ final class ANPA_Socios_Verificacion_REST {
 			// pendente_aprobacion, baixa_pendente); the preflight no longer says it.
 			'destino' => ANPA_Socios_Acceso::destino( $email ),
 		) );
+	}
+
+	/**
+	 * Per-IP limit of code checks (20 per hour; IPv6 grouped by /64, ANPA_Socios_Ip).
+	 * Counts the attempt. Shared by the code check and, since 1.129.0, the magic
+	 * link (ANPA_Socios_Acceso::abrir_enlace), so both ways in have the same limit.
+	 *
+	 * @param  string $ip Request IP.
+	 * @return bool True when the attempt may go on.
+	 */
+	public static function limite_ip_verificacion( string $ip ): bool {
+		$rl_key      = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
+		$rl_attempts = get_transient( $rl_key );
+		$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
+		if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
+			return false;
+		}
+		$cutoff      = time() - 3600;
+		$rl_attempts = array_values( array_filter(
+			array_merge( $rl_attempts, array( time() ) ),
+			static function ( $ts ) use ( $cutoff ) {
+				return $ts >= $cutoff;
+			}
+		) );
+		set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
+
+		return true;
 	}
 
 	/**

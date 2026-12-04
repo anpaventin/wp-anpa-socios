@@ -41,6 +41,7 @@
 	var urls = {
 		codigo: root.dataset.codigoUrl || '',
 		entrar: root.dataset.entrarUrl || '',
+		enlace: root.dataset.enlaceUrl || '',
 		me: root.dataset.meUrl || '',
 		sair: root.dataset.sairUrl || '',
 		logo: root.dataset.logoUrl || '',
@@ -70,6 +71,20 @@
 		return { accion: m[1] === 'volver' ? 'volver' : 'sen_correo', token: /^[^\s#&<>"']{1,512}$/.test(token) ? token : '' };
 	}
 	var ligazonInicial = tomarLigazon();
+	/*
+	 * 1.129.0: the magic link of the login email (#anpa_enlace=<token>). Read and
+	 * removed from the address bar at once; nothing is sent until the person presses
+	 * «Entrar» (a GET never uses the link up).
+	 */
+	function tomarEnlace() {
+		var h = '';
+		try { h = String(window.location.hash || ''); } catch (_) {}
+		var m = /^#anpa_enlace=([A-Za-z0-9_-]{1,128})$/.exec(h);
+		if (!m) { return null; }
+		try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
+		return { token: m[1] };
+	}
+	var enlaceInicial = tomarEnlace();
 	/*
 	 * 1.115.0: the generic window badge (colab-distintivo.js). The same for
 	 * every shop; its texts come translated in data-distintivo. Shown only in
@@ -2650,6 +2665,36 @@
 		enfocar(h);
 	}
 
+	/** The interstitial of the login link: one button sends the POST that uses the link up. */
+	function renderEnlace(e) {
+		asistente = null;
+		limparVista();
+		var h = cabeceira('h2', __( 'Entrar no panel do establecemento', 'anpa-socios' ));
+		var intro = el('p', { class: 'anpa-colab-intro', text: __( 'Preme o botón para entrar. Se non o pediches ti, non premas nada.', 'anpa-socios' ) });
+		var si = boton(__( 'Entrar', 'anpa-socios' ), 'primario', async function () {
+			if (busyDepth > 0) { return; }
+			var res = await api('POST', urls.enlace, { token: e.token }, false);
+			if (!res) { return; } // Network error, already reported: the screen stays to try again.
+			e.token = '';
+			if (!res.ok || !res.data || typeof res.data.session_token !== 'string' || !res.data.session_token) {
+				renderEntrar(true);
+				showMessage(errorMessage(res), 'error');
+				return;
+			}
+			saveToken(res.data.session_token);
+			showMessage('', 'info');
+			cargarPanel(true, '', true);
+		});
+		var non = boton(__( 'Agora non', 'anpa-socios' ), 'ligazon', function () {
+			if (busyDepth > 0) { return; }
+			e.token = '';
+			showMessage('', 'info');
+			inicio(true);
+		});
+		vista.appendChild(el('section', { class: 'anpa-colab-tarxeta-paso' }, [h, intro, el('div', { class: 'anpa-colab-accions' }, [si, non])]));
+		enfocar(h);
+	}
+
 	/** Sends the confirmation of an emailed link (public route, no session). */
 	async function confirmarLigazon(l) {
 		if (busyDepth > 0) { return; }
@@ -2667,7 +2712,9 @@
 
 	/* ── Start ─────────────────────────────────────────────────────── */
 
-	if (ligazonInicial && ligazonInicial.token && urls.volver) {
+	if (enlaceInicial && urls.enlace) {
+		renderEnlace(enlaceInicial);
+	} else if (ligazonInicial && ligazonInicial.token && urls.volver) {
 		renderLigazon(ligazonInicial);
 	} else if (ligazonInicial) {
 		// A broken link: say so and carry on as usual.

@@ -116,6 +116,17 @@ final class ANPA_Socios_Colab_REST {
 				'codigo' => array( 'type' => 'string', 'required' => true ),
 			),
 		) );
+		// 1.129.0: the magic link of the login email (POST only: a GET never consumes it).
+		register_rest_route( self::NS, '/colab/enlace', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_enlace' ),
+			'permission_callback' => $publico,
+			'args'                => array(
+				'token' => array( 'type' => 'string', 'required' => true, 'validate_callback' => static function ( $v ) {
+					return is_string( $v ) && '' !== $v && strlen( $v ) <= 64;
+				} ),
+			),
+		) );
 		register_rest_route( self::NS, '/colab/me', array(
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -391,13 +402,14 @@ final class ANPA_Socios_Colab_REST {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET usado = 1 WHERE email = %s AND usado = 0", $email ) );
 		$codigo = ANPA_Socios_Codigo_Generator::generate();
+		$expira = ANPA_Socios_Codigo_Generator::expiry( time() );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- own table.
 		$ok = $wpdb->insert(
 			$t,
 			array(
 				'email'       => $email,
 				'codigo_hash' => ANPA_Socios_Codigo_Generator::hash_code( $codigo ),
-				'expira_ts'   => ANPA_Socios_Codigo_Generator::expiry( time() ),
+				'expira_ts'   => $expira,
 				'intentos'    => 0,
 				'usado'       => 0,
 				'ip'          => self::ip(),
@@ -406,7 +418,9 @@ final class ANPA_Socios_Colab_REST {
 			array( '%s', '%s', '%d', '%d', '%d', '%s', '%d' )
 		);
 		if ( false !== $ok ) {
-			self::enviar_codigo_tras_resposta( $email, $codigo );
+			// 1.129.0: the link of this code (one record with it); the URL goes in the queued mail.
+			$enlace = ANPA_Socios_Enlace::para_codigo( $email, (int) $wpdb->insert_id, $expira, 'colab' );
+			self::enviar_codigo_tras_resposta( $email, $codigo, $enlace );
 		}
 
 		return $xenerica;
@@ -426,10 +440,11 @@ final class ANPA_Socios_Colab_REST {
 	 *
 	 * @param  string $email  Shop address.
 	 * @param  string $codigo Plain code (never logged).
+	 * @param  string $enlace Magic-link URL of this code ('' = none).
 	 * @return void
 	 */
-	private static function enviar_codigo_tras_resposta( string $email, string $codigo ): void {
-		self::$cola_codigos[] = array( $email, $codigo );
+	private static function enviar_codigo_tras_resposta( string $email, string $codigo, string $enlace = '' ): void {
+		self::$cola_codigos[] = array( $email, $codigo, $enlace );
 		if ( 1 === count( self::$cola_codigos ) ) {
 			add_action( 'shutdown', array( __CLASS__, 'baleirar_codigos' ), 100 );
 		}
@@ -454,8 +469,8 @@ final class ANPA_Socios_Colab_REST {
 				unset( $e );
 			}
 		}
-		foreach ( $cola as list( $email, $codigo ) ) {
-			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'colab' );
+		foreach ( $cola as list( $email, $codigo, $enlace ) ) {
+			ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'colab', $enlace );
 		}
 	}
 
@@ -502,6 +517,53 @@ final class ANPA_Socios_Colab_REST {
 		if ( 1 !== (int) $usado || null === ANPA_Socios_Colab_Service::comercio_activo( $email ) ) {
 			return $erro;
 		}
+		ANPA_Socios_Verificacion_REST::limpar_fallos( $email, self::AMBITO_FALLOS );
+		$sesion = ANPA_Socios_Area_REST::issue_session( ANPA_Socios_Colab_DB::sesions(), $email );
+		if ( is_wp_error( $sesion ) ) {
+			return $sesion;
+		}
+
+		return new WP_REST_Response( array( 'session_token' => $sesion['session_token'], 'expires_in' => $sesion['expires_in'] ), 200 );
+	}
+
+	/**
+	 * POST /colab/enlace — 1.129.0: the magic link of the login email. The link and
+	 * its code are one record: the link is checked with the same limits as the code
+	 * (per IP, per-address lockout) and the code row it was issued with is used up
+	 * in one statement. The session is issued as in handle_entrar() (User-Agent of
+	 * THIS request) and the answer has the same shape.
+	 *
+	 * @param  WP_REST_Request $request Request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function handle_enlace( WP_REST_Request $request ) {
+		global $wpdb;
+		$erro  = new WP_Error( 'anpa_colab_enlace', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		$token = (string) $request->get_param( 'token' );
+		if ( ! self::limite_ip( 'anpa_colab_ent_ip_', 20, HOUR_IN_SECONDS ) ) {
+			return new WP_Error( 'anpa_colab_limite', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$rex = ANPA_Socios_Enlace::ler( $token );
+		if ( null === $rex || 'colab' !== $rex['ambito'] ) {
+			return $erro;
+		}
+		$email = $rex['email'];
+		if ( ANPA_Socios_Verificacion_REST::bloqueado( $email, self::AMBITO_FALLOS ) ) {
+			return new WP_Error( 'anpa_colab_limite', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$t = ANPA_Socios_Colab_DB::codigos();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, expira_ts FROM {$t} WHERE id = %d AND email = %s AND usado = 0", $rex['cod'], $email ), ARRAY_A );
+		if ( ! is_array( $row ) || (int) $row['expira_ts'] < time() ) {
+			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email, self::AMBITO_FALLOS );
+			return $erro;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		$usado = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET usado = 1 WHERE id = %d AND usado = 0", (int) $row['id'] ) );
+		if ( 1 !== (int) $usado || null === ANPA_Socios_Colab_Service::comercio_activo( $email ) ) {
+			return $erro;
+		}
+		ANPA_Socios_Enlace::borrar( $token );
 		ANPA_Socios_Verificacion_REST::limpar_fallos( $email, self::AMBITO_FALLOS );
 		$sesion = ANPA_Socios_Area_REST::issue_session( ANPA_Socios_Colab_DB::sesions(), $email );
 		if ( is_wp_error( $sesion ) ) {

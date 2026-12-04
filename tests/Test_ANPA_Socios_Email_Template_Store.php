@@ -112,6 +112,6 @@ final class Test_ANPA_Socios_Email_Template_Store extends TestCase {
 		$this->assertArrayHasKey( 'html', $vars );
 		$this->assertArrayHasKey( 'text', $vars );
 		$this->assertSame( array( 'association_name' ), $vars['subject'] );
-		$this->assertSame( array( 'nome', 'codigo' ), $vars['html'] );
+		$this->assertSame( array( 'nome', 'codigo', 'enlace_html' ), $vars['html'] ); // 1.129.0: the magic-link block.
 	}
 }

@@ -195,6 +195,7 @@ require_once __DIR__ . '/../includes/lib/class-anpa-socios-crypto.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-codigo-generator.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-rate-limiter.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-area-session.php';
+require_once __DIR__ . '/../includes/lib/class-anpa-socios-enlace.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-roles.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-flow.php';
 require_once __DIR__ . '/../includes/lib/class-anpa-socios-admin-payload.php';

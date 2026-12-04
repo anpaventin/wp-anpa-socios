@@ -84,6 +84,10 @@ class ANPA_Socios_Unified_Page {
 		// 1.55.1: company emails enter through this same form and land on the company panel.
 		$empresa_request_code_url = rest_url( 'anpa-socios/v1/empresa/solicitar-codigo' );
 		$empresa_session_url      = rest_url( 'anpa-socios/v1/empresa/session' );
+		// 1.129.0: the magic links of the emails (the page that holds them is this one).
+		$enlace_url        = rest_url( 'anpa-socios/v1/area/enlace' );
+		$empresa_enlace_url = rest_url( 'anpa-socios/v1/empresa/enlace' );
+		$enlace_correo_url = rest_url( 'anpa-socios/v1/area/me/enlace-correo' );
 
 		ob_start();
 		?>
@@ -111,7 +115,10 @@ class ANPA_Socios_Unified_Page {
 			data-alta-page-url="<?php echo esc_attr( (string) $alta_page_url ); ?>"
 			data-landing-url="<?php echo esc_attr( ANPA_Socios_Admin_Settings::landing_page_url() ); ?>"
 			data-empresa-request-code-url="<?php echo esc_attr( $empresa_request_code_url ); ?>"
-			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>">
+			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>"
+			data-enlace-url="<?php echo esc_attr( $enlace_url ); ?>"
+			data-empresa-enlace-url="<?php echo esc_attr( $empresa_enlace_url ); ?>"
+			data-enlace-correo-url="<?php echo esc_attr( $enlace_correo_url ); ?>">
 
 			<?php if ( $is_preseason ) : ?>
 			<!-- PRE-SEASON: course not started yet; only admins can log in. -->
@@ -131,7 +138,7 @@ class ANPA_Socios_Unified_Page {
 			<div data-step="alta" hidden>
 				<h2><?php esc_html_e( 'Entra na área de socios/as', 'anpa-socios' ); ?></h2>
 				<?php // 1.96.0: say what the area is for and how the code works (the old text spoke only about the alta form). ?>
-				<p><?php esc_html_e( 'Escribe o teu correo e enviarémosche un código de 6 díxitos. Con el entras sen contrasinal para ver e cambiar os teus datos, os teus fillos/as, as extraescolares e a conta bancaria.', 'anpa-socios' ); ?></p>
+				<p><?php esc_html_e( 'Escribe o teu correo e enviarémosche un código de 6 díxitos e, no mesmo correo, unha ligazón para entrar directamente co botón. Con calquera dos dous entras sen contrasinal para ver e cambiar os teus datos, os teus fillos/as, as extraescolares e a conta bancaria.', 'anpa-socios' ); ?></p>
 				<p class="anpa-unified-nota"><?php echo sprintf( esc_html__( 'Aínda non es socio/a da %s? Escribe igualmente o teu correo: despois do código completas a alta.', 'anpa-socios' ), esc_html( ANPA_Socios_Config::association_name() ) ); ?></p>
 				<label for="anpa-unified-email"><?php esc_html_e( 'Email', 'anpa-socios' ); ?></label>
 				<input id="anpa-unified-email" type="email" autocomplete="email" required placeholder="<?php esc_attr_e( 'nome@exemplo.com', 'anpa-socios' ); ?>">
@@ -158,6 +165,17 @@ class ANPA_Socios_Unified_Page {
 				<p class="anpa-unified-volver"><button type="button" class="anpa-unified-ligazon" data-action="back-email"><?php esc_html_e( 'Usar outro correo', 'anpa-socios' ); ?></button></p>
 			</div>
 
+
+			<!-- STEP: enlace -- 1.129.0: interstitial of the magic link of an email. A GET never uses
+			     the link up: only this button (POST) does. unified.js fills the texts. -->
+			<div data-step="enlace" hidden>
+				<h2 data-enlace-titulo></h2>
+				<p data-enlace-texto></p>
+				<div class="anpa-unified-actions">
+					<button type="button" class="wp-element-button" data-action="usar-enlace"><?php esc_html_e( 'Entrar', 'anpa-socios' ); ?></button>
+				</div>
+				<p class="anpa-unified-volver"><button type="button" class="anpa-unified-ligazon" data-action="enlace-cancelar"><?php esc_html_e( 'Agora non', 'anpa-socios' ); ?></button></p>
+			</div>
 
 			<!-- STEP: inactivo -- member has been deactivated -->
 			<div data-step="inactivo" hidden>

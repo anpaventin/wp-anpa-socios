@@ -63,7 +63,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 			'Código para entrar na área de socios/as',
 			'cando'         => 'Cada vez que unha familia pide un código para entrar na área de socios/as.',
 			'destinatarios' => 'A persoa que pide o código, no correo que escribiu.',
-			'descricion'    => 'O código de seis cifras para entrar na área, que caduca aos 15 minutos.',
+			'descricion'    => 'O código de seis cifras para entrar na área, que caduca aos 15 minutos, e un botón coa ligazón para entrar directamente (o dato «Botón e ligazón»; se o texto non o leva, engádese ao final).',
 		),
 		'verification_code_alta'           => array(
 			'xeral',

@@ -102,7 +102,8 @@ final class ANPA_Socios_Acceso {
 			return 'limitado';
 		}
 
-		$contexto = self::contexto_correo( self::destino( $email ) );
+		$destino  = self::destino( $email );
+		$contexto = self::contexto_correo( $destino );
 		$codigo   = ANPA_Socios_Codigo_Generator::generate();
 		$hash     = ANPA_Socios_Codigo_Generator::hash_code( $codigo );
 		$expira   = date( 'Y-m-d H:i:s', ANPA_Socios_Codigo_Generator::expiry( time() ) ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date -- same clock as the other code writers.
@@ -120,6 +121,7 @@ final class ANPA_Socios_Acceso {
 			array( 'email' => $email, 'codigo_hash' => $hash, 'expira_en' => $expira, 'intentos' => 0, 'usado' => 0, 'ip' => $ip ),
 			array( '%s', '%s', '%s', '%d', '%d', '%s' )
 		) : false;
+		$codigo_id = (int) $wpdb->insert_id;
 		if ( false === $inserted ) {
 			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 			return 'erro_bd';
@@ -130,12 +132,66 @@ final class ANPA_Socios_Acceso {
 			return 'erro_bd';
 		}
 
-		if ( ! ANPA_Socios_Email::enviar_codigo( $email, $codigo, $contexto ) ) {
+		// 1.129.0: the magic link of this code (one record with it), only for an address
+		// that has somewhere to log in: a member or a company. A new applicant, a former
+		// member or a pending one gets the code alone.
+		$enlace = '';
+		if ( 'empresa' === $destino || in_array( $destino, array( 'area', 'baixa_pendente' ), true ) ) {
+			$enlace = ANPA_Socios_Enlace::para_codigo( $email, $codigo_id, ANPA_Socios_Codigo_Generator::expiry( time() ), 'empresa' === $destino ? 'empresa' : 'area' );
+		}
+		if ( ! ANPA_Socios_Email::enviar_codigo( $email, $codigo, $contexto, $enlace ) ) {
 			error_log( '[anpa-socios] code email failed (wp_mail)' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational SMTP failure signal; no email/code is logged.
 			return 'erro_correo';
 		}
 
 		return 'enviado';
+	}
+
+	/**
+	 * 1.129.0: opens a magic link of the member or company flow: the same limits as
+	 * the code check (per IP, and the per-address lockout), then the link is checked
+	 * and, in ONE statement, the code row it was issued with is used up. That is the
+	 * only thing that consumes the link, and it uses up the code too.
+	 *
+	 * @param  string $token  Raw token from the request body.
+	 * @param  string $ip     Request IP.
+	 * @param  string $ambito 'area' (members) or 'empresa' (companies).
+	 * @return string|WP_Error The address the code was sent to, or the error to answer.
+	 */
+	public static function abrir_enlace( string $token, string $ip, string $ambito ) {
+		global $wpdb;
+
+		if ( '' === $ip ) {
+			return new WP_Error( 'origin_unknown', __( 'Non se puido determinar a orixe da solicitude', 'anpa-socios' ), array( 'status' => 400 ) );
+		}
+		if ( ! ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip ) ) {
+			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$erro = new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
+		$rex  = ANPA_Socios_Enlace::ler( $token );
+		if ( null === $rex || $ambito !== $rex['ambito'] ) {
+			return $erro;
+		}
+		$email = $rex['email'];
+		if ( ANPA_Socios_Verificacion_REST::bloqueado( $email ) ) {
+			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
+		}
+		$tabela = $wpdb->prefix . 'anpa_codigos_verificacion';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- shared verification-code table.
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, expira_en FROM {$tabela} WHERE id = %d AND email = %s AND usado = 0", $rex['cod'], $email ) );
+		if ( ! $row || ANPA_Socios_Codigo_Generator::is_expired( (int) strtotime( (string) $row->expira_en ) ) ) {
+			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email );
+			return $erro;
+		}
+		// Single use: only the request that flips the row gets in.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- shared verification-code table.
+		if ( 1 !== (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tabela} SET usado = 1 WHERE id = %d AND usado = 0", (int) $row->id ) ) ) {
+			return $erro;
+		}
+		ANPA_Socios_Enlace::borrar( $token );
+		ANPA_Socios_Verificacion_REST::limpar_fallos( $email );
+
+		return $email;
 	}
 
 	/**
