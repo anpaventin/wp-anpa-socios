@@ -187,7 +187,7 @@ final class ANPA_Socios_Acceso {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- shared verification-code table.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, expira_en FROM {$tabela} WHERE id = %d AND email = %s AND usado = 0", $rex['cod'], $email ) );
 		if ( ! $row || ANPA_Socios_Codigo_Generator::is_expired( (int) strtotime( (string) $row->expira_en ) ) ) {
-			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email );
+			// A genuine link (its digest matched) whose code is already used or expired is a late click, not a guess: no failure counted.
 			return $erro;
 		}
 		// Single use: only the request that flips the row gets in.

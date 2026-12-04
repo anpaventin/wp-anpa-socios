@@ -555,7 +555,7 @@ final class ANPA_Socios_Colab_REST {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, expira_ts FROM {$t} WHERE id = %d AND email = %s AND usado = 0", $rex['cod'], $email ), ARRAY_A );
 		if ( ! is_array( $row ) || (int) $row['expira_ts'] < time() ) {
-			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email, self::AMBITO_FALLOS );
+			// A genuine link whose code is already used or expired is a late click, not a guess: no failure counted.
 			return $erro;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.

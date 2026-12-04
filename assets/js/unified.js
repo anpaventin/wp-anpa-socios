@@ -753,7 +753,7 @@
 		skipBtn.addEventListener('click', function () {
 			token = '';
 			if (correo) {
-				if (!openAreaInline(cfg)) { entry('', false); }
+				openAreaInline(cfg).then(function (ok) { if (!ok) { entry('', false); } });
 				return;
 			}
 			entry('', false);

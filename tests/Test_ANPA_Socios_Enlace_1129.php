@@ -297,6 +297,16 @@ final class Test_ANPA_Socios_Enlace_1129 extends TestCase {
 		$this->assertSame( 1, $this->db->vivos( 'codigos', self::SOCIA ), 'a late link does not touch the row' );
 	}
 
+	/** Verifier advisory 3: a genuine link clicked after its code was used is a late click, not a guess. */
+	public function test_a_late_click_on_a_genuine_link_never_locks_the_address(): void {
+		for ( $i = 0; $i < 12; $i++ ) {
+			$t = $this->pedir_membro();
+			$this->db->query( 'UPDATE wp_anpa_codigos_verificacion SET usado = 1 WHERE id = ' . array_key_last( $this->db->codigos ) . ' AND usado = 0' );
+			$this->assertInstanceOf( WP_Error::class, ANPA_Socios_Area_REST::handle_enlace( $this->peticion( array( 'token' => $t ) ) ) );
+		}
+		$this->assertFalse( ANPA_Socios_Verificacion_REST::bloqueado( self::SOCIA ), 'late clicks do not lock the address' );
+	}
+
 	public function test_a_link_of_another_flow_is_refused_by_this_route_and_not_used_up(): void {
 		$t = $this->pedir_membro();
 		$this->assertInstanceOf( WP_Error::class, ANPA_Socios_Empresa_REST::handle_enlace( $this->peticion( array( 'token' => $t ) ) ) );

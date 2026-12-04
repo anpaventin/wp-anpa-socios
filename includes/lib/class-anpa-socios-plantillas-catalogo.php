@@ -77,14 +77,14 @@ final class ANPA_Socios_Plantillas_Catalogo {
 			'Código para entrar no panel das empresas',
 			'cando'         => 'Cada vez que unha empresa de actividades ou o comedor pide un código para entrar no seu panel.',
 			'destinatarios' => 'A empresa ou o comedor, no correo que ten rexistrado.',
-			'descricion'    => 'O código de seis cifras para ver as listas do alumnado, que caduca aos 15 minutos.',
+			'descricion'    => 'O código de seis cifras para ver as listas do alumnado, que caduca aos 15 minutos, e un botón coa ligazón para entrar directamente (o dato «Botón e ligazón»; se o texto non o leva, engádese ao final).',
 		),
 		'verification_code_cambio_correo'  => array(
 			'xeral',
 			'Código para confirmar un correo novo',
 			'cando'         => 'Cando na área de socios/as alguén cambia o correo de acceso (o seu ou o do outro proxenitor/titor).',
 			'destinatarios' => 'O correo NOVO, para comprobar que é de quen o escribiu.',
-			'descricion'    => 'O código de seis cifras que confirma o correo novo; ata entón segue valendo o de antes.',
+			'descricion'    => 'O código de seis cifras que confirma o correo novo, e un botón coa ligazón para confirmalo directamente desde o mesmo navegador onde está aberta a área (o dato «Botón e ligazón»; se o texto non o leva, engádese ao final); ata entón segue valendo o correo de antes.',
 		),
 		'confirmacion_segundo_proxenitor'  => array(
 			'socios',
