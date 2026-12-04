@@ -369,6 +369,7 @@
 			fase1Token = '';
 			clearAreaToken();
 			root.classList.remove('anpa-area-wide');
+			if (navTabs) { navTabs.limpar(); }
 			hideSessionHeader();
 			if (wasArea) {
 				showSocioLoggedOut(__( 'A túa sesión pechouse por inactividade.', 'anpa-socios' ), 'info');
@@ -427,16 +428,51 @@
 		// The nav (and the panel's shortcut buttons) route via data-nav using a
 		// single dispatcher that reuses the existing loaders/handlers, so no
 		// behaviour is duplicated and no wiring is removed.
-		function setActiveNav(step) {
-			root.querySelectorAll('[data-area-nav] [data-nav]').forEach(function (b) {
-				if (b.dataset.nav === step) {
-					b.setAttribute('aria-current', 'page');
-					b.classList.add('is-active');
-				} else {
-					b.removeAttribute('aria-current');
-					b.classList.remove('is-active');
-				}
+		// 1.126.0: the bar is the shared tab component (anpa-pestanas.js): ARIA
+		// roles, arrows/Home/End, #hash deep links and the back button. The ids
+		// are the address fragments (#extraescolares, #conta...).
+		var NAV_IDS = { panel: 'inicio', extraescolares: 'extraescolares', fillos: 'fillos', profile: 'datos', banking: 'conta' };
+		var NAV_STEPS = {};
+		Object.keys(NAV_IDS).forEach(function (k) { NAV_STEPS[NAV_IDS[k]] = k; });
+		var navTabs = null;
+		(function montarNavegacion() {
+			var barra = root.querySelector('[data-area-tabs]');
+			if (!barra || !window.AnpaPestanas) { return; }
+			var lista = [];
+			barra.querySelectorAll('[data-nav]').forEach(function (b) {
+				var id = NAV_IDS[b.dataset.nav];
+				if (id) { lista.push({ id: id, tab: b, panel: root.querySelector('[data-step="' + b.dataset.nav + '"]') }); }
 			});
+			navTabs = window.AnpaPestanas.montar({
+				barra: barra,
+				pestanas: lista,
+				padrao: 'inicio',
+				ocultar: false,
+				// Address changes only matter while a member is inside the area.
+				activo: function () {
+					var hdr = root.querySelector('[data-session-header]');
+					return !!areaToken && !!hdr && !hdr.hidden;
+				},
+				// The focus stays on the tab (tabs pattern), for click and keys alike.
+				alEscoller: function (id) { navigateArea(NAV_STEPS[id], { semFoco: true, inicial: true }); },
+			});
+		}());
+
+		/** Marks the tab of a step; `inicial`: the address is already right (no new entry). */
+		function setActiveNav(step, inicial) {
+			if (navTabs && NAV_IDS[step]) { navTabs.marcar(NAV_IDS[step], !inicial, false); }
+		}
+
+		/** After login/restore: the tab named in the address, else Inicio. */
+		function abrirInicio() {
+			var id = window.AnpaPestanas ? window.AnpaPestanas.idDoEnderezo(Object.keys(NAV_STEPS)) : '';
+			if (id && id !== 'inicio') {
+				navigateArea(NAV_STEPS[id], { inicial: true });
+				return;
+			}
+			renderPanel();
+			showStep(root, 'panel');
+			setActiveNav('panel', true);
 		}
 
 		function renderPanel() {
@@ -683,7 +719,8 @@
 				});
 		}
 
-		function navigateArea(step) {
+		function navigateArea(step, opts) {
+			opts = opts || {};
 			showMessage(root, '', 'info');
 			if (step === 'panel') {
 				renderPanel();
@@ -702,8 +739,9 @@
 			} else if (step === 'profile') {
 				showStep(root, 'profile');
 			}
-			setActiveNav(step);
-			// Move focus to the section heading for keyboard/screen-reader users.
+			setActiveNav(step, opts.inicial);
+			// Keys keep the focus on the tab; otherwise it goes to the section heading.
+			if (opts.semFoco) { return; }
 			var heading = root.querySelector('[data-step="' + step + '"] h2');
 			if (heading) {
 				heading.setAttribute('tabindex', '-1');
@@ -712,7 +750,10 @@
 			scrollToStep(root, step);
 		}
 
+		// The tabs of the bar are wired by the shared component; the shortcut
+		// buttons elsewhere (data-nav) go through the same dispatcher.
 		root.querySelectorAll('[data-nav]').forEach(function (btn) {
+			if (btn.closest('[data-area-tabs]')) { return; }
 			btn.addEventListener('click', function () { navigateArea(btn.dataset.nav); });
 		});
 
@@ -728,6 +769,7 @@
 			fase1Token = '';
 			clearAreaToken();
 			clearIdleTimers();
+			if (navTabs) { navTabs.limpar(); }
 			hideSessionHeader();
 			root.classList.remove('anpa-area-wide');
 			if (wasArea) {
@@ -868,9 +910,7 @@
 				if (typeof window.anpaHeaderNavCheck === 'function') {
 					window.anpaHeaderNavCheck();
 				}
-				renderPanel();
-				showStep(root, 'panel');
-				setActiveNav('panel');
+				abrirInicio();
 				showMessage(root, '', 'info');
 				return;
 			}
@@ -3097,18 +3137,6 @@
 			descargarEmpresa('formato=ods', nomeFicheiro([__( 'Comedor', 'anpa-socios' ), __( 'Listado completo', 'anpa-socios' )], 'ods'));
 		});
 
-		// Empresa logout
-		bind('[data-action="empresa-logout"]', 'click', async () => {
-			if (empresaToken) {
-				await empresaCallChecked('DELETE', root.dataset.empresaLogoutUrl, null);
-			}
-			empresaToken = '';
-			clearIdleTimers();
-			hideSessionHeader();
-			showStep(root, 'email');
-			showMessage(root, __( 'Sesión pechada.', 'anpa-socios' ), 'success');
-		});
-
 		// ── Persistent session recovery on page load ─────────────────────
 		// If the browser has a valid stored area token, try to restore the
 		// profile without asking for a new code. On failure, silently fall
@@ -3166,9 +3194,7 @@
 				fillProfile(root, profile);
 				showSessionHeader(status.email);
 				startIdleTimers();
-				renderPanel();
-				showStep(root, 'panel');
-				setActiveNav('panel');
+				abrirInicio();
 				return true;
 			}());
 

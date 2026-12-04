@@ -54,8 +54,9 @@ final class Test_ANPA_Socios_Fase32_Area_Shell extends TestCase {
 		$this->assertStringContainsString( 'function renderPanel(', $this->js );
 		$this->assertStringContainsString( 'function navigateArea(', $this->js );
 		$this->assertStringContainsString( 'function setActiveNav(', $this->js );
-		// Navigation is wired via data-nav.
+		// Navigation is wired via data-nav (the bar itself by the shared tab component).
 		$this->assertStringContainsString( "querySelectorAll('[data-nav]')", $this->js );
+		$this->assertStringContainsString( 'window.AnpaPestanas.montar(', $this->js );
 	}
 
 	public function test_redundant_back_buttons_removed(): void {

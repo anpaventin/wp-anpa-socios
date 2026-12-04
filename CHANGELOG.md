@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.126.0] - 2026-12-04
+
+### Changed
+
+- **As pestanas das tendas e a barra da área de socios son agora o mesmo compoñente.** Ambas usan o mesmo código para as pestanas: funcionan co teclado (frechas esquerda e dereita, Inicio e Fin), o botón de atrás do navegador volve á pestana anterior e cada sección ten unha ligazón directa (por exemplo `#fillos` ou `#conta` na área de socios). A orde e os nomes das pestanas non cambian.
+- **«Pechar sesión» está só nun sitio, arriba.** Na área de socios queda un único botón, na parte de arriba, xunto a «Conectada/o como…», no mesmo sitio onde o panel das tendas ten «Saír». Quitouse o segundo botón da tarxeta da empresa.
+
 ## [1.125.0] - 2026-12-04
 
 ### Changed

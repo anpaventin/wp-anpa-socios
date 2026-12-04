@@ -550,17 +550,20 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 
 	public function test_shop_panel_has_a_menu_and_a_help_tab(): void {
 		$js = $this->src( 'assets/js/colab-portal.js' );
-		foreach ( array( "role: 'tablist'", "role: 'tab'", "role: 'tabpanel'", "'aria-controls': 'anpa-colab-panel-' + x.id", "'aria-labelledby': 'anpa-colab-pestana-' + x.id", "botons[k].setAttribute('aria-selected', si ? 'true' : 'false');", "ev.key === 'ArrowRight'", "ev.key === 'Home'", "window.addEventListener('hashchange'" ) as $t ) {
-			$this->assertStringContainsString( $t, $js, $t );
+		// 1.126.0: roles, keys, #hash and back button live in the shared component.
+		$shared = $this->src( 'assets/js/anpa-pestanas.js' );
+		foreach ( array( "setAttribute('role', 'tablist')", "setAttribute('role', 'tab')", "setAttribute('role', 'tabpanel')", "setAttribute('aria-controls'", "setAttribute('aria-labelledby'", "p.tab.setAttribute('aria-selected', si ? 'true' : 'false');", "'ArrowRight'", "'Home'", "window.addEventListener('hashchange'" ) as $t ) {
+			$this->assertStringContainsString( $t, $shared, $t );
 		}
+		$this->assertStringContainsString( 'window.AnpaPestanas.montar(', $js );
 		$this->assertStringContainsString( "pestana = (panel.ofertas || []).length === 0 && ids.indexOf('axuda') >= 0 ? 'axuda' : ids[0];", $js, 'the help opens by itself while the shop has no offer' );
 		$this->assertStringContainsString( "{ id: 'datos', sec: seccionDatos() },", $js );
 		$this->assertStringContainsString( "{ id: 'axuda', sec: seccionAxuda() },", $js );
 		$this->assertStringContainsString( "JSON.parse(root.dataset.axuda || 'null')", $js );
 		$page = $this->src( 'includes/class-anpa-socios-colab-page.php' );
 		$this->assertStringContainsString( "' data-axuda=\"' . esc_attr( (string) wp_json_encode( self::textos_axuda() ) ) . '\"'", $page );
-		$css = $this->src( 'assets/css/colab.css' );
-		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-pestanas {', $css );
+		$css = $this->src( 'assets/css/anpa-base.css' ); // 1.126.0: shared tab styles.
+		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-pestanas,', $css );
 		$this->assertStringContainsString( '.anpa-colab-app .anpa-colab-pestana[aria-selected="true"]', $css );
 	}
 

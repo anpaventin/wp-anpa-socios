@@ -116,18 +116,18 @@ class ANPA_Socios_Area_Page {
 			</div>
 			<div class="anpa-area-busy" data-busy hidden aria-hidden="true"><span class="anpa-area-spinner" role="status" aria-label="<?php esc_attr_e( 'Traballando', 'anpa-socios' ); ?>"></span></div>
 			<div class="anpa-area-session-header" data-session-header hidden>
-				<nav class="anpa-area-nav" data-area-nav aria-label="<?php esc_attr_e( 'Navegación da área de socios/as', 'anpa-socios' ); ?>">
-					<div class="anpa-area-nav-links">
-						<button type="button" class="anpa-area-nav-btn" data-nav="panel"><?php esc_html_e( 'Inicio', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-nav-btn" data-nav="extraescolares"><?php esc_html_e( 'Extraescolares', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-nav-btn" data-nav="fillos"><?php esc_html_e( 'Fillos/as', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-nav-btn" data-nav="profile"><?php esc_html_e( 'Os meus datos', 'anpa-socios' ); ?></button>
-						<button type="button" class="anpa-area-nav-btn" data-nav="banking"><?php esc_html_e( 'Conta / IBAN', 'anpa-socios' ); ?></button>
-					</div>
-					<div class="anpa-area-nav-session">
-						<span class="anpa-area-session-who"><?php esc_html_e( 'Conectada/o como', 'anpa-socios' ); ?> <strong data-session-email></strong></span>
-						<button type="button" class="anpa-area-secondary anpa-area-danger" data-action="header-logout"><?php esc_html_e( 'Pechar sesión', 'anpa-socios' ); ?></button>
-					</div>
+				<div class="anpa-area-nav-session">
+					<span class="anpa-area-session-who"><?php esc_html_e( 'Conectada/o como', 'anpa-socios' ); ?> <strong data-session-email></strong></span>
+					<?php // 1.126.0: the only «Pechar sesión» of the area (same place as «Saír» in the shop panel). ?>
+					<button type="button" class="anpa-area-secondary anpa-area-danger" data-action="header-logout"><?php esc_html_e( 'Pechar sesión', 'anpa-socios' ); ?></button>
+				</div>
+				<?php // 1.126.0: tab bar of the shared component (assets/js/anpa-pestanas.js): roles, keys, #hash and back button. ?>
+				<nav class="anpa-area-nav anpa-pestanas" data-area-nav data-area-tabs aria-label="<?php esc_attr_e( 'Navegación da área de socios/as', 'anpa-socios' ); ?>">
+					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-inicio" role="tab" aria-selected="false" aria-controls="anpa-area-panel-inicio" data-nav="panel"><?php esc_html_e( 'Inicio', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-extraescolares" role="tab" aria-selected="false" aria-controls="anpa-area-panel-extraescolares" data-nav="extraescolares"><?php esc_html_e( 'Extraescolares', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-fillos" role="tab" aria-selected="false" aria-controls="anpa-area-panel-fillos" data-nav="fillos"><?php esc_html_e( 'Fillos/as', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-datos" role="tab" aria-selected="false" aria-controls="anpa-area-panel-datos" data-nav="profile"><?php esc_html_e( 'Os meus datos', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-conta" role="tab" aria-selected="false" aria-controls="anpa-area-panel-conta" data-nav="banking"><?php esc_html_e( 'Conta / IBAN', 'anpa-socios' ); ?></button>
 				</nav>
 			</div>
 			<div class="anpa-area-card" data-step="email" hidden>
@@ -169,7 +169,7 @@ class ANPA_Socios_Area_Page {
 			</div>
 
 			<!-- ── Panel / welcome dashboard (fase32): shown on entry, highlights extraescolares ── -->
-			<div class="anpa-area-card" data-step="panel" hidden>
+			<div class="anpa-area-card" id="anpa-area-panel-inicio" data-step="panel" hidden>
 				<h2 data-panel-saudo><?php esc_html_e( 'A túa área de socio/a', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted"><?php esc_html_e( 'Dende aquí xestionas as actividades extraescolares e os datos da túa familia.', 'anpa-socios' ); ?></p>
 				<p class="anpa-area-baixa-status" data-panel-baixa hidden></p>
@@ -203,7 +203,7 @@ class ANPA_Socios_Area_Page {
 			</div>
 
 			<!-- ── Profile step (fase8b: expanded with telefono, nif, email, proxenitor2, banking) ── -->
-			<div class="anpa-area-card" data-step="profile" hidden>
+			<div class="anpa-area-card" id="anpa-area-panel-datos" data-step="profile" hidden>
 				<h2><?php esc_html_e( 'Os teus datos', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted" data-profile-help></p>
 				<p><strong>Email:</strong> <span data-profile-email></span></p>
@@ -270,7 +270,7 @@ class ANPA_Socios_Area_Page {
 			</div>
 
 			<!-- ── Banking / Modificación do IBAN (fase 1.20.0; fase32: enfocado no IBAN) ── -->
-			<div class="anpa-area-card" data-step="banking" hidden>
+			<div class="anpa-area-card" id="anpa-area-panel-conta" data-step="banking" hidden>
 				<h2>Modificación do IBAN</h2>
 				<p class="anpa-area-muted">Prefíllanse os datos gardados que non están cifrados. Por seguridade, o <strong>IBAN</strong> e o <strong>NIF/NIE do titular</strong> están cifrados e non se poden mostrar: para gardar os cambios debes reintroducilos. Amósase o valor actual enmascarado como referencia.</p>
 				<p class="anpa-area-required-warning" data-banking-missing hidden></p>
@@ -310,7 +310,7 @@ class ANPA_Socios_Area_Page {
 				</div>
 			</div>
 
-			<div class="anpa-area-card" data-step="fillos" hidden>
+			<div class="anpa-area-card" id="anpa-area-panel-fillos" data-step="fillos" hidden>
 				<h2><?php esc_html_e( 'Os teus fillos e fillas', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted"><?php esc_html_e( 'Engade, edita ou da de baixa os datos básicos dos teus fillos/as. Só ti podes ver e xestionar os teus.', 'anpa-socios' ); ?></p>
 				<div data-fillos-list></div>
@@ -336,7 +336,7 @@ class ANPA_Socios_Area_Page {
 				</div>
 			</div>
 
-			<div class="anpa-area-card" data-step="extraescolares" hidden>
+			<div class="anpa-area-card" id="anpa-area-panel-extraescolares" data-step="extraescolares" hidden>
 				<h2><?php esc_html_e( 'Actividades extraescolares', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted"><?php esc_html_e( 'Anota os teus fillos/as nas actividades dispoñibles. Se un grupo está completo, entrarán na lista de espera e avisarémosvos por correo se queda praza.', 'anpa-socios' ); ?></p>
 				<div data-extra-matriculas></div>
@@ -358,7 +358,6 @@ class ANPA_Socios_Area_Page {
 					<button type="button" data-action="empresa-export-ods-comedor" hidden><?php esc_html_e( 'Descargar listado completo (.ods)', 'anpa-socios' ); ?></button>
 					<button type="button" class="anpa-area-secondary" data-action="empresa-export" data-ambito="activos"><?php esc_html_e( 'CSV: alumnado que asiste agora', 'anpa-socios' ); ?></button>
 					<button type="button" class="anpa-area-secondary" data-action="empresa-export" data-ambito="todos"><?php esc_html_e( 'CSV: listado completo', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-secondary" data-action="empresa-logout"><?php esc_html_e( 'Pechar sesión', 'anpa-socios' ); ?></button>
 				</div>
 				<p class="anpa-area-muted" data-empresa-ods-axuda><?php esc_html_e( 'A folla de cálculo (.ods, ábrese con Excel, LibreOffice ou Google Sheets) descárgase por actividade no apartado «Actividades ofertadas», máis abaixo.', 'anpa-socios' ); ?></p>
 				<details class="anpa-empresa-csv-guia">
@@ -456,7 +455,7 @@ class ANPA_Socios_Area_Page {
 		}
 		// 1.112.0: the scripts the modules' panels need (the member card draws a QR
 		// with the vendored generator; its module also enqueues its styles).
-		$deps = array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils' );
+		$deps = array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils', ANPA_Socios_Assets::tabs_script() );
 		foreach ( self::seccions_modulos() as $seccion ) {
 			foreach ( $seccion['scripts'] as $handle ) {
 				if ( ! in_array( $handle, $deps, true ) ) {

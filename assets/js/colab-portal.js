@@ -965,10 +965,7 @@
 
 	/** The tab named in the address (#axuda from the welcome email), or ''. */
 	function pestanaDoEnderezo() {
-		var h = '';
-		try { h = String(window.location.hash || ''); } catch (_) {}
-		var m = /^#([a-z]+)$/.exec(h);
-		return m && PESTANAS.indexOf(m[1]) >= 0 ? m[1] : '';
+		return window.AnpaPestanas ? window.AnpaPestanas.idDoEnderezo(PESTANAS) : '';
 	}
 
 	/** The tab shown; kept when the panel is drawn again after saving. */
@@ -1013,74 +1010,48 @@
 			pestana = (panel.ofertas || []).length === 0 && ids.indexOf('axuda') >= 0 ? 'axuda' : ids[0];
 		}
 		var nomes = nomesPestanas();
-		var barra = el('div', { class: 'anpa-colab-pestanas', attrs: { role: 'tablist', 'aria-label': __( 'Seccións do panel', 'anpa-socios' ) } });
+		var barra = el('div', { class: 'anpa-colab-pestanas' });
 		var corpo = el('div', { class: 'anpa-colab-pestanas-corpo' });
 		var botons = {};
-		var paneis = {};
+		var lista2 = [];
 		seccions.forEach(function (x) {
 			var conta = pendentesPestana(x.id);
 			var b = el('button', {
 				type: 'button',
 				id: 'anpa-colab-pestana-' + x.id,
 				class: 'anpa-colab-pestana',
-				attrs: { role: 'tab', 'aria-controls': 'anpa-colab-panel-' + x.id, 'data-pestana': x.id },
+				attrs: { 'data-pestana': x.id },
 			}, [
 				el('span', { text: nomes[x.id] || x.id }),
 				conta ? ' ' : null,
 				conta ? el('span', { class: 'anpa-colab-pestana-conta', text: conta }) : null,
 			]);
-			b.addEventListener('click', function () { escoller(x.id, false); });
 			botons[x.id] = b;
 			barra.appendChild(b);
-			paneis[x.id] = el('div', {
+			var panelEl = el('div', {
 				id: 'anpa-colab-panel-' + x.id,
 				class: 'anpa-colab-pestana-panel',
-				attrs: { role: 'tabpanel', 'aria-labelledby': 'anpa-colab-pestana-' + x.id, tabindex: '-1' },
+				attrs: { tabindex: '-1' },
 			}, [x.sec]);
-			corpo.appendChild(paneis[x.id]);
-		});
-		barra.addEventListener('keydown', function (ev) {
-			var i = ids.indexOf(pestana);
-			var j = -1;
-			if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') { j = (i + 1) % ids.length; }
-			else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') { j = (i - 1 + ids.length) % ids.length; }
-			else if (ev.key === 'Home') { j = 0; }
-			else if (ev.key === 'End') { j = ids.length - 1; }
-			if (j < 0) { return; }
-			ev.preventDefault();
-			escoller(ids[j], true);
+			corpo.appendChild(panelEl);
+			lista2.push({ id: x.id, tab: b, panel: panelEl });
 		});
 
-		/** Shows one tab; `persoa`: chosen now (address and scroll follow). */
-		function escoller(id, foco, persoa) {
-			if (!botons[id]) { return; }
-			pestana = id;
-			ids.forEach(function (k) {
-				var si = k === id;
-				botons[k].setAttribute('aria-selected', si ? 'true' : 'false');
-				botons[k].tabIndex = si ? 0 : -1;
-				botons[k].classList.toggle('is-active', si);
-				paneis[k].hidden = !si;
-			});
-			if (foco) { enfocar(botons[id]); }
-			if (persoa === false) { return; }
-			try { botons[id].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
-			try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#' + id); } catch (_) {}
-		}
-		pestanaSel = escoller;
-		escoller(pestana, false, false);
+		// Roles, keys, #hash and back button: the shared component (anpa-pestanas.js).
+		var comp = window.AnpaPestanas.montar({
+			barra: barra,
+			etiqueta: __( 'Seccións do panel', 'anpa-socios' ),
+			pestanas: lista2,
+			inicial: pestana,
+			alEscoller: function (id) { pestana = id; },
+		});
+		pestanaSel = function (id, foco) { comp.escoller(id, { foco: !!foco }); };
 		// A help button to a section that is not there (no badge) is hidden.
 		Array.prototype.forEach.call(corpo.querySelectorAll('[data-ir]'), function (b) {
 			if (!botons[b.getAttribute('data-ir')]) { b.hidden = true; }
 		});
 		return el('div', { class: 'anpa-colab-pestanas-wrap' }, [barra, corpo]);
 	}
-
-	// A link to another section of the panel (#vantaxes) while it is open.
-	window.addEventListener('hashchange', function () {
-		var id = pestanaDoEnderezo();
-		if (id && pestanaSel && vista.querySelector('#anpa-colab-pestana-' + id)) { pestanaSel(id, true); }
-	});
 
 	/** Help texts (data-axuda, translated by the server), or null. */
 	function textosAxuda() {

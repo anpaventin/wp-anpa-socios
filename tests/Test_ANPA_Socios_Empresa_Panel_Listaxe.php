@@ -52,7 +52,7 @@ final class Test_ANPA_Socios_Empresa_Panel_Listaxe extends TestCase {
 		$this->assertStringContainsString( 'public static function area_script_deps(): array', $area );
 		$this->assertStringContainsString( "'anpa-socios-admin-table' => 'admin-table.js', 'anpa-socios-utils' => 'anpa-utils.js'", $area );
 		// 1.112.0: plus the scripts of the modules' panels (the member card's QR).
-		$this->assertStringContainsString( '$deps = array( \'wp-i18n\', \'anpa-socios-admin-table\', \'anpa-socios-utils\' );', $area );
+		$this->assertStringContainsString( '$deps = array( \'wp-i18n\', \'anpa-socios-admin-table\', \'anpa-socios-utils\', ANPA_Socios_Assets::tabs_script() );', $area );
 		$this->assertStringContainsString( 'foreach ( self::seccions_modulos() as $seccion ) {', $area );
 		$this->assertStringContainsString( "'anpa-socios-area',\n\t\t\tplugins_url( 'assets/js/area.js', ANPA_SOCIOS_PLUGIN_FILE ),\n\t\t\tself::area_script_deps(),", $area );
 

@@ -190,3 +190,71 @@
 	background: var(--anpa-error-bg);
 	color: var(--anpa-error-text);
 }
+
+/* ── Tabs (1.126.0): shop panel and member area share bar, tab and states ──
+   Behaviour: assets/js/anpa-pestanas.js. The colours are the tokens above, so
+   each panel keeps its own look. */
+.anpa-colab-app .anpa-colab-pestanas,
+#anpa-area .anpa-pestanas {
+	display: flex;
+	gap: 0.35rem;
+	margin: 0 0 1rem;
+	padding: 0 0 0.35rem;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: thin;
+	border-bottom: 2px solid var(--anpa-border);
+	-webkit-overflow-scrolling: touch;
+}
+
+.anpa-colab-app .anpa-colab-pestana,
+#anpa-area .anpa-pestanas .anpa-pestana {
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	width: auto;
+	min-height: 44px;
+	margin: 0;
+	padding: 0.45rem 0.9rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: 999px;
+	background: var(--anpa-surface);
+	color: var(--anpa-secondary-text);
+	font: inherit;
+	font-size: 0.95rem;
+	font-weight: 600;
+	line-height: 1.2;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
+	text-transform: none;
+}
+
+.anpa-colab-app .anpa-colab-pestana:hover,
+#anpa-area .anpa-pestanas .anpa-pestana:hover {
+	background: var(--anpa-secondary-hover-bg);
+	border-color: var(--anpa-secondary-border);
+	color: var(--anpa-secondary-text);
+}
+
+.anpa-colab-app .anpa-colab-pestana[aria-selected="true"],
+#anpa-area .anpa-pestanas .anpa-pestana[aria-selected="true"] {
+	background: var(--anpa-accent);
+	border-color: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+}
+
+.anpa-colab-app .anpa-colab-pestana:focus-visible,
+#anpa-area .anpa-pestanas .anpa-pestana:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+	.anpa-colab-app .anpa-colab-pestanas,
+	#anpa-area .anpa-pestanas {
+		margin-inline: -0.25rem;
+		padding-inline: 0.25rem;
+	}
+}

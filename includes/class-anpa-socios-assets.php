@@ -5,7 +5,8 @@
  * assets/css/anpa-base.css owns every --anpa-* token and the base rules for
  * buttons, boxes and notices. It is registered once here and declared as a
  * dependency of area.css, unified.css and colab.css, so any screen that loads
- * one of them gets the base first.
+ * one of them gets the base first. 1.126.0: tabs_script() does the same for the
+ * shared tab navigation (assets/js/anpa-pestanas.js).
  *
  * @since  1.125.0
  * @package ANPA_Socios
@@ -18,6 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class ANPA_Socios_Assets {
 
 	const BASE_STYLE = 'anpa-socios-base';
+	const TABS_SCRIPT = 'anpa-socios-pestanas';
 
 	/**
 	 * Registers the shared stylesheet (idempotent) and returns its handle, to be
@@ -36,5 +38,26 @@ final class ANPA_Socios_Assets {
 			);
 		}
 		return self::BASE_STYLE;
+	}
+
+	/**
+	 * Registers the shared tab-navigation script (idempotent) and returns its
+	 * handle, to be used as a script dependency (1.126.0): the shop panel and the
+	 * member area both build their tabs with it.
+	 *
+	 * @return string Script handle.
+	 */
+	public static function tabs_script(): string {
+		if ( ! wp_script_is( self::TABS_SCRIPT, 'registered' ) ) {
+			$path = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/anpa-pestanas.js';
+			wp_register_script(
+				self::TABS_SCRIPT,
+				plugins_url( 'assets/js/anpa-pestanas.js', ANPA_SOCIOS_PLUGIN_FILE ),
+				array(),
+				file_exists( $path ) ? (int) filemtime( $path ) : ANPA_SOCIOS_VERSION,
+				true
+			);
+		}
+		return self::TABS_SCRIPT;
 	}
 }
