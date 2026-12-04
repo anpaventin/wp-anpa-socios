@@ -118,12 +118,19 @@ final class ANPA_Socios_Cifras_Page {
 	public static function handle_area( WP_REST_Request $request ): WP_REST_Response {
 		$datos = self::datos();
 		$todas = array_merge( $datos['publicas'], $datos['socios'] );
+		// 1.127.0: with Extraescolares off the members' Inicio shows no figure of it.
+		$extra = ANPA_Socios_Extraescolares_Modulo::activo();
+		if ( ! $extra ) {
+			$datos['actividades'] = array();
+			$datos['prazas']      = array();
+		}
 
 		return new WP_REST_Response(
 			array(
 				'success'     => true,
+				'extraescolares' => $extra,
 				'curso'       => $datos['curso'],
-				'cifras'      => ANPA_Socios_Cifras::items( $todas, array( 'familias', 'alumnado', 'extraescolares', 'inscricions', 'actividades', 'sen_inscricion', 'empresas', 'comedor', 'tarde' ), false ),
+				'cifras'      => ANPA_Socios_Cifras::items( $todas, $extra ? array( 'familias', 'alumnado', 'extraescolares', 'inscricions', 'actividades', 'sen_inscricion', 'empresas', 'comedor', 'tarde' ) : array( 'familias', 'alumnado' ), false ),
 				'altas'       => (int) $datos['socios']['altas'],
 				'baixas'      => (int) $datos['socios']['baixas'],
 				'espera'      => (int) $datos['socios']['espera'],

@@ -431,9 +431,10 @@
 		// 1.126.0: the bar is the shared tab component (anpa-pestanas.js): ARIA
 		// roles, arrows/Home/End, #hash deep links and the back button. The ids
 		// are the address fragments (#extraescolares, #conta...).
-		var NAV_IDS = { panel: 'inicio', extraescolares: 'extraescolares', fillos: 'fillos', profile: 'datos', banking: 'conta' };
+		// 1.127.0: the bar is built by the page from the modules that are on, so only
+		// the tabs that exist are addresses (NAV_STEPS is filled from the buttons).
+		var NAV_IDS = { panel: 'inicio', extraescolares: 'extraescolares', fillos: 'fillos', carne: 'carne', profile: 'datos', banking: 'conta' };
 		var NAV_STEPS = {};
-		Object.keys(NAV_IDS).forEach(function (k) { NAV_STEPS[NAV_IDS[k]] = k; });
 		var navTabs = null;
 		(function montarNavegacion() {
 			var barra = root.querySelector('[data-area-tabs]');
@@ -441,7 +442,10 @@
 			var lista = [];
 			barra.querySelectorAll('[data-nav]').forEach(function (b) {
 				var id = NAV_IDS[b.dataset.nav];
-				if (id) { lista.push({ id: id, tab: b, panel: root.querySelector('[data-step="' + b.dataset.nav + '"]') }); }
+				if (id) {
+					NAV_STEPS[id] = b.dataset.nav;
+					lista.push({ id: id, tab: b, panel: root.querySelector('[data-step="' + b.dataset.nav + '"]') });
+				}
 			});
 			navTabs = window.AnpaPestanas.montar({
 				barra: barra,
@@ -463,6 +467,16 @@
 			if (navTabs && NAV_IDS[step]) { navTabs.marcar(NAV_IDS[step], !inicial, false); }
 		}
 
+		/** A warning or next step that points to a tab: goes through the shared component (#hash, history, keys). */
+		function irAPestana(step) {
+			var id = NAV_IDS[step];
+			if (navTabs && id && NAV_STEPS[id]) {
+				navTabs.escoller(id, { foco: false });
+				return;
+			}
+			navigateArea(step);
+		}
+
 		/** After login/restore: the tab named in the address, else Inicio. */
 		function abrirInicio() {
 			var id = window.AnpaPestanas ? window.AnpaPestanas.idDoEnderezo(Object.keys(NAV_STEPS)) : '';
@@ -477,7 +491,6 @@
 
 		function renderPanel() {
 			renderCifras();
-			cargarOfertasCarne();
 			// Greeting from the already-filled profile fields (no extra fetch).
 			var saudo = root.querySelector('[data-panel-saudo]');
 			if (saudo) {
@@ -500,11 +513,12 @@
 				}
 			}
 			// Extraescolares summary (reuses the matriculas renderer). Degrades
-			// gracefully: on any failure the panel still shows with the shortcuts.
+			// gracefully: on any failure the panel still shows the summary.
+			// 1.127.0: with the module off there is no extraescolares content (nor its warnings).
 			var host = root.querySelector('[data-panel-matriculas]');
 			var title = root.querySelector('[data-panel-extra-title]');
-			var actions = root.querySelector('[data-panel-extra-actions]');
 			var missing = root.querySelector('[data-panel-banking-missing]');
+			if (root.dataset.moduloExtraescolares === '0') { return; }
 			if (host && areaToken) {
 				host.textContent = '';
 				// Gate on banking completeness: when the SEPA details are missing
@@ -514,7 +528,6 @@
 					var complete = !!(banking && banking.banking_complete);
 					if (!complete) {
 						if (title) { title.hidden = true; }
-						if (actions) { actions.hidden = true; }
 						if (missing) {
 							missing.textContent = __( 'Faltan datos bancarios obrigatorios (IBAN, NIF do titular, enderezo e código postal). É necesario cubrilos en «Conta / IBAN» para poder matricular fillos/as en actividades.', 'anpa-socios' );
 							missing.hidden = false;
@@ -522,12 +535,11 @@
 						var go = document.createElement('button');
 						go.type = 'button';
 						go.textContent = __( 'Completar Conta / IBAN', 'anpa-socios' );
-						go.addEventListener('click', function () { navigateArea('banking'); });
+						go.addEventListener('click', function () { irAPestana('banking'); });
 						host.appendChild(go);
 						return;
 					}
 					if (title) { title.hidden = false; }
-					if (actions) { actions.hidden = false; }
 					if (missing) { missing.hidden = true; }
 					// 1.54.0: remind families whose children have no classroom letter yet.
 					tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root).then(function (fillos) {
@@ -535,6 +547,11 @@
 						if (sen.length && missing) {
 							missing.textContent = __( 'Falta indicar a aula (letra da clase) de:', 'anpa-socios' ) + ' ' + sen.map(function (f) { return ((f.nome || '') + ' ' + (f.apelidos || '')).trim(); }).join(', ') + '. ' + __( 'Faino en «Fillos/as» antes de matricular en extraescolares.', 'anpa-socios' );
 							missing.hidden = false;
+							var irFillos = document.createElement('button');
+							irFillos.type = 'button';
+							irFillos.textContent = __( 'Ir a Fillos/as', 'anpa-socios' );
+							irFillos.addEventListener('click', function () { irAPestana('fillos'); });
+							host.appendChild(irFillos);
 						}
 					});
 					tokenRequest('GET', root.dataset.extraMatriculasUrl, areaToken, null, root).then(function (mats) {
@@ -598,13 +615,21 @@
 					// Este curso: altas, baixas, places and waiting list as small tiles.
 					var pz = data.prazas || {};
 					var curso = seccion(__( 'Este curso', 'anpa-socios' ));
-					curso.appendChild(tiles([
+					var fichas = [
 						{ clave: 'altas', valor: num(data.altas), etiqueta: __( 'altas novas de familias', 'anpa-socios' ) },
 						{ clave: 'baixas', valor: num(data.baixas), etiqueta: __( 'baixas de familias', 'anpa-socios' ) },
-						{ clave: 'prazas', valor: num(pz.grupos_con_prazas), etiqueta: __( 'grupos con prazas libres', 'anpa-socios' ) },
-						{ clave: 'completos', valor: num(pz.completos), etiqueta: __( 'grupos completos', 'anpa-socios' ) },
-						{ clave: 'espera', valor: num(data.espera), etiqueta: __( 'solicitudes en lista de espera', 'anpa-socios' ) },
-					], true));
+					];
+					// 1.127.0: places and waiting list belong to Extraescolares.
+					if (data.extraescolares === false) {
+						pz = {};
+					} else {
+						fichas.push(
+							{ clave: 'prazas', valor: num(pz.grupos_con_prazas), etiqueta: __( 'grupos con prazas libres', 'anpa-socios' ) },
+							{ clave: 'completos', valor: num(pz.completos), etiqueta: __( 'grupos completos', 'anpa-socios' ) },
+							{ clave: 'espera', valor: num(data.espera), etiqueta: __( 'solicitudes en lista de espera', 'anpa-socios' ) }
+						);
+					}
+					curso.appendChild(tiles(fichas, true));
 					if (pz.prazas_libres) {
 						curso.appendChild(el('p', 'anpa-cifras-nota', sprintf( __( 'Quedan %s prazas libres nos grupos con número máximo.', 'anpa-socios' ), num(pz.prazas_libres) )));
 					}
@@ -732,6 +757,10 @@
 			} else if (step === 'extraescolares') {
 				showStep(root, 'extraescolares');
 				loadExtraescolares();
+			} else if (step === 'carne') {
+				// 1.127.0: the card, the shops' offers and the directory link (module Colaboradores).
+				showStep(root, 'carne');
+				cargarOfertasCarne();
 			} else if (step === 'banking') {
 				// Reuse the banking loader (kept as a hidden proxy in the profile card).
 				var b = root.querySelector('[data-action="toggle-banking"]');
@@ -2058,7 +2087,7 @@
 				const goBtn = document.createElement('button');
 				goBtn.type = 'button';
 				goBtn.textContent = __( 'Completar Conta / IBAN', 'anpa-socios' );
-				goBtn.addEventListener('click', function () { navigateArea('banking'); });
+				goBtn.addEventListener('click', function () { irAPestana('banking'); });
 				enrolEl.appendChild(goBtn);
 				return;
 			}
@@ -2245,7 +2274,7 @@
 				const goFillos = document.createElement('button');
 				goFillos.type = 'button';
 				goFillos.textContent = __( 'Ir a Fillos/as', 'anpa-socios' );
-				goFillos.addEventListener('click', function () { navigateArea('fillos'); });
+				goFillos.addEventListener('click', function () { irAPestana('fillos'); });
 				host.appendChild(goFillos);
 				if (senAula.length === fillos.length) { return; }
 			}

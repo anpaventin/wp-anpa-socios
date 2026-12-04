@@ -37,6 +37,10 @@ final class ANPA_Socios_Extraescolares_REST {
 	 * @return void
 	 */
 	public static function register_routes(): void {
+		// 1.127.0: no routes while the module is off (as the collaborators module).
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return;
+		}
 		register_rest_route( self::REST_NAMESPACE, '/area/extraescolares', array(
 			'methods'             => WP_REST_Server::READABLE,
 			'callback'            => array( __CLASS__, 'list_oferta' ),

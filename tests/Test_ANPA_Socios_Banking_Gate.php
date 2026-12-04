@@ -79,7 +79,8 @@ final class Test_ANPA_Socios_Banking_Gate extends TestCase {
 		// Panel has the red-warning placeholder and targetable title/actions.
 		$this->assertStringContainsString( 'data-panel-banking-missing', $page );
 		$this->assertStringContainsString( 'data-panel-extra-title', $page );
-		$this->assertStringContainsString( 'data-panel-extra-actions', $page );
+		// 1.127.0: Inicio has no «Nova matrícula» shortcut any more (it repeated the tab).
+		$this->assertStringNotContainsString( 'data-panel-extra-actions', $page );
 		// renderPanel gates the extraescolares summary on banking completeness.
 		$this->assertStringContainsString( '[data-panel-banking-missing]', $js );
 		$this->assertStringContainsString( 'banking.banking_complete', $js );

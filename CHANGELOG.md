@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.0] - 2026-12-04
+
+### Added
+
+- **Interruptor de Extraescolares.** En Axustes xerais → Módulos, a tarxeta de Extraescolares xa ten o botón
+  «Apagar» / «Activar», igual que Colaboradores. Vén activado, así que as webs que xa funcionan seguen igual.
+  Se se apaga: desaparece a entrada Extraescolares do menú (se alguén abre unha ligazón vella ve «Este módulo está
+  apagado…»), as súas páxinas públicas din «Esta sección non está dispoñible agora.», a área de socios/as non
+  mostra a pestana Extraescolares nin nada delas en Inicio, e non corre a tarefa de cada hora das ofertas de praza.
+  Non se borra nada: as matrículas, as actividades e os axustes quedan como estaban e, ao activalo de novo, está
+  todo igual.
+
+### Changed
+
+- **A barra da área de socios/as móstrase segundo os módulos acendidos**, nesta orde: Inicio, Extraescolares (só se
+  o módulo está activo), Fillos/as, Carné e colaboradores (só se Colaboradores está activo), Os meus datos e
+  Conta / IBAN.
+- **Pestana nova «Carné e colaboradores».** Aí está o carné, as vantaxes dos establecementos e unha ligazón ao
+  directorio de comercios; antes era unha tarxeta dentro de Inicio. Ten ligazón directa (`#carne`).
+- **Inicio é agora un resumo.** Quedan o saúdo, os avisos (faltan datos bancarios, falta a aula dun fillo/a, baixa
+  pedida), as túas actividades extraescolares e as cifras da ANPA. Quitáronse os botóns que só repetían as
+  pestanas («Nova matrícula», «Os meus fillos/as», «Os meus datos», «Conta / IBAN»). Os botóns dos avisos levan á
+  pestana correspondente, coa súa ligazón directa e o botón de atrás.
+- A Axuda explica a barra da área persoal e que Extraescolares xa se pode apagar.
+
+### Notes
+
+- **Se non tocas nada, non cambia nada** salvo a orde e o nome da pestana do carné e que Inicio perde os botóns
+  repetidos. O axuste gárdase na opción `anpa_extraescolares_activo`; o borrado completo déixaa no valor de
+  fábrica (activado).
+
 ## [1.126.0] - 2026-12-04
 
 ### Changed

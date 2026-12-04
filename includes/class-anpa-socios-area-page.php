@@ -78,7 +78,9 @@ class ANPA_Socios_Area_Page {
 		// 1.112.0: the panels of the modules that are on (the collaborators' member
 		// card), with their data-* attributes for area.js.
 		$seccions_modulos = self::seccions_modulos();
-
+		// 1.127.0: the tab bar follows the modules that are on.
+		$extra_activo = ANPA_Socios_Extraescolares_Modulo::activo();
+		$menu_area    = ANPA_Socios_Area_Menu::entradas( $extra_activo, isset( $seccions_modulos['carne'] ) );
 
 		ob_start();
 		?>
@@ -101,6 +103,7 @@ class ANPA_Socios_Area_Page {
 			data-extra-fillo-base-url="<?php echo esc_attr( $extra_fillo_base_url ); ?>"
 			data-extra-matricula-base-url="<?php echo esc_attr( $extra_matricula_base_url ); ?>"
 			data-cifras-url="<?php echo esc_attr( $cifras_url ); ?>"
+			data-modulo-extraescolares="<?php echo $extra_activo ? '1' : '0'; ?>"
 			<?php echo self::atributos_modulos( $seccions_modulos ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in atributos_modulos(). ?>
 			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>"
 			data-empresa-request-code-url="<?php echo esc_attr( $empresa_request_code_url ); ?>"
@@ -123,11 +126,9 @@ class ANPA_Socios_Area_Page {
 				</div>
 				<?php // 1.126.0: tab bar of the shared component (assets/js/anpa-pestanas.js): roles, keys, #hash and back button. ?>
 				<nav class="anpa-area-nav anpa-pestanas" data-area-nav data-area-tabs aria-label="<?php esc_attr_e( 'Navegación da área de socios/as', 'anpa-socios' ); ?>">
-					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-inicio" role="tab" aria-selected="false" aria-controls="anpa-area-panel-inicio" data-nav="panel"><?php esc_html_e( 'Inicio', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-extraescolares" role="tab" aria-selected="false" aria-controls="anpa-area-panel-extraescolares" data-nav="extraescolares"><?php esc_html_e( 'Extraescolares', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-fillos" role="tab" aria-selected="false" aria-controls="anpa-area-panel-fillos" data-nav="fillos"><?php esc_html_e( 'Fillos/as', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-datos" role="tab" aria-selected="false" aria-controls="anpa-area-panel-datos" data-nav="profile"><?php esc_html_e( 'Os meus datos', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-conta" role="tab" aria-selected="false" aria-controls="anpa-area-panel-conta" data-nav="banking"><?php esc_html_e( 'Conta / IBAN', 'anpa-socios' ); ?></button>
+					<?php foreach ( $menu_area as $anpa_tab ) : ?>
+						<button type="button" class="anpa-area-nav-btn anpa-pestana" id="anpa-area-tab-<?php echo esc_attr( $anpa_tab['id'] ); ?>" role="tab" aria-selected="false" aria-controls="anpa-area-panel-<?php echo esc_attr( $anpa_tab['id'] ); ?>" data-nav="<?php echo esc_attr( $anpa_tab['step'] ); ?>"><?php echo esc_html( $anpa_tab['etiqueta'] ); ?></button>
+					<?php endforeach; ?>
 				</nav>
 			</div>
 			<div class="anpa-area-card" data-step="email" hidden>
@@ -171,22 +172,15 @@ class ANPA_Socios_Area_Page {
 			<!-- ── Panel / welcome dashboard (fase32): shown on entry, highlights extraescolares ── -->
 			<div class="anpa-area-card" id="anpa-area-panel-inicio" data-step="panel" hidden>
 				<h2 data-panel-saudo><?php esc_html_e( 'A túa área de socio/a', 'anpa-socios' ); ?></h2>
-				<p class="anpa-area-muted"><?php esc_html_e( 'Dende aquí xestionas as actividades extraescolares e os datos da túa familia.', 'anpa-socios' ); ?></p>
+				<p class="anpa-area-muted"><?php echo esc_html( $extra_activo ? __( 'Un resumo da túa familia: o que está pendente e as túas actividades extraescolares. O resto está nas pestanas de arriba.', 'anpa-socios' ) : __( 'Un resumo da túa familia: o que está pendente. O resto está nas pestanas de arriba.', 'anpa-socios' ) ); ?></p>
 				<p class="anpa-area-baixa-status" data-panel-baixa hidden></p>
+				<p class="anpa-area-required-warning" data-panel-banking-missing hidden></p>
+				<?php if ( $extra_activo ) : ?>
 				<section class="anpa-area-panel-extra">
 					<h3 data-panel-extra-title><?php esc_html_e( 'As túas actividades extraescolares', 'anpa-socios' ); ?></h3>
-					<p class="anpa-area-required-warning" data-panel-banking-missing hidden></p>
 					<div data-panel-matriculas></div>
-					<div class="anpa-area-actions" data-panel-extra-actions>
-						<button type="button" data-nav="extraescolares"><?php esc_html_e( 'Nova matrícula', 'anpa-socios' ); ?></button>
-					</div>
 				</section>
-				<?php
-				// 1.112.0: the modules' panels (the member card of the collaborators, built and escaped by its module).
-				foreach ( $seccions_modulos as $seccion_modulo ) {
-					echo $seccion_modulo['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the module that builds it.
-				}
-				?>
+				<?php endif; ?>
 				<!-- Occupancy per group goes before «A ANPA en cifras» (filled by renderCifras). -->
 				<section class="anpa-area-panel-cifras anpa-area-panel-ocupacion" data-panel-ocupacion-section hidden>
 					<div class="anpa-cifras" data-panel-ocupacion></div>
@@ -195,12 +189,18 @@ class ANPA_Socios_Area_Page {
 					<h3><?php esc_html_e( 'A ANPA en cifras', 'anpa-socios' ); ?></h3>
 					<div class="anpa-cifras" data-panel-cifras></div>
 				</section>
-				<section class="anpa-area-panel-shortcuts">
-					<button type="button" class="anpa-area-secondary" data-nav="fillos"><?php esc_html_e( 'Os meus fillos/as', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-secondary" data-nav="profile"><?php esc_html_e( 'Os meus datos', 'anpa-socios' ); ?></button>
-					<button type="button" class="anpa-area-secondary" data-nav="banking"><?php esc_html_e( 'Conta / IBAN', 'anpa-socios' ); ?></button>
-				</section>
 			</div>
+
+			<?php
+			// 1.127.0: «Carné e colaboradores» — the card, the shops' offers and the link to the
+			// directory, built by the Colaboradores module (only present while it is on).
+			if ( isset( $seccions_modulos['carne'] ) ) :
+				?>
+			<div class="anpa-area-card" id="anpa-area-panel-carne" data-step="carne" hidden>
+				<h2><?php esc_html_e( 'Carné e colaboradores', 'anpa-socios' ); ?></h2>
+				<?php echo $seccions_modulos['carne']['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the module that builds it. ?>
+			</div>
+			<?php endif; ?>
 
 			<!-- ── Profile step (fase8b: expanded with telefono, nif, email, proxenitor2, banking) ── -->
 			<div class="anpa-area-card" id="anpa-area-panel-datos" data-step="profile" hidden>
@@ -336,6 +336,7 @@ class ANPA_Socios_Area_Page {
 				</div>
 			</div>
 
+			<?php if ( $extra_activo ) : // 1.127.0: no Extraescolares panel while the module is off. ?>
 			<div class="anpa-area-card" id="anpa-area-panel-extraescolares" data-step="extraescolares" hidden>
 				<h2><?php esc_html_e( 'Actividades extraescolares', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted"><?php esc_html_e( 'Anota os teus fillos/as nas actividades dispoñibles. Se un grupo está completo, entrarán na lista de espera e avisarémosvos por correo se queda praza.', 'anpa-socios' ); ?></p>
@@ -343,6 +344,7 @@ class ANPA_Socios_Area_Page {
 				<h3><?php esc_html_e( 'Nova matrícula', 'anpa-socios' ); ?></h3>
 				<div data-extra-enrol></div>
 			</div>
+			<?php endif; ?>
 
 			<div class="anpa-area-card" data-step="empresa" hidden>
 				<h2 data-empresa-titulo><?php esc_html_e( 'Panel da empresa', 'anpa-socios' ); ?></h2>

@@ -130,7 +130,8 @@ class ANPA_Socios_DB {
 
 		// fase7: schedule the extraescolar offer-expiry cron (idempotent). Guarded
 		// so DB migration stays usable even if the class is not yet loaded.
-		if ( class_exists( 'ANPA_Socios_Extraescolar_Offers' ) ) {
+		// 1.127.0: not while the module is off (it removes the event when it is switched off).
+		if ( class_exists( 'ANPA_Socios_Extraescolar_Offers' ) && ( ! class_exists( 'ANPA_Socios_Extraescolares_Modulo' ) || ANPA_Socios_Extraescolares_Modulo::activo() ) ) {
 			ANPA_Socios_Extraescolar_Offers::programar();
 		}
 		if ( class_exists( 'ANPA_Socios_Season_Service' ) ) {

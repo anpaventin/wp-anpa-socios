@@ -36,6 +36,10 @@ class ANPA_Socios_Empresa_REST {
 	 * @return void
 	 */
 	public static function register_routes(): void {
+		// 1.127.0: no routes while the module is off (as the collaborators module).
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return;
+		}
 		// 1.103.0: token-authenticated JSON must not be stored by caches.
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'engadir_no_store' ), 10, 3 );
 

@@ -28,6 +28,10 @@ final class ANPA_Socios_Extraescolares_Page {
 	 * @return string Escaped HTML.
 	 */
 	public static function render( $atts ): string {
+		// 1.127.0: neutral message while the module is off.
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return ANPA_Socios_Modulos::aviso_publico();
+		}
 		ANPA_Socios_Non_Cachear::marcar(); // 1.96.1: live page, never from a page cache.
 		$rows = self::active_group_slots();
 		$grid = ANPA_Socios_Horario_Builder::build( $rows );
@@ -156,6 +160,10 @@ final class ANPA_Socios_Extraescolares_Page {
 	 * @return string Escaped HTML.
 	 */
 	public static function render_ofertadas( $atts ): string {
+		// 1.127.0: neutral message while the module is off.
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return ANPA_Socios_Modulos::aviso_publico();
+		}
 		ANPA_Socios_Non_Cachear::marcar(); // 1.96.1: live page, never from a page cache.
 		$curso = ANPA_Socios_Curso_Activo::get();
 		$rows  = self::active_activities();

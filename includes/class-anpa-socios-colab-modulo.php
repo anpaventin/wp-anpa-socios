@@ -608,6 +608,12 @@ final class ANPA_Socios_Colab_Modulo {
 	 * @return string Escaped HTML.
 	 */
 	private static function html_carne(): string {
+		// 1.127.0: the link to the public directory of the shops (when there is a page for it).
+		$directorio = ANPA_Socios_Colab_Page::url_directorio();
+		$ligazon    = '' !== $directorio
+			? '<p class="anpa-carne-directorio"><a href="' . esc_url( $directorio ) . '">' . esc_html__( 'Ver todos os establecementos colaboradores', 'anpa-socios' ) . '</a></p>'
+			: '';
+
 		return '<!-- 1.105.0: the family\'s permanent member card for the partner shops (drawn by area.js). -->'
 			. '<section class="anpa-area-panel-carne" data-panel-carne-section>'
 			. '<h3>' . esc_html__( 'O meu carné de socio/a', 'anpa-socios' ) . '</h3>'
@@ -626,6 +632,7 @@ final class ANPA_Socios_Colab_Modulo {
 			. '<label for="anpa-carne-correo">' . esc_html__( 'Recibir por correo as vantaxes dos establecementos colaboradores', 'anpa-socios' ) . '</label>'
 			. '</p>'
 			. '<div class="anpa-carne-ofertas" data-carne-ofertas hidden></div>'
+			. $ligazon
 			. '</section>';
 	}
 

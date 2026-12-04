@@ -45,12 +45,16 @@ final class ANPA_Socios_Admin_REST {
 		ANPA_Socios_Admin_Baixas_Handler::register_routes();
 		ANPA_Socios_Admin_Contactos_Google_Handler::register_routes();
 		ANPA_Socios_Admin_Fillos_Handler::register_routes();
-		ANPA_Socios_Admin_Empresas_Handler::register_routes();
-		ANPA_Socios_Admin_Actividades_Handler::register_routes();
-		ANPA_Socios_Admin_Grupos_Handler::register_routes();
 		ANPA_Socios_Admin_Cursos_Handler::register_routes();
-		ANPA_Socios_Admin_Matriculas_Handler::register_routes();
-		ANPA_Socios_Admin_Trimestres_Handler::register_routes();
+		// 1.127.0: the routes that only serve the Extraescolares pages are not
+		// registered while the module is off.
+		if ( ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			ANPA_Socios_Admin_Empresas_Handler::register_routes();
+			ANPA_Socios_Admin_Actividades_Handler::register_routes();
+			ANPA_Socios_Admin_Grupos_Handler::register_routes();
+			ANPA_Socios_Admin_Matriculas_Handler::register_routes();
+			ANPA_Socios_Admin_Trimestres_Handler::register_routes();
+		}
 		ANPA_Socios_Admin_Export_Handler::register_routes();
 		ANPA_Socios_Admin_Import_Handler::register_routes();
 		ANPA_Socios_Admin_Iban_Import_Handler::register_routes();

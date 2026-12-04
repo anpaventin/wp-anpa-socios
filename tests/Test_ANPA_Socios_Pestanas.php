@@ -39,25 +39,14 @@ final class Test_ANPA_Socios_Pestanas extends TestCase {
 		$this->assertStringContainsString( 'window.AnpaPestanas.montar(', $js );
 	}
 
-	public function test_member_nav_markup_is_a_tablist_in_the_same_order(): void {
+	public function test_member_nav_markup_is_a_tablist_built_from_the_menu(): void {
 		$php = $this->src( 'includes/class-anpa-socios-area-page.php' );
 		$this->assertStringContainsString( '<nav class="anpa-area-nav anpa-pestanas" data-area-nav data-area-tabs', $php );
-		$order = array(
-			'panel'          => array( 'inicio', 'Inicio' ),
-			'extraescolares' => array( 'extraescolares', 'Extraescolares' ),
-			'fillos'         => array( 'fillos', 'Fillos/as' ),
-			'profile'        => array( 'datos', 'Os meus datos' ),
-			'banking'        => array( 'conta', 'Conta / IBAN' ),
-		);
-		$last = 0;
-		foreach ( $order as $step => $info ) {
-			list( $id, $label ) = $info;
-			$tab = 'role="tab" aria-selected="false" aria-controls="anpa-area-panel-' . $id . '" data-nav="' . $step . '"><?php esc_html_e( \'' . $label . '\'';
-			$pos = strpos( $php, $tab );
-			$this->assertNotFalse( $pos, $step );
-			$this->assertGreaterThan( $last, $pos, 'order: ' . $step );
-			$last = (int) $pos;
-			$this->assertStringContainsString( 'id="anpa-area-panel-' . $id . '" data-step="' . $step . '"', $php, 'the panel the tab controls' );
+		// 1.127.0: the tabs come from ANPA_Socios_Area_Menu (order and variants: Test_ANPA_Socios_Menu_Modulos).
+		$this->assertStringContainsString( 'ANPA_Socios_Area_Menu::entradas(', $php );
+		$this->assertStringContainsString( 'role="tab" aria-selected="false" aria-controls="anpa-area-panel-', $php );
+		foreach ( array( 'inicio' => 'panel', 'extraescolares' => 'extraescolares', 'fillos' => 'fillos', 'carne' => 'carne', 'datos' => 'profile', 'conta' => 'banking' ) as $id => $step ) {
+			$this->assertStringContainsString( 'id="anpa-area-panel-' . $id . '" data-step="' . $step . '"', $php, 'the panel the tab controls: ' . $id );
 		}
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( 'window.AnpaPestanas.montar(', $js );

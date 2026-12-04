@@ -1,9 +1,12 @@
 <?php
 /**
  * 1.112.0 (menu phase 2): Extraescolares registers itself in the core module
- * registry as «always on» (no option, no switch): its switch comes in a
- * later phase (3a). No Extraescolares code moves in this phase; this file
- * only describes the module and its settings catalogue.
+ * registry. 1.127.0: it has a switch like Collaborators (option
+ * `anpa_extraescolares_activo`, default ON so existing sites keep working).
+ * While off: no admin menu entry (the registry's neutral page answers the
+ * old URL), no REST routes, the public shortcodes print the neutral message,
+ * no hourly offers event and no Extraescolares tab or content in the members'
+ * area. Nothing is deleted: tables and settings stay as they were.
  *
  * @since   1.112.0
  * @package ANPA_Socios
@@ -26,6 +29,23 @@ final class ANPA_Socios_Extraescolares_Modulo {
 	/** Admin page of the module. */
 	const SLUG = 'anpa-socios-extraescolares';
 
+	/** The switch (1.127.0). Never saved = on (the default). */
+	const OPTION_ACTIVO = 'anpa_extraescolares_activo';
+
+	/**
+	 * Whether the module is on (default on; same rule as the registry).
+	 *
+	 * @return bool
+	 */
+	public static function activo(): bool {
+		$v = get_option( self::OPTION_ACTIVO, null );
+		if ( null === $v || false === $v || '' === $v ) {
+			return true;
+		}
+
+		return '1' === (string) $v;
+	}
+
 	/**
 	 * `anpa_socios_modulos_rexistrar`.
 	 *
@@ -42,7 +62,7 @@ final class ANPA_Socios_Extraescolares_Modulo {
 					return __( 'As actividades extraescolares: empresas, actividades, grupos e horarios, e as inscricións das familias socias coa súa lista de espera.', 'anpa-socios' );
 				},
 				'orde'          => 10,
-				'opcion_activo' => '',
+				'opcion_activo' => self::OPTION_ACTIVO,
 				'por_defecto'   => true,
 				'recomendado'   => array(
 					'valor'  => true,
@@ -50,7 +70,9 @@ final class ANPA_Socios_Extraescolares_Modulo {
 						return __( 'É o que máis usan as familias e do que dependen as matrículas e os listados das empresas.', 'anpa-socios' );
 					},
 				),
-				'pode_apagarse' => array( __CLASS__, 'pode_apagarse' ),
+				'pode_apagarse' => '__return_true',
+				'ao_acender'    => array( __CLASS__, 'ao_acender' ),
+				'ao_apagar'     => array( __CLASS__, 'ao_apagar' ),
 				'taboas'        => array( __CLASS__, 'taboas' ),
 				'opcions'       => array( __CLASS__, 'opcions' ),
 				'menu'          => array( self::SLUG ),
@@ -60,12 +82,22 @@ final class ANPA_Socios_Extraescolares_Modulo {
 	}
 
 	/**
-	 * Why it cannot be turned off (yet).
+	 * Before the module is turned on: its hourly offers event.
 	 *
-	 * @return string
+	 * @return void
 	 */
-	public static function pode_apagarse(): string {
-		return __( 'O interruptor de Extraescolares chega nunha versión seguinte.', 'anpa-socios' );
+	public static function ao_acender(): void {
+		ANPA_Socios_Extraescolar_Offers::programar();
+	}
+
+	/**
+	 * After the module is turned off: no hourly offers event. Nothing else is
+	 * touched (tables, settings and enrolments stay).
+	 *
+	 * @return void
+	 */
+	public static function ao_apagar(): void {
+		ANPA_Socios_Extraescolar_Offers::desprogramar();
 	}
 
 	/**
@@ -89,6 +121,7 @@ final class ANPA_Socios_Extraescolares_Modulo {
 	 */
 	public static function opcions(): array {
 		return array(
+			self::OPTION_ACTIVO,
 			ANPA_Socios_Config::OPTION_MODO_INSCRICION,
 			ANPA_Socios_Config::OPTION_MATRICULA_AUTO,
 			ANPA_Socios_Config::OPTION_MATRICULA_AUTO_HORAS,

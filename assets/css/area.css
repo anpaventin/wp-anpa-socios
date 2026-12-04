@@ -556,12 +556,6 @@
 #anpa-area .anpa-area-panel-ocupacion .anpa-cifras-seccion:first-child {
 	margin-top: 0;
 }
-#anpa-area .anpa-area-panel-shortcuts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-	margin-top: 1rem;
-}
 
 /* 1.49.3: exemplo en gris claro nos campos de email e código; desaparece ao escribir. */
 #anpa-area input::placeholder {

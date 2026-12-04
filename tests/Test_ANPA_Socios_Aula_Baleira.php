@@ -68,7 +68,7 @@ final class Test_ANPA_Socios_Aula_Baleira extends TestCase {
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( "anpa-fillo-sen-aula", $js );
 		$this->assertStringContainsString( "if (!f.aula) { o.disabled = true; }", $js );
-		$this->assertStringContainsString( "navigateArea('fillos')", $js );
+		$this->assertStringContainsString( "irAPestana('fillos')", $js );
 		$this->assertStringContainsString( "Falta indicar a aula (letra da clase) de:", $js );
 
 		$settings = $this->src( 'includes/class-anpa-socios-admin-settings.php' );

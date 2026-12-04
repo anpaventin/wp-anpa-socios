@@ -28,8 +28,11 @@ final class Test_ANPA_Socios_Fase32_Area_Shell extends TestCase {
 		$this->assertStringContainsString( 'data-area-nav', $this->php );
 		// The old <details> dropdown menu is gone as the navigation mechanism.
 		$this->assertStringNotContainsString( 'anpa-session-menu', $this->php );
+		// 1.127.0: the tabs are printed from ANPA_Socios_Area_Menu (data-nav = its `step`).
+		$menu = (string) file_get_contents( dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-area-menu.php' );
+		$this->assertStringContainsString( "data-nav=\"<?php echo esc_attr( \$anpa_tab['step'] ); ?>\"", $this->php );
 		foreach ( array( 'panel', 'extraescolares', 'fillos', 'profile', 'banking' ) as $nav ) {
-			$this->assertStringContainsString( 'data-nav="' . $nav . '"', $this->php );
+			$this->assertStringContainsString( "'step' => '" . $nav . "'", $menu );
 		}
 		// The session indicator + logout stay reachable in the nav.
 		$this->assertStringContainsString( 'data-session-email', $this->php );

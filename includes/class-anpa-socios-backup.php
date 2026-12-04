@@ -1152,6 +1152,8 @@ final class ANPA_Socios_Backup {
 			// 1.112.0: the course the junta notified last and the wiring version of the module.
 			'anpa_colab_curso_notificado',
 			'anpa_colab_modulo_version',
+			// 1.127.0: the Extraescolares switch (comes back on, its default).
+			ANPA_Socios_Extraescolares_Modulo::OPTION_ACTIVO,
 			'anpa_colab_cache_dia',
 			'anpa_colab_pub_dia',
 			'anpa_colab_pub_hora',

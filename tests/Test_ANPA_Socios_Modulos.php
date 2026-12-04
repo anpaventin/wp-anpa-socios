@@ -279,8 +279,8 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 		$this->assertStringContainsString( "register_deactivation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_desactivar_plugin' ) );", $p );
 		$this->assertStringContainsString( "register_activation_hook( __FILE__, array( 'ANPA_Socios_Modulos', 'ao_activar_plugin' ) );", $p );
 		$this->assertLessThan( strpos( $p, 'ANPA_Socios_Modulos::iniciar();' ), strpos( $p, "class-anpa-socios-colab-modulo.php'" ), 'files first, then the registration' );
-		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.126.0' );", $p );
-		$this->assertStringContainsString( ' * Version: 1.126.0', $p );
+		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.127.0' );", $p );
+		$this->assertStringContainsString( ' * Version: 1.127.0', $p );
 	}
 
 	// ── The collaborators module boots itself ─────────────────────────
@@ -370,11 +370,10 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 		$this->assertStringContainsString( '$map += ANPA_Socios_Modulos::avisos();', $s );
 	}
 
-	public function test_extraescolares_is_always_on_with_its_reason(): void {
+	public function test_extraescolares_has_its_switch_default_on(): void {
 		require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-extraescolares-modulo.php';
-		$this->assertSame( 'O interruptor de Extraescolares chega nunha versión seguinte.', ANPA_Socios_Extraescolares_Modulo::pode_apagarse() );
 		$e = $this->src( 'includes/class-anpa-socios-extraescolares-modulo.php' );
-		$this->assertStringContainsString( "'opcion_activo' => '',", $e );
+		$this->assertStringContainsString( "'opcion_activo' => self::OPTION_ACTIVO,", $e );
 		$this->assertStringContainsString( "'menu'          => array( self::SLUG ),", $e );
 		$this->assertStringContainsString( "const SLUG = 'anpa-socios-extraescolares';", $e );
 	}
@@ -382,7 +381,8 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 	public function test_the_members_card_comes_from_the_module(): void {
 		$a = $this->src( 'includes/class-anpa-socios-area-page.php' );
 		$this->assertStringNotContainsString( 'data-panel-carne-section', $a );
-		$this->assertStringContainsString( "echo \$seccion_modulo['html'];", $a );
+		// 1.127.0: the card has its own tab; the page prints the module's html once, inside it.
+		$this->assertStringContainsString( "echo \$seccions_modulos['carne']['html'];", $a );
 		$this->assertStringContainsString( 'self::atributos_modulos( $seccions_modulos )', $a );
 		$m = $this->fn( 'includes/class-anpa-socios-colab-modulo.php', 'area_seccions' );
 		foreach ( array( 'data-carne-url', 'data-carne-ofertas-url', 'data-carne-renovar-url', 'data-carne-correo-url' ) as $k ) {

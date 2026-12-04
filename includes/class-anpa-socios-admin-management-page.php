@@ -64,6 +64,10 @@ final class ANPA_Socios_Admin_Management_Page {
 			add_action( 'load-' . $hook, array( __CLASS__, 'maybe_redirect_to_setup' ) );
 			add_action( 'load-' . $hook, array( __CLASS__, 'redirect_seccion_doutra_paxina' ) );
 		}
+		// 1.127.0: no entry while the module is off (the registry serves the old URL).
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return;
+		}
 		// 1.111.0: Extraescolares has its own entry, right after Xestión.
 		$hook = add_submenu_page(
 			$parent_slug,
