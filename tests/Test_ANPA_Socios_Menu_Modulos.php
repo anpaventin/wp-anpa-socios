@@ -131,7 +131,9 @@ final class Test_ANPA_Socios_Menu_Modulos extends TestCase {
 		$this->assertStringNotContainsString( 'anpa-area-panel-shortcuts', $inicio );
 		$this->assertStringNotContainsString( 'data-panel-extra-actions', $inicio );
 		$this->assertStringNotContainsString( 'Nova matrícula', $inicio );
-		foreach ( array( 'data-panel-saudo', 'data-panel-baixa', 'data-panel-banking-missing', 'data-panel-matriculas', 'data-panel-cifras' ) as $k ) {
+		// 1.130.0: the enrolled list (data-panel-matriculas) moved to Extraescolares.
+		$this->assertStringNotContainsString( 'data-panel-matriculas', $inicio );
+		foreach ( array( 'data-panel-saudo', 'data-panel-baixa', 'data-panel-banking-missing', 'data-panel-cifras' ) as $k ) {
 			$this->assertStringContainsString( $k, $inicio, $k );
 		}
 		$this->assertStringNotContainsString( 'anpa-area-panel-shortcuts', $this->src( 'assets/css/area.css' ) );

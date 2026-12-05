@@ -528,6 +528,8 @@
 		/** After login/restore: the tab named in the address, else Inicio. */
 		function abrirInicio() {
 			var id = window.AnpaPestanas ? window.AnpaPestanas.idDoEnderezo(Object.keys(NAV_STEPS)) : '';
+			// 1.130.0: #extraescolares-prazas and the like open Extraescolares.
+			if (!id && window.AnpaPestanas && NAV_STEPS.extraescolares && window.AnpaPestanas.idDoEnderezo(EXTRA_SUB_HASH)) { id = 'extraescolares'; }
 			if (id && id !== 'inicio') {
 				navigateArea(NAV_STEPS[id], { inicial: true });
 				return;
@@ -560,22 +562,18 @@
 					pbaixa.hidden = true;
 				}
 			}
-			// Extraescolares summary (reuses the matriculas renderer). Degrades
-			// gracefully: on any failure the panel still shows the summary.
+			// Banking / classroom warnings (the enrolled list lives in Extraescolares since 1.130.0).
 			// 1.127.0: with the module off there is no extraescolares content (nor its warnings).
-			var host = root.querySelector('[data-panel-matriculas]');
-			var title = root.querySelector('[data-panel-extra-title]');
+			var host = root.querySelector('[data-panel-avisos]');
 			var missing = root.querySelector('[data-panel-banking-missing]');
 			if (root.dataset.moduloExtraescolares === '0') { return; }
 			if (host && areaToken) {
 				host.textContent = '';
-				// Gate on banking completeness: when the SEPA details are missing
-				// show the red mandatory-data notice INSTEAD of the extraescolares
-				// summary (no enrolment is possible until they are filled).
+				// Gate on banking completeness: when the SEPA details are missing show the
+				// red mandatory-data notice (no enrolment is possible until they are filled).
 				tokenRequest('GET', root.dataset.profileUrl + '/banking', areaToken, null, root).then(function (banking) {
 					var complete = !!(banking && banking.banking_complete);
 					if (!complete) {
-						if (title) { title.hidden = true; }
 						if (missing) {
 							missing.textContent = __( 'Faltan datos bancarios obrigatorios (IBAN, NIF do titular, enderezo e código postal). É necesario cubrilos en «Conta / IBAN» para poder matricular fillos/as en actividades.', 'anpa-socios' );
 							missing.hidden = false;
@@ -587,7 +585,6 @@
 						host.appendChild(go);
 						return;
 					}
-					if (title) { title.hidden = false; }
 					if (missing) { missing.hidden = true; }
 					// 1.54.0: remind families whose children have no classroom letter yet.
 					tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root).then(function (fillos) {
@@ -602,25 +599,14 @@
 							host.appendChild(irFillos);
 						}
 					});
-					tokenRequest('GET', root.dataset.extraMatriculasUrl, areaToken, null, root).then(function (mats) {
-						renderMatriculas(host, matriculasList(mats));
-					});
 				});
 			}
 		}
 
-		// 1.95.0: «A ANPA en cifras» on the Inicio panel. Quiet request: on any
-		// failure the section just stays hidden (no error banner).
-		// 1.96.2: tiles with icons, «Este curso» tiles and occupancy bars.
-		function renderCifras() {
-			var section = root.querySelector('[data-panel-cifras-section]');
-			var host = root.querySelector('[data-panel-cifras]');
-			// Occupancy per group has its own card, shown before «A ANPA en cifras».
-			var ocSection = root.querySelector('[data-panel-ocupacion-section]');
-			var ocHost = root.querySelector('[data-panel-ocupacion]');
-			if (!section || !host || !root.dataset.cifrasUrl || !areaToken) {
-				return;
-			}
+		// 1.130.0: occupancy per group, now in Extraescolares -> «Actividades e prazas».
+		// Same markup as before; every activity and group row carries data-actividade-id
+		// (the hook of the per-activity details).
+		function pintarOcupacion(ocHost, actividades) {
 			function el(tag, cls, text) {
 				var e = document.createElement(tag);
 				if (cls) { e.className = cls; }
@@ -630,69 +616,14 @@
 			function num(n) {
 				return Number(n || 0).toLocaleString('gl-ES');
 			}
-			function tiles(items, mini) {
-				var ul = el('ul', 'anpa-cifras-lista anpa-cifras-lista--n' + items.length + (mini ? ' anpa-cifras-lista--mini' : ''));
-				items.forEach(function (c) {
-					var li = el('li', 'anpa-cifras-item anpa-cifras-item--' + String(c.clave || '').replace(/[^a-z_-]/g, ''));
-					li.appendChild(el('span', 'anpa-cifras-valor', c.valor));
-					li.appendChild(el('span', 'anpa-cifras-etiqueta', c.etiqueta));
-					ul.appendChild(li);
-				});
-				return ul;
-			}
 			function seccion(titulo) {
 				var s = el('section', 'anpa-cifras-seccion');
 				s.appendChild(el('h4', 'anpa-cifras-seccion-titulo', titulo));
 				return s;
 			}
-			fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } })
-				.then(function (r) {
-					if (r.status === 401) { areaSessionExpired(root); return null; }
-					if (r.ok) { extendAreaToken(); }
-					return r.ok ? r.json() : null;
-				})
-				.then(function (data) {
-					if (ocSection) { ocSection.hidden = true; }
-					if (!data || !Array.isArray(data.cifras)) {
-						section.hidden = true;
-						return;
-					}
-					host.textContent = '';
-					if (ocHost) { ocHost.textContent = ''; }
-					if (data.curso) {
-						host.appendChild(el('p', 'anpa-cifras-curso', sprintf( __( 'Curso %s', 'anpa-socios' ), data.curso )));
-					}
-					host.appendChild(tiles(data.cifras, false));
-
-					// Este curso: altas, baixas, places and waiting list as small tiles.
-					var pz = data.prazas || {};
-					var curso = seccion(__( 'Este curso', 'anpa-socios' ));
-					var fichas = [
-						{ clave: 'altas', valor: num(data.altas), etiqueta: __( 'altas novas de familias', 'anpa-socios' ) },
-					];
-					// 1.130.0: the server sends baixas only to the junta.
-					if (data.baixas !== undefined) {
-						fichas.splice(1, 0, { clave: 'baixas', valor: num(data.baixas), etiqueta: __( 'baixas de familias', 'anpa-socios' ) });
-					}
-					// 1.127.0: places and waiting list belong to Extraescolares.
-					if (data.extraescolares === false) {
-						pz = {};
-					} else {
-						fichas.push(
-							{ clave: 'prazas', valor: num(pz.grupos_con_prazas), etiqueta: __( 'grupos con prazas libres', 'anpa-socios' ) },
-							{ clave: 'completos', valor: num(pz.completos), etiqueta: __( 'grupos completos', 'anpa-socios' ) },
-							{ clave: 'espera', valor: num(data.espera), etiqueta: __( 'solicitudes en lista de espera', 'anpa-socios' ) }
-						);
-					}
-					curso.appendChild(tiles(fichas, true));
-					if (pz.prazas_libres) {
-						curso.appendChild(el('p', 'anpa-cifras-nota', sprintf( __( 'Quedan %s prazas libres nos grupos con número máximo.', 'anpa-socios' ), num(pz.prazas_libres) )));
-					}
-					host.appendChild(curso);
-
 					// 1.97.0: occupancy per group (places, minimum and state belong to each
 					// group), grouped by activity. Activities without enrolment get their own card.
-					if (Array.isArray(data.actividades) && data.actividades.length) {
+					{
 						// 1.99.0: every state chip explains itself on hover / focus (tap on phones).
 						var ESTADOS = {
 							creado: [__( 'Grupo formado', 'anpa-socios' ), 'creado', __( 'Grupo confirmado: acadou o mínimo de inscricións e a actividade realízase.', 'anpa-socios' )],
@@ -704,11 +635,12 @@
 						var COMPLETO = [__( 'Completo', 'anpa-socios' ), 'completo', __( 'Todas as prazas están ocupadas: as novas inscricións quedan en lista de espera.', 'anpa-socios' )];
 						var oc = seccion(__( 'Ocupación das actividades por grupo', 'anpa-socios' ));
 						var list = el('div', 'anpa-cifras-ocupacion');
-						data.actividades.forEach(function (a) {
+						actividades.forEach(function (a) {
 							var grupos = Array.isArray(a.grupos) ? a.grupos : [];
 							var aberta = !!a.sen_inscricion;
 							var naoForma = !aberta && grupos.length > 0 && grupos.every(function (g) { return g.estado === 'non_acadado'; });
 							var card = el('article', 'anpa-cifras-act' + (aberta ? ' anpa-cifras-act--aberta' : '') + (naoForma ? ' anpa-cifras-act--non-forma' : ''));
+							if (a.id) { card.setAttribute('data-actividade-id', String(a.id)); }
 							var cab = el('div', 'anpa-cifras-act-cab');
 							cab.appendChild(el('span', 'anpa-cifras-act-nome', a.nome));
 							if (aberta) {
@@ -731,6 +663,7 @@
 								var minimo = Number(g.minimo || 0);
 								var completo = maximo > 0 && inscritos >= maximo;
 								var row = el('div', 'anpa-cifras-grupo' + (completo ? ' anpa-cifras-grupo--completo' : ''));
+								if (a.id) { row.setAttribute('data-actividade-id', String(a.id)); }
 								var top = el('div', 'anpa-cifras-grupo-cab');
 								top.appendChild(el('span', 'anpa-cifras-grupo-nome', g.nome));
 								var est = ESTADOS[g.estado] || [g.estado, 'aberto', ''];
@@ -784,18 +717,90 @@
 						});
 						oc.appendChild(list);
 						oc.appendChild(el('p', 'anpa-cifras-nota', __( 'A marca vertical da barra é o mínimo de inscricións para formar o grupo.', 'anpa-socios' )));
-						if (ocSection && ocHost) {
-							ocHost.appendChild(oc);
-							ocSection.hidden = false;
-						} else {
-							host.appendChild(oc);
-						}
+						ocHost.appendChild(oc);
 					}
+		}
+
+		// 1.95.0: «A ANPA en cifras» on the Inicio panel. Quiet request: on any
+		// failure the section just stays hidden (no error banner).
+		// 1.96.2: tiles with icons, «Este curso» tiles and occupancy bars.
+		function renderCifras() {
+			var section = root.querySelector('[data-panel-cifras-section]');
+			var host = root.querySelector('[data-panel-cifras]');
+			if (!section || !host || !root.dataset.cifrasUrl || !areaToken) {
+				return;
+			}
+			function el(tag, cls, text) {
+				var e = document.createElement(tag);
+				if (cls) { e.className = cls; }
+				if (text !== undefined && text !== null) { e.textContent = String(text); }
+				return e;
+			}
+			function num(n) {
+				return Number(n || 0).toLocaleString('gl-ES');
+			}
+			function tiles(items, mini) {
+				var ul = el('ul', 'anpa-cifras-lista anpa-cifras-lista--n' + items.length + (mini ? ' anpa-cifras-lista--mini' : ''));
+				items.forEach(function (c) {
+					var li = el('li', 'anpa-cifras-item anpa-cifras-item--' + String(c.clave || '').replace(/[^a-z_-]/g, ''));
+					li.appendChild(el('span', 'anpa-cifras-valor', c.valor));
+					li.appendChild(el('span', 'anpa-cifras-etiqueta', c.etiqueta));
+					ul.appendChild(li);
+				});
+				return ul;
+			}
+			function seccion(titulo) {
+				var s = el('section', 'anpa-cifras-seccion');
+				s.appendChild(el('h4', 'anpa-cifras-seccion-titulo', titulo));
+				return s;
+			}
+			fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } })
+				.then(function (r) {
+					if (r.status === 401) { areaSessionExpired(root); return null; }
+					if (r.ok) { extendAreaToken(); }
+					return r.ok ? r.json() : null;
+				})
+				.then(function (data) {
+					if (!data || !Array.isArray(data.cifras)) {
+						section.hidden = true;
+						return;
+					}
+					host.textContent = '';
+					if (data.curso) {
+						host.appendChild(el('p', 'anpa-cifras-curso', sprintf( __( 'Curso %s', 'anpa-socios' ), data.curso )));
+					}
+					host.appendChild(tiles(data.cifras, false));
+
+					// Este curso: altas, baixas, places and waiting list as small tiles.
+					var pz = data.prazas || {};
+					var curso = seccion(__( 'Este curso', 'anpa-socios' ));
+					var fichas = [
+						{ clave: 'altas', valor: num(data.altas), etiqueta: __( 'altas novas de familias', 'anpa-socios' ) },
+					];
+					// 1.130.0: the server sends baixas only to the junta.
+					if (data.baixas !== undefined) {
+						fichas.splice(1, 0, { clave: 'baixas', valor: num(data.baixas), etiqueta: __( 'baixas de familias', 'anpa-socios' ) });
+					}
+					// 1.127.0: places and waiting list belong to Extraescolares.
+					if (data.extraescolares === false) {
+						pz = {};
+					} else {
+						fichas.push(
+							{ clave: 'prazas', valor: num(pz.grupos_con_prazas), etiqueta: __( 'grupos con prazas libres', 'anpa-socios' ) },
+							{ clave: 'completos', valor: num(pz.completos), etiqueta: __( 'grupos completos', 'anpa-socios' ) },
+							{ clave: 'espera', valor: num(data.espera), etiqueta: __( 'solicitudes en lista de espera', 'anpa-socios' ) }
+						);
+					}
+					curso.appendChild(tiles(fichas, true));
+					if (pz.prazas_libres) {
+						curso.appendChild(el('p', 'anpa-cifras-nota', sprintf( __( 'Quedan %s prazas libres nos grupos con número máximo.', 'anpa-socios' ), num(pz.prazas_libres) )));
+					}
+					host.appendChild(curso);
+
 					section.hidden = false;
 				})
 				.catch(function () {
 					section.hidden = true;
-					if (ocSection) { ocSection.hidden = true; }
 				});
 		}
 
@@ -811,7 +816,7 @@
 				loadFillos();
 			} else if (step === 'extraescolares') {
 				showStep(root, 'extraescolares');
-				loadExtraescolares();
+				abrirExtraescolares();
 			} else if (step === 'carne') {
 				// 1.127.0: the card, the shops' offers and the directory link (module Colaboradores).
 				showStep(root, 'carne');
@@ -2125,15 +2130,114 @@
 			return mats && Array.isArray(mats.matriculas) ? mats.matriculas : [];
 		}
 
-		async function loadExtraescolares() {
-			const matsEl = root.querySelector('[data-extra-matriculas]');
-			const enrolEl = root.querySelector('[data-extra-enrol]');
-			if (!matsEl || !enrolEl) { return; }
-			matsEl.textContent = '';
-			enrolEl.textContent = '';
+		// 1.130.0: Extraescolares has three sub-tabs. Each loads its data the first time it
+		// is opened and keeps it for the page lifetime (reset when the session token changes);
+		// the enrolled list and the sign-up form are invalidated after an enrol, baixa,
+		// accept or reject (loadExtraescolares).
+		var EXTRA_SUBS = ['minas', 'prazas', 'apuntarse'];
+		var EXTRA_SUB_HASH = EXTRA_SUBS.map(function (k) { return 'extraescolares-' + k; });
+		var extraSubTabs = null;
+		var extraCache = { token: '', feito: {} };
 
+		function extraSubActual() {
+			return extraSubTabs && extraSubTabs.actual() ? extraSubTabs.actual().replace('extraescolares-', '') : 'minas';
+		}
+
+		async function cargarSubExtra(sub) {
+			if (extraCache.token !== areaToken) { extraCache = { token: areaToken, feito: {} }; }
+			if (extraCache.feito[sub]) { return; }
+			extraCache.feito[sub] = true;
+			try {
+				if (sub === 'prazas') { await cargarPrazas(); }
+				else if (sub === 'apuntarse') { await cargarApuntarse(); }
+				else { await cargarMinas(); }
+			} catch (e) {
+				extraCache.feito[sub] = false;
+			}
+		}
+
+		/** Opens the Extraescolares tab: the sub-tab named in the address, else the one already open. */
+		function abrirExtraescolares() {
+			var hash = window.AnpaPestanas ? window.AnpaPestanas.idDoEnderezo(EXTRA_SUB_HASH) : '';
+			if (hash && extraSubTabs) {
+				extraSubTabs.marcar(hash, false, false);
+			} else if (extraSubTabs && !extraSubTabs.actual()) {
+				extraSubTabs.marcar('extraescolares-minas', false, false);
+			}
+			return cargarSubExtra(extraSubActual());
+		}
+
+		/** After an enrol, baixa, accept or reject: the list and the form are loaded again. */
+		function loadExtraescolares() {
+			extraCache.feito.minas = false;
+			extraCache.feito.apuntarse = false;
+			return cargarSubExtra(extraSubActual());
+		}
+
+		(function montarSubpestanas() {
+			var barra = root.querySelector('[data-extra-tabs]');
+			if (!barra || !window.AnpaPestanas) { return; }
+			var lista = [];
+			barra.querySelectorAll('[data-subtab]').forEach(function (b) {
+				lista.push({ id: 'extraescolares-' + b.dataset.subtab, tab: b, panel: root.querySelector('[data-extra-subpanel="' + b.dataset.subtab + '"]') });
+			});
+			extraSubTabs = window.AnpaPestanas.montar({
+				barra: barra,
+				pestanas: lista,
+				inicial: 'extraescolares-minas',
+				ocultar: true,
+				// Only while a member is looking at Extraescolares.
+				activo: function () { return !!areaToken && !!navTabs && navTabs.actual() === 'extraescolares'; },
+				alEscoller: function () { cargarSubExtra(extraSubActual()); },
+			});
+			// A sub-tab address followed while another tab is open brings Extraescolares up.
+			window.addEventListener('hashchange', function () {
+				var hash = window.AnpaPestanas.idDoEnderezo(EXTRA_SUB_HASH);
+				var hdr = root.querySelector('[data-session-header]');
+				if (hash && areaToken && hdr && !hdr.hidden && navTabs && navTabs.actual() !== 'extraescolares' && NAV_STEPS.extraescolares) {
+					navigateArea('extraescolares', { inicial: true, semFoco: true });
+				}
+			});
+		}());
+
+		async function cargarMinas() {
+			const matsEl = root.querySelector('[data-extra-matriculas]');
+			if (!matsEl) { return; }
+			matsEl.textContent = '';
 			const mats = await tokenRequest('GET', root.dataset.extraMatriculasUrl, areaToken, null, root);
 			renderMatriculas(matsEl, matriculasList(mats));
+		}
+
+		// «Actividades e prazas»: the occupancy of /area/cifras (the same data as before in Inicio).
+		async function cargarPrazas() {
+			const host = root.querySelector('[data-extra-prazas]');
+			if (!host || !root.dataset.cifrasUrl) { return; }
+			host.textContent = '';
+			let data = null;
+			try {
+				const r = await fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } });
+				if (r.status === 401) { areaSessionExpired(root); return; }
+				if (r.ok) { extendAreaToken(); data = await r.json(); }
+			} catch (_) { data = null; }
+			const p = document.createElement('p');
+			p.className = 'anpa-area-muted';
+			if (!data || !Array.isArray(data.actividades)) {
+				p.textContent = __( 'Non se puideron cargar as prazas. Volve intentalo máis tarde.', 'anpa-socios' );
+				host.appendChild(p);
+				throw new Error('prazas');
+			}
+			if (!data.actividades.length) {
+				p.textContent = __( 'Aínda non hai actividades publicadas.', 'anpa-socios' );
+				host.appendChild(p);
+				return;
+			}
+			pintarOcupacion(host, data.actividades);
+		}
+
+		async function cargarApuntarse() {
+			const enrolEl = root.querySelector('[data-extra-enrol]');
+			if (!enrolEl) { return; }
+			enrolEl.textContent = '';
 
 			// Banking gate: without COMPLETE SEPA details the family cannot enrol
 			// (the backend enforces this too). Show a red notice + CTA instead of

@@ -32,7 +32,7 @@ final class ANPA_Socios_Cifras_Page {
 	/**
 	 * Transient prefix of the cached figures (10 minutes).
 	 */
-	const CACHE_KEY = 'anpa_socios_cifras_v3_'; // v3 (1.98.4): group levels.
+	const CACHE_KEY = 'anpa_socios_cifras_v4_'; // v4 (1.130.0): activity id; v3 (1.98.4): group levels.
 
 	/**
 	 * Cache lifetime in seconds.
@@ -299,7 +299,7 @@ final class ANPA_Socios_Cifras_Page {
 					}
 				}
 				if ( ! isset( $actividades[ $aid ] ) ) {
-					$actividades[ $aid ] = array( 'nome' => (string) $g['nome'], 'sen_inscricion' => $sen_insc, 'publica' => false, 'inscritos' => 0, 'prazas' => 0, 'sen_limite' => false, 'espera' => 0, 'grupos' => array() );
+					$actividades[ $aid ] = array( 'id' => $aid, 'nome' => (string) $g['nome'], 'sen_inscricion' => $sen_insc, 'publica' => false, 'inscritos' => 0, 'prazas' => 0, 'sen_limite' => false, 'espera' => 0, 'grupos' => array() );
 				}
 				$actividades[ $aid ]['publica'] = $actividades[ $aid ]['publica'] || $publico;
 				// Groups that did not reach the minimum are listed but add no places.

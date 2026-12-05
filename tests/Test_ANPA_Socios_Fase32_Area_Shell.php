@@ -42,7 +42,10 @@ final class Test_ANPA_Socios_Fase32_Area_Shell extends TestCase {
 	public function test_welcome_panel_step_exists(): void {
 		$this->assertStringContainsString( 'data-step="panel"', $this->php );
 		$this->assertStringContainsString( 'data-panel-saudo', $this->php );
-		$this->assertStringContainsString( 'data-panel-matriculas', $this->php );
+		// 1.130.0: the enrolled list moved to Extraescolares → «As miñas actividades»; Inicio keeps the warnings and the figures.
+		$this->assertStringNotContainsString( 'data-panel-matriculas', $this->php );
+		$this->assertStringContainsString( 'data-extra-matriculas', $this->php );
+		$this->assertStringContainsString( 'data-panel-avisos', $this->php );
 	}
 
 	public function test_all_previous_steps_preserved(): void {

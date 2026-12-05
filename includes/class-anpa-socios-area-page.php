@@ -174,19 +174,21 @@ class ANPA_Socios_Area_Page {
 			<!-- ── Panel / welcome dashboard (fase32): shown on entry, highlights extraescolares ── -->
 			<div class="anpa-area-card" id="anpa-area-panel-inicio" data-step="panel" hidden>
 				<h2 data-panel-saudo><?php esc_html_e( 'A túa área de socio/a', 'anpa-socios' ); ?></h2>
-				<p class="anpa-area-muted"><?php echo esc_html( $extra_activo ? __( 'Un resumo da túa familia: o que está pendente e as túas actividades extraescolares. O resto está nas pestanas de arriba.', 'anpa-socios' ) : __( 'Un resumo da túa familia: o que está pendente. O resto está nas pestanas de arriba.', 'anpa-socios' ) ); ?></p>
+				<p class="anpa-area-muted"><?php esc_html_e( 'Un resumo da túa familia: o que está pendente e as cifras da ANPA.', 'anpa-socios' ); ?></p>
 				<p class="anpa-area-baixa-status" data-panel-baixa hidden></p>
 				<p class="anpa-area-required-warning" data-panel-banking-missing hidden></p>
 				<?php if ( $extra_activo ) : ?>
-				<section class="anpa-area-panel-extra">
-					<h3 data-panel-extra-title><?php esc_html_e( 'As túas actividades extraescolares', 'anpa-socios' ); ?></h3>
-					<div data-panel-matriculas></div>
-				</section>
+				<div data-panel-avisos></div>
 				<?php endif; ?>
-				<!-- Occupancy per group goes before «A ANPA en cifras» (filled by renderCifras). -->
-				<section class="anpa-area-panel-cifras anpa-area-panel-ocupacion" data-panel-ocupacion-section hidden>
-					<div class="anpa-cifras" data-panel-ocupacion></div>
-				</section>
+				<?php // 1.130.0: short instructions, built from the tabs that are shown. ?>
+				<div class="anpa-area-instrucions" data-panel-instrucions>
+					<p><strong><?php esc_html_e( 'Que hai en cada pestana:', 'anpa-socios' ); ?></strong></p>
+					<ul>
+						<?php foreach ( ANPA_Socios_Area_Menu::instrucions( $menu_area ) as $anpa_ins ) : ?>
+						<li><strong><?php echo esc_html( $anpa_ins['etiqueta'] ); ?></strong>: <?php echo esc_html( $anpa_ins['texto'] ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
 				<section class="anpa-area-panel-cifras" data-panel-cifras-section hidden>
 					<h3><?php esc_html_e( 'A ANPA en cifras', 'anpa-socios' ); ?></h3>
 					<div class="anpa-cifras" data-panel-cifras></div>
@@ -347,9 +349,21 @@ class ANPA_Socios_Area_Page {
 			<div class="anpa-area-card" id="anpa-area-panel-extraescolares" data-step="extraescolares" hidden>
 				<h2><?php esc_html_e( 'Actividades extraescolares', 'anpa-socios' ); ?></h2>
 				<p class="anpa-area-muted"><?php esc_html_e( 'Anota os teus fillos/as nas actividades dispoñibles. Se un grupo está completo, entrarán na lista de espera e avisarémosvos por correo se queda praza.', 'anpa-socios' ); ?></p>
-				<div data-extra-matriculas></div>
-				<h3><?php esc_html_e( 'Nova matrícula', 'anpa-socios' ); ?></h3>
-				<div data-extra-enrol></div>
+				<?php // 1.130.0: three sub-tabs (second AnpaPestanas bar); each loads its data when first opened. ?>
+				<nav class="anpa-pestanas anpa-pestanas--sub" data-extra-tabs aria-label="<?php esc_attr_e( 'Seccións de Extraescolares', 'anpa-socios' ); ?>">
+					<button type="button" class="anpa-pestana" id="anpa-area-subtab-minas" data-subtab="minas" aria-controls="anpa-area-subpanel-minas"><?php esc_html_e( 'As miñas actividades', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-pestana" id="anpa-area-subtab-prazas" data-subtab="prazas" aria-controls="anpa-area-subpanel-prazas"><?php esc_html_e( 'Actividades e prazas', 'anpa-socios' ); ?></button>
+					<button type="button" class="anpa-pestana" id="anpa-area-subtab-apuntarse" data-subtab="apuntarse" aria-controls="anpa-area-subpanel-apuntarse"><?php esc_html_e( 'Apuntarse', 'anpa-socios' ); ?></button>
+				</nav>
+				<div id="anpa-area-subpanel-minas" data-extra-subpanel="minas">
+					<div data-extra-matriculas></div>
+				</div>
+				<div id="anpa-area-subpanel-prazas" data-extra-subpanel="prazas" hidden>
+					<div class="anpa-cifras anpa-area-panel-ocupacion" data-extra-prazas></div>
+				</div>
+				<div id="anpa-area-subpanel-apuntarse" data-extra-subpanel="apuntarse" hidden>
+					<div data-extra-enrol></div>
+				</div>
 			</div>
 			<?php endif; ?>
 

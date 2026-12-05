@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Os contadores de límite (intentos, códigos, IP) pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo; o fallo dun código incorrecto sigue contándose igual.
 
 ### Changed
+- Área de socios/as: o Inicio queda máis lixeiro (saúdo, avisos, unhas instrucións curtas e «A ANPA en cifras»). As actividades inscritas, a ocupación das actividades e o formulario para apuntarse pasan a Extraescolares, con tres subpestanas: «As miñas actividades», «Actividades e prazas» e «Apuntarse».
 - Confirmación do 2º proxenitor: o primeiro correo tamén conta para o límite de 3 envíos por hora.
 - O límite de intentos da alta usa o mesmo bloqueo compartido cós demais contadores.
 - Área de socios/as: a sesión péchase tras 2 horas sen usar (cada vez que se usa a área, volve contar desde cero) e dura como moito 24 horas desde que se entra. Xa non hai límite de 100 accións por sesión, que facía saltar «Sesión inválida ou caducada» ao cambiar de sección. Se a sesión caduca, a páxina volve ao inicio de sesión co aviso «A túa sesión caducou. Volve entrar.» en vez de quedar a medio entrar.

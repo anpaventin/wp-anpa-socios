@@ -552,7 +552,18 @@
 #anpa-area .anpa-area-panel-cifras .anpa-cifras {
 	margin: 0;
 }
-/* Occupancy card before «A ANPA en cifras»: its title opens the card. */
+/* 1.130.0: short instructions of Inicio. */
+#anpa-area .anpa-area-instrucions {
+	margin: 0.75rem 0;
+}
+#anpa-area .anpa-area-instrucions p {
+	margin: 0 0 0.25rem;
+}
+#anpa-area .anpa-area-instrucions ul {
+	margin: 0;
+	padding-left: 1.2rem;
+}
+/* Occupancy card (now in Extraescolares): its title opens the card. */
 #anpa-area .anpa-area-panel-ocupacion .anpa-cifras-seccion:first-child {
 	margin-top: 0;
 }

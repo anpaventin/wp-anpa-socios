@@ -154,6 +154,7 @@
       <file>tests/Test_ANPA_Socios_Estilos_Base.php</file>
       <file>tests/Test_ANPA_Socios_Pestanas.php</file>
       <file>tests/Test_ANPA_Socios_Menu_Modulos.php</file>
+      <file>tests/Test_ANPA_Socios_Inicio_Extraescolares_1130.php</file>
       <file>tests/Test_ANPA_Socios_Extraescolares_Interruptor.php</file>
       <file>tests/Test_ANPA_Socios_Contenido_Config.php</file>
       <file>tests/Test_ANPA_Socios_Contenido_Admin.php</file>

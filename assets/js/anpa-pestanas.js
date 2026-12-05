@@ -29,7 +29,7 @@
 	function idDoEnderezo(ids) {
 		var h = '';
 		try { h = String(window.location.hash || ''); } catch (_) {}
-		var m = /^#([a-z]+)$/.exec(h);
+		var m = /^#([a-z]+(?:-[a-z]+)*)$/.exec(h);
 		return m && ids.indexOf(m[1]) >= 0 ? m[1] : '';
 	}
 

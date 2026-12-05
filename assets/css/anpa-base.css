@@ -253,3 +253,14 @@
 	outline: 3px solid var(--anpa-focus-ring);
 	outline-offset: 2px;
 }
+
+/* 1.130.0: second-level bar (Extraescolares sub-tabs): same tabs, a little smaller;
+   it scrolls sideways when it does not fit (375 px). */
+#anpa-area .anpa-pestanas--sub {
+	margin-top: 0.4rem;
+}
+
+#anpa-area .anpa-pestanas--sub .anpa-pestana {
+	padding: 0.35rem 0.75rem;
+	font-size: 0.875rem;
+}

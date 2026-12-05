@@ -115,18 +115,18 @@ final class Test_ANPA_Socios_Cifras extends TestCase {
 		$this->assertFileExists( dirname( __DIR__ ) . '/assets/css/cifras.css' );
 	}
 
-	public function test_panel_shows_occupancy_before_cifras(): void {
-		// The occupancy per group has its own card, placed before «A ANPA en cifras».
+	public function test_occupancy_moved_from_inicio_to_extraescolares(): void {
+		// 1.130.0: the occupancy per group left Inicio (it was a card before «A ANPA en cifras»)
+		// and is drawn in Extraescolares → «Actividades e prazas», with the same renderer.
 		$area = $this->src( 'includes/class-anpa-socios-area-page.php' );
-		$oc   = strpos( $area, 'data-panel-ocupacion-section hidden' );
-		$cif  = strpos( $area, 'data-panel-cifras-section hidden' );
-		$this->assertNotFalse( $oc );
-		$this->assertNotFalse( $cif );
-		$this->assertLessThan( $cif, $oc );
+		$this->assertStringNotContainsString( 'data-panel-ocupacion', $area );
+		$this->assertStringContainsString( 'data-panel-cifras-section hidden', $area );
+		$this->assertStringContainsString( 'data-extra-prazas', $area );
 
 		$js = $this->src( 'assets/js/area.js' );
-		$this->assertStringContainsString( "root.querySelector('[data-panel-ocupacion]')", $js );
+		$this->assertStringContainsString( "root.querySelector('[data-extra-prazas]')", $js );
 		$this->assertStringContainsString( 'ocHost.appendChild(oc);', $js );
+		$this->assertStringContainsString( 'function pintarOcupacion(ocHost, actividades)', $js );
 
 		$css = $this->src( 'assets/css/area.css' );
 		$this->assertStringContainsString( '.anpa-area-panel-ocupacion .anpa-cifras-seccion:first-child', $css );
@@ -159,7 +159,7 @@ final class Test_ANPA_Socios_Cifras extends TestCase {
 		// Activities without enrolment never count as groups with free places.
 		$this->assertStringContainsString( "\$estado   = \$sen_insc ? 'sen_inscricion' : ANPA_Socios_Oferta_Publica::estado_grupo(", $page );
 		$this->assertStringContainsString( "if ( ANPA_Socios_Oferta_Publica::NON_ACADADO !== \$estado ) {", $page );
-		$this->assertStringContainsString( "const CACHE_KEY = 'anpa_socios_cifras_v3_';", $page );
+		$this->assertStringContainsString( "const CACHE_KEY = 'anpa_socios_cifras_v4_';", $page );
 
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( "el('div', 'anpa-cifras-grupo' + (completo ? ' anpa-cifras-grupo--completo' : ''))", $js );

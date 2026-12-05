@@ -22,8 +22,9 @@ final class Test_ANPA_Socios_Area_Matriculas_List extends TestCase {
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( 'function matriculasList(mats)', $js );
 		$this->assertStringContainsString( 'return mats && Array.isArray(mats.matriculas) ? mats.matriculas : [];', $js );
-		$this->assertSame( 2, substr_count( $js, 'renderMatriculas(' ) - substr_count( $js, 'function renderMatriculas(' ), 'two call sites' );
-		$this->assertSame( 2, substr_count( $js, 'matriculasList(mats))' ), 'both call sites use the helper' );
+		// 1.130.0: Inicio no longer lists the enrolments, so one call site is left (Extraescolares → «As miñas actividades»).
+		$this->assertSame( 1, substr_count( $js, 'renderMatriculas(' ) - substr_count( $js, 'function renderMatriculas(' ), 'one call site' );
+		$this->assertSame( 1, substr_count( $js, 'matriculasList(mats))' ), 'the call site uses the helper' );
 		$this->assertStringNotContainsString( 'Array.isArray(mats) ? mats : []', $js );
 		// Server contract this relies on.
 		$rest = $this->src( 'includes/class-anpa-socios-extraescolares-rest.php' );
