@@ -232,6 +232,18 @@
 	background: #fef3e2;
 }
 
+/* 1.130.0: second parent's email still pending confirmation. */
+.anpa-mgmt-table .anpa-p2-pendente {
+	display: inline-block;
+	margin-left: 4px;
+	padding: 0 6px;
+	border-radius: 8px;
+	background: #fef3e2;
+	color: #7a4b00;
+	font-size: 11px;
+	white-space: nowrap;
+}
+
 /* ── Grupos: estado por cor (1.50.0) ───────────────────────────── */
 .anpa-mgmt-table .anpa-row-grupo-aberto td {
 	background: #e8f5e9;

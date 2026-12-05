@@ -52,7 +52,7 @@ final class ANPA_Socios_Admin_Export_Handler {
 	 * @var array<string,string[]>
 	 */
 	private const ENTITY_COLUMNS = array(
-		'socios'      => array( 'id_familia', 'rol_familia', 'email', 'nome', 'apelidos', 'nif', 'telefono', 'estado', 'segundo_proxenitor_nome', 'segundo_proxenitor_apelidos', 'segundo_proxenitor_email', 'segundo_proxenitor_nif', 'segundo_proxenitor_telefono' ),
+		'socios'      => array( 'id_familia', 'rol_familia', 'email', 'nome', 'apelidos', 'nif', 'telefono', 'estado', 'segundo_proxenitor_nome', 'segundo_proxenitor_apelidos', 'segundo_proxenitor_email', 'segundo_proxenitor_nif', 'segundo_proxenitor_telefono', 'correo_confirmado' ),
 		'empresas'    => array( 'nome', 'email', 'responsable', 'telefono', 'url_web', 'estado' ),
 		'actividades' => array( 'empresa_email', 'nome', 'icono', 'descripcion', 'custo', 'estado' ),
 		'grupos'      => array( 'actividade_nome', 'empresa_email', 'curso_escolar', 'grupo_nome', 'serie_uid', 'niveis_codigos', 'horario', 'franxa', 'dias', 'min_pupilos', 'max_pupilos', 'estado' ),
@@ -340,7 +340,8 @@ final class ANPA_Socios_Admin_Export_Handler {
 					s.apelidos AS segundo_proxenitor_apelidos,
 					s.email AS segundo_proxenitor_email,
 					s.nif AS segundo_proxenitor_nif,
-					s.telefono AS segundo_proxenitor_telefono
+					s.telefono AS segundo_proxenitor_telefono,
+					s.email_sen_confirmar AS segundo_proxenitor_sen_confirmar
 					FROM {$prefix}anpa_socios p
 					LEFT JOIN {$prefix}anpa_socios s
 						ON COALESCE(NULLIF(s.familia_id, 0), s.id) = COALESCE(NULLIF(p.familia_id, 0), p.id)
@@ -371,7 +372,31 @@ final class ANPA_Socios_Admin_Export_Handler {
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no user input in query.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 
-		return is_array( $rows ) ? $rows : null;
+		if ( ! is_array( $rows ) ) {
+			return null;
+		}
+		if ( 'socios' === $entity ) {
+			foreach ( $rows as &$row ) {
+				$row['correo_confirmado'] = self::correo_confirmado( $row['segundo_proxenitor_email'] ?? '', $row['segundo_proxenitor_sen_confirmar'] ?? 0 );
+			}
+			unset( $row );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * 1.130.0: «Correo confirmado» of the second parent: si / non, empty when there is no second-parent email.
+	 *
+	 * @param  mixed $email         Second parent's email.
+	 * @param  mixed $sen_confirmar socios.email_sen_confirmar of the second parent (1 = pending).
+	 * @return string
+	 */
+	public static function correo_confirmado( $email, $sen_confirmar ): string {
+		if ( null === $email || '' === (string) $email ) {
+			return '';
+		}
+		return 1 === (int) $sen_confirmar ? 'non' : 'si';
 	}
 
 	/**

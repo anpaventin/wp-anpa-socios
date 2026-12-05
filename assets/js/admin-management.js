@@ -554,6 +554,15 @@
 	// ── Section: Socios ──────────────────────────────────────────────
 	var SOCIOS_COLS = ['email', 'nome', 'apelidos', 'telefono', 'nif', 'segundo_proxenitor_nome', 'segundo_proxenitor_email', 'segundo_proxenitor_telefono', 'segundo_proxenitor_nif', 'estado'];
 
+	/** 1.130.0: «pendente de confirmar» marker next to the second parent's email (textContent only). */
+	function marcarP2Pendente(td, sp) {
+		if (!td || !sp || !sp.email || !sp.email_sen_confirmar) { return; }
+		var m = document.createElement('span');
+		m.className = 'anpa-p2-pendente';
+		m.textContent = ' pendente de confirmar';
+		td.appendChild(m);
+	}
+
 	function loadSocios() {
 		showLoading();
 		anpaAdminFetch('socios').then(function (rows) {
@@ -619,6 +628,12 @@
 				if (row.estado === 'baixa') { tr.classList.add('anpa-row-baixa'); }
 				else if (row.estado === 'pendiente_alta') { tr.classList.add('anpa-row-pendente'); }
 				else if (row.baixa_estado === 'solicitada') { tr.classList.add('anpa-row-baixa-pending'); }
+				tr._p2row = row;
+			});
+			// 1.130.0: mark a second parent whose email is still pending confirmation.
+			var p2Col = SOCIOS_COLS.indexOf('segundo_proxenitor_email');
+			Array.prototype.forEach.call(table.querySelectorAll('tbody tr'), function (tr) {
+				marcarP2Pendente(tr.children[p2Col], tr._p2row && tr._p2row.segundo_proxenitor);
 			});
 
 			// Add edit buttons per row

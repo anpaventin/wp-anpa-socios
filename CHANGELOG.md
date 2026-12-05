@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Confirmación do 2º proxenitor: o primeiro correo tamén conta para o límite de 3 envíos por hora.
 - O límite de intentos da alta usa o mesmo bloqueo compartido cós demais contadores.
+- Xestión → Socios: a lista marca co aviso «pendente de confirmar» o correo do 2º proxenitor/titor que aínda non o confirmou, e a exportación CSV (e a folla .ods) leva unha columna nova ao final, «Correo confirmado» (si/non). Ao importar, esa columna ignórase.
 
 ## [1.129.0] - 2026-12-04
 
