@@ -280,6 +280,14 @@ final class Test_ANPA_Socios_Sesion_Inactividade_1130 extends TestCase {
 		$this->assertMatchesRegularExpression( '/token && res\.status === 401\) \{[^}]*clearAllTokens\(\);[^}]*A túa sesión caducou\. Volve entrar\./s', $uni );
 	}
 
+	// 1.130.0 (LXC run, check g): «Os meus datos» made no server call, so after expiry it
+	// kept showing the stored profile. Opening it now refreshes /area/me, whose 401 returns to login.
+	public function test_opening_my_data_asks_the_server_so_an_expired_session_returns_to_login(): void {
+		$js = $this->src( 'assets/js/area.js' );
+		$this->assertMatchesRegularExpression( "/step === 'profile'\) \{\s*showStep\(root, 'profile'\);(?:\s*\/\/[^
+]*)*\s*if \(areaToken && root\.dataset\.profileUrl\) \{\s*tokenRequest\('GET', root\.dataset\.profileUrl, areaToken, null, root\)/s", $js );
+	}
+
 	public function test_the_browser_idle_limit_is_two_hours_and_each_call_extends_the_local_expiry(): void {
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( 'var IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;', $js );

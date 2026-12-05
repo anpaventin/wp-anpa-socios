@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.130.0] - Unreleased
+## [1.130.0] - 2026-12-06
 
 ### Security
 - Cifras da área de socios: o número de baixas só lle envía o servidor á directiva, non ás familias.
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Un intento fallido de ligazón do correo ou de confirmación do 2º proxenitor cóntase aínda que non se consiga o bloqueo interno.
 
 ### Changed
+- Área de socios/as: ao abrir «Os meus datos» os datos pídense de novo ao servidor, así que cunha sesión caducada tamén se volve á entrada.
 - Máis lixeiro e rápido: a páxina /socios/ xa non carga ao abrir o formulario de alta, o carné (con colab.css e o xerador de QR), a xanela de detalles das actividades nin as axudas das listaxes das empresas; cárganse só cando se usan. Os datos de «A ANPA en cifras» pídense unha soa vez e reutilízanse ao cambiar de pestana, e as chamadas independentes (entrar na área, fillos, apuntarse, avisos) saen xuntas en vez de unha tras outra.
 - Extraescolares → «Actividades e prazas»: ao premer (ou co teclado, Enter ou espazo) o nome dunha actividade ábrese unha xanela cos seus detalles: descrición, grupos con horario e prazas, prezo, datas e empresa (coa súa web, se a ten). É a mesma xanela da páxina pública de extraescolares e só amosa datos que xa son públicos.
 - Área de socios/as: o Inicio queda máis lixeiro (saúdo, avisos, unhas instrucións curtas e «A ANPA en cifras»). As actividades inscritas, a ocupación das actividades e o formulario para apuntarse pasan a Extraescolares, con tres subpestanas: «As miñas actividades», «Actividades e prazas» e «Apuntarse».

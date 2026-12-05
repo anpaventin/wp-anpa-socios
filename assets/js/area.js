@@ -946,6 +946,13 @@
 				if (b) { b.click(); }
 			} else if (step === 'profile') {
 				showStep(root, 'profile');
+				// 1.130.0: refresh the profile from the server, so an expired session
+				// goes back to login here too instead of showing the stored data.
+				if (areaToken && root.dataset.profileUrl) {
+					tokenRequest('GET', root.dataset.profileUrl, areaToken, null, root).then(function (profile) {
+						if (profile && areaToken) { fillProfile(root, profile); }
+					});
+				}
 			}
 			setActiveNav(step, opts.inicial);
 			// Keys keep the focus on the tab; otherwise it goes to the section heading.
