@@ -586,16 +586,19 @@ final class ANPA_Socios_Colab_Modulo {
 		if ( ! self::activo() || ! is_array( $seccions ) ) {
 			return $seccions;
 		}
-		ANPA_Socios_Colab_Page::enqueue_style();
+		// 1.130.0: colab.css (62 KB) and the QR generator are not enqueued with the page:
+		// area.js loads them when the card is first opened (data-lazy-carne-*).
 		$seccions['carne'] = array(
 			'atributos' => array(
+				'data-lazy-carne-css'    => ANPA_Socios_Assets::url_diferida( 'assets/css/colab.css' ),
+				'data-lazy-carne-js'     => ANPA_Socios_Assets::url_diferida( 'assets/js/vendor/qrcode-generator.js' ),
 				'data-carne-url'         => rest_url( 'anpa-socios/v1/area/carne' ),
 				// 1.105.0: published offers with what the family has left, renewing the card and the weekly email.
 				'data-carne-ofertas-url' => rest_url( 'anpa-socios/v1/area/carne/ofertas' ),
 				'data-carne-renovar-url' => rest_url( 'anpa-socios/v1/area/carne/renovar' ),
 				'data-carne-correo-url'  => rest_url( 'anpa-socios/v1/area/carne/correo' ),
 			),
-			'scripts'   => array( ANPA_Socios_Colab_Page::registrar_qr() ),
+			'scripts'   => array(),
 			'html'      => self::html_carne(),
 		);
 

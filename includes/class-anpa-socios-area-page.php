@@ -105,6 +105,14 @@ class ANPA_Socios_Area_Page {
 			data-extra-fillo-base-url="<?php echo esc_attr( $extra_fillo_base_url ); ?>"
 			data-extra-matricula-base-url="<?php echo esc_attr( $extra_matricula_base_url ); ?>"
 			data-cifras-url="<?php echo esc_attr( $cifras_url ); ?>"
+			<?php // 1.130.0: files loaded by area.js only when used (loadAsset), not enqueued up front. ?>
+			data-lazy-cifras-css="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/css/cifras.css' ) ); ?>"
+			data-lazy-empresa-table-js="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/js/admin-table.js' ) ); ?>"
+			data-lazy-empresa-utils-js="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/js/anpa-utils.js' ) ); ?>"
+			<?php if ( $extra_activo ) : ?>
+			data-lazy-extra-dialog-js="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/js/extraescolares.js' ) ); ?>"
+			data-lazy-extra-dialog-css="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/css/extraescolares.css' ) ); ?>"
+			<?php endif; ?>
 			data-modulo-extraescolares="<?php echo $extra_activo ? '1' : '0'; ?>"
 			<?php echo self::atributos_modulos( $seccions_modulos ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in atributos_modulos(). ?>
 			data-empresa-session-url="<?php echo esc_attr( $empresa_session_url ); ?>"
@@ -447,40 +455,24 @@ class ANPA_Socios_Area_Page {
 			array( ANPA_Socios_Assets::base_style() ),
 			$css_version
 		);
-		ANPA_Socios_Cifras_Page::enqueue_style();
-		// 1.130.0: the activity details window (shared with the public offer).
-		ANPA_Socios_Extraescolares_Page::enqueue_dialog();
+		// 1.130.0: cifras.css and the details window (extraescolares.js/css) load on first use
+		// (render_shell data-lazy-* attributes); the pupils-list helpers too (empresa panel only).
 	}
 
 	/**
-	 * Registers the pure list helpers shared with Xestión (admin-table.js: sort +
-	 * pagination; anpa-utils.js: labels, search filter, CSV) and returns the
-	 * dependency list for area.js.
+	 * The dependency list for area.js.
 	 *
-	 * The company/canteen panel sorts and searches its pupils table with the very
-	 * same helpers the admin listings use, so the behaviour (locale-aware, numeric
-	 * sort; case-insensitive "contains" search over the visible columns) is
-	 * identical on both sides. Registering is idempotent, so the admin page (which
-	 * enqueues the same handles itself) and the unified page can both call it.
+	 * 1.130.0: the pure list helpers of the company/canteen panel (admin-table.js: sort;
+	 * anpa-utils.js: search filter) are no longer dependencies: only a company login uses
+	 * them, so area.js loads them when that panel opens (data-lazy-empresa-* attributes).
 	 *
 	 * @since  1.59.0
 	 * @return array<string>
 	 */
 	public static function area_script_deps(): array {
-		$plugin_url = plugins_url( '', ANPA_SOCIOS_PLUGIN_FILE );
-		foreach ( array( 'anpa-socios-admin-table' => 'admin-table.js', 'anpa-socios-utils' => 'anpa-utils.js' ) as $handle => $file ) {
-			$path = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/' . $file;
-			wp_register_script(
-				$handle,
-				$plugin_url . '/assets/js/' . $file,
-				array(),
-				file_exists( $path ) ? (string) filemtime( $path ) : ANPA_SOCIOS_VERSION,
-				true
-			);
-		}
 		// 1.112.0: the scripts the modules' panels need (the member card draws a QR
 		// with the vendored generator; its module also enqueues its styles).
-		$deps = array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils', ANPA_Socios_Assets::tabs_script() );
+		$deps = array( 'wp-i18n', ANPA_Socios_Assets::tabs_script() );
 		foreach ( self::seccions_modulos() as $seccion ) {
 			foreach ( $seccion['scripts'] as $handle ) {
 				if ( ! in_array( $handle, $deps, true ) ) {

@@ -50,9 +50,15 @@ final class Test_ANPA_Socios_Empresa_Panel_Listaxe extends TestCase {
 	public function test_area_script_depends_on_the_shared_list_helpers_on_both_pages(): void {
 		$area = $this->src( 'includes/class-anpa-socios-area-page.php' );
 		$this->assertStringContainsString( 'public static function area_script_deps(): array', $area );
-		$this->assertStringContainsString( "'anpa-socios-admin-table' => 'admin-table.js', 'anpa-socios-utils' => 'anpa-utils.js'", $area );
-		// 1.112.0: plus the scripts of the modules' panels (the member card's QR).
-		$this->assertStringContainsString( '$deps = array( \'wp-i18n\', \'anpa-socios-admin-table\', \'anpa-socios-utils\', ANPA_Socios_Assets::tabs_script() );', $area );
+		// 1.130.0 (T8): the two helpers are no longer enqueued dependencies of area.js (only a company
+		// login uses them): the page hands their URLs over as data-lazy-empresa-* and area.js loads them
+		// when the company panel opens. The helper files themselves are unchanged.
+		$this->assertStringContainsString( 'data-lazy-empresa-table-js=', $area );
+		$this->assertStringContainsString( 'data-lazy-empresa-utils-js=', $area );
+		$this->assertStringContainsString( "ANPA_Socios_Assets::url_diferida( 'assets/js/admin-table.js' )", $area );
+		$this->assertStringContainsString( "ANPA_Socios_Assets::url_diferida( 'assets/js/anpa-utils.js' )", $area );
+		// 1.112.0: plus the scripts of the modules' panels.
+		$this->assertStringContainsString( '$deps = array( \'wp-i18n\', ANPA_Socios_Assets::tabs_script() );', $area );
 		$this->assertStringContainsString( 'foreach ( self::seccions_modulos() as $seccion ) {', $area );
 		$this->assertStringContainsString( "'anpa-socios-area',\n\t\t\tplugins_url( 'assets/js/area.js', ANPA_SOCIOS_PLUGIN_FILE ),\n\t\t\tself::area_script_deps(),", $area );
 
@@ -68,8 +74,9 @@ final class Test_ANPA_Socios_Empresa_Panel_Listaxe extends TestCase {
 	public function test_pupils_table_searches_and_sorts_with_the_xestion_helpers(): void {
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( "const { __, sprintf } = wp.i18n;", $js );
-		$this->assertStringContainsString( 'const listTbl = window.AnpaAdminTable ||', $js );
-		$this->assertStringContainsString( 'const listUtils = window.AnpaUtils ||', $js );
+		// 1.130.0 (T8): `let`, because loadEmpresaPanel swaps in the real helpers once they are loaded lazily.
+		$this->assertStringContainsString( 'let listTbl = window.AnpaAdminTable ||', $js );
+		$this->assertStringContainsString( 'let listUtils = window.AnpaUtils ||', $js );
 		$this->assertStringContainsString( 'function renderEmpresaAlumnos(alHost, rawRows, comedor)', $js );
 		$this->assertStringContainsString( "const filtered = listUtils.filterRows(rows, st.searchQuery || '', keys);", $js );
 		$this->assertStringContainsString( 'const sorted = listTbl.sortRows(filtered, st.sort.key, st.sort.dir);', $js );

@@ -267,6 +267,18 @@
 	 * @param {object} cfg
 	 * @returns {Promise<boolean>}
 	 */
+	/**
+	 * 1.130.0: the alta form's script and styles are not part of the first paint: they are
+	 * injected (AnpaArea.loadAsset, one request) when a verified new address needs the form.
+	 */
+	async function cargarAlta(altaHost) {
+		if (window.AnpaAlta || !window.AnpaArea || typeof window.AnpaArea.loadAsset !== 'function') { return; }
+		await Promise.all([
+			window.AnpaArea.loadAsset(altaHost.dataset.lazyAltaCss, 'css'),
+			window.AnpaArea.loadAsset(altaHost.dataset.lazyAltaJs, 'js'),
+		]);
+	}
+
 	async function openAreaInline(cfg) {
 		var host = document.getElementById('anpa-area-host');
 		var areaRoot = host ? host.querySelector('#anpa-area') : null;
@@ -540,6 +552,8 @@
 				// window.AnpaAlta.initAltaForm(formEl, { email, token }).
 				var altaHost = document.getElementById('anpa-alta-form-host');
 				var altaForm = document.getElementById('anpa-asociarse');
+				// 1.130.0: asociarse.js/css load now, the first time the alta form opens.
+				if (altaHost && altaForm) { await cargarAlta(altaHost); }
 				if (altaHost && altaForm && window.AnpaAlta && typeof window.AnpaAlta.initAltaForm === 'function') {
 					hideNotice(cfg);
 					// Hide the unified entry steps and show the alta form in place.

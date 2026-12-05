@@ -207,7 +207,10 @@ class ANPA_Socios_Unified_Page {
 		<!-- Embedded alta form. Hidden until the alta flow verifies the code;
 		     unified.js then reveals it and calls AnpaAlta.initAltaForm() with
 		     the verified token, so the whole alta happens on this one page. -->
-		<div id="anpa-alta-form-host" hidden>
+		<?php // 1.130.0: asociarse.js/css are not enqueued: unified.js loads them (data-lazy-*) when the alta form is first opened. ?>
+		<div id="anpa-alta-form-host" hidden
+			data-lazy-alta-js="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/js/asociarse.js' ) ); ?>"
+			data-lazy-alta-css="<?php echo esc_url( ANPA_Socios_Assets::url_diferida( 'assets/css/asociarse.css' ) ); ?>">
 			<?php
 			// render_alta_form() returns pre-built, escaped markup.
 			echo ANPA_Socios_Socios_Page::render_alta_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -281,28 +284,13 @@ class ANPA_Socios_Unified_Page {
 			array( ANPA_Socios_Assets::base_style() ),
 			$css_version
 		);
-		// 1.95.0: «A ANPA en cifras» in the Inicio panel.
-		ANPA_Socios_Cifras_Page::enqueue_style();
-		// 1.130.0: the activity details window (shared with the public offer).
-		ANPA_Socios_Extraescolares_Page::enqueue_dialog();
+		// 1.130.0: nothing else is enqueued. cifras.css, the activity details window, the
+		// carné's styles and QR, and asociarse.js/css are loaded by the scripts on first use
+		// (ANPA_Socios_Assets::url_diferida + AnpaArea.loadAsset), so a logged-out first paint
+		// carries only area, unified and the shared base.
 
-		// The embedded alta form is driven by asociarse.js (window.AnpaAlta)
-		// and styled by asociarse.css, so both must load on the unified page.
-		$alta_js_path  = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/asociarse.js';
-		$alta_css_path = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/asociarse.css';
-		$alta_js_ver   = file_exists( $alta_js_path ) ? (int) filemtime( $alta_js_path ) : ANPA_SOCIOS_VERSION;
-		$alta_css_ver  = file_exists( $alta_css_path ) ? (int) filemtime( $alta_css_path ) : ANPA_SOCIOS_VERSION;
-
-		wp_enqueue_script(
-			'anpa-socios-asociarse',
-			plugins_url( 'assets/js/asociarse.js', ANPA_SOCIOS_PLUGIN_FILE ),
-			array( 'wp-i18n' ),
-			$alta_js_ver,
-			true
-		);
-		wp_set_script_translations( 'anpa-socios-asociarse', 'anpa-socios', ANPA_SOCIOS_PLUGIN_DIR . 'languages' );
-
-		// Localize: dynamic estrutura data for fillo level/aula dropdowns.
+		// The alta form's data and translations must exist when asociarse.js is injected
+		// later, so they travel as inline code of unified.js (small, no extra request).
 		$curso_escolar = ANPA_Socios_Curso_Activo::get() ?? ANPA_Socios_Curso_Escolar::current();
 		$niveis = ANPA_Socios_DB::get_niveis_for_curso( $curso_escolar );
 		$nivel_ids = array();
@@ -310,16 +298,23 @@ class ANPA_Socios_Unified_Page {
 			$nivel_ids[] = (int) $n['id'];
 		}
 		$aulas = ANPA_Socios_DB::get_aulas_for_niveis( $nivel_ids );
-		wp_localize_script( 'anpa-socios-asociarse', 'anpaAltaEstrutura', array(
-			'niveis'        => $niveis,
-			'aulas'         => $aulas,
-			'curso_escolar' => $curso_escolar,
-		) );
-		wp_enqueue_style(
-			'anpa-socios-asociarse',
-			plugins_url( 'assets/css/asociarse.css', ANPA_SOCIOS_PLUGIN_FILE ),
-			array(),
-			$alta_css_ver
+		wp_add_inline_script(
+			'anpa-socios-unified',
+			'window.anpaAltaEstrutura = ' . wp_json_encode( array(
+				'niveis'        => $niveis,
+				'aulas'         => $aulas,
+				'curso_escolar' => $curso_escolar,
+			) ) . ';',
+			'before'
 		);
+		// Translations of asociarse.js: the same JSON WordPress would print for the handle,
+		// attached to unified.js instead (wp.i18n keeps them by text domain). Own handle so it
+		// never clashes with the one the stand-alone alta page enqueues.
+		wp_register_script( 'anpa-socios-asociarse-diferido', plugins_url( 'assets/js/asociarse.js', ANPA_SOCIOS_PLUGIN_FILE ), array( 'wp-i18n' ), ANPA_SOCIOS_VERSION, true );
+		wp_set_script_translations( 'anpa-socios-asociarse-diferido', 'anpa-socios', ANPA_SOCIOS_PLUGIN_DIR . 'languages' );
+		$traducions = wp_scripts()->print_translations( 'anpa-socios-asociarse-diferido', false );
+		if ( is_string( $traducions ) && '' !== $traducions ) {
+			wp_add_inline_script( 'anpa-socios-unified', trim( (string) preg_replace( '#</?script[^>]*>#i', '', $traducions ) ), 'before' );
+		}
 	}
 }

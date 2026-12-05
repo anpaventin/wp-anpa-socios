@@ -388,7 +388,12 @@ final class Test_ANPA_Socios_Modulos extends TestCase {
 		foreach ( array( 'data-carne-url', 'data-carne-ofertas-url', 'data-carne-renovar-url', 'data-carne-correo-url' ) as $k ) {
 			$this->assertStringContainsString( "'" . $k . "'", $m, $k );
 		}
-		$this->assertStringContainsString( 'ANPA_Socios_Colab_Page::registrar_qr()', $m );
+		// 1.130.0 (T8): the QR generator and colab.css are no longer enqueued with the page: the module hands
+		// their versioned URLs over as data-lazy-carne-* and area.js loads them when the card opens.
+		$this->assertStringContainsString( "'data-lazy-carne-js'", $m );
+		$this->assertStringContainsString( "ANPA_Socios_Assets::url_diferida( 'assets/js/vendor/qrcode-generator.js' )", $m );
+		$this->assertStringContainsString( "ANPA_Socios_Assets::url_diferida( 'assets/css/colab.css' )", $m );
+		$this->assertStringNotContainsString( 'ANPA_Socios_Colab_Page::enqueue_style()', $m );
 		$this->assertStringContainsString( 'data-panel-carne-section', $this->fn( 'includes/class-anpa-socios-colab-modulo.php', 'html_carne' ) );
 	}
 

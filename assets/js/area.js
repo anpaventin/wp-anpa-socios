@@ -25,6 +25,39 @@
 	var initializedRoots = new WeakSet();
 	var activeUi = null;
 
+	// 1.130.0: files the page does not need at first paint (the carné's styles and QR
+	// generator, the occupancy styles, the activity details window, the company panel's
+	// list helpers) are not enqueued by PHP: their versioned URLs travel in data-lazy-*
+	// attributes and this loader injects them on first use. One request per URL; a URL the
+	// page already has (another shortcode enqueued it) is not added twice. Resolves true
+	// when the file is there, false when it could not be loaded (the caller degrades).
+	var lazyAssets = {};
+	function loadAsset(url, kind) {
+		if (!url) { return Promise.resolve(false); }
+		if (lazyAssets[url]) { return lazyAssets[url]; }
+		var base = String(url).split('?')[0];
+		var present = Array.prototype.some.call(document.querySelectorAll(kind === 'css' ? 'link[rel="stylesheet"]' : 'script[src]'), function (n) {
+			return String(n.getAttribute(kind === 'css' ? 'href' : 'src') || '').split('?')[0] === base;
+		});
+		if (present) { lazyAssets[url] = Promise.resolve(true); return lazyAssets[url]; }
+		lazyAssets[url] = new Promise(function (resolve) {
+			var node;
+			if (kind === 'css') {
+				node = document.createElement('link');
+				node.rel = 'stylesheet';
+				node.href = url;
+			} else {
+				node = document.createElement('script');
+				node.src = url;
+				node.async = true;
+			}
+			node.onload = function () { resolve(true); };
+			node.onerror = function () { delete lazyAssets[url]; resolve(false); };
+			document.head.appendChild(node);
+		});
+		return lazyAssets[url];
+	}
+
 	function saveAreaToken(token, expiresInSeconds) {
 		try {
 			localStorage.setItem(AREA_TOKEN_KEY, token);
@@ -571,7 +604,13 @@
 				host.textContent = '';
 				// Gate on banking completeness: when the SEPA details are missing show the
 				// red mandatory-data notice (no enrolment is possible until they are filled).
-				tokenRequest('GET', root.dataset.profileUrl + '/banking', areaToken, null, root).then(function (banking) {
+				// 1.130.0: banking and children are independent: asked together.
+				Promise.all([
+					tokenRequest('GET', root.dataset.profileUrl + '/banking', areaToken, null, root),
+					tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root)
+				]).then(function (res) {
+					var banking = res[0];
+					var fillos = res[1];
 					var complete = !!(banking && banking.banking_complete);
 					if (!complete) {
 						if (missing) {
@@ -587,18 +626,16 @@
 					}
 					if (missing) { missing.hidden = true; }
 					// 1.54.0: remind families whose children have no classroom letter yet.
-					tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root).then(function (fillos) {
-						var sen = (Array.isArray(fillos) ? fillos : []).filter(function (f) { return !f.aula; });
-						if (sen.length && missing) {
-							missing.textContent = __( 'Falta indicar a aula (letra da clase) de:', 'anpa-socios' ) + ' ' + sen.map(function (f) { return ((f.nome || '') + ' ' + (f.apelidos || '')).trim(); }).join(', ') + '. ' + __( 'Faino en «Fillos/as» antes de matricular en extraescolares.', 'anpa-socios' );
-							missing.hidden = false;
-							var irFillos = document.createElement('button');
-							irFillos.type = 'button';
-							irFillos.textContent = __( 'Ir a Fillos/as', 'anpa-socios' );
-							irFillos.addEventListener('click', function () { irAPestana('fillos'); });
-							host.appendChild(irFillos);
-						}
-					});
+					var sen = (Array.isArray(fillos) ? fillos : []).filter(function (f) { return !f.aula; });
+					if (sen.length && missing) {
+						missing.textContent = __( 'Falta indicar a aula (letra da clase) de:', 'anpa-socios' ) + ' ' + sen.map(function (f) { return ((f.nome || '') + ' ' + (f.apelidos || '')).trim(); }).join(', ') + '. ' + __( 'Faino en «Fillos/as» antes de matricular en extraescolares.', 'anpa-socios' );
+						missing.hidden = false;
+						var irFillos = document.createElement('button');
+						irFillos.type = 'button';
+						irFillos.textContent = __( 'Ir a Fillos/as', 'anpa-socios' );
+						irFillos.addEventListener('click', function () { irAPestana('fillos'); });
+						host.appendChild(irFillos);
+					}
 				});
 			}
 		}
@@ -776,6 +813,31 @@
 					}
 		}
 
+		// 1.130.0: /area/cifras does not change while the page is open, and Inicio (figures)
+		// and Extraescolares -> «Actividades e prazas» (occupancy) read the same response:
+		// fetched once per session token and reused across tab switches. A failed fetch is
+		// not kept (the next visit asks again); an enrol, baixa, accept or reject drops it
+		// (loadExtraescolares) because the places have changed.
+		var cifrasCache = { token: '', promise: null };
+		function cargarCifras() {
+			if (!root.dataset.cifrasUrl || !areaToken) { return Promise.resolve(null); }
+			if (cifrasCache.token !== areaToken) { cifrasCache = { token: areaToken, promise: null }; }
+			if (!cifrasCache.promise) {
+				var token = areaToken;
+				var p = (async function () {
+					try {
+						var r = await fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': token } });
+						if (r.status === 401) { areaSessionExpired(root); return null; }
+						if (r.ok) { extendAreaToken(); return await r.json(); }
+					} catch (_) { /* quiet: the callers hide their section */ }
+					return null;
+				}());
+				cifrasCache.promise = p;
+				p.then(function (d) { if (!d && cifrasCache.promise === p) { cifrasCache.promise = null; } });
+			}
+			return cifrasCache.promise;
+		}
+
 		// 1.95.0: «A ANPA en cifras» on the Inicio panel. Quiet request: on any
 		// failure the section just stays hidden (no error banner).
 		// 1.96.2: tiles with icons, «Este curso» tiles and occupancy bars.
@@ -809,12 +871,8 @@
 				s.appendChild(el('h4', 'anpa-cifras-seccion-titulo', titulo));
 				return s;
 			}
-			fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } })
-				.then(function (r) {
-					if (r.status === 401) { areaSessionExpired(root); return null; }
-					if (r.ok) { extendAreaToken(); }
-					return r.ok ? r.json() : null;
-				})
+			Promise.all([cargarCifras(), loadAsset(root.dataset.lazyCifrasCss, 'css')])
+				.then(function (res) { return res[0]; })
 				.then(function (data) {
 					if (!data || !Array.isArray(data.cifras)) {
 						section.hidden = true;
@@ -1777,7 +1835,11 @@
 			if (!host || !root.dataset.carneUrl || !areaToken) { return; }
 			var seq = ++carneSeq;
 			var cab = { 'X-Anpa-Area-Token': areaToken };
-			fetch(root.dataset.carneUrl, { method: 'GET', headers: cab, cache: 'no-store' })
+			// 1.130.0: the card's styles (colab.css) and the QR generator load on first use,
+			// together with the card data; the card is drawn only when both are there.
+			var recursos = Promise.all([loadAsset(root.dataset.lazyCarneCss, 'css'), loadAsset(root.dataset.lazyCarneJs, 'js')]);
+			Promise.all([fetch(root.dataset.carneUrl, { method: 'GET', headers: cab, cache: 'no-store' }), recursos])
+				.then(function (res) { return res[0]; })
 				.then(function (r) {
 					if (r.status === 401) { areaSessionExpired(root); return { expired: true }; }
 					if (r.ok) { extendAreaToken(); }
@@ -2085,6 +2147,13 @@
 			return Array.isArray(list) ? list : [];
 		}
 
+		/** The recoverable children without painting them (loadFillos paints them once the list is there). */
+		async function pedirRecuperables() {
+			if (!areaToken || !recuperablesEl) { return []; }
+			const list = await tokenRequest('GET', root.dataset.fillosUrl + '/recuperables', areaToken, null, root);
+			return Array.isArray(list) ? list : [];
+		}
+
 		function fillFilloForm(fillo) {
 			filloRecuperarId = '';
 			filloEditIdEl.value = String(fillo.id);
@@ -2150,10 +2219,14 @@
 				showMessage(root, __( 'A sesión caducou. Volve entrar.', 'anpa-socios' ), 'error');
 				return;
 			}
-			const list = await tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root);
+			// 1.130.0: the list and the recoverable children are independent: asked together.
+			const [list, recuperables] = await Promise.all([
+				tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root),
+				pedirRecuperables(),
+			]);
 			if (list) {
 				renderFillos(list);
-				await loadRecuperables();
+				renderRecuperables(recuperables);
 			}
 		}
 
@@ -2226,6 +2299,7 @@
 		function loadExtraescolares() {
 			extraCache.feito.minas = false;
 			extraCache.feito.apuntarse = false;
+			cifrasCache.promise = null; // 1.130.0: the places changed.
 			return cargarSubExtra(extraSubActual());
 		}
 
@@ -2268,12 +2342,17 @@
 			const host = root.querySelector('[data-extra-prazas]');
 			if (!host || !root.dataset.cifrasUrl) { return; }
 			host.textContent = '';
-			let data = null;
-			try {
-				const r = await fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } });
-				if (r.status === 401) { areaSessionExpired(root); return; }
-				if (r.ok) { extendAreaToken(); data = await r.json(); }
-			} catch (_) { data = null; }
+			// 1.130.0: the figures (shared with Inicio, fetched once) and the styles and
+			// details window of the occupancy come together; the window must be there
+			// before pintarOcupacion looks for it.
+			const lote = await Promise.all([
+				cargarCifras(),
+				loadAsset(root.dataset.lazyCifrasCss, 'css'),
+				loadAsset(root.dataset.lazyExtraDialogCss, 'css'),
+				loadAsset(root.dataset.lazyExtraDialogJs, 'js'),
+			]);
+			if (!areaToken) { return; } // a 401 ended the session meanwhile
+			const data = lote[0];
 			const p = document.createElement('p');
 			p.className = 'anpa-area-muted';
 			if (!data || !Array.isArray(data.actividades)) {
@@ -2297,7 +2376,11 @@
 			// Banking gate: without COMPLETE SEPA details the family cannot enrol
 			// (the backend enforces this too). Show a red notice + CTA instead of
 			// the enrolment form. Existing matrículas above stay visible.
-			const banking = await tokenRequest('GET', root.dataset.profileUrl + '/banking', areaToken, null, root);
+			// 1.130.0: banking and children are independent: asked together.
+			const [banking, fillos] = await Promise.all([
+				tokenRequest('GET', root.dataset.profileUrl + '/banking', areaToken, null, root),
+				tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root),
+			]);
 			if (!banking || !banking.banking_complete) {
 				const warn = document.createElement('p');
 				warn.className = 'anpa-area-required-warning';
@@ -2311,7 +2394,6 @@
 				return;
 			}
 
-			const fillos = await tokenRequest('GET', root.dataset.fillosUrl, areaToken, null, root);
 			const fillosList = Array.isArray(fillos) ? fillos : [];
 			let oferta = [];
 			if (fillosList.length) {
@@ -3154,8 +3236,18 @@
 		// the visible columns. Both are pure and enqueued as dependencies of
 		// area.js (ANPA_Socios_Area_Page::area_script_deps()); the fallbacks
 		// only keep the table rendering if a theme drops a dependency.
-		const listTbl = window.AnpaAdminTable || { sortRows: function (r) { return Array.isArray(r) ? r.slice() : []; } };
-		const listUtils = window.AnpaUtils || { filterRows: function (r) { return r; } };
+		// 1.130.0: only a company login needs them, so they are not enqueued with area.js:
+		// loadEmpresaPanel loads them (data-lazy-empresa-*) together with the panel data.
+		let listTbl = window.AnpaAdminTable || { sortRows: function (r) { return Array.isArray(r) ? r.slice() : []; } };
+		let listUtils = window.AnpaUtils || { filterRows: function (r) { return r; } };
+		async function cargarAxudasListaxe() {
+			await Promise.all([
+				loadAsset(root.dataset.lazyEmpresaTableJs, 'js'),
+				loadAsset(root.dataset.lazyEmpresaUtilsJs, 'js'),
+			]);
+			if (window.AnpaAdminTable) { listTbl = window.AnpaAdminTable; }
+			if (window.AnpaUtils) { listUtils = window.AnpaUtils; }
+		}
 		// Sort/search state survives a panel reload; an empty key keeps the
 		// server order (activity, company, group, state, surname).
 		const empresaListSt = { sort: { key: '', dir: 'asc' }, searchQuery: '' };
@@ -3292,7 +3384,10 @@
 
 		async function loadEmpresaPanel() {
 			showMessage(root, '', 'info');
-			const profile = await empresaCallChecked('GET', root.dataset.empresaMeUrl, null);
+			const [profile] = await Promise.all([
+				empresaCallChecked('GET', root.dataset.empresaMeUrl, null),
+				cargarAxudasListaxe(),
+			]);
 			if (!profile) {
 				return;
 			}
@@ -3429,10 +3524,19 @@
 					goToLogin();
 					return false;
 				}
-				const status = await callJson(root.dataset.sessionStatusUrl, {
-					method: 'GET',
-					headers: { 'X-Anpa-Area-Token': stored },
-				}, root);
+				// 1.130.0: the two calls are independent, so they go out together. The
+				// token check still gates everything: nothing of the profile is stored
+				// or painted unless session-status confirmed the session.
+				// session-status only carries the slim identity (email, nome,
+				// apelidos). Fetch the FULL profile from /area/me or the first
+				// render shows empty teléfono/NIF/2º proxenitor/fillos.
+				const [status, profile] = await Promise.all([
+					callJson(root.dataset.sessionStatusUrl, {
+						method: 'GET',
+						headers: { 'X-Anpa-Area-Token': stored },
+					}, root),
+					tokenRequest('GET', root.dataset.profileUrl, stored, null, root),
+				]);
 				if (!status || !status.email) {
 					clearAreaToken();
 					goToLogin();
@@ -3440,10 +3544,6 @@
 				}
 				areaToken = stored;
 				email = status.email;
-				// session-status only carries the slim identity (email, nome,
-				// apelidos). Fetch the FULL profile from /area/me or the first
-				// render shows empty teléfono/NIF/2º proxenitor/fillos.
-				const profile = await tokenRequest('GET', root.dataset.profileUrl, stored, null, root);
 				if (!profile) {
 					clearAreaToken();
 					goToLogin();
@@ -3521,6 +3621,7 @@
 			});
 		},
 		getSessionToken: loadAreaToken,
+		loadAsset: loadAsset,
 		saveSessionToken: saveAreaToken,
 		clearSessionToken: clearAreaToken,
 		showSessionHeader: function (email) {

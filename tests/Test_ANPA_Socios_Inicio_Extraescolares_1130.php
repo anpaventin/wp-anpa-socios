@@ -274,9 +274,14 @@ final class Test_ANPA_Socios_Inicio_Extraescolares_1130 extends TestCase {
 		$this->assertStringNotContainsString( 'showModal', $area );
 		$this->assertStringNotContainsString( "createElement('dialog')", $area );
 
-		// The area loads the script and the styles of the window (members' area and unified page).
-		$this->assertStringContainsString( 'ANPA_Socios_Extraescolares_Page::enqueue_dialog();', $this->src( 'includes/class-anpa-socios-area-page.php' ) );
-		$this->assertStringContainsString( 'ANPA_Socios_Extraescolares_Page::enqueue_dialog();', $this->src( 'includes/class-anpa-socios-unified-page.php' ) );
-		$this->assertStringContainsString( 'function enqueue_dialog(): void', $this->src( 'includes/class-anpa-socios-extraescolares-page.php' ) );
+		// 1.130.0 (T8): the window is no longer enqueued with the page (enqueue_dialog() is gone): the area
+		// shell hands over its versioned URLs (data-lazy-extra-dialog-*, only while the module is on) and
+		// area.js loads them when «Actividades e prazas» opens.
+		$page = $this->src( 'includes/class-anpa-socios-area-page.php' );
+		$this->assertStringContainsString( 'data-lazy-extra-dialog-js=', $page );
+		$this->assertStringContainsString( 'data-lazy-extra-dialog-css=', $page );
+		$this->assertStringNotContainsString( 'enqueue_dialog', $page );
+		$this->assertStringNotContainsString( 'enqueue_dialog', $this->src( 'includes/class-anpa-socios-unified-page.php' ) );
+		$this->assertStringNotContainsString( 'function enqueue_dialog', $this->src( 'includes/class-anpa-socios-extraescolares-page.php' ) );
 	}
 }

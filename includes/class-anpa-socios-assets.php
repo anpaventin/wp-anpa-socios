@@ -41,6 +41,18 @@ final class ANPA_Socios_Assets {
 	}
 
 	/**
+	 * 1.130.0: the versioned URL of a file that the browser loads only when it is
+	 * needed (area.js loadAsset), instead of the page enqueuing it up front.
+	 *
+	 * @param  string $rel Path inside the plugin, e.g. 'assets/css/colab.css'.
+	 * @return string URL with ?ver= the file's modification time.
+	 */
+	public static function url_diferida( string $rel ): string {
+		$path = ANPA_SOCIOS_PLUGIN_DIR . $rel;
+		return add_query_arg( 'ver', file_exists( $path ) ? (string) filemtime( $path ) : ANPA_SOCIOS_VERSION, plugins_url( $rel, ANPA_SOCIOS_PLUGIN_FILE ) );
+	}
+
+	/**
 	 * Registers the shared tab-navigation script (idempotent) and returns its
 	 * handle, to be used as a script dependency (1.126.0): the shop panel and the
 	 * member area both build their tabs with it.
