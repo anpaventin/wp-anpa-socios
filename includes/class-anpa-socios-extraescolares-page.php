@@ -151,6 +151,22 @@ final class ANPA_Socios_Extraescolares_Page {
 	}
 
 	/**
+	 * Loads the details window (extraescolares.js + css) for the members' area (1.130.0).
+	 *
+	 * @since  1.130.0
+	 * @return void
+	 */
+	public static function enqueue_dialog(): void {
+		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
+			return;
+		}
+		$css_path = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/extraescolares.css';
+		$js_path  = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/extraescolares.js';
+		wp_enqueue_style( 'anpa-extraescolares', plugins_url( 'assets/css/extraescolares.css', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $css_path ) ? (int) filemtime( $css_path ) : ANPA_SOCIOS_VERSION );
+		wp_enqueue_script( 'anpa-extraescolares', plugins_url( 'assets/js/extraescolares.js', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $js_path ) ? (int) filemtime( $js_path ) : ANPA_SOCIOS_VERSION, true );
+	}
+
+	/**
 	 * Shortcode [anpa_extraescolares_ofertadas].
 	 *
 	 * Shows activity cards with enrolment stats per group and a link to the empresa website.
@@ -820,7 +836,7 @@ final class ANPA_Socios_Extraescolares_Page {
 		return str_replace( '-', '–', $franxa );
 	}
 
-	private static function price_label( $value ): string {
+	public static function price_label( $value ): string {
 		$price = is_numeric( $value ) ? (float) $value : 0.0;
 		if ( $price <= 0 ) {
 			// 1.87.0: a price of 0 is a free activity.

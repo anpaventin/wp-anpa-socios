@@ -635,6 +635,41 @@
 						var COMPLETO = [__( 'Completo', 'anpa-socios' ), 'completo', __( 'Todas as prazas están ocupadas: as novas inscricións quedan en lista de espera.', 'anpa-socios' )];
 						var oc = seccion(__( 'Ocupación das actividades por grupo', 'anpa-socios' ));
 						var list = el('div', 'anpa-cifras-ocupacion');
+						// 1.130.0: details window shared with the public offer (extraescolares.js).
+						var detalles = !!(window.AnpaExtraDialog && typeof window.AnpaExtraDialog.abrirActividade === 'function');
+						function abrirDetalles(card, a, orixe) {
+							var corpo = el('div', 'anpa-extra-mais-corpo');
+							function meta(rotulo, valor) {
+								var p = el('p', 'anpa-extra-meta');
+								p.appendChild(el('strong', null, rotulo));
+								p.appendChild(document.createTextNode(' '));
+								if (valor instanceof Node) { p.appendChild(valor); } else { p.appendChild(document.createTextNode(String(valor))); }
+								corpo.appendChild(p);
+							}
+							if (a.descripcion) { meta(__( 'Descripción:', 'anpa-socios' ), a.descripcion); }
+							if (a.empresa_nome) {
+								var emp = document.createTextNode(a.empresa_nome);
+								if (a.empresa_url && /^https?:\/\//i.test(a.empresa_url)) {
+									emp = el('a', null, a.empresa_nome);
+									emp.href = a.empresa_url;
+									emp.target = '_blank';
+									emp.rel = 'noopener';
+								}
+								meta(__( 'Empresa:', 'anpa-socios' ), emp);
+							}
+							if (a.datas) { meta(__( 'Datas:', 'anpa-socios' ), a.datas); }
+							if (a.prezo) { meta(__( 'Prezo:', 'anpa-socios' ), a.prezo); }
+							if (a.sen_inscricion) { corpo.appendChild(el('p', 'anpa-extra-meta', __( 'Actividade para todo o alumnado do curso: non hai que inscribirse.', 'anpa-socios' ))); }
+							// The groups of the card (schedule, state, places), copied inside .anpa-cifras for its styles.
+							var grupos = el('div', 'anpa-cifras anpa-extra-grupos');
+							card.querySelectorAll('.anpa-cifras-grupo').forEach(function (g) { grupos.appendChild(g.cloneNode(true)); });
+							window.AnpaExtraDialog.abrirActividade({
+								titulo: a.nome,
+								orixe: orixe,
+								detalles: corpo,
+								grupos: grupos.childNodes.length ? grupos : null
+							});
+						}
 						actividades.forEach(function (a) {
 							var grupos = Array.isArray(a.grupos) ? a.grupos : [];
 							var aberta = !!a.sen_inscricion;
@@ -642,7 +677,16 @@
 							var card = el('article', 'anpa-cifras-act' + (aberta ? ' anpa-cifras-act--aberta' : '') + (naoForma ? ' anpa-cifras-act--non-forma' : ''));
 							if (a.id) { card.setAttribute('data-actividade-id', String(a.id)); }
 							var cab = el('div', 'anpa-cifras-act-cab');
-							cab.appendChild(el('span', 'anpa-cifras-act-nome', a.nome));
+							// 1.130.0: the name is a real button (Enter / Space) that opens the details.
+							if (detalles) {
+								var btnNome = el('button', 'anpa-cifras-act-nome anpa-cifras-act-abrir', a.nome);
+								btnNome.type = 'button';
+								btnNome.setAttribute('aria-haspopup', 'dialog');
+								btnNome.setAttribute('aria-label', sprintf( __( 'Ver os detalles de %s', 'anpa-socios' ), a.nome ));
+								cab.appendChild(btnNome);
+							} else {
+								cab.appendChild(el('span', 'anpa-cifras-act-nome', a.nome));
+							}
 							if (aberta) {
 								cab.appendChild(el('span', 'anpa-cifras-act-num', __( 'Para todo o alumnado', 'anpa-socios' )));
 							} else if (naoForma) {
@@ -715,6 +759,17 @@
 							});
 							list.appendChild(card);
 						});
+						if (detalles) {
+							// A click on the card or on a group row opens the same details as the button.
+							list.addEventListener('click', function (ev) {
+								if (ev.target.closest('.anpa-axuda, a')) { return; }
+								var card = ev.target.closest('[data-actividade-id].anpa-cifras-act');
+								if (!card) { return; }
+								var a = actividades.filter(function (x) { return String(x.id) === card.getAttribute('data-actividade-id'); })[0];
+								if (!a) { return; }
+								abrirDetalles(card, a, card.querySelector('.anpa-cifras-act-abrir') || card);
+							});
+						}
 						oc.appendChild(list);
 						oc.appendChild(el('p', 'anpa-cifras-nota', __( 'A marca vertical da barra é o mínimo de inscricións para formar o grupo.', 'anpa-socios' )));
 						ocHost.appendChild(oc);

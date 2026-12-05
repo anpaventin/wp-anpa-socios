@@ -10,6 +10,28 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
+if ( ! function_exists( 'get_transient' ) ) {
+	function get_transient( $key ) { return $GLOBALS['anpa_test_transients'][ $key ] ?? false; }
+}
+if ( ! class_exists( 'WP_REST_Request' ) ) {
+	class WP_REST_Request {
+		public $params  = array();
+		public $headers = array();
+		public function get_param( $k ) { return $this->params[ $k ] ?? null; }
+		public function set_param( $k, $v ) { $this->params[ $k ] = $v; }
+		public function get_header( $k ) { return $this->headers[ strtolower( (string) $k ) ] ?? null; }
+	}
+}
+if ( ! class_exists( 'WP_REST_Response' ) ) {
+	class WP_REST_Response {
+		private $data;
+		private $status;
+		public function __construct( $data = null, $status = 200 ) { $this->data = $data; $this->status = $status; }
+		public function get_data() { return $this->data; }
+		public function get_status() { return $this->status; }
+	}
+}
+
 final class Test_ANPA_Socios_Inicio_Extraescolares_1130 extends TestCase {
 
 	protected function setUp(): void {
@@ -168,8 +190,8 @@ final class Test_ANPA_Socios_Inicio_Extraescolares_1130 extends TestCase {
 		$this->assertSame( 2, substr_count( $oc, "setAttribute('data-actividade-id', String(a.id))" ) );
 		$cifras = $this->src( 'includes/class-anpa-socios-cifras-page.php' );
 		$this->assertStringContainsString( "array( 'id' => \$aid, 'nome' =>", $cifras );
-		// The cached figures changed shape: the old cache is not reused.
-		$this->assertStringContainsString( "CACHE_KEY = 'anpa_socios_cifras_v4_'", $cifras );
+		// The cached figures changed shape (v5, 1.130.0: activity details added, S4): the old cache is not reused.
+		$this->assertStringContainsString( "CACHE_KEY = 'anpa_socios_cifras_v5_'", $cifras );
 	}
 
 	public function test_sub_bar_reuses_the_main_tab_classes_with_a_smaller_modifier(): void {
@@ -177,5 +199,84 @@ final class Test_ANPA_Socios_Inicio_Extraescolares_1130 extends TestCase {
 		$this->assertStringContainsString( '#anpa-area .anpa-pestanas--sub .anpa-pestana', $css );
 		// The bar keeps its sideways scroll from the shared rule.
 		$this->assertStringContainsString( 'overflow-x: auto;', $css );
+	}
+
+	// ── S4: activity details from «Actividades e prazas» ──────────────
+
+	public function test_cifras_response_carries_the_public_details_and_nothing_private(): void {
+		foreach ( array( 'class-anpa-socios-cifras-page.php', 'class-anpa-socios-extraescolares-modulo.php', 'class-anpa-socios-curso-activo.php' ) as $f ) {
+			require_once dirname( __DIR__ ) . '/includes/' . $f;
+		}
+		if ( ! function_exists( 'get_option' ) ) {
+			function get_option( $k, $d = false ) { return $d; }
+		}
+		$act = array(
+			'id' => 7, 'nome' => 'Xadrez', 'sen_inscricion' => false, 'publica' => true, 'inscritos' => 3, 'prazas' => 10,
+			'sen_limite' => false, 'espera' => 0, 'grupos' => array(),
+			'descripcion' => 'Aprender xadrez', 'prezo' => '12,00 €/mes', 'datas' => 'Do 1 ao 2', 'empresa_nome' => 'Clube', 'empresa_url' => 'https://clube.example/',
+		);
+		$GLOBALS['anpa_test_transients'][ ANPA_Socios_Cifras_Page::CACHE_KEY . md5( '' ) ] = array(
+			'curso' => '', 'publicas' => array( 'familias' => 5, 'alumnado' => 7 ),
+			'socios' => array( 'altas' => 2, 'baixas' => 4, 'espera' => 1 ),
+			'prazas' => array(), 'actividades' => array( $act ), 'actualizado' => '',
+		);
+		$antes = $GLOBALS['wpdb'] ?? null;
+		// No active course in the stub: the cached figures above are served as they are.
+		$GLOBALS['wpdb'] = new class() {
+			public $prefix = 'wp_';
+			public function get_var( $q ) { return null; }
+		};
+		try {
+			$data = ANPA_Socios_Cifras_Page::handle_area( new WP_REST_Request() )->get_data();
+		} finally {
+			$GLOBALS['wpdb'] = $antes;
+		}
+		$this->assertSame( 'Aprender xadrez', $data['actividades'][0]['descripcion'] );
+		$this->assertSame( '12,00 €/mes', $data['actividades'][0]['prezo'] );
+		$this->assertSame( 'Clube', $data['actividades'][0]['empresa_nome'] );
+		$this->assertSame( 'https://clube.example/', $data['actividades'][0]['empresa_url'] );
+
+		// The query behind the new fields reads only public columns: no empresa email/phone, no notes.
+		$src = $this->src( 'includes/class-anpa-socios-cifras-page.php' );
+		$this->assertStringContainsString( 'SELECT a.id, a.descripcion, a.custo, a.datas_propias, a.data_inicio, a.data_remate, e.nome AS empresa_nome, e.url_web', $src );
+		$this->assertStringContainsString( "esc_url_raw( (string) ( \$d['url_web'] ?? '' ), array( 'http', 'https' ) )", $src );
+		$this->assertStringNotContainsString( 'e.email', $src );
+		$this->assertStringNotContainsString( 'notas', $src );
+		$this->assertStringContainsString( 'public static function price_label(', $this->src( 'includes/class-anpa-socios-extraescolares-page.php' ) );
+	}
+
+	public function test_activity_rows_are_buttons_wired_to_the_details_window(): void {
+		$oc = $this->js( 'pintarOcupacion' );
+		$this->assertStringContainsString( "el('button', 'anpa-cifras-act-nome anpa-cifras-act-abrir', a.nome)", $oc );
+		$this->assertStringContainsString( "btnNome.type = 'button';", $oc );
+		$this->assertStringContainsString( "btnNome.setAttribute('aria-haspopup', 'dialog');", $oc );
+		$this->assertStringContainsString( "'Ver os detalles de %s'", $oc );
+		$this->assertStringContainsString( "list.addEventListener('click'", $oc );
+		$this->assertStringContainsString( 'window.AnpaExtraDialog.abrirActividade({', $oc );
+		// Everything is built with textContent / DOM nodes, never innerHTML.
+		$this->assertStringNotContainsString( 'innerHTML', $oc );
+		$this->assertStringNotContainsString( 'insertAdjacentHTML', $oc );
+		$this->assertStringContainsString( "/^https?:\/\//i.test(a.empresa_url)", $oc, 'only http(s) company links' );
+		$this->assertStringContainsString( "emp.rel = 'noopener';", $oc );
+
+		$css = $this->src( 'assets/css/cifras.css' );
+		$this->assertStringContainsString( '.anpa-cifras-act-abrir:focus-visible { outline:', $css );
+	}
+
+	public function test_the_details_window_is_shared_not_copied_into_the_area(): void {
+		$ex = $this->src( 'assets/js/extraescolares.js' );
+		$this->assertStringContainsString( 'window.AnpaExtraDialog = { abrirActividade: abrirActividade };', $ex );
+		// The public cards go through the same builder.
+		$this->assertStringContainsString( 'abrirActividade({', $this->src( 'assets/js/extraescolares.js' ) );
+		$this->assertSame( 1, substr_count( $ex, 'dialog.showModal();' ) );
+		$this->assertStringNotContainsString( 'innerHTML', $ex );
+		$area = $this->src( 'assets/js/area.js' );
+		$this->assertStringNotContainsString( 'showModal', $area );
+		$this->assertStringNotContainsString( "createElement('dialog')", $area );
+
+		// The area loads the script and the styles of the window (members' area and unified page).
+		$this->assertStringContainsString( 'ANPA_Socios_Extraescolares_Page::enqueue_dialog();', $this->src( 'includes/class-anpa-socios-area-page.php' ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Extraescolares_Page::enqueue_dialog();', $this->src( 'includes/class-anpa-socios-unified-page.php' ) );
+		$this->assertStringContainsString( 'function enqueue_dialog(): void', $this->src( 'includes/class-anpa-socios-extraescolares-page.php' ) );
 	}
 }

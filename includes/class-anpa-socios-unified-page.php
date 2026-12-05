@@ -283,6 +283,8 @@ class ANPA_Socios_Unified_Page {
 		);
 		// 1.95.0: «A ANPA en cifras» in the Inicio panel.
 		ANPA_Socios_Cifras_Page::enqueue_style();
+		// 1.130.0: the activity details window (shared with the public offer).
+		ANPA_Socios_Extraescolares_Page::enqueue_dialog();
 
 		// The embedded alta form is driven by asociarse.js (window.AnpaAlta)
 		// and styled by asociarse.css, so both must load on the unified page.

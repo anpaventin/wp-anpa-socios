@@ -32,7 +32,7 @@ final class ANPA_Socios_Cifras_Page {
 	/**
 	 * Transient prefix of the cached figures (10 minutes).
 	 */
-	const CACHE_KEY = 'anpa_socios_cifras_v4_'; // v4 (1.130.0): activity id; v3 (1.98.4): group levels.
+	const CACHE_KEY = 'anpa_socios_cifras_v5_'; // v5 (1.130.0): activity details; v4 (1.130.0): activity id; v3 (1.98.4): group levels.
 
 	/**
 	 * Cache lifetime in seconds.
@@ -326,7 +326,40 @@ final class ANPA_Socios_Cifras_Page {
 					'minimo'    => (int) $g['min_pupilos'],
 					'maximo'    => (int) $g['max_pupilos'],
 					'espera'    => (int) $g['espera'],
+					'niveis'    => (string) ( $g['niveis'] ?? '' ),
 				);
+			}
+			// 1.130.0: the details of each publicly offered activity (the same the public
+			// page shows: description, price, dates, company and its web). Nothing private.
+			$publicas_ids = array();
+			foreach ( $actividades as $aid => $act ) {
+				if ( ! empty( $act['publica'] ) ) {
+					$publicas_ids[] = (int) $aid;
+				}
+			}
+			if ( array() !== $publicas_ids ) {
+				$emp_t = ANPA_Socios_DB::tabela_empresas();
+				$ph_a  = implode( ',', array_fill( 0, count( $publicas_ids ), '%d' ) );
+				$det   = $wpdb->get_results( $wpdb->prepare(
+					"SELECT a.id, a.descripcion, a.custo, a.datas_propias, a.data_inicio, a.data_remate, e.nome AS empresa_nome, e.url_web
+					 FROM {$act_t} a LEFT JOIN {$emp_t} e ON e.id = a.empresa_id
+					 WHERE a.id IN ({$ph_a})",
+					...$publicas_ids
+				), ARRAY_A );
+				$global_datas = ANPA_Socios_Oferta_Publica::texto_curto( ANPA_Socios_Config::data_inicio_actividades(), ANPA_Socios_Config::data_remate_actividades() );
+				foreach ( is_array( $det ) ? $det : array() as $d ) {
+					$aid = (int) $d['id'];
+					if ( ! isset( $actividades[ $aid ] ) ) {
+						continue;
+					}
+					$actividades[ $aid ]['descripcion']  = (string) ( $d['descripcion'] ?? '' );
+					$actividades[ $aid ]['prezo']        = ANPA_Socios_Extraescolares_Page::price_label( $d['custo'] ?? null );
+					$actividades[ $aid ]['datas']        = ! empty( $d['datas_propias'] )
+						? ANPA_Socios_Oferta_Publica::texto_curto( ANPA_Socios_Oferta_Publica::data_valida( (string) ( $d['data_inicio'] ?? '' ) ), ANPA_Socios_Oferta_Publica::data_valida( (string) ( $d['data_remate'] ?? '' ) ) )
+						: $global_datas;
+					$actividades[ $aid ]['empresa_nome'] = (string) ( $d['empresa_nome'] ?? '' );
+					$actividades[ $aid ]['empresa_url']  = esc_url_raw( (string) ( $d['url_web'] ?? '' ), array( 'http', 'https' ) );
+				}
 			}
 			// Activities only taken by groups that are no longer offered drop out of the public count.
 			$prazas                      = ANPA_Socios_Cifras::prazas( $abertos );

@@ -448,6 +448,8 @@ class ANPA_Socios_Area_Page {
 			$css_version
 		);
 		ANPA_Socios_Cifras_Page::enqueue_style();
+		// 1.130.0: the activity details window (shared with the public offer).
+		ANPA_Socios_Extraescolares_Page::enqueue_dialog();
 	}
 
 	/**

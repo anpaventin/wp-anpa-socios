@@ -159,7 +159,7 @@ final class Test_ANPA_Socios_Cifras extends TestCase {
 		// Activities without enrolment never count as groups with free places.
 		$this->assertStringContainsString( "\$estado   = \$sen_insc ? 'sen_inscricion' : ANPA_Socios_Oferta_Publica::estado_grupo(", $page );
 		$this->assertStringContainsString( "if ( ANPA_Socios_Oferta_Publica::NON_ACADADO !== \$estado ) {", $page );
-		$this->assertStringContainsString( "const CACHE_KEY = 'anpa_socios_cifras_v4_';", $page );
+		$this->assertStringContainsString( "const CACHE_KEY = 'anpa_socios_cifras_v5_';", $page );
 
 		$js = $this->src( 'assets/js/area.js' );
 		$this->assertStringContainsString( "el('div', 'anpa-cifras-grupo' + (completo ? ' anpa-cifras-grupo--completo' : ''))", $js );

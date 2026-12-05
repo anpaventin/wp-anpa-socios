@@ -56,30 +56,43 @@
 		document.body.appendChild(dialog);
 	}
 
-	function abrir(details) {
-		var fonte = details.querySelector('.anpa-extra-mais-corpo');
-		if (!fonte) { return; }
+	// The one builder of the window: title, the details block, then the groups
+	// under «Grupos e horario». Used by the public cards (abrir) and by the
+	// members' area (AnpaExtraDialog.abrirActividade, 1.130.0).
+	function abrirActividade(opcions) {
 		if (!dialog) { crear(); }
-		orixe = details.querySelector('summary');
-		titulo.textContent = fonte.getAttribute('data-titulo') || '';
+		orixe = opcions.orixe || null;
+		titulo.textContent = opcions.titulo || '';
 		corpo.textContent = '';
-		// The card's groups (timetable, state, places) first, then the details.
-		var card = details.closest('.anpa-extra-card');
-		var grupos = card ? card.querySelector('.anpa-extra-grupos') : null;
-		var copia = fonte.cloneNode(true);
-		corpo.appendChild(copia);
-		if (grupos) {
+		if (opcions.detalles) { corpo.appendChild(opcions.detalles); }
+		if (opcions.grupos) {
 			var h = document.createElement('h4');
 			h.className = 'anpa-extra-dialog-subtitulo';
 			h.textContent = 'Grupos e horario';
 			corpo.appendChild(h);
-			corpo.appendChild(grupos.cloneNode(true));
+			corpo.appendChild(opcions.grupos);
 		}
 		document.documentElement.classList.add('anpa-extra-dialog-aberto');
 		dialog.showModal();
 		var btn = dialog.querySelector('.anpa-extra-dialog-pechar');
 		if (btn) { btn.focus(); }
 	}
+
+	function abrir(details) {
+		var fonte = details.querySelector('.anpa-extra-mais-corpo');
+		if (!fonte) { return; }
+		// The card's groups (timetable, state, places) first, then the details.
+		var card = details.closest('.anpa-extra-card');
+		var grupos = card ? card.querySelector('.anpa-extra-grupos') : null;
+		abrirActividade({
+			titulo: fonte.getAttribute('data-titulo') || '',
+			orixe: details.querySelector('summary'),
+			detalles: fonte.cloneNode(true),
+			grupos: grupos ? grupos.cloneNode(true) : null
+		});
+	}
+
+	window.AnpaExtraDialog = { abrirActividade: abrirActividade };
 
 	document.addEventListener('click', function (ev) {
 		var summary = ev.target.closest ? ev.target.closest('.anpa-extra-mais > summary') : null;
