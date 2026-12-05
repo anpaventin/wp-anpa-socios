@@ -34,6 +34,25 @@ class ANPA_Socios_Area_REST {
 	const SESSION_TTL = DAY_IN_SECONDS;
 
 	/**
+	 * Member-area idle expiry in seconds: every valid authenticated call slides
+	 * expires_at to min(now + this, created_at + SESSION_TTL). Only the member
+	 * session uses it (empresa and colab keep their fixed 24 h).
+	 *
+	 * @since 1.130.0
+	 * @var int
+	 */
+	const SESSION_IDLE_TTL = 2 * HOUR_IN_SECONDS;
+
+	/**
+	 * 1.130.0: the member session has no use cap (the smallint column maximum is
+	 * stored, so it can never bite in normal use). Empresa/colab keep SESSION_MAX_USES.
+	 *
+	 * @since 1.130.0
+	 * @var int
+	 */
+	const SESSION_MEMBER_MAX_USES = 65535;
+
+	/**
 	 * Maximum authenticated member-area calls per session.
 	 *
 	 * @since 1.1.0
@@ -975,21 +994,47 @@ class ANPA_Socios_Area_REST {
 
 		$validation_session               = $session;
 		$validation_session['expires_at'] = strtotime( (string) $session['expires_at'] ) ?: 0;
+		$now                              = current_time( 'timestamp' );
+		$desliza                          = ! empty( $ctx['idle_ttl'] );
+		if ( $desliza ) {
+			// Member session: no use cap, and an absolute limit of SESSION_TTL from issue.
+			$validation_session['max_uses'] = self::SESSION_MEMBER_MAX_USES;
+			$emitida                        = strtotime( (string) ( $session['created_at'] ?? '' ) ) ?: $validation_session['expires_at'];
+			$limite_absoluto                = $emitida + self::SESSION_TTL;
+			if ( $limite_absoluto <= $now ) {
+				self::delete_session_row( $table_name, $session_id );
+				return $invalida();
+			}
+		}
 
-		if ( ! ANPA_Socios_Area_Session::assert_valid( $validation_session, current_time( 'timestamp' ) ) ) {
+		if ( ! ANPA_Socios_Area_Session::assert_valid( $validation_session, $now ) ) {
 			self::delete_session_row( $table_name, $session_id );
 			return $invalida();
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- atomic usage increment enforces the session cap race-free.
 		self::clear_db_error();
-		$updated = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table_name} SET usage_count = usage_count + 1 WHERE id = %d AND usage_count < %d",
-				$session_id,
-				(int) $session['max_uses']
-			)
-		);
+		if ( $desliza ) {
+			// One UPDATE: counts the call and slides the idle expiry, never past the absolute limit.
+			$nova_caducidade = min( $now + (int) $ctx['idle_ttl'], $limite_absoluto );
+			$updated         = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$table_name} SET usage_count = LEAST( usage_count + 1, %d ), expires_at = %s WHERE id = %d",
+					self::SESSION_MEMBER_MAX_USES,
+					date( 'Y-m-d H:i:s', $nova_caducidade ),
+					$session_id
+				)
+			);
+			$updated = false === $updated ? 0 : 1;
+		} else {
+			$updated = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$table_name} SET usage_count = usage_count + 1 WHERE id = %d AND usage_count < %d",
+					$session_id,
+					(int) $session['max_uses']
+				)
+			);
+		}
 
 		if ( 1 !== (int) $updated ) {
 			self::delete_session_row( $table_name, $session_id );
@@ -1017,6 +1062,7 @@ class ANPA_Socios_Area_REST {
 			'table'        => ANPA_Socios_DB::tabela_sesions(),
 			'token_header' => 'X-Anpa-Area-Token',
 			'principal'    => array( __CLASS__, 'get_active_profile_by_email' ),
+			'idle_ttl'     => self::SESSION_IDLE_TTL,
 		);
 	}
 
@@ -1090,7 +1136,11 @@ class ANPA_Socios_Area_REST {
 
 		global $wpdb;
 
-		$expires_at   = date( 'Y-m-d H:i:s', current_time( 'timestamp' ) + self::SESSION_TTL );
+		$es_membro    = ( $table === ANPA_Socios_DB::tabela_sesions() );
+		$ttl          = $es_membro ? self::SESSION_IDLE_TTL : self::SESSION_TTL;
+		$max_uses     = $es_membro ? self::SESSION_MEMBER_MAX_USES : self::SESSION_MAX_USES;
+		$ahora        = current_time( 'timestamp' );
+		$expires_at   = date( 'Y-m-d H:i:s', $ahora + $ttl );
 		$token_digest = ANPA_Socios_Area_Session::digest( $session_token, self::auth_key() );
 		$user_agent   = self::get_user_agent();
 		$ip           = self::get_request_ip();
@@ -1110,10 +1160,10 @@ class ANPA_Socios_Area_REST {
 				'ua_hash'       => ANPA_Socios_Area_Session::ua_hash( $user_agent, self::auth_key() ),
 				'ip_hash'       => ANPA_Socios_Area_Session::ip_hash( $ip, self::auth_key() ),
 				'usage_count'   => 0,
-				'max_uses'      => self::SESSION_MAX_USES,
+				'max_uses'      => $max_uses,
 				'expires_at'    => $expires_at,
-			),
-			array( '%s', '%s', '%s', '%s', '%d', '%d', '%s' )
+			) + ( $es_membro ? array( 'created_at' => date( 'Y-m-d H:i:s', $ahora ) ) : array() ),
+			$es_membro ? array( '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s' ) : array( '%s', '%s', '%s', '%s', '%d', '%d', '%s' )
 		);
 
 		if ( false === $inserted || '' !== (string) $wpdb->last_error ) {
@@ -1122,8 +1172,8 @@ class ANPA_Socios_Area_REST {
 
 		return array(
 			'session_token' => $session_token,
-			'expires_in'    => self::SESSION_TTL,
-			'max_uses'      => self::SESSION_MAX_USES,
+			'expires_in'    => $ttl,
+			'max_uses'      => $max_uses,
 		);
 	}
 

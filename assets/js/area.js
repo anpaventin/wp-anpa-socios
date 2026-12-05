@@ -13,12 +13,15 @@
 	const { __, sprintf } = wp.i18n;
 
 	// Idle session timeout: end an inactive session and return to login.
-	// 30 min is a sensible balance for a member/admin area handling sensitive
-	// data; warn 2 min before so the user can stay connected.
-	var IDLE_LIMIT_MS = 30 * 60 * 1000;
+	// 1.130.0: 2 h without use, the same idle expiry the server applies (each valid
+	// call slides it); the server also caps a session at 24 h from issue. Warn 2 min
+	// before so the user can stay connected.
+	var IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;
 	var IDLE_WARN_MS = 2 * 60 * 1000;
+	var SESSION_MAX_MS = 24 * 60 * 60 * 1000;
 	var AREA_TOKEN_KEY = 'anpa_area_token';
 	var AREA_TOKEN_EXPIRES_KEY = 'anpa_area_token_expires';
+	var AREA_TOKEN_ISSUED_KEY = 'anpa_area_token_issued';
 	var initializedRoots = new WeakSet();
 	var activeUi = null;
 
@@ -27,6 +30,18 @@
 			localStorage.setItem(AREA_TOKEN_KEY, token);
 			var expiresAt = expiresInSeconds ? Date.now() + expiresInSeconds * 1000 : 0;
 			localStorage.setItem(AREA_TOKEN_EXPIRES_KEY, String(expiresAt));
+			localStorage.setItem(AREA_TOKEN_ISSUED_KEY, String(Date.now()));
+		} catch (_) {}
+	}
+
+	// 1.130.0: a successful authenticated call slides the stored expiry, as the
+	// server does: min(now + 2 h, issued + 24 h).
+	function extendAreaToken() {
+		try {
+			if (!localStorage.getItem(AREA_TOKEN_KEY)) { return; }
+			var issued = parseInt(localStorage.getItem(AREA_TOKEN_ISSUED_KEY) || '0', 10) || Date.now();
+			var next = Math.min(Date.now() + IDLE_LIMIT_MS, issued + SESSION_MAX_MS);
+			localStorage.setItem(AREA_TOKEN_EXPIRES_KEY, String(next));
 		} catch (_) {}
 	}
 
@@ -49,7 +64,17 @@
 		try {
 			localStorage.removeItem(AREA_TOKEN_KEY);
 			localStorage.removeItem(AREA_TOKEN_EXPIRES_KEY);
+			localStorage.removeItem(AREA_TOKEN_ISSUED_KEY);
 		} catch (_) {}
+	}
+
+	// 1.130.0: any 401 from an area call ends the session on the page: the token is
+	// cleared and the login is shown with the notice (never a half-logged-in page).
+	function areaSessionExpired(root) {
+		clearAreaToken();
+		if (root && typeof root._anpaSessionExpired === 'function') {
+			root._anpaSessionExpired();
+		}
 	}
 
 	function showStep(root, step) {
@@ -124,6 +149,15 @@
 			} catch (_) {
 				showMessage(root, __( 'Erro de rede. Téntao de novo.', 'anpa-socios' ), 'error');
 				return null;
+			}
+
+			var areaCall = !!(options && options.headers && options.headers['X-Anpa-Area-Token']);
+			if (areaCall && response.status === 401) {
+				areaSessionExpired(root);
+				return null;
+			}
+			if (areaCall && response.ok) {
+				extendAreaToken();
 			}
 
 			if (response.status === 204) {
@@ -413,6 +447,16 @@
 			if (hdr) { hdr.hidden = true; }
 		}
 
+		// 1.130.0: the page-level reaction to a 401 on any area call.
+		root._anpaSessionExpired = function () {
+			clearIdleTimers();
+			areaToken = '';
+			fase1Token = '';
+			if (navTabs) { navTabs.limpar(); }
+			hideSessionHeader();
+			showSocioLoggedOut(__( 'A túa sesión caducou. Volve entrar.', 'anpa-socios' ), 'error');
+		};
+
 		function showSocioLoggedOut(message, type) {
 			root.anpaInitPromise = null;
 			root.classList.remove('anpa-area-wide');
@@ -602,7 +646,11 @@
 				return s;
 			}
 			fetch(root.dataset.cifrasUrl, { method: 'GET', headers: { 'X-Anpa-Area-Token': areaToken } })
-				.then(function (r) { return r.ok ? r.json() : null; })
+				.then(function (r) {
+					if (r.status === 401) { areaSessionExpired(root); return null; }
+					if (r.ok) { extendAreaToken(); }
+					return r.ok ? r.json() : null;
+				})
 				.then(function (data) {
 					if (ocSection) { ocSection.hidden = true; }
 					if (!data || !Array.isArray(data.cifras)) {
@@ -936,7 +984,7 @@
 
 			areaToken = session.session_token;
 			fase1Token = '';
-			saveAreaToken(areaToken, session.expires_in || 86400);
+			saveAreaToken(areaToken, session.expires_in || 7200);
 
 			const profile = await tokenRequest('GET', root.dataset.profileUrl, areaToken, null, root);
 			if (profile) {
@@ -1671,10 +1719,12 @@
 			var cab = { 'X-Anpa-Area-Token': areaToken };
 			fetch(root.dataset.carneUrl, { method: 'GET', headers: cab, cache: 'no-store' })
 				.then(function (r) {
+					if (r.status === 401) { areaSessionExpired(root); return { expired: true }; }
+					if (r.ok) { extendAreaToken(); }
 					return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok, d: d }; });
 				})
 				.then(function (res) {
-					if (seq !== carneSeq) { return; }
+					if (res.expired || seq !== carneSeq) { return; }
 					if (res.ok && res.d && res.d.codigo) {
 						amosarCarne(res.d);
 						return;
@@ -1693,7 +1743,10 @@
 				});
 			if (root.dataset.carneOfertasUrl) {
 				fetch(root.dataset.carneOfertasUrl, { method: 'GET', headers: cab, cache: 'no-store' })
-					.then(function (r) { return r.ok ? r.json() : null; })
+					.then(function (r) {
+						if (r.status === 401) { areaSessionExpired(root); return null; }
+						return r.ok ? r.json() : null;
+					})
 					.then(function (d) {
 						if (d && Array.isArray(d.ofertas)) { amosarOfertasCarne(d.ofertas); }
 					})

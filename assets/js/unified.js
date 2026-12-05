@@ -80,6 +80,18 @@
 		} catch (_) {
 			return null;
 		}
+		if (token && res.status === 401) {
+			// 1.130.0: a 401 on an area call: the token is dead, drop it (the caller shows the login).
+			clearAllTokens();
+			return { error: __( 'A túa sesión caducou. Volve entrar.', 'anpa-socios' ), code: 401 };
+		}
+		if (token && res.ok) {
+			// 1.130.0: a valid call slides the stored expiry: min(now + 2 h, issued + 24 h).
+			try {
+				var issued = parseInt(localStorage.getItem('anpa_area_token_issued') || '0', 10) || Date.now();
+				localStorage.setItem('anpa_area_token_expires', String(Math.min(Date.now() + 7200000, issued + 86400000)));
+			} catch (_) {}
+		}
 		if (!res.ok) {
 			var errBody;
 			try { errBody = await res.json(); } catch (_) {}
@@ -136,9 +148,10 @@
 	 */
 	function saveToken(token, ttlSeconds) {
 		try {
-			var expires = Date.now() + (ttlSeconds || 86400) * 1000;
+			var expires = Date.now() + (ttlSeconds || 7200) * 1000;
 			localStorage.setItem('anpa_area_token', token);
 			localStorage.setItem('anpa_area_token_expires', String(expires));
+			localStorage.setItem('anpa_area_token_issued', String(Date.now()));
 		} catch (_) {}
 	}
 
@@ -185,6 +198,7 @@
 		try {
 			localStorage.removeItem('anpa_area_token');
 			localStorage.removeItem('anpa_area_token_expires');
+			localStorage.removeItem('anpa_area_token_issued');
 			localStorage.removeItem('anpa_session_token');
 			localStorage.removeItem('anpa_session_expires');
 			clearPendingEmail();
@@ -329,7 +343,7 @@
 		var session = await apiPost(cfg.sessionUrl, { token: verificationToken });
 		if (!session || !session.session_token) { return false; }
 
-		saveToken(session.session_token, session.expires_in || 86400);
+		saveToken(session.session_token, session.expires_in || 7200);
 		try { localStorage.removeItem('anpa_unified_flow'); } catch (_) {}
 		showNotice(cfg, __( 'Código verificado. Abrindo a túa área persoal...', 'anpa-socios' ));
 
@@ -747,7 +761,7 @@
 				}
 				return;
 			}
-			saveToken(res.session_token, res.expires_in || 86400);
+			saveToken(res.session_token, res.expires_in || 7200);
 			if (!await openAreaInline(cfg)) { redirectToLegacyArea(cfg); }
 		});
 		skipBtn.addEventListener('click', function () {
