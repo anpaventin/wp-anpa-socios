@@ -80,6 +80,7 @@ final class ANPA_Socios_Confirmacion_P2 {
 			return false;
 		}
 		set_transient( 'anpa_p2_conf_' . $socio_id, ANPA_Socios_Enlace::digest( $token ), self::TTL );
+		self::contar_envio( $socio_id ); // 1.130.0: the first mail counts towards the hourly cap too.
 
 		return ANPA_Socios_Email::enviar_confirmacion_segundo_proxenitor( $email, $nome, ANPA_Socios_Enlace::url( $pagina, $token, self::AMBITO ) );
 	}
@@ -119,15 +120,9 @@ final class ANPA_Socios_Confirmacion_P2 {
 		$admitido = ANPA_Socios_Rate_Limiter::baixo_bloqueo(
 			$chave,
 			static function () use ( $chave ): bool {
-				$hist  = get_transient( $chave );
-				$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-				$agora = time();
-				if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, $agora ) ) {
-					return false;
-				}
-				$hist[] = $agora;
-				set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
-				return true;
+				$hist = get_transient( $chave );
+				$hist = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+				return ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, time() );
 			}
 		);
 		if ( ! $admitido ) {
@@ -138,6 +133,27 @@ final class ANPA_Socios_Confirmacion_P2 {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Records one confirmation mail of this second parent in the hourly history (under the shared lock).
+	 *
+	 * @param  int $socio_id Second parent's member id.
+	 * @return void
+	 */
+	private static function contar_envio( int $socio_id ): void {
+		$chave = 'anpa_p2_reenvio_' . $socio_id;
+		ANPA_Socios_Rate_Limiter::baixo_bloqueo(
+			$chave,
+			static function () use ( $chave ): bool {
+				$hist   = get_transient( $chave );
+				$hist   = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+				$agora  = time();
+				$hist[] = $agora;
+				set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
+				return true;
+			}
+		);
 	}
 
 	/**

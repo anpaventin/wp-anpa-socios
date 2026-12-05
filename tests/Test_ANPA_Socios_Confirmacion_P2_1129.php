@@ -355,6 +355,24 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 	}
 
 	/** Verifier T1b advisory: the resend counter runs under the shared lock. */
+	/** 1.130.0: the first confirmation mail counts towards the hourly cap (ENVIOS_HORA mails in total). */
+	public function test_the_first_mail_counts_towards_the_hourly_cap(): void {
+		$this->p2_pendente();
+		$pet = $this->peticion( array( '_anpa_area_profile' => $this->perfil_p1() ) );
+		for ( $i = 2; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
+			$this->assertInstanceOf( WP_REST_Response::class, ANPA_Socios_Area_REST::handle_reenviar_p2( $pet ) );
+		}
+		$e = ANPA_Socios_Area_REST::handle_reenviar_p2( $pet );
+		$this->assertInstanceOf( WP_Error::class, $e, 'cap reached including the first mail' );
+		$this->assertSame( 429, $e->get_error_data()['status'] );
+	}
+
+	/** 1.130.0: the signup rate limit runs under the shared lock. */
+	public function test_the_signup_rate_limit_uses_the_shared_lock(): void {
+		$src = $this->src( 'includes/class-anpa-socios-rest.php' );
+		$this->assertMatchesRegularExpression( '/function consume_alta_rate_limit\(\)[\s\S]{0,400}baixo_bloqueo\(/', $src );
+	}
+
 	public function test_the_resend_counter_uses_the_shared_lock(): void {
 		$this->assertMatchesRegularExpression( '/baixo_bloqueo\(\s*\$chave/', $this->src( 'includes/class-anpa-socios-confirmacion-p2.php' ) );
 	}
@@ -485,12 +503,13 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 		$vello = $this->p2_pendente();
 		$GLOBALS['anpa_paso3_mails'] = array();
 		$pet = $this->peticion( array( '_anpa_area_profile' => $this->perfil_p1() ) );
-		for ( $i = 1; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
+		// 1.130.0: the first mail already counts, so ENVIOS_HORA - 1 resends are left in the hour.
+		for ( $i = 2; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
 			$r = ANPA_Socios_Area_REST::handle_reenviar_p2( $pet );
 			$this->assertInstanceOf( WP_REST_Response::class, $r, 'send ' . $i );
 			$this->assertSame( array( 'enviado' => true ), $r->get_data() );
 		}
-		$this->assertCount( ANPA_Socios_Confirmacion_P2::ENVIOS_HORA, $this->mails() );
+		$this->assertCount( ANPA_Socios_Confirmacion_P2::ENVIOS_HORA - 1, $this->mails() );
 		$this->assertSame( self::P2, $this->mails()[0]['to'] );
 		$this->assertNull( ANPA_Socios_Enlace::ler( $vello ), 'the old link stopped working' );
 
@@ -498,7 +517,7 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 		$this->assertInstanceOf( WP_Error::class, $e );
 		$this->assertSame( 'anpa_area_rate_limited', $e->get_error_code() );
 		$this->assertSame( 429, $e->get_error_data()['status'] );
-		$this->assertCount( ANPA_Socios_Confirmacion_P2::ENVIOS_HORA, $this->mails(), 'the refused one sent nothing' );
+		$this->assertCount( ANPA_Socios_Confirmacion_P2::ENVIOS_HORA - 1, $this->mails(), 'the refused one sent nothing' );
 	}
 
 	public function test_resend_from_the_area_is_refused_when_nothing_is_pending_or_there_is_no_session(): void {
@@ -540,7 +559,8 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 		$this->assertSame( 'proxenitor2_reenvio', end( $this->db->audit )['accion'] );
 		$this->assertStringContainsString( "'proxenitor2_reenvio'", $this->src( 'includes/lib/class-anpa-socios-auditoria.php' ) );
 
-		for ( $i = 2; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
+		// 1.130.0: first mail + this resend already count; the rest of the hourly cap remains.
+		for ( $i = 3; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
 			$this->assertInstanceOf( WP_REST_Response::class, ANPA_Socios_Admin_Socios_Handler::reenviar_confirmacion_p2( $pet ) );
 		}
 		$e = ANPA_Socios_Admin_Socios_Handler::reenviar_confirmacion_p2( $pet );

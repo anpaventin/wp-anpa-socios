@@ -667,17 +667,21 @@ class ANPA_Socios_REST {
 	private static function consume_alta_rate_limit(): bool {
 		$ip      = self::get_request_ip();
 		$key     = 'anpa_alta_rl_' . ANPA_Socios_Ip::chave( $ip ); // 1.117.0: IPv6 grouped by /64.
-		$now     = time();
-		$stored  = get_transient( $key );
-		$history = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
 
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $history, 20, 3600, $now ) ) {
-			return false;
-		}
-
-		$history[] = $now;
-		set_transient( $key, $history, 3600 );
-
-		return true;
+		// 1.130.0: read-check-write under the shared lock, like the other counters.
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo(
+			$key,
+			static function () use ( $key ): bool {
+				$now     = time();
+				$stored  = get_transient( $key );
+				$history = is_array( $stored ) ? array_map( 'intval', $stored ) : array();
+				if ( ! ANPA_Socios_Rate_Limiter::permitir( $history, 20, 3600, $now ) ) {
+					return false;
+				}
+				$history[] = $now;
+				set_transient( $key, $history, 3600 );
+				return true;
+			}
+		);
 	}
 }
