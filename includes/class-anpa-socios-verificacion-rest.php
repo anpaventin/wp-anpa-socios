@@ -236,13 +236,14 @@ final class ANPA_Socios_Verificacion_REST {
 	 *
 	 * @param  string $ip        Request IP.
 	 * @param  bool   $registrar False = only check, do not count this attempt.
+	 * @param  bool   $contar_sen_bloqueo True = a counted failure is still recorded when the lock is not obtained.
 	 * @return bool True when the attempt may go on.
 	 */
-	public static function limite_ip_verificacion( string $ip, bool $registrar = true ): bool {
+	public static function limite_ip_verificacion( string $ip, bool $registrar = true, bool $contar_sen_bloqueo = false ): bool {
 		$rl_key = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
 
 		// 1.129.0: read, check and write as one step (shared named lock).
-		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $rl_key, static function () use ( $rl_key, $registrar ): bool {
+		$paso = static function () use ( $rl_key, $registrar ): bool {
 			$rl_attempts = get_transient( $rl_key );
 			$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
 			if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
@@ -261,7 +262,9 @@ final class ANPA_Socios_Verificacion_REST {
 			set_transient( $rl_key, $rl_attempts, HOUR_IN_SECONDS );
 
 			return true;
-		} );
+		};
+		// 1.130.0: a recorded failure (contar_sen_bloqueo) is still counted, unlocked, when the lock is not obtained.
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $rl_key, $paso, $registrar && $contar_sen_bloqueo ? $paso : null );
 	}
 
 	/**

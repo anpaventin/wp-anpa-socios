@@ -68,6 +68,8 @@ if ( ! function_exists( 'wp_salt' ) ) {
 
 require_once dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-ip.php';
 require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-area-rest.php';
+require_once dirname( __DIR__ ) . '/includes/lib/class-anpa-socios-rate-limiter.php';
+require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-verificacion-rest.php';
 
 /** In-memory $wpdb holding area-session rows and one member, applying the session UPDATE. */
 final class ANPA_Socios_Sesion1130_Wpdb {
@@ -78,6 +80,12 @@ final class ANPA_Socios_Sesion1130_Wpdb {
 	public $sesions = array();
 	/** @var array<int,string> Every sliding UPDATE received. */
 	public $updates = array();
+	/** @var bool Report 0 rows for the sliding UPDATE whatever it matches (row gone between SELECT and UPDATE). */
+	public $forzar_cero = false;
+	/** @var bool Pretend the row also vanished for the re-check SELECT. */
+	public $fila_desaparece = false;
+	/** @var mixed What GET_LOCK answers. */
+	public $lock = 1;
 
 	public function prepare( $q, ...$args ) {
 		$i = 0;
@@ -98,12 +106,18 @@ final class ANPA_Socios_Sesion1130_Wpdb {
 	}
 
 	public function get_var( $q ) {
-		return false !== strpos( (string) $q, 'GET_LOCK' ) ? 1 : null;
+		if ( 0 === strpos( (string) $q, 'SELECT 1 FROM' ) ) {
+			return $this->fila_desaparece ? null : '1';
+		}
+		return false !== strpos( (string) $q, 'GET_LOCK' ) ? $this->lock : null;
 	}
 
 	public function query( $q ) {
 		if ( 1 === preg_match( "/UPDATE .*anpa_area_sessions SET usage_count = LEAST\( usage_count \+ 1, (\d+) \), expires_at = '([^']+)' WHERE id = (\d+)/", $q, $m ) ) {
 			$this->updates[] = $q;
+			if ( $this->forzar_cero ) {
+				return 0;
+			}
 			foreach ( $this->sesions as $k => $r ) {
 				if ( (int) $r['id'] === (int) $m[3] ) {
 					$this->sesions[ $k ]['usage_count'] = min( (int) $r['usage_count'] + 1, (int) $m[1] );
@@ -274,5 +288,93 @@ final class Test_ANPA_Socios_Sesion_Inactividade_1130 extends TestCase {
 		$this->assertMatchesRegularExpression( '/areaCall && response\.ok\) \{\s*extendAreaToken\(\);/', $js );
 		$this->assertStringContainsString( 'saveAreaToken(areaToken, session.expires_in || 7200);', $js, 'the server expiry is stored' );
 		$this->assertStringContainsString( 'Math.min(Date.now() + 7200000, issued + 86400000)', $this->src( 'assets/js/unified.js' ) );
+	}
+
+	private function assertRefusada( $r ): void {
+		$this->assertInstanceOf( WP_Error::class, $r );
+		$this->assertSame( 'anpa_area_invalid', $r->get_error_code() );
+		$this->assertSame( 401, $r->get_error_data()['status'] );
+	}
+
+	public function test_an_update_that_changes_nothing_because_the_row_is_gone_is_refused(): void {
+		$t = $this->emitir()['session_token'];
+		$this->db->forzar_cero     = true;
+		$this->db->fila_desaparece = true;
+		$this->assertRefusada( $this->chamar( $t ) );
+		$this->assertStringContainsString( 'AND expires_at >', $this->db->updates[0], 'the UPDATE is guarded by the expiry' );
+	}
+
+	public function test_a_zero_row_update_on_a_live_row_is_a_noop_not_a_refusal(): void {
+		$t = $this->emitir()['session_token'];
+		$this->db->forzar_cero = true; // the re-check still finds the row.
+		$this->assertTrue( $this->chamar( $t ) );
+	}
+
+	public function test_the_last_call_before_the_usage_cap_is_still_accepted(): void {
+		$t = $this->emitir()['session_token'];
+		$k = array_key_first( $this->db->sesions );
+		$this->db->sesions[ $k ]['usage_count'] = ANPA_Socios_Area_REST::SESSION_MEMBER_MAX_USES - 1;
+		$this->assertTrue( $this->chamar( $t ) );
+		$this->assertSame( ANPA_Socios_Area_REST::SESSION_MEMBER_MAX_USES, (int) $this->fila()['usage_count'] );
+	}
+
+	public function test_a_missing_issue_time_is_refused(): void {
+		$t = $this->emitir()['session_token'];
+		$k = array_key_first( $this->db->sesions );
+		$this->db->sesions[ $k ]['created_at'] = null;
+		$this->assertRefusada( $this->chamar( $t ) );
+		$this->assertSame( array(), $this->db->sesions );
+		$this->assertSame( array(), $this->db->updates );
+	}
+
+	public function test_an_unparseable_issue_time_is_refused(): void {
+		$t = $this->emitir()['session_token'];
+		$k = array_key_first( $this->db->sesions );
+		$this->db->sesions[ $k ]['created_at'] = 'nonsense';
+		$this->assertRefusada( $this->chamar( $t ) );
+	}
+
+	public function test_a_row_issued_25_hours_ago_is_refused_even_with_a_fresh_idle_expiry(): void {
+		$t = $this->emitir()['session_token'];
+		$this->envellecer( 25 * 3600, 60 );
+		$this->assertRefusada( $this->chamar( $t ) );
+	}
+
+	public function test_a_row_from_before_the_upgrade_is_refused_and_removed(): void {
+		$t = $this->emitir()['session_token'];
+		$k = array_key_first( $this->db->sesions );
+		$this->db->sesions[ $k ]['created_at'] = date( 'Y-m-d H:i:s', time() - 4 * 3600 );
+		$this->db->sesions[ $k ]['expires_at'] = date( 'Y-m-d H:i:s', time() + 20 * 3600 ); // issue + 24 h, the old rule.
+		$this->assertRefusada( $this->chamar( $t ) );
+		$this->assertSame( array(), $this->db->sesions );
+		$this->assertSame( array(), $this->db->updates );
+	}
+
+	public function test_a_session_issued_by_the_new_code_is_not_locked_out(): void {
+		$t = $this->emitir()['session_token'];
+		$this->assertTrue( $this->chamar( $t ) );
+		$this->assertTrue( $this->chamar( $t ) );
+	}
+
+	public function test_the_browser_keeps_30_minutes_idle_for_empresa_and_2_hours_for_members(): void {
+		$js = $this->src( 'assets/js/area.js' );
+		$this->assertStringContainsString( 'var EMPRESA_IDLE_LIMIT_MS = 30 * 60 * 1000;', $js );
+		$this->assertStringContainsString( 'var IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;', $js );
+		$this->assertMatchesRegularExpression( '/function idleLimitMs\(\) \{\s*return areaToken \? IDLE_LIMIT_MS : EMPRESA_IDLE_LIMIT_MS;/', $js );
+		$this->assertStringContainsString( 'setTimeout(idleExpire, idleLimitMs());', $js );
+		$this->assertStringContainsString( 'Math.max(0, idleLimitMs() - IDLE_WARN_MS)', $js );
+	}
+
+	public function test_a_failed_link_or_confirmation_is_counted_even_without_the_lock(): void {
+		foreach ( array( 'includes/class-anpa-socios-acceso.php', 'includes/class-anpa-socios-confirmacion-p2.php' ) as $f ) {
+			$this->assertStringContainsString( 'limite_ip_verificacion( $ip, true, true );', $this->src( $f ), $f );
+		}
+		$this->db->lock = 0;
+		$chave          = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( '203.0.113.9' );
+		$this->assertFalse( ANPA_Socios_Verificacion_REST::limite_ip_verificacion( '203.0.113.9', false ), 'check-only still fails closed without the lock' );
+		$this->assertFalse( ANPA_Socios_Verificacion_REST::limite_ip_verificacion( '203.0.113.9' ), 'a plain count fails closed too' );
+		$this->assertArrayNotHasKey( $chave, $GLOBALS['anpa_test_transients'] );
+		$this->assertTrue( ANPA_Socios_Verificacion_REST::limite_ip_verificacion( '203.0.113.9', true, true ) );
+		$this->assertCount( 1, $GLOBALS['anpa_test_transients'][ $chave ], 'the failure is recorded without the lock' );
 	}
 }

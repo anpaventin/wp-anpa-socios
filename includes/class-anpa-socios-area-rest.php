@@ -999,9 +999,12 @@ class ANPA_Socios_Area_REST {
 		if ( $desliza ) {
 			// Member session: no use cap, and an absolute limit of SESSION_TTL from issue.
 			$validation_session['max_uses'] = self::SESSION_MEMBER_MAX_USES;
-			$emitida                        = strtotime( (string) ( $session['created_at'] ?? '' ) ) ?: $validation_session['expires_at'];
-			$limite_absoluto                = $emitida + self::SESSION_TTL;
-			if ( $limite_absoluto <= $now ) {
+			// Unknown issue time: fail closed (limit already past), never fall back to the sliding expiry.
+			$emitida         = strtotime( (string) ( $session['created_at'] ?? '' ) ) ?: 0;
+			$limite_absoluto = $emitida + self::SESSION_TTL;
+			// A row whose expiry is further ahead than a slide can ever set was issued before the idle rule
+			// (expires_at = issue + 24 h): its last use is unknown, so it is refused and the member logs in once again.
+			if ( $limite_absoluto <= $now || $validation_session['expires_at'] > $now + (int) $ctx['idle_ttl'] ) {
 				self::delete_session_row( $table_name, $session_id );
 				return $invalida();
 			}
@@ -1019,13 +1022,25 @@ class ANPA_Socios_Area_REST {
 			$nova_caducidade = min( $now + (int) $ctx['idle_ttl'], $limite_absoluto );
 			$updated         = $wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$table_name} SET usage_count = LEAST( usage_count + 1, %d ), expires_at = %s WHERE id = %d",
+					"UPDATE {$table_name} SET usage_count = LEAST( usage_count + 1, %d ), expires_at = %s WHERE id = %d AND expires_at > %s",
 					self::SESSION_MEMBER_MAX_USES,
 					date( 'Y-m-d H:i:s', $nova_caducidade ),
-					$session_id
+					$session_id,
+					date( 'Y-m-d H:i:s', $now )
 				)
 			);
-			$updated = false === $updated ? 0 : 1;
+			if ( 0 === $updated ) {
+				// 0 rows is also what MySQL reports for a no-op (usage at the cap and the same expiry in the same second):
+				// re-check that the row still exists and is unexpired before refusing.
+				$existe  = $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT 1 FROM {$table_name} WHERE id = %d AND expires_at > %s",
+						$session_id,
+						date( 'Y-m-d H:i:s', $now )
+					)
+				);
+				$updated = '1' === (string) $existe ? 1 : 0;
+			}
 		} else {
 			$updated = $wpdb->query(
 				$wpdb->prepare(

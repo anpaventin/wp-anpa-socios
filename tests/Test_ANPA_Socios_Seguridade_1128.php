@@ -569,6 +569,7 @@ final class Test_ANPA_Socios_Seguridade_1128 extends TestCase {
 			'id' => 5, 'token_digest' => ANPA_Socios_Area_Session::digest( 'bo', $key ), 'email' => 'ex@example.com',
 			'ua_hash' => ANPA_Socios_Area_Session::ua_hash( 'PHPUnit', $key ), 'usage_count' => 0, 'max_uses' => 100,
 			'expires_at' => gmdate( 'Y-m-d H:i:s', time() + 3600 ),
+			'created_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ), // 1.130.0: a member row without its issue time is refused.
 		);
 	}
 

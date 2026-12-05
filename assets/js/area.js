@@ -16,7 +16,9 @@
 	// 1.130.0: 2 h without use, the same idle expiry the server applies (each valid
 	// call slides it); the server also caps a session at 24 h from issue. Warn 2 min
 	// before so the user can stay connected.
+	// The empresa session keeps its 30 min idle limit; only the member session gets 2 h.
 	var IDLE_LIMIT_MS = 2 * 60 * 60 * 1000;
+	var EMPRESA_IDLE_LIMIT_MS = 30 * 60 * 1000;
 	var IDLE_WARN_MS = 2 * 60 * 1000;
 	var SESSION_MAX_MS = 24 * 60 * 60 * 1000;
 	var AREA_TOKEN_KEY = 'anpa_area_token';
@@ -389,6 +391,10 @@
 			return !!(areaToken || empresaToken);
 		}
 
+		function idleLimitMs() {
+			return areaToken ? IDLE_LIMIT_MS : EMPRESA_IDLE_LIMIT_MS;
+		}
+
 		function clearIdleTimers() {
 			if (idleWarnTimer) { clearTimeout(idleWarnTimer); idleWarnTimer = null; }
 			if (idleExpireTimer) { clearTimeout(idleExpireTimer); idleExpireTimer = null; }
@@ -400,8 +406,8 @@
 		function startIdleTimers() {
 			clearIdleTimers();
 			if (!sessionActive()) { return; }
-			idleWarnTimer = setTimeout(showIdleWarning, Math.max(0, IDLE_LIMIT_MS - IDLE_WARN_MS));
-			idleExpireTimer = setTimeout(idleExpire, IDLE_LIMIT_MS);
+			idleWarnTimer = setTimeout(showIdleWarning, Math.max(0, idleLimitMs() - IDLE_WARN_MS));
+			idleExpireTimer = setTimeout(idleExpire, idleLimitMs());
 		}
 
 		function showIdleWarning() {

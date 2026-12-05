@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pedir o código no panel das empresas ten agora un límite por IP (o mesmo reparto de 30 solicitudes por hora que a área de socios/as).
 - Entrar cunha ligazón do correo ou confirmar o correo do 2º proxenitor xa non gasta o límite de intentos por IP cando sae ben; só contan os intentos fallidos, así que varias familias na mesma rede (un colexio, unha oficina) non se bloquean entre si.
 - Os contadores de límite (intentos, códigos, IP) pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo; o fallo dun código incorrecto sigue contándose igual.
+- Sesión da área de socios: se a sesión desaparece ou caduca mentres se atende unha chamada, esa chamada tamén se rexeita; as sesións anteriores a esta versión péchanse unha vez e hai que volver entrar. As empresas manteñen os 30 minutos de inactividade no navegador.
+- Un intento fallido de ligazón do correo ou de confirmación do 2º proxenitor cóntase aínda que non se consiga o bloqueo interno.
 
 ### Changed
 - Máis lixeiro e rápido: a páxina /socios/ xa non carga ao abrir o formulario de alta, o carné (con colab.css e o xerador de QR), a xanela de detalles das actividades nin as axudas das listaxes das empresas; cárganse só cando se usan. Os datos de «A ANPA en cifras» pídense unha soa vez e reutilízanse ao cambiar de pestana, e as chamadas independentes (entrar na área, fillos, apuntarse, avisos) saen xuntas en vez de unha tras outra.

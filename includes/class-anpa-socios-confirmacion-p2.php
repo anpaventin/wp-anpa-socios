@@ -184,7 +184,7 @@ final class ANPA_Socios_Confirmacion_P2 {
 		$erro = new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pídelle ao outro proxenitor/titor que che reenvíe a confirmación desde a área de socios/as, ou escribe á ANPA.', 'anpa-socios' ), array( 'status' => 400 ) );
 		$rex  = ANPA_Socios_Enlace::ler( $token );
 		if ( null === $rex || self::AMBITO !== $rex['ambito'] ) {
-			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip );
+			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip, true, true );
 			return $erro;
 		}
 		// Single use: only the request that flips the flag of THIS member and THIS address confirms.

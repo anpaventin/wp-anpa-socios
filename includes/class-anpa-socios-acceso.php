@@ -226,7 +226,7 @@ final class ANPA_Socios_Acceso {
 		$erro = new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
 		$rex  = ANPA_Socios_Enlace::ler( $token );
 		if ( null === $rex || $ambito !== $rex['ambito'] ) {
-			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip );
+			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip, true, true );
 			return $erro;
 		}
 		$email = $rex['email'];
