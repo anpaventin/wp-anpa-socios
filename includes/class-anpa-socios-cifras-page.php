@@ -125,21 +125,24 @@ final class ANPA_Socios_Cifras_Page {
 			$datos['prazas']      = array();
 		}
 
-		return new WP_REST_Response(
-			array(
+		$resposta = array(
 				'success'     => true,
 				'extraescolares' => $extra,
 				'curso'       => $datos['curso'],
 				'cifras'      => ANPA_Socios_Cifras::items( $todas, $extra ? array( 'familias', 'alumnado', 'extraescolares', 'inscricions', 'actividades', 'sen_inscricion', 'empresas', 'comedor', 'tarde' ) : array( 'familias', 'alumnado' ), false ),
 				'altas'       => (int) $datos['socios']['altas'],
-				'baixas'      => (int) $datos['socios']['baixas'],
 				'espera'      => (int) $datos['socios']['espera'],
 				'prazas'      => $datos['prazas'],
 				'actividades' => $datos['actividades'],
 				'actualizado' => $datos['actualizado'],
-			),
-			200
 		);
+		// 1.130.0: the baixas figure is for the junta only (filtered here, the shared cache keeps it).
+		$perfil = $request->get_param( '_anpa_area_profile' );
+		if ( is_array( $perfil ) && 'master' === (string) ( $perfil['rol'] ?? '' ) ) {
+			$resposta['baixas'] = (int) $datos['socios']['baixas'];
+		}
+
+		return new WP_REST_Response( $resposta, 200 );
 	}
 
 	/**

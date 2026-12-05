@@ -621,8 +621,11 @@
 					var curso = seccion(__( 'Este curso', 'anpa-socios' ));
 					var fichas = [
 						{ clave: 'altas', valor: num(data.altas), etiqueta: __( 'altas novas de familias', 'anpa-socios' ) },
-						{ clave: 'baixas', valor: num(data.baixas), etiqueta: __( 'baixas de familias', 'anpa-socios' ) },
 					];
+					// 1.130.0: the server sends baixas only to the junta.
+					if (data.baixas !== undefined) {
+						fichas.splice(1, 0, { clave: 'baixas', valor: num(data.baixas), etiqueta: __( 'baixas de familias', 'anpa-socios' ) });
+					}
 					// 1.127.0: places and waiting list belong to Extraescolares.
 					if (data.extraescolares === false) {
 						pz = {};

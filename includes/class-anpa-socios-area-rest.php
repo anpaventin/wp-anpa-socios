@@ -785,6 +785,8 @@ class ANPA_Socios_Area_REST {
 		if ( is_wp_error( $r ) ) {
 			return $r;
 		}
+		// 1.130.0: recorded like the junta's resend.
+		ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( (string) $profile['email'] ), 'socio', 'socio', (string) $p2['email'], 'proxenitor2_reenvio' );
 
 		return new WP_REST_Response( array( 'enviado' => true ), 200 );
 	}

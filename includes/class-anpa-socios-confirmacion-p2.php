@@ -63,9 +63,10 @@ final class ANPA_Socios_Confirmacion_P2 {
 	 * @param  int    $socio_id Second parent's member id.
 	 * @param  string $email    Address to confirm.
 	 * @param  string $nome     First name (greeting).
+	 * @param  bool   $contar   False when the caller already recorded this send (reenviar does, under its lock).
 	 * @return bool True when the email was accepted.
 	 */
-	public static function enviar( int $socio_id, string $email, string $nome = '' ): bool {
+	public static function enviar( int $socio_id, string $email, string $nome = '', bool $contar = true ): bool {
 		$email  = strtolower( trim( $email ) );
 		$pagina = ANPA_Socios_Enlace::pagina( 'area' );
 		if ( $socio_id < 1 || '' === $email || '' === $pagina ) {
@@ -80,7 +81,9 @@ final class ANPA_Socios_Confirmacion_P2 {
 			return false;
 		}
 		set_transient( 'anpa_p2_conf_' . $socio_id, ANPA_Socios_Enlace::digest( $token ), self::TTL );
-		self::contar_envio( $socio_id ); // 1.130.0: the first mail counts towards the hourly cap too.
+		if ( $contar ) {
+			self::contar_envio( $socio_id ); // 1.130.0: the first mail counts towards the hourly cap too.
+		}
 
 		return ANPA_Socios_Email::enviar_confirmacion_segundo_proxenitor( $email, $nome, ANPA_Socios_Enlace::url( $pagina, $token, self::AMBITO ) );
 	}
@@ -122,13 +125,20 @@ final class ANPA_Socios_Confirmacion_P2 {
 			static function () use ( $chave ): bool {
 				$hist = get_transient( $chave );
 				$hist = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-				return ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, time() );
+				$agora = time();
+				if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::ENVIOS_HORA, HOUR_IN_SECONDS, $agora ) ) {
+					return false;
+				}
+				// 1.130.0: check and record in the same locked step (no gap between two concurrent resends).
+				$hist[] = $agora;
+				set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
+				return true;
 			}
 		);
 		if ( ! $admitido ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Xa se enviou o correo varias veces. Agarda un pouco e téntao de novo.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
-		if ( ! self::enviar( $socio_id, $email, $nome ) ) {
+		if ( ! self::enviar( $socio_id, $email, $nome, false ) ) {
 			return new WP_Error( 'anpa_area_email_send_failed', __( 'Non se puido enviar o correo. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
 

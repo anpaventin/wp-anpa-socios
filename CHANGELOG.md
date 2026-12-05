@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.130.0] - Unreleased
 
+### Security
+- Cifras da área de socios: o número de baixas só lle envía o servidor á directiva, non ás familias.
+- Reenvío da confirmación do 2º proxenitor: a comprobación e o rexistro do envío fanse nun único paso bloqueado, e o reenvío non conta dúas veces.
+- O reenvío da confirmación do 2º proxenitor feito pola familia queda rexistrado na auditoría.
+
 ### Changed
 - Confirmación do 2º proxenitor: o primeiro correo tamén conta para o límite de 3 envíos por hora.
 - O límite de intentos da alta usa o mesmo bloqueo compartido cós demais contadores.

@@ -367,6 +367,68 @@ final class Test_ANPA_Socios_Confirmacion_P2_1129 extends TestCase {
 		$this->assertSame( 429, $e->get_error_data()['status'] );
 	}
 
+	/** 1.130.0 (T9 c): signup first mail + 2 resends -> the 3rd resend is 429; the resend counts once, not twice. */
+	public function test_first_mail_plus_two_resends_then_the_third_resend_is_429(): void {
+		$this->db->add( 101, self::P2, 100, 'secundario', 1 );
+		ANPA_Socios_Confirmacion_P2::enviar_se_pendente( self::P2, 100 );
+		$this->assertCount( 1, $this->mails() );
+		$this->assertTrue( ANPA_Socios_Confirmacion_P2::reenviar( 101, self::P2, 'Nai' ) );
+		$this->assertTrue( ANPA_Socios_Confirmacion_P2::reenviar( 101, self::P2, 'Nai' ) );
+		$this->assertCount( 3, $this->mails() );
+		$e = ANPA_Socios_Confirmacion_P2::reenviar( 101, self::P2, 'Nai' );
+		$this->assertInstanceOf( WP_Error::class, $e );
+		$this->assertSame( 429, $e->get_error_data()['status'] );
+		$this->assertCount( 3, $this->mails(), 'the refused one sent nothing' );
+	}
+
+	/** 1.130.0 (T9 c): without a first mail the resends alone fill the cap: 3 pass, the 4th is 429. */
+	public function test_four_resends_without_a_first_mail_the_fourth_is_429(): void {
+		$this->db->add( 101, self::P2, 100, 'secundario', 1 );
+		for ( $i = 1; $i <= ANPA_Socios_Confirmacion_P2::ENVIOS_HORA; $i++ ) {
+			$this->assertTrue( ANPA_Socios_Confirmacion_P2::reenviar( 101, self::P2, 'Nai' ), 'resend ' . $i );
+		}
+		$e = ANPA_Socios_Confirmacion_P2::reenviar( 101, self::P2, 'Nai' );
+		$this->assertInstanceOf( WP_Error::class, $e );
+		$this->assertSame( 429, $e->get_error_data()['status'] );
+		$this->assertCount( ANPA_Socios_Confirmacion_P2::ENVIOS_HORA, $this->mails() );
+	}
+
+	/** 1.130.0 (T9 f): the family's resend leaves an audit row, like the junta's. */
+	public function test_the_family_resend_writes_a_proxenitor2_reenvio_audit_row(): void {
+		$this->p2_pendente();
+		$pet = $this->peticion( array( '_anpa_area_profile' => $this->perfil_p1() ) );
+		$this->assertInstanceOf( WP_REST_Response::class, ANPA_Socios_Area_REST::handle_reenviar_p2( $pet ) );
+		$fila = end( $this->db->audit );
+		$this->assertSame( 'proxenitor2_reenvio', $fila['accion'] );
+		$n = count( $this->db->audit );
+		$this->db->add( 102, 'outro@example.com', 100, 'secundario', 0 );
+		$this->assertInstanceOf( WP_Error::class, ANPA_Socios_Area_REST::handle_reenviar_p2( $this->peticion( array() ) ) );
+		$this->assertCount( $n, $this->db->audit, 'a refused resend writes no row' );
+	}
+
+	/** 1.130.0 (T9 a): /area/cifras sends baixas to the master only; the JS skips the tile without it. */
+	public function test_area_cifras_baixas_only_for_master(): void {
+		foreach ( array( 'class-anpa-socios-cifras-page.php', 'class-anpa-socios-extraescolares-modulo.php', 'class-anpa-socios-curso-activo.php' ) as $f ) {
+			require_once dirname( __DIR__ ) . '/includes/' . $f;
+		}
+		if ( ! function_exists( 'get_option' ) ) {
+			function get_option( $k, $d = false ) { return $d; }
+		}
+		$GLOBALS['anpa_test_transients'][ ANPA_Socios_Cifras_Page::CACHE_KEY . md5( '' ) ] = array(
+			'curso' => '', 'publicas' => array( 'familias' => 5, 'alumnado' => 7 ),
+			'socios' => array( 'altas' => 2, 'baixas' => 4, 'espera' => 1 ),
+			'prazas' => array(), 'actividades' => array(), 'actualizado' => '',
+		);
+		$socio = ANPA_Socios_Cifras_Page::handle_area( $this->peticion( array( '_anpa_area_profile' => array( 'rol' => 'socio' ) ) ) )->get_data();
+		$this->assertArrayNotHasKey( 'baixas', $socio );
+		$sen = ANPA_Socios_Cifras_Page::handle_area( $this->peticion( array() ) )->get_data();
+		$this->assertArrayNotHasKey( 'baixas', $sen, 'no profile -> no baixas' );
+		$master = ANPA_Socios_Cifras_Page::handle_area( $this->peticion( array( '_anpa_area_profile' => array( 'rol' => 'master' ) ) ) )->get_data();
+		$this->assertSame( 4, $master['baixas'] );
+		$this->assertSame( 2, $master['altas'] );
+		$this->assertStringContainsString( 'if (data.baixas !== undefined)', $this->src( 'assets/js/area.js' ) );
+	}
+
 	/** 1.130.0: the signup rate limit runs under the shared lock. */
 	public function test_the_signup_rate_limit_uses_the_shared_lock(): void {
 		$src = $this->src( 'includes/class-anpa-socios-rest.php' );
