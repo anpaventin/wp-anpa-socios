@@ -673,4 +673,28 @@ final class ANPA_Socios_Admin_Trimestres_Handler_Alias {
 	public static function activos(): array {
 		return ANPA_Socios_DB::emails_socios_activos();
 	}
+
+	// ── 1.130.0 (T9d): only a failed confirmation uses the per-IP budget ──
+
+	public function test_130_confirmations_do_not_consume_the_ip_limit_but_failed_ones_do(): void {
+		$chave = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( '203.0.113.9' );
+		for ( $i = 0; $i < 22; $i++ ) {
+			$this->db->socios = array();
+			$this->db->add( 100, self::P1, 100, 'principal' );
+			$GLOBALS['anpa_paso3_mails'] = array();
+			$t = $this->p2_pendente();
+			$r = ANPA_Socios_Area_REST::handle_confirmar_p2( $this->peticion( array( 'token' => $t ) ) );
+			$this->assertInstanceOf( WP_REST_Response::class, $r, 'confirmation #' . $i . ' (22 > the 20/h of the code check)' );
+			unset( $GLOBALS['anpa_test_transients']['anpa_p2_reenvio_101'] ); // Keep the resend cap out of this test.
+		}
+		$this->assertArrayNotHasKey( $chave, $GLOBALS['anpa_test_transients'], 'successful confirmations count nothing' );
+
+		for ( $i = 0; $i < 20; $i++ ) {
+			$e = ANPA_Socios_Area_REST::handle_confirmar_p2( $this->peticion( array( 'token' => str_repeat( 'z', 43 ) ) ) );
+			$this->assertSame( 400, $e->get_error_data()['status'] );
+		}
+		$this->assertCount( 20, $GLOBALS['anpa_test_transients'][ $chave ], 'every failed attempt counts' );
+		$e = ANPA_Socios_Area_REST::handle_confirmar_p2( $this->peticion( array( 'token' => str_repeat( 'z', 43 ) ) ) );
+		$this->assertSame( 429, $e->get_error_data()['status'] );
+	}
 }

@@ -615,13 +615,14 @@ final class Test_ANPA_Socios_Plantillas_Paso3 extends TestCase {
 			// 1.117.0: the member and sign-up code routes share ANPA_Socios_Acceso, which picks
 			// the audience from where the address goes ('area', 'empresa' or 'alta').
 			'includes/class-anpa-socios-acceso.php'            => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, \$contexto, \$enlace )",
-			'includes/class-anpa-socios-empresa-rest.php'      => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'empresa', \$enlace );",
+			// 1.130.0: the company mail is queued through Acceso (sent on shutdown, with the audience given here).
+			'includes/class-anpa-socios-empresa-rest.php'      => "ANPA_Socios_Acceso::enviar_tras_resposta( \$email, \$codigo, 'empresa', \$enlace );",
 			'includes/class-anpa-socios-colab-rest.php'        => "ANPA_Socios_Email::enviar_codigo( \$email, \$codigo, 'colab', \$enlace );",
 			'includes/class-anpa-socios-cambio-email.php'      => "ANPA_Socios_Email::enviar_codigo( \$novo, \$codigo, 'cambio_correo', \$enlace )",
 		) as $f => $linha ) {
 			$s = $this->src( $f );
 			$this->assertStringContainsString( $linha, $s, $f );
-			$this->assertSame( 1, substr_count( $s, 'enviar_codigo(' ), $f . ': one call' );
+			$this->assertSame( false !== strpos( $f, 'empresa-rest' ) ? 0 : 1, substr_count( $s, 'enviar_codigo(' ), $f . ': one call' );
 		}
 	}
 

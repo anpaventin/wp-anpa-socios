@@ -79,6 +79,10 @@ final class ANPA_Socios_Seg1117_Wpdb {
 	}
 
 	public function get_var( $sql ) {
+		// 1.130.0: the shared limiter fails closed unless GET_LOCK returns 1.
+		if ( false !== strpos( (string) $sql, 'GET_LOCK' ) ) {
+			return 1;
+		}
 		$this->sql[] = (string) $sql;
 		return $this->var;
 	}
@@ -212,7 +216,10 @@ final class Test_ANPA_Socios_Seguridade_1117 extends TestCase {
 
 	public function test_every_valid_address_gets_a_code_and_the_same_answer(): void {
 		$a = $this->body( $this->src( 'includes/class-anpa-socios-acceso.php' ), 'emitir_codigo' );
-		$this->assertSame( 1, substr_count( $a, 'ANPA_Socios_Email::enviar_codigo(' ) );
+		// 1.130.0: emitir_codigo queues the mail (sent on shutdown by baleirar_codigos), it no longer sends inside the request.
+		$this->assertSame( 1, substr_count( $a, 'self::enviar_tras_resposta(' ) );
+		$this->assertSame( 0, substr_count( $a, 'ANPA_Socios_Email::enviar_codigo(' ) );
+		$this->assertSame( 1, substr_count( $this->body( $this->src( 'includes/class-anpa-socios-acceso.php' ), 'baleirar_codigos' ), 'ANPA_Socios_Email::enviar_codigo(' ) );
 		$this->assertStringNotContainsString( "if ( 'alta'", $a, 'the code is sent whatever the destination' );
 		$this->assertStringContainsString( 'SET usado = 1 WHERE email = %s AND usado = 0', $a, 'one active code per address' );
 		$v = $this->body( $this->src( 'includes/class-anpa-socios-verificacion-rest.php' ), 'handle_solicitar_codigo' );

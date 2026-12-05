@@ -43,6 +43,8 @@ class ANPA_Socios_Contadores1129_Wpdb {
 	public $ao_bloquear = null;
 	/** @var array<int,mixed> Transients snapshot at each RELEASE_LOCK. */
 	public $ao_liberar = array();
+	/** @var mixed What GET_LOCK answers (1 = obtained; 1.130.0 tests use 0 and null). */
+	public $lock = 1;
 
 	public function prepare( $q, ...$args ) {
 		$this->nomes[] = (string) ( $args[0] ?? '' );
@@ -58,6 +60,7 @@ class ANPA_Socios_Contadores1129_Wpdb {
 			if ( null !== $this->ao_bloquear ) {
 				( $this->ao_bloquear )();
 			}
+			return $this->lock;
 		}
 		return 1;
 	}
@@ -193,5 +196,52 @@ final class Test_ANPA_Socios_Contadores_Atomicos_1129 extends TestCase {
 		$i     = strpos( $colab, 'function limite(' );
 		$this->assertNotFalse( $i );
 		$this->assertStringNotContainsString( 'GET_LOCK', substr( $colab, (int) $i, 900 ), 'limite() has no lock of its own' );
+	}
+
+	// ── 1.130.0 (T9e): GET_LOCK not obtained = fail closed ────────────
+
+	public function test_130_every_counter_refuses_and_writes_nothing_when_the_lock_is_not_obtained(): void {
+		foreach ( array( 0, null ) as $resposta ) {
+			foreach ( $this->contadores() as $nome => $c ) {
+				list( $chave, $chamar ) = $c;
+				$GLOBALS['anpa_test_transients'] = array();
+				$this->db->log  = array();
+				$this->db->lock = $resposta;
+				$this->assertFalse( $chamar(), $nome . ': refused (the 429 path), not run unlocked' );
+				$this->assertArrayNotHasKey( $chave, $GLOBALS['anpa_test_transients'], $nome . ': nothing counted' );
+				$this->assertSame( array( 'GET' ), $this->db->log, $nome . ': a lock never taken is not released' );
+			}
+		}
+	}
+
+	public function test_130_the_member_ip_counter_of_the_code_requests_refuses_without_the_lock(): void {
+		$this->db->lock = 0;
+		$this->assertFalse( ANPA_Socios_Acceso::consumir_ip( self::IP ) );
+		$this->assertSame( array(), $GLOBALS['anpa_test_transients'] );
+		$this->db->lock = 1;
+		$this->assertTrue( ANPA_Socios_Acceso::consumir_ip( self::IP ) );
+		$this->assertArrayHasKey( 'anpa_codigo_ip_' . ANPA_Socios_Ip::chave( self::IP ), $GLOBALS['anpa_test_transients'] );
+	}
+
+	public function test_130_a_failure_is_still_counted_when_the_lock_is_not_obtained(): void {
+		$email = 'familia@example.com';
+		$chave = ANPA_Socios_Verificacion_REST::FALLOS_PREFIX . md5( $email );
+		$this->db->lock = 0;
+		ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email );
+		$this->assertCount( 1, $GLOBALS['anpa_test_transients'][ $chave ], 'the wrong code is recorded even without the lock' );
+		for ( $i = 1; $i < ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_MAX; $i++ ) {
+			ANPA_Socios_Verificacion_REST::rexistrar_fallo( $email );
+		}
+		$this->assertTrue( ANPA_Socios_Verificacion_REST::bloqueado( $email ), 'and the tenth still blocks the address' );
+	}
+
+	public function test_130_the_helper_returns_null_or_the_fallback_when_the_lock_is_not_obtained(): void {
+		$this->db->lock = 0;
+		$correu = false;
+		$this->assertNull( ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'k', static function () use ( &$correu ) { $correu = true; return true; } ) );
+		$this->assertFalse( $correu, 'the step does not run' );
+		$this->assertSame( 'alt', ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'k', static function () { return 'paso'; }, static function () { return 'alt'; } ) );
+		$this->db->lock = 1;
+		$this->assertSame( 'paso', ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'k', static function () { return 'paso'; }, static function () { return 'alt'; } ) );
 	}
 }

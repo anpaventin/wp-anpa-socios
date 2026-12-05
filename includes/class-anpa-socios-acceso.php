@@ -83,7 +83,7 @@ final class ANPA_Socios_Acceso {
 	 *
 	 * @param  string $email Valid address (the caller checked is_email()).
 	 * @param  string $ip    Request IP (REMOTE_ADDR).
-	 * @return string 'enviado', 'limitado', 'erro_bd' or 'erro_correo'.
+	 * @return string 'enviado', 'limitado' or 'erro_bd' (no 'erro_correo' since 1.130.0: the mail goes out after the answer).
 	 */
 	public static function emitir_codigo( string $email, string $ip ): string {
 		global $wpdb;
@@ -146,12 +146,60 @@ final class ANPA_Socios_Acceso {
 		if ( 'empresa' === $destino || in_array( $destino, array( 'area', 'baixa_pendente' ), true ) ) {
 			$enlace = ANPA_Socios_Enlace::para_codigo( $email, $codigo_id, ANPA_Socios_Codigo_Generator::expiry( time() ), 'empresa' === $destino ? 'empresa' : 'area' );
 		}
-		if ( ! ANPA_Socios_Email::enviar_codigo( $email, $codigo, $contexto, $enlace ) ) {
-			error_log( '[anpa-socios] code email failed (wp_mail)' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational SMTP failure signal; no email/code is logged.
-			return 'erro_correo';
-		}
+		// 1.130.0: the mail (the slow step) goes out after the answer, so a real send and the
+		// pending-second-parent path above answer in the same time. A failed send cannot change
+		// the answer any more ('erro_correo' is no longer returned); it is logged at shutdown.
+		self::enviar_tras_resposta( $email, $codigo, $contexto, $enlace );
 
 		return 'enviado';
+	}
+
+	/**
+	 * Codes waiting for the end of the request (1.130.0).
+	 *
+	 * @var array<int,array{0:string,1:string,2:string,3:string}>
+	 */
+	private static $cola = array();
+
+	/**
+	 * Queues a login-code mail; it goes out on shutdown (also used by the company flow).
+	 *
+	 * @param  string $email    Address.
+	 * @param  string $codigo   Plain code (never logged).
+	 * @param  string $contexto Audience of the wording.
+	 * @param  string $enlace   Magic-link URL of this code ('' = none).
+	 * @return void
+	 */
+	public static function enviar_tras_resposta( string $email, string $codigo, string $contexto, string $enlace = '' ): void {
+		self::$cola[] = array( $email, $codigo, $contexto, $enlace );
+		if ( 1 === count( self::$cola ) ) {
+			add_action( 'shutdown', array( __CLASS__, 'baleirar_codigos' ), 100 );
+		}
+	}
+
+	/**
+	 * shutdown: sends the queued login codes. With PHP-FPM the answer is handed to the browser first.
+	 *
+	 * @return void
+	 */
+	public static function baleirar_codigos(): void {
+		$cola       = self::$cola;
+		self::$cola = array();
+		if ( array() === $cola ) {
+			return;
+		}
+		if ( function_exists( 'fastcgi_finish_request' ) && doing_action( 'shutdown' ) ) {
+			try {
+				fastcgi_finish_request();
+			} catch ( \Throwable $e ) {
+				unset( $e );
+			}
+		}
+		foreach ( $cola as list( $email, $codigo, $contexto, $enlace ) ) {
+			if ( ! ANPA_Socios_Email::enviar_codigo( $email, $codigo, $contexto, $enlace ) ) {
+				error_log( '[anpa-socios] code email failed (wp_mail)' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational SMTP failure signal; no email/code is logged.
+			}
+		}
 	}
 
 	/**
@@ -171,12 +219,14 @@ final class ANPA_Socios_Acceso {
 		if ( '' === $ip ) {
 			return new WP_Error( 'origin_unknown', __( 'Non se puido determinar a orixe da solicitude', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
-		if ( ! ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip ) ) {
+		// 1.130.0: only a failed attempt (a token that is not a real link) uses up the per-IP budget.
+		if ( ! ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip, false ) ) {
 			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
 		$erro = new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pide un código novo.', 'anpa-socios' ), array( 'status' => 400 ) );
 		$rex  = ANPA_Socios_Enlace::ler( $token );
 		if ( null === $rex || $ambito !== $rex['ambito'] ) {
+			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip );
 			return $erro;
 		}
 		$email = $rex['email'];
@@ -207,18 +257,22 @@ final class ANPA_Socios_Acceso {
 	 * @param  string $ip Request IP.
 	 * @return bool True when the request may go on.
 	 */
-	private static function consumir_ip( string $ip ): bool {
-		$agora = time();
+	public static function consumir_ip( string $ip ): bool {
 		$chave = 'anpa_codigo_ip_' . ANPA_Socios_Ip::chave( $ip );
-		$hist  = get_transient( $chave );
-		$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::CODIGOS_IP_HORA, HOUR_IN_SECONDS, $agora ) ) {
-			return false;
-		}
-		$hist[] = $agora;
-		set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
 
-		return true;
+		// 1.130.0: public (the company flow shares the cap) and under the shared lock like the other counters.
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $chave, static function () use ( $chave ): bool {
+			$agora = time();
+			$hist  = get_transient( $chave );
+			$hist  = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+			if ( ! ANPA_Socios_Rate_Limiter::permitir( $hist, self::CODIGOS_IP_HORA, HOUR_IN_SECONDS, $agora ) ) {
+				return false;
+			}
+			$hist[] = $agora;
+			set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
+
+			return true;
+		} );
 	}
 
 	/**

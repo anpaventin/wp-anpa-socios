@@ -68,6 +68,10 @@ final class ANPA_Socios_Enlace1129_Wpdb {
 	}
 
 	public function get_var( $q ) {
+		// 1.130.0: the shared limiter fails closed unless GET_LOCK returns 1.
+		if ( false !== strpos( (string) $q, 'GET_LOCK' ) ) {
+			return 1;
+		}
 		if ( false !== strpos( $q, 'anpa_empresas' ) ) {
 			return $this->empresas[ $this->email( $q ) ]['estado'] ?? null;
 		}

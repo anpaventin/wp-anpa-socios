@@ -231,18 +231,25 @@ final class ANPA_Socios_Verificacion_REST {
 	 * Counts the attempt. Shared by the code check and, since 1.129.0, the magic
 	 * link (ANPA_Socios_Acceso::abrir_enlace), so both ways in have the same limit.
 	 *
-	 * @param  string $ip Request IP.
+	 * 1.130.0: with $registrar = false it only checks (the magic link and the P2
+	 * confirmation count only their FAILED attempts, like /area/session).
+	 *
+	 * @param  string $ip        Request IP.
+	 * @param  bool   $registrar False = only check, do not count this attempt.
 	 * @return bool True when the attempt may go on.
 	 */
-	public static function limite_ip_verificacion( string $ip ): bool {
+	public static function limite_ip_verificacion( string $ip, bool $registrar = true ): bool {
 		$rl_key = 'anpa_vcode_ip_' . ANPA_Socios_Ip::chave( $ip );
 
 		// 1.129.0: read, check and write as one step (shared named lock).
-		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $rl_key, static function () use ( $rl_key ): bool {
+		return (bool) ANPA_Socios_Rate_Limiter::baixo_bloqueo( $rl_key, static function () use ( $rl_key, $registrar ): bool {
 			$rl_attempts = get_transient( $rl_key );
 			$rl_attempts = is_array( $rl_attempts ) ? array_map( 'intval', $rl_attempts ) : array();
 			if ( ! ANPA_Socios_Rate_Limiter::permitir( $rl_attempts, 20, 3600 ) ) {
 				return false;
+			}
+			if ( ! $registrar ) {
+				return true;
 			}
 			$cutoff      = time() - 3600;
 			$rl_attempts = array_values( array_filter(
@@ -299,7 +306,7 @@ final class ANPA_Socios_Verificacion_REST {
 	public static function rexistrar_fallo( string $email, string $ambito = '' ): void {
 		$chave = $ambito . self::chave_email( $email );
 		// 1.129.0: read, check and write as one step (shared named lock).
-		ANPA_Socios_Rate_Limiter::baixo_bloqueo( self::FALLOS_PREFIX . $chave, static function () use ( $chave ): void {
+		$paso  = static function () use ( $chave ): void {
 			$agora  = time();
 			$fallos = get_transient( self::FALLOS_PREFIX . $chave );
 			$fallos = ANPA_Socios_Rate_Limiter::recentes( is_array( $fallos ) ? $fallos : array(), ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA, $agora );
@@ -310,7 +317,9 @@ final class ANPA_Socios_Verificacion_REST {
 				return;
 			}
 			set_transient( self::FALLOS_PREFIX . $chave, $fallos, ANPA_Socios_Rate_Limiter::FALLOS_CODIGO_XANELA );
-		} );
+		};
+		// 1.130.0: without the lock the failure is still counted (unlocked): dropping it would let guesses go free.
+		ANPA_Socios_Rate_Limiter::baixo_bloqueo( self::FALLOS_PREFIX . $chave, $paso, $paso );
 	}
 
 	/**

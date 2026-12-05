@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cifras da área de socios: o número de baixas só lle envía o servidor á directiva, non ás familias.
 - Reenvío da confirmación do 2º proxenitor: a comprobación e o rexistro do envío fanse nun único paso bloqueado, e o reenvío non conta dúas veces.
 - O reenvío da confirmación do 2º proxenitor feito pola familia queda rexistrado na auditoría.
+- O correo co código para entrar (área de socios/as e panel das empresas) envíase despois de responder á páxina, así que tarda o mesmo se o enderezo é de socio, de empresa ou descoñecido, e non se pode adiviñar quen está rexistrado polo tempo da resposta.
+- Pedir o código no panel das empresas ten agora un límite por IP (o mesmo reparto de 30 solicitudes por hora que a área de socios/as).
+- Entrar cunha ligazón do correo ou confirmar o correo do 2º proxenitor xa non gasta o límite de intentos por IP cando sae ben; só contan os intentos fallidos, así que varias familias na mesma rede (un colexio, unha oficina) non se bloquean entre si.
+- Os contadores de límite (intentos, códigos, IP) pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo; o fallo dun código incorrecto sigue contándose igual.
 
 ### Changed
 - Confirmación do 2º proxenitor: o primeiro correo tamén conta para o límite de 3 envíos por hora.

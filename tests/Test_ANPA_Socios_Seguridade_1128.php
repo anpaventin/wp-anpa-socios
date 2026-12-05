@@ -190,6 +190,10 @@ final class ANPA_Socios_Seg1128_Wpdb {
 	}
 
 	public function get_var( $q ) {
+		// 1.130.0: the shared limiter fails closed unless GET_LOCK returns 1.
+		if ( false !== strpos( (string) $q, 'GET_LOCK' ) ) {
+			return 1;
+		}
 		if ( false !== strpos( $q, 'COUNT(*)' ) && false !== strpos( $q, 'anpa_colab_codigos' ) ) {
 			$e = $this->email( $q );
 			$n = 0;

@@ -363,7 +363,8 @@ class ANPA_Socios_Empresa_REST {
 		$timestamps = array_map( 'intval', is_array( $timestamps ) ? $timestamps : array() );
 
 		// 1.102.0: also a cap per address across every IP.
-		if ( ! ANPA_Socios_Rate_Limiter::permitir( $timestamps, ANPA_Socios_Rate_Limiter::INTENTOS_ACCESO_HORA, 3600 ) || ANPA_Socios_Verificacion_REST::limite_email_superado( $email ) ) {
+		if ( ! ANPA_Socios_Rate_Limiter::permitir( $timestamps, ANPA_Socios_Rate_Limiter::INTENTOS_ACCESO_HORA, 3600 ) || ANPA_Socios_Verificacion_REST::limite_email_superado( $email ) || ! ANPA_Socios_Acceso::consumir_ip( $ip ) ) {
+			// 1.130.0: also the per-IP cap across addresses (the member flow's, ANPA_Socios_Acceso::consumir_ip).
 			// Rate-limited: return the same generic response (no info leak).
 			return new WP_REST_Response(
 				array(
@@ -423,7 +424,8 @@ class ANPA_Socios_Empresa_REST {
 			if ( false !== $inserted ) {
 				// 1.129.0: the link of this code (one record with it).
 				$enlace = ANPA_Socios_Enlace::para_codigo( $email, (int) $wpdb->insert_id, ANPA_Socios_Codigo_Generator::expiry( time() ), 'empresa' );
-				ANPA_Socios_Email::enviar_codigo( $email, $codigo, 'empresa', $enlace );
+				// 1.130.0: the mail goes out after the answer, so this path takes the time of the dummy one.
+				ANPA_Socios_Acceso::enviar_tras_resposta( $email, $codigo, 'empresa', $enlace );
 			}
 		} else {
 			// Step 5: dummy path — one bcrypt to match timing.

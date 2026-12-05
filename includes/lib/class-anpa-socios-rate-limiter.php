@@ -44,15 +44,25 @@ class ANPA_Socios_Rate_Limiter {
 	 * company area, code checks, wrong-code counter). The lock is released on
 	 * every path, also when the callback throws.
 	 *
-	 * @param  string   $chave Counter key; hashed, lock names are at most 64 characters.
-	 * @param  callable $paso  The read-check-write step; its result is returned.
+	 * 1.130.0: fails closed. When GET_LOCK does not return 1 (3 s timeout, NULL on
+	 * error) the step does NOT run unlocked: the result is what $sen_bloqueo
+	 * returns (null when there is none, which every counter reads as «not
+	 * allowed»). A caller that must not lose a write (a failure counter) passes the
+	 * step itself as $sen_bloqueo, so the write still happens.
+	 *
+	 * @param  string        $chave       Counter key; hashed, lock names are at most 64 characters.
+	 * @param  callable      $paso        The read-check-write step; its result is returned.
+	 * @param  callable|null $sen_bloqueo Runs instead of $paso when the lock is not obtained.
 	 * @return mixed
 	 */
-	public static function baixo_bloqueo( string $chave, callable $paso ) {
+	public static function baixo_bloqueo( string $chave, callable $paso, ?callable $sen_bloqueo = null ) {
 		global $wpdb;
 		$lock = 'anpa_lim_' . md5( $chave );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
+		$obtido = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
+		if ( 1 !== $obtido ) {
+			return null === $sen_bloqueo ? null : $sen_bloqueo();
+		}
 		try {
 			return $paso();
 		} finally {

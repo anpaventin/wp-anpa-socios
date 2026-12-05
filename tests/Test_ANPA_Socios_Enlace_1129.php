@@ -168,6 +168,8 @@ final class Test_ANPA_Socios_Enlace_1129 extends TestCase {
 
 	private function pedir_membro( string $email = self::SOCIA ): string {
 		$this->assertSame( 'enviado', ANPA_Socios_Acceso::emitir_codigo( $email, '203.0.113.9' ) );
+		// 1.130.0: the mail goes out on shutdown, not inside the request: run it here.
+		ANPA_Socios_Acceso::baleirar_codigos();
 		return $this->token_do_correo();
 	}
 

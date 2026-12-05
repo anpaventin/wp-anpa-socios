@@ -153,17 +153,16 @@ final class ANPA_Socios_Confirmacion_P2 {
 	 */
 	private static function contar_envio( int $socio_id ): void {
 		$chave = 'anpa_p2_reenvio_' . $socio_id;
-		ANPA_Socios_Rate_Limiter::baixo_bloqueo(
-			$chave,
-			static function () use ( $chave ): bool {
-				$hist   = get_transient( $chave );
-				$hist   = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
-				$agora  = time();
-				$hist[] = $agora;
-				set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
-				return true;
-			}
-		);
+		$paso = static function () use ( $chave ): bool {
+			$hist   = get_transient( $chave );
+			$hist   = is_array( $hist ) ? array_map( 'intval', $hist ) : array();
+			$agora  = time();
+			$hist[] = $agora;
+			set_transient( $chave, ANPA_Socios_Rate_Limiter::recentes( $hist, HOUR_IN_SECONDS, $agora ), HOUR_IN_SECONDS );
+			return true;
+		};
+		// 1.130.0: a mail already sent is still counted when the lock is not obtained.
+		ANPA_Socios_Rate_Limiter::baixo_bloqueo( $chave, $paso, $paso );
 	}
 
 	/**
@@ -178,18 +177,21 @@ final class ANPA_Socios_Confirmacion_P2 {
 		if ( '' === $ip ) {
 			return new WP_Error( 'origin_unknown', __( 'Non se puido determinar a orixe da solicitude', 'anpa-socios' ), array( 'status' => 400 ) );
 		}
-		if ( ! ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip ) ) {
+		// 1.130.0: only a failed attempt uses up the per-IP budget (checked here, counted on each failure below).
+		if ( ! ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip, false ) ) {
 			return new WP_Error( 'too_many_requests', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
 		$erro = new WP_Error( 'anpa_enlace_invalido', __( 'A ligazón non é válida ou xa non se pode usar. Pídelle ao outro proxenitor/titor que che reenvíe a confirmación desde a área de socios/as, ou escribe á ANPA.', 'anpa-socios' ), array( 'status' => 400 ) );
 		$rex  = ANPA_Socios_Enlace::ler( $token );
 		if ( null === $rex || self::AMBITO !== $rex['ambito'] ) {
+			ANPA_Socios_Verificacion_REST::limite_ip_verificacion( $ip );
 			return $erro;
 		}
 		// Single use: only the request that flips the flag of THIS member and THIS address confirms.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the confirmation itself.
 		$feito = (int) $wpdb->query( $wpdb->prepare( 'UPDATE ' . ANPA_Socios_DB::tabela_socios() . " SET email_sen_confirmar = 0 WHERE id = %d AND email = %s AND email_sen_confirmar = 1 AND estado <> 'baixa'", $rex['cod'], $rex['email'] ) );
 		if ( 1 !== $feito ) {
+			// A genuine link (its digest matched) already used or no longer pending is a late click, not a guess: not counted.
 			return $erro;
 		}
 		ANPA_Socios_Enlace::borrar( $token );
