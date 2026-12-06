@@ -460,8 +460,8 @@ final class Test_ANPA_Socios_Enlace_1129 extends TestCase {
 
 	// 1.130.0: the plugin version moved on; the 1.129.0 changelog entry stays pinned below.
 	public function test_version_and_changelog(): void {
-		$this->assertStringContainsString( ' * Version: 1.130.0', $this->src( 'anpa-socios.php' ) );
-		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.130.0' );", $this->src( 'anpa-socios.php' ) );
+		$this->assertStringContainsString( ' * Version: 1.131.0', $this->src( 'anpa-socios.php' ) );
+		$this->assertStringContainsString( "define( 'ANPA_SOCIOS_VERSION', '1.131.0' );", $this->src( 'anpa-socios.php' ) );
 		$cl = $this->src( 'CHANGELOG.md' );
 		$this->assertMatchesRegularExpression( '/^## \[1\.129\.0\] - (Unreleased|\d{4}-\d{2}-\d{2})\r?$/m', $cl );
 		foreach ( array( 'Reenviar código', 'Usar outro correo' ) as $t ) {

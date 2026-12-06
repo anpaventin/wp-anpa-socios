@@ -5,13 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.131.0] - Unreleased
+## [1.131.0] - 2026-12-06
 
 ### Changed
-- Na pantalla do código do panel das empresas colaboradoras, o botón «Pedir outro código» substitúese por «Reenviar código» (envía un código novo ao mesmo correo) e «Usar outro correo» (volve ao paso do correo), coma na área de socios.
+- Na pantalla do código do panel dos comercios colaboradores, o botón «Pedir outro código» substitúese por «Reenviar código» (envía un código novo ao mesmo correo) e «Usar outro correo» (volve ao paso do correo), coma na área de socios.
 
 ### Security
-- Os límites do panel das empresas colaboradoras (intentos, solicitudes por enderezo) e o tope global de solicitudes pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo.
+- Os límites do panel dos comercios colaboradores (intentos, solicitudes por enderezo) e o tope global de solicitudes pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo.
 - Rexistrar o uso dunha vantaxe na caixa xa non se fai sen bloqueo: se non se consegue, non se rexistra e a caixa amosa o aviso de que a familia non ten usos.
 - O rexistro das consultas da caixa non garda nada se non consegue o bloqueo, para non repetir filas; a consulta en si non cambia.
 
