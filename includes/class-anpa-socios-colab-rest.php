@@ -1648,24 +1648,27 @@ final class ANPA_Socios_Colab_REST {
 	 * @return bool True when the application may go on.
 	 */
 	private static function tope_global_adhesions(): bool {
-		global $wpdb;
-		$lock = 'anpa_colab_adh_global';
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 3 )', $lock ) );
-		$hist = get_transient( self::TOPE_GLOBAL_TRANSIENT );
-		$r    = ANPA_Socios_Colab::tope_adhesions( is_array( $hist ) ? $hist : array(), time() );
-		set_transient( self::TOPE_GLOBAL_TRANSIENT, $r['hist'], DAY_IN_SECONDS );
-		$avisar = false;
-		if ( ! $r['pasa'] ) {
-			$chave = self::TOPE_GLOBAL_TRANSIENT . '_aviso_' . $r['periodo'];
-			if ( false === get_transient( $chave ) ) {
-				set_transient( $chave, 1, 'dia' === $r['periodo'] ? DAY_IN_SECONDS : HOUR_IN_SECONDS );
-				$avisar = true;
+		// 1.131.0: fails closed (shared helper). Without the lock the cap is not read or
+		// written: no application goes on, the junta gets no notice and no row/email is made.
+		$r = ANPA_Socios_Rate_Limiter::baixo_bloqueo( self::TOPE_GLOBAL_TRANSIENT, static function (): array {
+			$hist = get_transient( self::TOPE_GLOBAL_TRANSIENT );
+			$r    = ANPA_Socios_Colab::tope_adhesions( is_array( $hist ) ? $hist : array(), time() );
+			set_transient( self::TOPE_GLOBAL_TRANSIENT, $r['hist'], DAY_IN_SECONDS );
+			$r['avisar'] = false;
+			if ( ! $r['pasa'] ) {
+				$chave = self::TOPE_GLOBAL_TRANSIENT . '_aviso_' . $r['periodo'];
+				if ( false === get_transient( $chave ) ) {
+					set_transient( $chave, 1, 'dia' === $r['periodo'] ? DAY_IN_SECONDS : HOUR_IN_SECONDS );
+					$r['avisar'] = true;
+				}
 			}
+
+			return $r;
+		} );
+		if ( ! is_array( $r ) ) {
+			return false;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- named lock, no table.
-		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
-		if ( $avisar ) {
+		if ( $r['avisar'] ) {
 			ANPA_Socios_Colab_Captacion::avisar_xunta_tope( $r['periodo'] );
 		}
 

@@ -149,11 +149,12 @@ final class Test_ANPA_Socios_Colab_Antispam extends TestCase {
 		$this->assertStringNotContainsString( 'enviar', $bloque );
 
 		$g = $this->fn( 'includes/class-anpa-socios-colab-rest.php', 'tope_global_adhesions' );
-		$this->assertLessThan( strpos( $g, 'get_transient( self::TOPE_GLOBAL_TRANSIENT )' ), strpos( $g, 'GET_LOCK' ) );
-		$this->assertLessThan( strpos( $g, 'RELEASE_LOCK' ), strpos( $g, 'set_transient( $chave, 1,' ), 'the once-per-period mark inside the lock' );
+		// 1.131.0: the lock is the shared helper (fails closed); the read and both writes are inside its step.
+		$this->assertLessThan( strpos( $g, 'get_transient( self::TOPE_GLOBAL_TRANSIENT )' ), strpos( $g, 'ANPA_Socios_Rate_Limiter::baixo_bloqueo(' ) );
+		$this->assertLessThan( strpos( $g, '} );' ), strpos( $g, 'set_transient( $chave, 1,' ), 'the once-per-period mark inside the lock' );
 		$this->assertStringContainsString( 'ANPA_Socios_Colab::tope_adhesions(', $g );
 		$this->assertStringContainsString( "'dia' === \$r['periodo'] ? DAY_IN_SECONDS : HOUR_IN_SECONDS", $g );
-		$this->assertLessThan( strpos( $g, 'avisar_xunta_tope' ), strpos( $g, 'RELEASE_LOCK' ), 'the email goes after the lock' );
+		$this->assertLessThan( strpos( $g, 'avisar_xunta_tope' ), strpos( $g, '} );' ), 'the email goes after the lock' );
 	}
 
 	public function test_notice_to_the_junta(): void {

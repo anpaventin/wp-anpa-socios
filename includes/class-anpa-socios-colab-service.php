@@ -2207,12 +2207,15 @@ final class ANPA_Socios_Colab_Service {
 		if ( (int) $fila['usos_familia'] <= 0 ) {
 			return new WP_Error( 'anpa_colab_ilimitada', __( 'Esta vantaxe non ten límite de usos: aplícaa directamente, non hai que rexistrala.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
-		$lock = 'anpa_colab_uso_' . $oferta_id . '_' . $familia_id;
-		$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 5 )', $lock ) );
-		// The count stays a derived table, so MySQL reads the uses before inserting into them.
-		$n  = $wpdb->query( $wpdb->prepare( "INSERT INTO {$u} ( oferta_id, comercio_id, familia_id, creado_ts, desfeito_ts ) SELECT o.id, o.comercio_id, %d, %d, 0 FROM {$o} o, ( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) ) ) k WHERE o.id = %d AND o.comercio_id = %d AND o.estado = %s AND o.usos_familia > 0 AND k.usados < o.usos_familia", $familia_id, time(), $oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ) );
-		$id = (int) $wpdb->insert_id;
-		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+		// 1.131.0: fails closed (shared helper): without the lock nothing is inserted and the
+		// existing «no uses» refusal below is the answer.
+		$res = ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'anpa_colab_uso_' . $oferta_id . '_' . $familia_id, static function () use ( $wpdb, $u, $o, $familia_id, $oferta_id, $comercio_id ): array {
+			// The count stays a derived table, so MySQL reads the uses before inserting into them.
+			$n  = $wpdb->query( $wpdb->prepare( "INSERT INTO {$u} ( oferta_id, comercio_id, familia_id, creado_ts, desfeito_ts ) SELECT o.id, o.comercio_id, %d, %d, 0 FROM {$o} o, ( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) ) ) k WHERE o.id = %d AND o.comercio_id = %d AND o.estado = %s AND o.usos_familia > 0 AND k.usados < o.usos_familia", $familia_id, time(), $oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ) );
+			return array( $n, (int) $wpdb->insert_id );
+		} );
+		$n  = is_array( $res ) ? $res[0] : 0;
+		$id = is_array( $res ) ? $res[1] : 0;
 		// phpcs:enable
 		if ( 1 !== (int) $n || $id <= 0 ) {
 			$mensaxe = 'dia' === (string) $fila['usos_periodo']
@@ -2396,13 +2399,14 @@ final class ANPA_Socios_Colab_Service {
 			$suppress  = $wpdb->suppress_errors( true );
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table, fixed name.
 			if ( 'consulta' === $tipo ) {
-				$lock = 'anpa_colab_cons_' . md5( $familia . '|' . $comercio . '|' . $resultado . '|' . $disp );
-				$wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 2 )', $lock ) );
-				// One statement: insert only when no identical check is in the window.
-				// The inner select is a derived table (as in aplicar_uso()), so MySQL
-				// reads the insert's own table before writing to it.
-				$wpdb->query( $wpdb->prepare( "INSERT INTO {$t} ( familia_id, comercio_id, oferta_id, tipo, resultado, orixe, disp, creado_ts ) SELECT %d, %d, %d, 'consulta', %s, %s, %s, %d FROM DUAL WHERE NOT EXISTS ( SELECT 1 FROM ( SELECT id FROM {$t} WHERE tipo = 'consulta' AND familia_id = %d AND comercio_id = %d AND resultado = %s AND disp = %s AND creado_ts >= %d LIMIT 1 ) r )", $familia, $comercio, $oferta, $resultado, $orixe, $disp, $agora, $familia, $comercio, $resultado, $disp, $agora - ANPA_Socios_Colab::CONSULTA_REPETIDA_SEGUNDOS ) );
-				$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+				// 1.131.0: fails closed (shared helper): without the lock the check is NOT logged (no
+				// unlocked insert that could repeat an identical row); the check itself is unaffected.
+				ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'anpa_colab_cons_' . md5( $familia . '|' . $comercio . '|' . $resultado . '|' . $disp ), static function () use ( $wpdb, $t, $familia, $comercio, $oferta, $resultado, $orixe, $disp, $agora ): void {
+					// One statement: insert only when no identical check is in the window.
+					// The inner select is a derived table (as in aplicar_uso()), so MySQL
+					// reads the insert's own table before writing to it.
+					$wpdb->query( $wpdb->prepare( "INSERT INTO {$t} ( familia_id, comercio_id, oferta_id, tipo, resultado, orixe, disp, creado_ts ) SELECT %d, %d, %d, 'consulta', %s, %s, %s, %d FROM DUAL WHERE NOT EXISTS ( SELECT 1 FROM ( SELECT id FROM {$t} WHERE tipo = 'consulta' AND familia_id = %d AND comercio_id = %d AND resultado = %s AND disp = %s AND creado_ts >= %d LIMIT 1 ) r )", $familia, $comercio, $oferta, $resultado, $orixe, $disp, $agora, $familia, $comercio, $resultado, $disp, $agora - ANPA_Socios_Colab::CONSULTA_REPETIDA_SEGUNDOS ) );
+				} );
 			} else {
 				$wpdb->insert(
 					$t,

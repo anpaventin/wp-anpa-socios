@@ -360,7 +360,7 @@ final class Test_ANPA_Socios_Colab_Consultas extends TestCase {
 		$this->assertStringContainsString( "x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) )", $ap );
 		$this->assertStringContainsString( '$oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id,', $ap );
 		$this->assertSame( 1, substr_count( $ap, 'INSERT INTO {$u}' ), 'still one statement' );
-		$this->assertLessThan( strpos( $ap, 'INSERT INTO {$u}' ), strpos( $ap, 'GET_LOCK' ) );
+		$this->assertLessThan( strpos( $ap, 'INSERT INTO {$u}' ), strpos( $ap, 'ANPA_Socios_Rate_Limiter::baixo_bloqueo(' ), '1.131.0: the shared, fail-closed lock wraps the insert' );
 		$this->assertStringContainsString( "'Esta familia xa usou hoxe esta vantaxe. Poderá usala de novo mañá.'", $ap );
 		$this->assertStringContainsString( "'anpa_colab_sen_usos', \$mensaxe, array( 'status' => 409 )", $ap );
 		$this->assertStringContainsString( 'SELECT valida_dende, valida_ata, usos_familia, usos_periodo FROM', $ap );

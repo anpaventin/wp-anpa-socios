@@ -244,9 +244,10 @@ final class Test_ANPA_Socios_Colab extends TestCase {
 		$this->assertStringContainsString( 'AND o.usos_familia > 0 AND k.usados < o.usos_familia', $fn );
 		$this->assertStringNotContainsString( 'publicada_ts', $fn, '1.106.0: in force without waiting for the announcement' );
 		$this->assertStringContainsString( "'anpa_colab_ilimitada'", $fn, 'an unlimited offer is not registered' );
-		$this->assertLessThan( strpos( $fn, 'GET_LOCK' ), strpos( $fn, "'anpa_colab_ilimitada'" ) );
-		$this->assertStringContainsString( 'SELECT GET_LOCK( %s, 5 )', $fn );
-		$this->assertStringContainsString( 'SELECT RELEASE_LOCK( %s )', $fn );
+		// 1.131.0: the lock is the shared helper (GET_LOCK / RELEASE_LOCK live in it, and it fails closed).
+		$this->assertLessThan( strpos( $fn, 'baixo_bloqueo(' ), strpos( $fn, "'anpa_colab_ilimitada'" ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Rate_Limiter::baixo_bloqueo( \'anpa_colab_uso_\' . $oferta_id', $fn );
+		$this->assertStringNotContainsString( 'GET_LOCK', $fn, 'no own unchecked lock' );
 		$this->assertStringNotContainsString( '$wpdb->insert(', $fn, 'no separate check-then-insert' );
 		$this->assertStringContainsString( "'anpa_colab_sen_usos'", $fn );
 		$this->assertStringContainsString( 'AND comercio_id = %d AND familia_id = %d AND desfeito_ts = 0 AND creado_ts >= %d', $s, 'undo: same shop, same family, in time' );

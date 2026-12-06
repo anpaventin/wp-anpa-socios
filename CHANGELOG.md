@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.131.0] - Unreleased
+
+### Security
+- Os límites do panel das empresas colaboradoras (intentos, solicitudes por enderezo) e o tope global de solicitudes pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo.
+- Rexistrar o uso dunha vantaxe na caixa xa non se fai sen bloqueo: se non se consegue, non se rexistra e a caixa amosa o aviso de que a familia non ten usos.
+- O rexistro das consultas da caixa non garda nada se non consegue o bloqueo, para non repetir filas; a consulta en si non cambia.
+
 ## [1.130.0] - 2026-12-06
 
 ### Security
