@@ -855,11 +855,28 @@
 		});
 
 		var entrar = el('button', { type: 'submit', class: 'anpa-colab-boton anpa-colab-boton--primario', text: __( 'Entrar', 'anpa-socios' ) });
-		var outro = boton(__( 'Pedir outro código', 'anpa-socios' ), 'ligazon', function () {
+		// «Reenviar código»: same request as the first send, same address; the
+		// server's answer (limit message included) is shown as it comes.
+		var reenviar = boton(__( 'Reenviar código', 'anpa-socios' ), 'ligazon', async function () {
+			if (busyDepth > 0) { return; }
+			showMessage('', 'info');
+			var res = await api('POST', urls.codigo, { email: email, website: '', _ts: root.dataset.ts || '' }, false);
+			if (!res) { return; }
+			if (!res.ok) {
+				showMessage(errorMessage(res), 'error');
+			} else {
+				showMessage((res.data && res.data.message) || __( 'Se o correo é dun comercio colaborador, recibirás un código en breve.', 'anpa-socios' ), 'info');
+			}
+			marcarErro(cCod, '');
+			cCod.input.value = '';
+			enfocar(cCod.input);
+		});
+		// «Usar outro correo»: back to the address step.
+		var outro = boton(__( 'Usar outro correo', 'anpa-socios' ), 'ligazon', function () {
 			showMessage('', 'info');
 			renderEntrar(true, email);
 		});
-		var form = el('form', { class: 'anpa-colab-form', noValidate: true }, [cCod.wrap, el('div', { class: 'anpa-colab-accions' }, [entrar, outro])]);
+		var form = el('form', { class: 'anpa-colab-form', noValidate: true }, [cCod.wrap, el('div', { class: 'anpa-colab-accions' }, [entrar, reenviar, outro])]);
 
 		form.addEventListener('submit', async function (ev) {
 			ev.preventDefault();

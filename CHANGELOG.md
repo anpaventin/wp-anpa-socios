@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.131.0] - Unreleased
 
+### Changed
+- Na pantalla do código do panel das empresas colaboradoras, o botón «Pedir outro código» substitúese por «Reenviar código» (envía un código novo ao mesmo correo) e «Usar outro correo» (volve ao paso do correo), coma na área de socios.
+
 ### Security
 - Os límites do panel das empresas colaboradoras (intentos, solicitudes por enderezo) e o tope global de solicitudes pasan a denegar se non conseguen o seu bloqueo interno, en vez de seguir sen bloqueo.
 - Rexistrar o uso dunha vantaxe na caixa xa non se fai sen bloqueo: se non se consegue, non se rexistra e a caixa amosa o aviso de que a familia non ten usos.
