@@ -1450,7 +1450,7 @@ class ANPA_Socios_Email {
 		) );
 		self::telegram(
 			ANPA_Socios_Avisos_Xunta::RESUMO_SEMANAL,
-			__( 'Revisión semanal de Xestión', 'anpa-socios' ),
+			__( 'Revisión semanal de aprobacións', 'anpa-socios' ),
 			/* translators: 1: total, 2: member signups, 3: enrolments, 4: member baixas */
 			sprintf( __( 'Hai %1$d cousas pendentes en Aprobacións: %2$d altas de socios/as, %3$d matrículas e %4$d baixas.', 'anpa-socios' ), (int) ( $contas['total'] ?? 0 ), (int) ( $contas['socios'] ?? 0 ), (int) ( $contas['matriculas'] ?? 0 ), (int) ( $contas['baixas'] ?? 0 ) ),
 			$url

@@ -241,7 +241,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 		// 1.111.0: Xestión keeps Socios and Operacións; Extraescolares has its own entry.
 		$this->assertSame( array( 'socios', 'operacions' ), array_keys( $sections ) );
-		$this->assertSame( 'Socios', $sections['socios']['label'] );
+		// 1.133.0 (S6): the inner group tab is «Familias»; the slug stays 'socios'.
+		$this->assertSame( 'Familias', $sections['socios']['label'] );
 		$this->assertSame( 'Operacións', $sections['operacions']['label'] );
 		$this->assertSame( array( 'socios', 'fillos' ), array_keys( $sections['socios']['sections'] ) );
 		// 1.74.0: Lista Gmail (a periodic export) moves to Operacións.
@@ -275,7 +276,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de xestión">', $html );
 		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-socios">', $html );
 		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-operacions">', $html );
-		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-socios" class="anpa-mgmt-nav-group-title">Socios</h2>', $html );
+		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-socios" class="anpa-mgmt-nav-group-title">Familias</h2>', $html );
 		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-operacions" class="anpa-mgmt-nav-group-title">Operacións</h2>', $html );
 		// 1.111.0: no Extraescolares buttons on Xestión.
 		$this->assertStringNotContainsString( 'anpa-mgmt-nav-group-extraescolares', $html );
@@ -438,12 +439,12 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	}
 
 	public function test_native_management_page_metadata_is_available(): void {
-		// 1.133.0: this metadata constant (includes/lib/class-anpa-socios-admin-nav.php) is not used to register the menu (register_menu uses the translated «Socios»); it keeps its old value for now.
+		// 1.133.0 (S6): this metadata constant now carries the section name «Socios» (register_menu uses the same translated label).
 		$this->assertSame(
 			array(
 				'slug'       => 'anpa-socios-management',
-				'menu_label' => 'Xestión',
-				'page_title' => 'Xestión',
+				'menu_label' => 'Socios',
+				'page_title' => 'Socios',
 			),
 			ANPA_Socios_Admin_Nav::native_management_page()
 		);
@@ -454,9 +455,9 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array(
 				'management'     => array(
 					'slug'       => 'anpa-socios-management',
-					// 1.133.0: unchanged (see test_native_management_page_metadata_is_available).
-					'menu_label' => 'Xestión',
-					'page_title' => 'Xestión',
+					// 1.133.0 (S6): «Socios», as test_native_management_page_metadata_is_available.
+					'menu_label' => 'Socios',
+					'page_title' => 'Socios',
 				),
 				'extraescolares' => array(
 					'slug'       => 'anpa-socios-extraescolares',

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A «Baixa comunicada pola empresa» é agora un único botón «Baixa» en cada fila (nas matrículas do grupo e no Listado de matrículas), e as filas xa non pasan a dúas liñas. Ao premelo ábrese unha ventá co alumno/a e a actividade, as opcións «Efectiva xa» e «Ao remate do trimestre» e unha explicación do que pasa; con «Rexistrar» (que non se activa ata escoller unha opción) queda rexistrada a baixa, igual que antes. Xa non sae a pregunta de confirmación do navegador: a propia ventá é a confirmación.
 - Novo aviso emerxente reutilizable no panel (ventá nativa): pécha con Esc, con «Cancelar» ou premendo fóra, e o foco volve ao botón que a abriu.
 - A sección «Xestión» do menú pasa a chamarse «Socios» (submenú, título da páxina, axuda e textos de axuda). O nome do menú principal («Xestión ANPA», configurable en Axustes) non cambia.
+- A pestana interior «Socios» pasa a chamarse «Familias» (Socios/as e Fillos/as), e todas as rutas dos avisos, correos e axuda nomean o camiño real («Socios → Familias → Socios/as», «Extraescolares → Matrículas»). O asunto «Revisión semanal de Xestión» pasa a ser «Revisión semanal de aprobacións». As plantillas de correo que a xunta xa editou conservan o seu texto.
+- Ao premer «Rexeitar» ou «Confirmar baixa» en «Baixas de actividades pendentes», a fila do Listado de matrículas actualízase soa, sen recargar a páxina.
 
 ## [1.132.0] - 2026-12-07
 

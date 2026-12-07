@@ -335,10 +335,10 @@ final class Test_ANPA_Socios_Plantillas_Paso1 extends TestCase {
 		$this->assertSame( '<p>A directiva revisou a túa solicitude de alta como socio/a e, polo de agora, non puido aceptala.</p><p>Se cres que é un erro ou queres coñecer o motivo, escribe a %s e miramos o teu caso.</p>', $s( 'rexeitamento' )['html'] );
 
 		$this->assertSame( 'Solicitude de reactivación de socio/a — %s', $s( 'reactivacion' )['subject'] );
-		$this->assertSame( '<p>Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:</p><p>Correo: %s</p><p>Podedes revisala en Xestión → Operacións → Aprobacións.</p>', $s( 'reactivacion' )['html'] );
+		$this->assertSame( '<p>Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:</p><p>Correo: %s</p><p>Podedes revisala en Socios → Operacións → Aprobacións.</p>', $s( 'reactivacion' )['html'] );
 
 		$this->assertSame( 'Solicitude de baixa de socio/a — %s', $s( 'baixa_socio' )['subject'] );
-		$this->assertStringContainsString( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Xestión → Operacións → Aprobacións.', $s( 'baixa_socio' )['html'] );
+		$this->assertStringContainsString( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Socios → Operacións → Aprobacións.', $s( 'baixa_socio' )['html'] );
 
 		// Positional order of the variables: unchanged (customised copies keep rendering the same).
 		$v = static function ( string $id ): array {

@@ -1095,7 +1095,7 @@ final class ANPA_Socios_Admin_Grupos_Handler {
 		}
 		$gate = ANPA_Socios_Matricula_Gate_Repo::para_curso( (string) $g['curso_escolar'] );
 		if ( ! empty( $gate['abertas'] ) ) {
-			return new WP_Error( 'anpa_admin_matriculas_abertas', __( 'As matrículas deste curso aínda están abertas: pecha o prazo en Xestión → Matrículas antes de avisar ás familias.', 'anpa-socios' ), array( 'status' => 409 ) );
+			return new WP_Error( 'anpa_admin_matriculas_abertas', __( 'As matrículas deste curso aínda están abertas: pecha o prazo en Extraescolares → Matrículas antes de avisar ás familias.', 'anpa-socios' ), array( 'status' => 409 ) );
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- read-only recipients lookup.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT fillo_id, estado FROM {$mat_t} WHERE grupo_id = %d AND estado <> 'baixa'", $grupo_id ), ARRAY_A );

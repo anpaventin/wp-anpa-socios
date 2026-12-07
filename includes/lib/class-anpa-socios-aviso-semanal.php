@@ -71,6 +71,6 @@ final class ANPA_Socios_Aviso_Semanal {
 			}
 			$partes[] = (string) ( $c['email'] ?? '' ) . ' (' . $que . ')';
 		}
-		return 'OLLO: ' . count( $conflitos ) . ' socio/a(s) usan un correo reservado e deberían cambialo en Xestión → Socios/as: ' . implode( '; ', $partes ) . '.';
+		return 'OLLO: ' . count( $conflitos ) . ' socio/a(s) usan un correo reservado e deberían cambialo en Socios → Familias → Socios/as: ' . implode( '; ', $partes ) . '.';
 	}
 }

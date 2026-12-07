@@ -279,7 +279,7 @@ final class ANPA_Socios_Season_Service {
 					$data
 				) ),
 				esc_url( $url ),
-				esc_html__( 'ir a Xestión → Matrículas', 'anpa-socios' )
+				esc_html__( 'ir a Extraescolares → Matrículas', 'anpa-socios' )
 			);
 		}
 	}

@@ -112,7 +112,7 @@ final class ANPA_Socios_Admin_Nav {
 	 */
 	private const MANAGEMENT_SECTIONS = array(
 		'socios'           => array(
-			'label'    => 'Socios',
+			'label'    => 'Familias',
 			'sections' => array(
 				'socios'      => 'Socios/as',
 				'fillos'      => 'Fillos/as',
@@ -197,8 +197,8 @@ final class ANPA_Socios_Admin_Nav {
 	 */
 	private const NATIVE_MANAGEMENT_PAGE = array(
 		'slug'       => 'anpa-socios-management',
-		'menu_label' => 'Xestión',
-		'page_title' => 'Xestión',
+		'menu_label' => 'Socios',
+		'page_title' => 'Socios',
 	);
 
 	/**

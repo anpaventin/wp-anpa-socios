@@ -139,7 +139,7 @@ final class ANPA_Socios_Avisos_Xunta {
 			),
 			self::RESUMO_SEMANAL     => array(
 				'grupo'       => self::GRUPO_INFORMACION,
-				'titulo'      => __( 'Revisión semanal de Xestión (luns ás 10:00)', 'anpa-socios' ),
+				'titulo'      => __( 'Revisión semanal de aprobacións (luns ás 10:00)', 'anpa-socios' ),
 				'descricion'  => __( 'Só se hai algo pendente en Aprobacións ou a revisión de correos atopa un problema.', 'anpa-socios' ),
 				'correo_fixo' => false,
 				'por_defecto' => $ambos,

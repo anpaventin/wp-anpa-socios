@@ -174,14 +174,14 @@ final class ANPA_Socios_Email_Template_Store {
 					'<p>' . __( 'Unha familia pediu a baixa como socia e agarda a vosa confirmación:', 'anpa-socios' ) . '</p>' .
 					'<p>' . __( 'Nome:', 'anpa-socios' ) . ' %s %s<br>' .
 					__( 'Correo:', 'anpa-socios' ) . ' %s</p>' .
-					'<p>' . __( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
+					'<p>' . __( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Socios → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
 					array( 'nome', 'apelidos', 'email_socio' ),
 				),
 				'text' => array(
 					__( 'Unha familia pediu a baixa como socia e agarda a vosa confirmación:', 'anpa-socios' ) . "\n\n" .
 					__( 'Nome:', 'anpa-socios' ) . ' %s %s' . "\n" .
 					__( 'Correo:', 'anpa-socios' ) . ' %s' . "\n\n" .
-					__( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ),
+					__( 'Mentres non a confirmedes segue sendo socia. Podedes revisala en Socios → Operacións → Aprobacións.', 'anpa-socios' ),
 					array( 'nome', 'apelidos', 'email_socio' ),
 				),
 			),
@@ -194,13 +194,13 @@ final class ANPA_Socios_Email_Template_Store {
 				'html' => array(
 					'<p>' . __( 'Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:', 'anpa-socios' ) . '</p>' .
 					'<p>' . __( 'Correo:', 'anpa-socios' ) . ' %s</p>' .
-					'<p>' . __( 'Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
+					'<p>' . __( 'Podedes revisala en Socios → Operacións → Aprobacións.', 'anpa-socios' ) . '</p>',
 					array( 'email_socio' ),
 				),
 				'text' => array(
 					__( 'Unha antiga familia socia pediu volver á asociación e agarda a vosa aprobación:', 'anpa-socios' ) . "\n\n" .
 					__( 'Correo:', 'anpa-socios' ) . ' %s' . "\n\n" .
-					__( 'Podedes revisala en Xestión → Operacións → Aprobacións.', 'anpa-socios' ),
+					__( 'Podedes revisala en Socios → Operacións → Aprobacións.', 'anpa-socios' ),
 					array( 'email_socio' ),
 				),
 			),
@@ -252,7 +252,7 @@ final class ANPA_Socios_Email_Template_Store {
 				),
 			),
 			'pendente_aprobacion' => array(
-				// 1.114.0: plain wording; login_url is Xestión → Operacións → Aprobacións.
+				// 1.114.0: plain wording; login_url is Socios → Operacións → Aprobacións.
 				'subject' => array(
 					__( 'Nova alta pendente de aprobación — %s', 'anpa-socios' ),
 					array( 'association_name' ),
@@ -826,11 +826,11 @@ final class ANPA_Socios_Email_Template_Store {
 			// 1.74.0: aviso semanal á xunta (luns 10:00) se hai algo en Operacións → Aprobacións.
 			'aprobacions_pendentes_semanal' => array(
 				'subject' => array(
-					__( 'Revisión semanal de Xestión: aprobacións pendentes (%s) — %s', 'anpa-socios' ),
+					__( 'Revisión semanal de aprobacións: aprobacións pendentes (%s) — %s', 'anpa-socios' ),
 					array( 'total', 'association_name' ),
 				),
 				'html' => array(
-					'<p>' . __( 'Resumo semanal de Xestión → Operacións → Aprobacións:', 'anpa-socios' ) . '</p>' .
+					'<p>' . __( 'Resumo semanal de Socios → Operacións → Aprobacións:', 'anpa-socios' ) . '</p>' .
 					'<ul><li>' . __( 'Altas de socios/as: %s', 'anpa-socios' ) . '</li>' .
 					'<li>' . __( 'Matrículas pendentes de aprobación: %s', 'anpa-socios' ) . '</li>' .
 					'<li>' . __( 'Baixas de socios/as: %s', 'anpa-socios' ) . '</li></ul>' .
@@ -841,7 +841,7 @@ final class ANPA_Socios_Email_Template_Store {
 					array( 'socios', 'matriculas', 'baixas', 'xestion_url', 'contact_email', 'revision_correos' ),
 				),
 				'text' => array(
-					__( 'Resumo semanal de Xestión → Operacións → Aprobacións:', 'anpa-socios' ) . "\n\n" .
+					__( 'Resumo semanal de Socios → Operacións → Aprobacións:', 'anpa-socios' ) . "\n\n" .
 					__( 'Altas de socios/as: %s', 'anpa-socios' ) . "\n" .
 					__( 'Matrículas pendentes de aprobación: %s', 'anpa-socios' ) . "\n" .
 					__( 'Baixas de socios/as: %s', 'anpa-socios' ) . "\n\n" .

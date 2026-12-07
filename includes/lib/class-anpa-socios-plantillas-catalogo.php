@@ -103,7 +103,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 		'inicio_curso'                     => array(
 			'xeral',
 			'Comezo do curso',
-			'cando'         => 'Ao premer «Notificar comezo do curso» en Extraescolares → Curso e prazos, ou «Enviar o correo de inicio de curso á conta da xunta» en Xestión → Operacións → Correos masivos.',
+			'cando'         => 'Ao premer «Notificar comezo do curso» en Extraescolares → Curso e prazos, ou «Enviar o correo de inicio de curso á conta da xunta» en Socios → Operacións → Correos masivos.',
 			'destinatarios' => 'Todas as familias socias (en copia oculta), ou só a conta da xunta para reenvialo dende Gmail.',
 			'descricion'    => 'Abre a inscrición: prazo inicial, día de comezo das actividades e ligazóns á información e á área de socios/as.',
 		),
@@ -112,7 +112,7 @@ final class ANPA_Socios_Plantillas_Catalogo {
 			'Resumo semanal de aprobacións pendentes',
 			'cando'         => 'Os luns ás 10:00, só se hai algo pendente en Aprobacións ou a revisión atopa un problema cos correos.',
 			'destinatarios' => 'A xunta.',
-			'descricion'    => 'Cantas altas, inscricións e baixas agardan en Xestión → Operacións → Aprobacións.',
+			'descricion'    => 'Cantas altas, inscricións e baixas agardan en Socios → Operacións → Aprobacións.',
 		),
 		'fin_curso'                        => array(
 			'xeral',
@@ -147,14 +147,14 @@ final class ANPA_Socios_Plantillas_Catalogo {
 		'aprobacion'                       => array(
 			'socios',
 			'Alta aprobada',
-			'cando'         => 'Cando a directiva aproba unha alta en Xestión → Operacións → Aprobacións.',
+			'cando'         => 'Cando a directiva aproba unha alta en Socios → Operacións → Aprobacións.',
 			'destinatarios' => 'Os dous proxenitores da familia.',
 			'descricion'    => 'Di que a alta está aprobada e explica como entrar na área de socios/as.',
 		),
 		'rexeitamento'                     => array(
 			'socios',
 			'Alta non aprobada',
-			'cando'         => 'Cando a directiva rexeita unha alta en Xestión → Operacións → Aprobacións.',
+			'cando'         => 'Cando a directiva rexeita unha alta en Socios → Operacións → Aprobacións.',
 			'destinatarios' => 'A persoa que pediu a alta.',
 			'descricion'    => 'Di que a solicitude non se aceptou e a quen escribir para saber máis.',
 		),

@@ -96,13 +96,13 @@ final class Test_ANPA_Socios_Admin_Baixas_Panel extends TestCase {
 		$baixas_end = strpos( $js, '// ── Section: Lista Gmail', $start );
 		$this->assertSame( 3, substr_count( substr( $js, $start, $baixas_end - $start ), 'window.confirm(' ) );
 		$this->assertStringNotContainsString( 'Baixas de actividades pendentes (', substr( $js, $start, $baixas_end - $start ) );
-		$mov_start = strpos( $js, 'function renderBaixasActividades(host)' );
+		$mov_start = strpos( $js, 'function renderBaixasActividades(host, onDone)' );
 		$mov_end   = strpos( $js, 'function renderEstadoCurso(host, curso)', $mov_start );
 		$this->assertSame( 2, substr_count( substr( $js, $mov_start, $mov_end - $mov_start ), 'window.confirm(' ) );
 		// Xestión → Matrículas renders the three blocks in order: estado, baixas de actividades, listado.
 		$cursos = substr( $js, strpos( $js, 'function renderCursos(data)' ), 3000 );
-		$this->assertLessThan( strpos( $cursos, 'renderBaixasActividades(baixasHost)' ), strpos( $cursos, "renderEstadoCurso(estadoHost, '')" ) );
-		$this->assertLessThan( strpos( $cursos, "h3.textContent = 'Listado de matrículas'" ), strpos( $cursos, 'renderBaixasActividades(baixasHost)' ) );
+		$this->assertLessThan( strpos( $cursos, 'renderBaixasActividades(baixasHost, reloadMat)' ), strpos( $cursos, "renderEstadoCurso(estadoHost, '')" ) );
+		$this->assertLessThan( strpos( $cursos, "h3.textContent = 'Listado de matrículas'" ), strpos( $cursos, 'renderBaixasActividades(baixasHost, reloadMat)' ) );
 	}
 
 	public function test_docs_point_to_the_new_panel(): void {

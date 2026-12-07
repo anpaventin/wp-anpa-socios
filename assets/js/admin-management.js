@@ -3233,7 +3233,9 @@
 
 		var baixasHost = document.createElement('div');
 		root.appendChild(baixasHost);
-		renderBaixasActividades(baixasHost);
+		// 1.133.0 (S5): after a successful «Confirmar»/«Rexeitar» the Matrículas listing reloads itself (same loadMat as «Ver matrículas»).
+		var reloadMat = function () { if (matCursoSelect) { loadMat(matCursoSelect.value); } };
+		renderBaixasActividades(baixasHost, reloadMat);
 
 		var listado = document.createElement('div');
 		listado.className = 'anpa-mgmt-form anpa-listado-matriculas';
@@ -3363,7 +3365,7 @@
 						if (row.estado === 'activo' && matTrs[i] && matTrs[i]._actionsCell) {
 							matTrs[i]._actionsCell.appendChild(baixaEmpresaBtn(row, row.actividade, function () {
 								loadMat(matCursoSelect.value);
-								renderBaixasActividades(baixasHost);
+								renderBaixasActividades(baixasHost, reloadMat);
 							}));
 						}
 					});
@@ -3499,7 +3501,7 @@
 	}
 
 	// ── 1.68.1: Baixas de actividades pendentes (moved here from Socios → Baixas) ──
-	function renderBaixasActividades(host) {
+	function renderBaixasActividades(host, onDone) {
 		host.textContent = '';
 		var card = document.createElement('div');
 		card.className = 'anpa-mgmt-form anpa-baixas-actividades';
@@ -3524,8 +3526,9 @@
 					if (r && r.correo_enviado === true) { mail = ' Enviouse o correo á familia.'; }
 					else if (r && r.correo_enviado === false) { mail = ' ATENCIÓN: non se puido enviar o correo á familia; avísaa por outro medio.'; }
 					showMessage(okMsg + mail, r && r.correo_enviado === false ? 'warning' : 'success');
-					renderBaixasActividades(host);
-				}).catch(function (e) { showMessage(e.message, 'error'); renderBaixasActividades(host); });
+					renderBaixasActividades(host, onDone);
+					if (typeof onDone === 'function') { onDone(); }
+				}).catch(function (e) { showMessage(e.message, 'error'); renderBaixasActividades(host, onDone); });
 			}
 			var tm = document.createElement('table'); tm.className = 'anpa-mgmt-table';
 			var thead = document.createElement('thead'); var hr = document.createElement('tr');
