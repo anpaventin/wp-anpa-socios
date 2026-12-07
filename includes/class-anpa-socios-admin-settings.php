@@ -313,9 +313,7 @@ final class ANPA_Socios_Admin_Settings {
 		$base    = admin_url( 'admin.php?page=' . self::CONTIDOS_SLUG );
 
 		echo '<div class="wrap anpa-cfg">';
-		echo self::admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
-		echo '<h1>' . esc_html__( 'Contidos da web', 'anpa-socios' ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'O contido das páxinas públicas que se cambia durante o curso.', 'anpa-socios' ) . '</p>';
+		self::cabeceira( __( 'Contidos da web', 'anpa-socios' ), __( 'O contido das páxinas públicas que se cambia durante o curso.', 'anpa-socios' ) );
 		self::render_flash();
 		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Contidos da web', 'anpa-socios' ) . '">';
 		foreach ( ANPA_Socios_Admin_Nav::contidos_sections() as $slug => $label ) {
@@ -390,8 +388,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 
 		echo '<div class="wrap anpa-cfg">';
-		echo self::admin_styles();
-		echo '<h1>' . esc_html__( 'Axustes xerais', 'anpa-socios' ) . '</h1>';
+		self::cabeceira( __( 'Axustes xerais', 'anpa-socios' ), __( 'Configuración da asociación, dos módulos e do curso.', 'anpa-socios' ) );
 
 		$is_setup_post = ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['anpa_action'] ) && 'setup' === $_POST['anpa_action'] );
 		if ( $is_setup_post ) {
@@ -410,7 +407,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 		self::render_eye_script();
 
-		echo '<p style="margin-top:16px"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ) . '">' . esc_html__( 'Ver a axuda', 'anpa-socios' ) . '</a></p>';
+		echo '<p class="anpa-ui-mt"><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . self::DOCS_SLUG ) ) . '">' . esc_html__( 'Ver a axuda', 'anpa-socios' ) . '</a></p>';
 		echo '</div>';
 	}
 
@@ -486,7 +483,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</tbody></table>';
 
 		// ── Identidade da asociación (Xeral) ──────────────────────────
-		echo '<h2>' . esc_html__( 'Datos da asociación', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Datos da asociación', 'anpa-socios' ) );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf(
 			'<tr><th scope="row"><label for="anpa-w-assoc">%s</label></th><td><input name="association_name" id="anpa-w-assoc" type="text" class="regular-text" value="%s"></td></tr>',
@@ -533,21 +530,23 @@ final class ANPA_Socios_Admin_Settings {
 		);
 		echo '<tr><th scope="row">' . esc_html__( 'Aprobación de altas', 'anpa-socios' ) . '</th><td><label><input type="checkbox" name="require_approval" value="1"' . checked( ANPA_Socios_Config::require_approval(), true, false ) . '> ' . esc_html__( 'Requirir aprobación da directiva antes de activar un/unha socio/a novo/a', 'anpa-socios' ) . '</label></td></tr>';
 		echo '</tbody></table>';
+		self::card_close();
 
 		// ── Localización ──────────────────────────────────────────────
-		echo '<h2>' . esc_html__( 'Localización', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:720px">' . esc_html__( 'Valores por defecto que se prefillan no formulario de alta (a familia pode cambialos).', 'anpa-socios' ) . '</p>';
+		self::card_open( __( 'Localización', 'anpa-socios' ) );
+		echo '<p class="description anpa-ui-help">' . esc_html__( 'Valores por defecto que se prefillan no formulario de alta (a familia pode cambialos).', 'anpa-socios' ) . '</p>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 		printf( '<tr><th scope="row"><label for="anpa-w-country">%s</label></th><td><input name="country" id="anpa-w-country" type="text" class="regular-text" value="%s"></td></tr>', esc_html__( 'País', 'anpa-socios' ), esc_attr( ANPA_Socios_Config::country() ) );
 		printf( '<tr><th scope="row"><label for="anpa-w-prov">%s</label></th><td><input name="default_province" id="anpa-w-prov" type="text" class="regular-text" value="%s"></td></tr>', esc_html__( 'Provincia', 'anpa-socios' ), esc_attr( ANPA_Socios_Config::default_province() ) );
 		printf( '<tr><th scope="row"><label for="anpa-w-town">%s</label></th><td><input name="default_town" id="anpa-w-town" type="text" class="regular-text" value="%s"></td></tr>', esc_html__( 'Poboación', 'anpa-socios' ), esc_attr( ANPA_Socios_Config::default_town() ) );
 		printf( '<tr><th scope="row"><label for="anpa-w-cp">%s</label></th><td><input name="default_postal_code" id="anpa-w-cp" type="text" inputmode="numeric" maxlength="10" class="regular-text" placeholder="%s" value="%s"></td></tr>', esc_html__( 'Código postal', 'anpa-socios' ), esc_attr__( '00000', 'anpa-socios' ), esc_attr( ANPA_Socios_Config::default_postal_code() ) );
 		echo '</tbody></table>';
+		self::card_close();
 
 		// ── Estrutura escolar por defecto (niveis + aulas) ────────────
-		echo '<h2>' . esc_html__( 'Estrutura escolar', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Estrutura escolar', 'anpa-socios' ) );
 		echo '<label><input type="checkbox" name="seed_structure" value="1" checked> ' . esc_html__( 'Crear a estrutura por defecto de niveis e aulas (podes editala despois en Axustes xerais → Curso e centro → Estrutura escolar).', 'anpa-socios' ) . '</label>';
-		echo '<table class="widefat striped" style="max-width:560px;margin-top:.5rem"><thead><tr>';
+		echo '<table class="anpa-ui-table anpa-ui-w-560 anpa-ui-mt-sm"><thead><tr>';
 		echo '<th>' . esc_html__( 'Nivel', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Idade alumnado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Última aula', 'anpa-socios' ) . '</th>';
 		echo '</tr></thead><tbody>';
 		$default_niveis = array(
@@ -567,6 +566,7 @@ final class ANPA_Socios_Admin_Settings {
 		}
 		echo '</tbody></table>';
 		echo '<p class="description">' . esc_html__( 'Os horarios de comedor por nivel e curso configúranse en Axustes xerais → Curso e centro → Estrutura escolar e comedor.', 'anpa-socios' ) . '</p>';
+		self::card_close();
 
 		submit_button( __( 'Lanzar instalación', 'anpa-socios' ) );
 		echo '</form>';
@@ -726,28 +726,29 @@ final class ANPA_Socios_Admin_Settings {
 
 		echo '<div class="notice notice-success"><p><strong>' . esc_html__( 'Instalación completada.', 'anpa-socios' ) . '</strong> ' . esc_html__( 'A clave bancaria e a páxina de socios quedaron configurados.', 'anpa-socios' ) . '</p></div>';
 
-		echo '<div class="notice notice-warning" style="padding:8px 12px"><p><strong>' . esc_html__( 'Garda esta información AGORA. Non se volverá amosar.', 'anpa-socios' ) . '</strong></p>';
+		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Garda esta información AGORA. Non se volverá amosar.', 'anpa-socios' ) . '</strong></p>';
 		// Stacked layout (label above a full-width code block) so long values wrap
 		// naturally on mobile instead of being squeezed into a narrow table column.
-		echo '<div style="max-width:760px">';
+		echo '<div class="anpa-ui-stack">';
 		printf(
-			'<p style="margin:0 0 2px"><strong>%s</strong></p><p style="margin:0 0 12px"><code style="display:block;padding:8px;word-break:break-all;white-space:normal;line-height:1.5">%s</code></p>',
+			'<p><strong>%s</strong></p><p><code class="anpa-ui-code">%s</code></p>',
 			esc_html__( 'Frase da clave bancaria', 'anpa-socios' ),
 			esc_html( $passphrase )
 		);
 		if ( null !== $secret_key && '' !== $secret_key ) {
 			printf(
-				'<p style="margin:0 0 2px"><strong>%s</strong></p><p style="margin:0"><code style="display:block;padding:8px;word-break:break-all;white-space:normal;line-height:1.5">%s</code></p>',
+				'<p><strong>%s</strong></p><p><code class="anpa-ui-code">%s</code></p>',
 				esc_html__( 'Clave privada (escrow)', 'anpa-socios' ),
 				esc_html( $secret_key )
 			);
 		} else {
-			echo '<p style="margin:0 0 2px"><strong>' . esc_html__( 'Clave privada', 'anpa-socios' ) . '</strong></p><p style="margin:0"><em>' . esc_html__( 'xa existía; non se rexenerou.', 'anpa-socios' ) . '</em></p>';
+			echo '<p><strong>' . esc_html__( 'Clave privada', 'anpa-socios' ) . '</strong></p><p><em>' . esc_html__( 'xa existía; non se rexenerou.', 'anpa-socios' ) . '</em></p>';
 		}
 		echo '</div>';
 		echo '<p>' . esc_html__( 'Sen a frase e a clave privada, os datos bancarios cifrados serán irrecuperables.', 'anpa-socios' ) . '</p></div>';
 
-		echo '<h2>' . esc_html__( 'Seguintes pasos', 'anpa-socios' ) . '</h2><ol>';
+		self::card_open( __( 'Seguintes pasos', 'anpa-socios' ) );
+		echo '<ol>';
 		echo '<li>' . esc_html__( 'Podes editar a configuración en calquera momento desde esta páxina de Axustes.', 'anpa-socios' ) . '</li>';
 		printf(
 			'<li>' . esc_html__( 'Para amosar as actividades extraescolares e o horario, consulta a %1$sdocumentación%2$s co código a pegar na páxina de extraescolares (e suxestións de FAQ e cabeceira).', 'anpa-socios' ) . '</li>',
@@ -758,6 +759,7 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.113.0: once the phrase is kept, the next step is the setup wizard.
 		echo '<p>' . esc_html__( 'Cando gardes a frase e a clave, o asistente de configuración repasa contigo o resto dos axustes, paso a paso.', 'anpa-socios' ) . '</p>';
 		printf( '<p><a class="button button-primary" href="%s">%s</a> <a class="button" href="%s">%s</a> <a class="button" href="%s">%s</a></p>', esc_url( ANPA_Socios_Asistente_Page::url() ), esc_html__( 'Seguir co asistente de configuración', 'anpa-socios' ), esc_url( $settings_url ), esc_html__( 'Ir a Axustes', 'anpa-socios' ), esc_url( $area_url ), esc_html__( 'Abrir a páxina de socios', 'anpa-socios' ) );
+		self::card_close();
 	}
 
 	/**
@@ -864,8 +866,8 @@ final class ANPA_Socios_Admin_Settings {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
 
 		if ( 'estado' === $section ) {
-			echo '<h2>' . esc_html__( 'Estado', 'anpa-socios' ) . '</h2>';
-			echo '<table class="widefat striped" style="max-width:680px"><tbody>';
+			self::card_open( __( 'Estado', 'anpa-socios' ) );
+			echo '<table class="anpa-ui-table"><tbody>';
 			printf( '<tr><td><strong>%s</strong></td><td>%s</td></tr>', esc_html__( 'Versión do plugin', 'anpa-socios' ), esc_html( defined( 'ANPA_SOCIOS_VERSION' ) ? ANPA_SOCIOS_VERSION : '?' ) );
 			printf( '<tr><td><strong>%s</strong></td><td>%s</td></tr>', esc_html__( 'Versión da base de datos', 'anpa-socios' ), esc_html( (string) get_option( 'anpa_socios_db_version', __( '(non instalada)', 'anpa-socios' ) ) ) );
 			printf( '<tr><td><strong>%s</strong></td><td>%s</td></tr>', esc_html__( 'Clave bancaria', 'anpa-socios' ), ANPA_Socios_Banking_Key::is_configured() ? '✅ ' . esc_html__( 'configurada', 'anpa-socios' ) : '❌ ' . esc_html__( 'sen configurar', 'anpa-socios' ) );
@@ -913,6 +915,7 @@ final class ANPA_Socios_Admin_Settings {
 			printf( '<tr><td><strong>%s</strong></td><td>%s</td></tr>', esc_html__( 'Sistema de rexistro (logs)', 'anpa-socios' ), $audit_exists ? '✅ ' . esc_html__( 'dispoñible', 'anpa-socios' ) : '❌ ' . esc_html__( 'táboa non atopada', 'anpa-socios' ) );
 
 			echo '</tbody></table>';
+			self::card_close();
 		}
 	}
 
@@ -924,7 +927,7 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function render_config_asociacion(): void {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
-		echo '<h2>' . esc_html__( 'Asociación', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Asociación', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
 		echo '<input type="hidden" name="tab" value="asociacion">';
@@ -938,6 +941,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar', 'anpa-socios' ) );
 		echo '</form>';
+		self::card_close();
 		echo '<p class="description">' . esc_html__( 'Os axustes das extraescolares (aprobación das inscricións, conta do comedor, páxina pública e datas das actividades) están en Extraescolares → Axustes. A firma dos correos e os avisos á xunta, en Correos e avisos.', 'anpa-socios' ) . '</p>';
 	}
 
@@ -949,7 +953,7 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function render_config_socios(): void {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
-		echo '<h2>' . esc_html__( 'Socios', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Socios', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
 		echo '<input type="hidden" name="tab" value="socios">';
@@ -975,6 +979,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar', 'anpa-socios' ) );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -985,19 +990,23 @@ final class ANPA_Socios_Admin_Settings {
 	 */
 	private static function render_config_correos(): void {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
-		echo '<h2>' . esc_html__( 'Correos e avisos', 'anpa-socios' ) . '</h2>';
+		// One form, three cards: the signature, the junta notices and the Telegram bot (with the save button).
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
 		echo '<input type="hidden" name="tab" value="correos">';
 		wp_nonce_field( 'anpa_socios_save_settings' );
+		self::card_open( __( 'Correos e avisos', 'anpa-socios' ) );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		self::fila_campo( 'email_signature' );
 		echo '</tbody></table>';
+		self::card_close();
 		self::render_avisos_xunta();
+		self::card_open( __( 'Bot de Telegram', 'anpa-socios' ) );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		self::render_telegram_rows();
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar avisos', 'anpa-socios' ) );
+		self::card_close();
 		echo '</form>';
 		// 1.90.0: own form (forms cannot nest) for the Telegram test message.
 		if ( ANPA_Socios_Telegram_Xunta::configurado() ) {
@@ -1005,12 +1014,13 @@ final class ANPA_Socios_Admin_Settings {
 			echo '<input type="hidden" name="action" value="anpa_socios_telegram_proba">';
 			echo '<input type="hidden" name="tab" value="correos">';
 			wp_nonce_field( 'anpa_socios_telegram_proba' );
-			submit_button( __( 'Enviar mensaxe de proba a Telegram', 'anpa-socios' ), 'secondary', 'submit', false );
+			submit_button( __( 'Enviar mensaxe de proba a Telegram', 'anpa-socios' ), 'primary', 'submit', false );
 			echo '</form>';
 		}
-		echo '<h2>' . esc_html__( 'Plantillas dos correos', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Plantillas dos correos', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'O texto de cada correo que envía a web ás familias, agrupado por módulo.', 'anpa-socios' ) . '</p>';
 		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Nav::paxina_slug( 'plantillas' ) ) ) . '">' . esc_html__( 'Editar as plantillas dos correos', 'anpa-socios' ) . '</a></p>';
+		self::card_close();
 	}
 
 	/**
@@ -1026,10 +1036,9 @@ final class ANPA_Socios_Admin_Settings {
 			return;
 		}
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
-		echo self::admin_styles(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
 		self::render_flash();
 		echo '<div class="anpa-cfg">';
-		echo '<h2>' . esc_html__( 'Axustes das extraescolares', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Axustes das extraescolares', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_settings">';
 		echo '<input type="hidden" name="volver" value="extraescolares">';
@@ -1087,6 +1096,7 @@ final class ANPA_Socios_Admin_Settings {
 		submit_button( __( 'Gardar', 'anpa-socios' ) );
 		echo '</form>';
 		echo '<p class="description">' . esc_html__( 'As datas do curso e as datas operativas dos trimestres configúranse en Axustes xerais → Curso e centro → Curso escolar; o horario do comedor, en Axustes xerais → Curso e centro → Estrutura escolar e comedor.', 'anpa-socios' ) . ' <a href="' . esc_url( add_query_arg( array( 'tab' => 'curso-centro', 'section' => 'curso-escolar' ), admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ) ) . '">' . esc_html__( 'Ir a Curso e centro', 'anpa-socios' ) . '</a></p>';
+		self::card_close();
 		echo '</div>';
 	}
 
@@ -1159,7 +1169,7 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.112.0: with the notices of the modules that are on.
 		$catalogo   = ANPA_Socios_Config::avisos_xunta_catalogo();
 
-		echo '<h2>' . esc_html__( 'Avisos á xunta', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Avisos á xunta', 'anpa-socios' ) );
 		echo '<p>' . esc_html(
 			sprintf(
 				/* translators: %s: junta email address */
@@ -1171,13 +1181,13 @@ final class ANPA_Socios_Admin_Settings {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Telegram aínda non está configurado (token do bot e ID do chat, máis abaixo): ata entón as caixas de Telegram gárdanse pero non se envía nada.', 'anpa-socios' ) . '</p></div>';
 		}
 		echo '<input type="hidden" name="avisos_xunta_form" value="1">';
-		echo '<table class="widefat striped" style="max-width:960px;margin-top:12px"><thead><tr>';
+		echo '<table class="anpa-ui-table"><thead><tr>';
 		echo '<th>' . esc_html__( 'Aviso', 'anpa-socios' ) . '</th>';
-		echo '<th style="width:90px;text-align:center">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th>';
-		echo '<th style="width:90px;text-align:center">' . esc_html__( 'Telegram', 'anpa-socios' ) . '</th>';
+		echo '<th class="anpa-ui-table__check">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th>';
+		echo '<th class="anpa-ui-table__check">' . esc_html__( 'Telegram', 'anpa-socios' ) . '</th>';
 		echo '</tr></thead><tbody>';
 		foreach ( ANPA_Socios_Avisos_Xunta::grupos() as $grupo => $etiqueta ) {
-			echo '<tr><th colspan="3" style="background:#f0f0f1"><strong>' . esc_html( $etiqueta ) . '</strong></th></tr>';
+			echo '<tr><th colspan="3" class="anpa-ui-table__group"><strong>' . esc_html( $etiqueta ) . '</strong></th></tr>';
 			foreach ( $catalogo as $id => $def ) {
 				if ( $grupo !== $def['grupo'] ) {
 					continue;
@@ -1189,7 +1199,7 @@ final class ANPA_Socios_Admin_Settings {
 					: sprintf( '<input type="checkbox" name="avisos_xunta[%1$s][correo]" value="1" aria-label="%2$s" %3$s>', esc_attr( $id ), esc_attr( sprintf( __( 'Correo: %s', 'anpa-socios' ), $def['titulo'] ) ), checked( $correo, true, false ) );
 				$caixa_tg = sprintf( '<input type="checkbox" name="avisos_xunta[%1$s][telegram]" value="1" aria-label="%2$s" %3$s>', esc_attr( $id ), esc_attr( sprintf( __( 'Telegram: %s', 'anpa-socios' ), $def['titulo'] ) ), checked( $tg, true, false ) );
 				printf(
-					'<tr><td><strong>%1$s</strong><br><span class="description">%2$s</span></td><td style="text-align:center;vertical-align:middle">%3$s</td><td style="text-align:center;vertical-align:middle">%4$s</td></tr>',
+					'<tr><td><strong>%1$s</strong><br><span class="description">%2$s</span></td><td class="anpa-ui-table__check">%3$s</td><td class="anpa-ui-table__check">%4$s</td></tr>',
 					esc_html( $def['titulo'] ),
 					esc_html( $def['descricion'] ),
 					$caixa_correo, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
@@ -1198,7 +1208,8 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 		echo '</tbody></table>';
-		echo '<p class="description" style="max-width:960px">' . esc_html__( 'En Telegram só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias. O correo á xunta leva os datos para resolver o aviso.', 'anpa-socios' ) . '</p>';
+		echo '<p class="description anpa-ui-help--wide">' . esc_html__( 'En Telegram só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias. O correo á xunta leva os datos para resolver o aviso.', 'anpa-socios' ) . '</p>';
+		self::card_close();
 	}
 
 	/**
@@ -1229,7 +1240,7 @@ final class ANPA_Socios_Admin_Settings {
 			$estado .= ' ' . __( '⚠️ O token non ten o formato «número:código» de BotFather.', 'anpa-socios' );
 		}
 
-		echo '<tr><th scope="row" colspan="2"><h3 style="margin:0">' . esc_html__( 'Bot de Telegram', 'anpa-socios' ) . '</h3><p class="description" style="font-weight:normal">' . esc_html__( 'Opcional. Os avisos marcados na columna «Telegram» da táboa de arriba envíanse a este chat. Só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias: Telegram non é un provedor contratado pola ANPA.', 'anpa-socios' ) . '</p></th></tr>';
+		echo '<tr><th scope="row" colspan="2"><p class="description">' . esc_html__( 'Opcional. Os avisos marcados na columna «Telegram» da táboa de arriba envíanse a este chat. Só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias: Telegram non é un provedor contratado pola ANPA.', 'anpa-socios' ) . '</p></th></tr>';
 		printf(
 			'<tr><th scope="row"><label for="cfg-telegram-token">%s</label></th><td><input name="telegram_bot_token" id="cfg-telegram-token" type="password" class="regular-text" value="" autocomplete="off" spellcheck="false">%s<p class="description">%s</p>%s</td></tr>',
 			esc_html__( 'Token do bot', 'anpa-socios' ),
@@ -1277,9 +1288,10 @@ final class ANPA_Socios_Admin_Settings {
 		// the section was unreachable from the settings UI despite its route
 		// and handler existing.
 		if ( 'estrutura' === $section ) {
-			echo '<h2>' . esc_html__( 'Estrutura escolar e comedor', 'anpa-socios' ) . '</h2>';
+			self::card_open( __( 'Estrutura escolar e comedor', 'anpa-socios' ) );
 			echo '<div class="notice notice-info inline"><p><strong>' . esc_html__( 'Horario de comedor', 'anpa-socios' ) . ':</strong> ' . esc_html__( 'configurarase por nivel e curso neste mesmo bloque. Se deixas as dúas horas baleiras, borrarase o horario dese nivel.', 'anpa-socios' ) . '</p></div>';
 			ANPA_Socios_Estrutura_Escolar_Page::render();
+			self::card_close();
 			return;
 		}
 
@@ -1335,7 +1347,7 @@ final class ANPA_Socios_Admin_Settings {
 			ANPA_Socios_Season::ESTADO_PECHADO  => __( 'Pechado', 'anpa-socios' ),
 		);
 
-			echo '<h2>' . esc_html__( 'Curso escolar', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Curso escolar', 'anpa-socios' ) );
 
 		// --- Course selector (GET, auto-submits so the editor reloads) ---
 		echo '<form method="get" action="' . $self_url . '">';
@@ -1371,17 +1383,17 @@ final class ANPA_Socios_Admin_Settings {
 		// 1.51.0 (E3): read-only. The only switch is the trimester window below.
 		$sel_gate = ANPA_Socios_Matricula_Gate_Repo::para_curso( $sel );
 		printf(
-			'<tr><th scope="row">%s</th><td><strong>%s</strong><p class="description" style="max-width:720px">%s</p></td></tr>',
+			'<tr><th scope="row">%s</th><td><strong>%s</strong><p class="description anpa-ui-help">%s</p></td></tr>',
 			esc_html__( 'Matrículas', 'anpa-socios' ),
 			esc_html( ANPA_Socios_Matricula_Gate::etiqueta( $sel_gate ) ),
 			esc_html__( 'Regra única: as matrículas están abertas cando o curso está activo e a ventá do trimestre actual (segundo as datas operativas de abaixo) está aberta. Ábrense e péchanse en «Estado dos trimestres», máis abaixo; xa non hai unha casilla independente.', 'anpa-socios' )
 		);
-		echo '<tr><th scope="row">' . esc_html__( 'Substituír curso activo', 'anpa-socios' ) . '</th><td><div class="notice notice-warning inline" style="margin:0"><p>' . esc_html__( 'Ao activar este curso, se hai outro curso activo pecharase automaticamente coas súas matrículas. Non é opcional: só pode haber un curso activo á vez.', 'anpa-socios' ) . '</p></div></td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'Substituír curso activo', 'anpa-socios' ) . '</th><td><div class="notice notice-warning inline anpa-ui-flush"><p>' . esc_html__( 'Ao activar este curso, se hai outro curso activo pecharase automaticamente coas súas matrículas. Non é opcional: só pode haber un curso activo á vez.', 'anpa-socios' ) . '</p></div></td></tr>';
 		printf( '<tr><th scope="row"><label for="cfg-inicio">%s</label></th><td><input name="data_inicio" id="cfg-inicio" type="date" value="%s"></td></tr>', esc_html__( 'Comeza (data_inicio)', 'anpa-socios' ), esc_attr( (string) $srow['data_inicio'] ) );
 		printf( '<tr><th scope="row"><label for="cfg-peche">%s</label></th><td><input name="data_peche" id="cfg-peche" type="date" value="%s"></td></tr>', esc_html__( 'Pecha (data_peche)', 'anpa-socios' ), esc_attr( (string) $srow['data_peche'] ) );
 
-		echo '<tr><th scope="row" colspan="2" style="padding-bottom:0"><h3 style="margin:0">' . esc_html__( 'Datas operativas dos trimestres', 'anpa-socios' ) . '</h3></th></tr>';
-		echo '<tr><td colspan="2" style="padding-top:0"><p class="description" style="max-width:720px">' . esc_html__( 'As datas de peche operativo son datas de xestión (recoméndase fixalas un pouco antes do remate lectivo de cada trimestre). Serven para derivar o trimestre a partir da data e para avisar cando chega o fin dun trimestre. Son opcionais: se as deixas baleiras, o cálculo do trimestre volve ao modelo mensual. Deben ir en orde: comeza < peche T1 < peche T2 < pecha.', 'anpa-socios' ) . '</p></td></tr>';
+		echo '<tr><th scope="row" colspan="2"><h3>' . esc_html__( 'Datas operativas dos trimestres', 'anpa-socios' ) . '</h3></th></tr>';
+		echo '<tr><td colspan="2"><p class="description anpa-ui-help">' . esc_html__( 'As datas de peche operativo son datas de xestión (recoméndase fixalas un pouco antes do remate lectivo de cada trimestre). Serven para derivar o trimestre a partir da data e para avisar cando chega o fin dun trimestre. Son opcionais: se as deixas baleiras, o cálculo do trimestre volve ao modelo mensual. Deben ir en orde: comeza < peche T1 < peche T2 < pecha.', 'anpa-socios' ) . '</p></td></tr>';
 		printf( '<tr><th scope="row"><label for="cfg-t1">%s</label></th><td><input name="t1_peche_operativo" id="cfg-t1" type="date" value="%s"><p class="description">%s</p></td></tr>', esc_html__( 'Peche operativo do 1º trimestre', 'anpa-socios' ), esc_attr( (string) $srow['t1_peche_operativo'] ), esc_html__( 'Ata esta data (incluída) as datas contan como 1º trimestre.', 'anpa-socios' ) );
 		printf( '<tr><th scope="row"><label for="cfg-t2">%s</label></th><td><input name="t2_peche_operativo" id="cfg-t2" type="date" value="%s"><p class="description">%s</p></td></tr>', esc_html__( 'Peche operativo do 2º trimestre', 'anpa-socios' ), esc_attr( (string) $srow['t2_peche_operativo'] ), esc_html__( 'Entre o peche do 1º e esta data contan como 2º trimestre; despois, 3º.', 'anpa-socios' ) );
 
@@ -1391,25 +1403,27 @@ final class ANPA_Socios_Admin_Settings {
 
 		// --- "Copiar do curso anterior" (dates shifted +1 year) ---
 		$prev = ANPA_Socios_Curso_Escolar::previous( $sel );
-		echo '<form method="post" action="' . $post_url . '" style="margin-top:-12px">';
+		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_copiar_datas_curso">';
 		wp_nonce_field( 'anpa_socios_copiar_datas_curso' );
 		echo '<input type="hidden" name="curso_escolar" value="' . esc_attr( $sel ) . '">';
-		echo '<p class="description" style="max-width:720px">' . sprintf(
+		echo '<p class="description anpa-ui-help">' . sprintf(
 			/* translators: %s: previous course, e.g. 2024/2025 */
 			esc_html__( 'Copia as datas do curso anterior (%s) desprazadas un ano ao curso seleccionado. Poderás editalas antes de gardar.', 'anpa-socios' ),
 			esc_html( (string) $prev )
 		) . '</p>';
-		submit_button( __( 'Copiar datas do curso anterior', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Copiar datas do curso anterior', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 
 		// 1.68.0: the trimester/window switch lives in Extraescolares → Curso e prazos (1.111.0).
 		$xestion_url = admin_url( 'admin.php?page=anpa-socios-extraescolares&section=curso-prazos' );
-		echo '<h2>' . esc_html__( 'Estado dos trimestres e matrículas', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:720px">' . esc_html__( 'Dende a versión 1.68.0 o trimestre activo, a apertura e o peche das matrículas e os avisos ás familias (comezo do curso, prazo, fin de curso) xestiónanse nun único sitio:', 'anpa-socios' ) . ' <a href="' . esc_url( $xestion_url ) . '">' . esc_html__( 'Extraescolares → Curso e prazos', 'anpa-socios' ) . '</a>. ' . esc_html__( 'Aquí só quedan as datas do curso.', 'anpa-socios' ) . '</p>';
+		self::card_open( __( 'Estado dos trimestres e matrículas', 'anpa-socios' ) );
+		echo '<p class="description anpa-ui-help">' . esc_html__( 'Dende a versión 1.68.0 o trimestre activo, a apertura e o peche das matrículas e os avisos ás familias (comezo do curso, prazo, fin de curso) xestiónanse nun único sitio:', 'anpa-socios' ) . ' <a href="' . esc_url( $xestion_url ) . '">' . esc_html__( 'Extraescolares → Curso e prazos', 'anpa-socios' ) . '</a>. ' . esc_html__( 'Aquí só quedan as datas do curso.', 'anpa-socios' ) . '</p>';
+		self::card_close();
 
 		// --- Integrated course creation (same canonical section and writer). ---
-		echo '<h2>' . esc_html__( 'Crear novo curso', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Crear novo curso', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_cursos">';
 		echo '<input type="hidden" name="tab" value="cursos">';
@@ -1423,8 +1437,9 @@ final class ANPA_Socios_Admin_Settings {
 			esc_html__( 'Créase como «pendente» e queda seleccionado arriba para editar o seu estado e datas.', 'anpa-socios' )
 		);
 		echo '</tbody></table>';
-		submit_button( __( 'Crear curso', 'anpa-socios' ), 'secondary' );
+		submit_button( __( 'Crear curso', 'anpa-socios' ), 'primary' );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -1437,8 +1452,8 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_tab_localizacion(): void {
 		$post_url = esc_url( admin_url( 'admin-post.php' ) );
 
-		echo '<h2>' . esc_html__( 'Localización e idioma', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:720px">O país, provincia/estado e poboación que escollas aquí mostraranse <strong>por defecto</strong> aos socios nos campos <strong>Provincia</strong> e <strong>Poboación</strong> do formulario de alta (poderán escribir outros valores se o desexan). Pensado para colexios onde a maioría das familias son da mesma zona. WordPress non inclúe unha base de datos de países/provincias/concellos, así que estes campos son de texto libre.</p>';
+		self::card_open( __( 'Localización e idioma', 'anpa-socios' ) );
+		echo '<p class="description anpa-ui-help">O país, provincia/estado e poboación que escollas aquí mostraranse <strong>por defecto</strong> aos socios nos campos <strong>Provincia</strong> e <strong>Poboación</strong> do formulario de alta (poderán escribir outros valores se o desexan). Pensado para colexios onde a maioría das familias son da mesma zona. WordPress non inclúe unha base de datos de países/provincias/concellos, así que estes campos son de texto libre.</p>';
 
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_location">';
@@ -1449,10 +1464,11 @@ final class ANPA_Socios_Admin_Settings {
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar localización', 'anpa-socios' ) );
 		echo '</form>';
+		self::card_close();
 
 		// Idioma: the plugin follows the WordPress site language. No custom
 		// selector — WordPress is the single source of truth.
-		echo '<h2>Idioma</h2>';
+		self::card_open( 'Idioma' );
 		$locale = get_locale();
 		$names  = array(
 			'gl_ES' => 'Galego',
@@ -1472,9 +1488,10 @@ final class ANPA_Socios_Admin_Settings {
 		);
 		echo '</tbody></table>';
 		printf(
-			'<p class="description" style="max-width:720px">O plugin usa o idioma do sitio WordPress. Cámbiao en <a href="%s">Axustes → Xerais → Idioma do sitio</a>. As traducións do plugin engádense como ficheiros <code>.mo</code> en <code>/languages</code> (idioma orixe: galego); mentres non existan, os textos amósanse en galego.</p>',
+			'<p class="description anpa-ui-help">O plugin usa o idioma do sitio WordPress. Cámbiao en <a href="%s">Axustes → Xerais → Idioma do sitio</a>. As traducións do plugin engádense como ficheiros <code>.mo</code> en <code>/languages</code> (idioma orixe: galego); mentres non existan, os textos amósanse en galego.</p>',
 			esc_url( admin_url( 'options-general.php' ) )
 		);
+		self::card_close();
 	}
 
 	/**
@@ -1852,13 +1869,14 @@ final class ANPA_Socios_Admin_Settings {
 		$active    = in_array( $section, array_keys( $sections ), true ) ? $section : 'transporte';
 		// 1.100.0: the board roles have their own list and form.
 		if ( 'xunta-directiva' === $active ) {
-			printf( '<h2>%s</h2>', esc_html__( 'Cargos da xunta directiva', 'anpa-socios' ) );
+			self::card_open( __( 'Cargos da xunta directiva', 'anpa-socios' ) );
 			ANPA_Socios_Xunta_Directiva_Page::render_admin();
+			self::card_close();
 			return;
 		}
 		$config    = ANPA_Socios_Config::contenido_admin( $active );
 
-		printf( '<h2>%s</h2>', esc_html__( 'Contido Administrativo', 'anpa-socios' ) );
+		self::card_open( __( 'Contido Administrativo', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'Xestiona o contido das categorías públicas: transporte, libros e servizos.', 'anpa-socios' ) . '</p>';
 
 		// The category row is already printed by render_tabs() → render_section_nav()
@@ -1937,6 +1955,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<input type="hidden" name="listas" value="1">';
 		submit_button( __( 'Gardar cambios', 'anpa-socios' ) );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -1949,7 +1968,7 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_documentos_form( array $documentos, string $post_url ): void {
 		echo '<h3>' . esc_html__( 'Documentos', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="widefat striped anpa-documentos-table" style="max-width:700px">';
+		echo '<table class="anpa-ui-table anpa-documentos-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de documentos', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'ID', 'anpa-socios' ) . '</th>';
@@ -1967,7 +1986,7 @@ final class ANPA_Socios_Admin_Settings {
 				printf( '<td><input type="number" name="documentos[%d][id]" value="%d" class="small-text" min="1"></td>', $index, $doc['id'] );
 				printf( '<td><input type="text" name="documentos[%d][title]" value="%s" class="regular-text"></td>', $index, esc_attr( $doc['title'] ?? '' ) );
 				printf( '<td><input type="text" name="documentos[%d][url]" value="%s" class="regular-text"></td>', $index, esc_attr( $doc['url'] ?? '' ) );
-				printf( '<td><button type="button" class="button anpa-remove-doc" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
+				printf( '<td><button type="button" class="button button-link-delete anpa-remove-doc" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
 				echo '</tr>';
 			}
 		}
@@ -1987,7 +2006,7 @@ final class ANPA_Socios_Admin_Settings {
 					row.innerHTML = "<td><input type=\"number\" name=\"documentos[" + index + "][id]\" value=\"\" class=\"small-text\" min=\"1\"></td>" +
 						"<td><input type=\"text\" name=\"documentos[" + index + "][title]\" value=\"\" class=\"regular-text\"></td>" +
 						"<td><input type=\"text\" name=\"documentos[" + index + "][url]\" value=\"\" class=\"regular-text\"></td>" +
-						"<td><button type=\"button\" class=\"button anpa-remove-doc\">' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '</button></td>";
+						"<td><button type=\"button\" class=\"button button-link-delete anpa-remove-doc\">' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '</button></td>";
 					table.appendChild(row);
 				});
 				table.addEventListener("click", function(e) {
@@ -2010,7 +2029,7 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_enlaces_form( array $enlaces, string $post_url ): void {
 		echo '<h3>' . esc_html__( 'Enlaces', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="widefat striped anpa-enlaces-table" style="max-width:700px">';
+		echo '<table class="anpa-ui-table anpa-enlaces-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de enlaces', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Título', 'anpa-socios' ) . '</th>';
@@ -2026,7 +2045,7 @@ final class ANPA_Socios_Admin_Settings {
 				echo '<tr>';
 				printf( '<td><input type="text" name="enlaces[%d][title]" value="%s" class="regular-text"></td>', $index, esc_attr( $link['title'] ?? '' ) );
 				printf( '<td><input type="text" name="enlaces[%d][url]" value="%s" class="regular-text"></td>', $index, esc_attr( $link['url'] ?? '' ) );
-				printf( '<td><button type="button" class="button anpa-remove-link" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
+				printf( '<td><button type="button" class="button button-link-delete anpa-remove-link" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
 				echo '</tr>';
 			}
 		}
@@ -2045,7 +2064,7 @@ final class ANPA_Socios_Admin_Settings {
 					var row = document.createElement("tr");
 					row.innerHTML = "<td><input type=\"text\" name=\"enlaces[" + index + "][title]\" value=\"\" class=\"regular-text\"></td>" +
 						"<td><input type=\"text\" name=\"enlaces[" + index + "][url]\" value=\"\" class=\"regular-text\"></td>" +
-						"<td><button type=\"button\" class=\"button anpa-remove-link\">' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '</button></td>";
+						"<td><button type=\"button\" class=\"button button-link-delete anpa-remove-link\">' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '</button></td>";
 					table.appendChild(row);
 				});
 				table.addEventListener("click", function(e) {
@@ -2068,7 +2087,7 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_comedor_items_form( array $items, string $post_url ): void {
 		echo '<h3>' . esc_html__( 'Menús do Comedor', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="widefat striped anpa-comedor-table" style="max-width:700px">';
+		echo '<table class="anpa-ui-table anpa-comedor-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de menús', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Data', 'anpa-socios' ) . '</th>';
@@ -2086,7 +2105,7 @@ final class ANPA_Socios_Admin_Settings {
 				printf( '<td><input type="text" name="items[%d][fecha]" value="%s" class="small-text"></td>', $index, esc_attr( $item['fecha'] ?? '' ) );
 				printf( '<td><input type="text" name="items[%d][menu]" value="%s" class="regular-text"></td>', $index, esc_attr( $item['menu'] ?? '' ) );
 				printf( '<td><input type="text" name="items[%d][alerxenos]" value="%s" class="regular-text"></td>', $index, esc_attr( $item['alerxenos'] ?? '' ) );
-				printf( '<td><button type="button" class="button anpa-remove-item" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
+				printf( '<td><button type="button" class="button button-link-delete anpa-remove-item" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
 				echo '</tr>';
 			}
 		}
@@ -2116,7 +2135,7 @@ final class ANPA_Socios_Admin_Settings {
 					var td = document.createElement("td");
 					var btn = document.createElement("button");
 					btn.type = "button";
-					btn.className = "button anpa-remove-item";
+					btn.className = "button button-link-delete anpa-remove-item";
 					btn.textContent = "' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '";
 					td.appendChild(btn);
 					row.appendChild(td);
@@ -2142,7 +2161,7 @@ final class ANPA_Socios_Admin_Settings {
 	private static function render_libros_items_form( array $items, string $post_url ): void {
 		echo '<h3>' . esc_html__( 'Libros', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="widefat striped anpa-libros-table" style="max-width:900px">';
+		echo '<table class="anpa-ui-table anpa-libros-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de libros', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Curso', 'anpa-socios' ) . '</th>';
@@ -2170,7 +2189,7 @@ final class ANPA_Socios_Admin_Settings {
 				printf( '<td><input type="text" name="items[%d][isbn]" value="%s" class="small-text"></td>', $index, esc_attr( $item['isbn'] ?? '' ) );
 				printf( '<td><input type="text" name="items[%d][prezo]" value="%s" class="small-text"></td>', $index, esc_attr( $item['prezo'] ?? '' ) );
 				printf( '<td><input type="text" name="items[%d][descarga]" value="%s" class="regular-text"></td>', $index, esc_attr( $item['descarga'] ?? '' ) );
-				printf( '<td><button type="button" class="button anpa-remove-item" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
+				printf( '<td><button type="button" class="button button-link-delete anpa-remove-item" data-index="%d">%s</button></td>', $index, esc_html__( 'Eliminar', 'anpa-socios' ) );
 				echo '</tr>';
 			}
 		}
@@ -2202,7 +2221,7 @@ final class ANPA_Socios_Admin_Settings {
 					var td = document.createElement("td");
 					var btn = document.createElement("button");
 					btn.type = "button";
-					btn.className = "button anpa-remove-item";
+					btn.className = "button button-link-delete anpa-remove-item";
 					btn.textContent = "' . esc_js( __( 'Eliminar', 'anpa-socios' ) ) . '";
 					td.appendChild(btn);
 					row.appendChild(td);
@@ -2224,9 +2243,10 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_subsection_contrasinais( string $post_url ): void {
-		echo '<h2>' . esc_html__( 'Autenticación de administración', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Autenticación de administración', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'O acceso de administración usa as credenciais de WordPress (usuario + contrasinal). Para cambiar o teu contrasinal, accede ao teu perfil de WordPress.', 'anpa-socios' ) . '</p>';
 		printf( '<p><a class="button" href="%s">%s</a></p>', esc_url( admin_url( 'profile.php' ) ), esc_html__( 'Ir ao meu perfil', 'anpa-socios' ) );
+		self::card_close();
 	}
 
 	/**
@@ -2236,7 +2256,7 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_subsection_retencion( string $post_url ): void {
-		echo '<h2>' . esc_html__( 'Conservación dos datos', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Conservación dos datos', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'Cada día a web elimina por completo, sen posibilidade de recuperalos, os datos dos socios/as que levan de baixa máis tempo do indicado (a familia enteira se todos están de baixa: fillos/as, matrículas e datos bancarios) e os rexistros de auditoría máis antigos. O correo de baixa indica a data de eliminación.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_save_retencion">';
@@ -2257,8 +2277,9 @@ final class ANPA_Socios_Admin_Settings {
 			esc_html__( 'meses', 'anpa-socios' )
 		);
 		echo '</tbody></table>';
-		submit_button( __( 'Gardar prazos', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Gardar prazos', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -2377,7 +2398,7 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_subsection_copias( string $post_url ): void {
-		echo '<h2>Copia de seguridade</h2>';
+		self::card_open( 'Copia de seguridade' );
 		echo '<p class="description">A copia inclúe socios, fillos, actividades, cursos, matrículas, empresas e datos bancarios. O ficheiro cífrase coa frase da clave bancaria.</p>';
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_backup">';
@@ -2387,10 +2408,11 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row"><label for="bk-pass">Frase da clave bancaria</label></th><td><input name="banking_passphrase" id="bk-pass" type="text" class="regular-text code" autocomplete="off" required>' . self::eye_button( 'bk-pass' ) . '<p class="description">Necesaria para descifrar os datos bancarios e incluílos na copia.</p></td></tr>';
 		echo '</tbody></table>';
-		submit_button( __( 'Descargar copia de seguridade', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Descargar copia de seguridade', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 
-		echo '<h2>Recuperar copia</h2>';
+		self::card_open( 'Recuperar copia' );
 		echo '<p class="description">Sube un ficheiro <code>.anpabak</code> e a frase da clave bancaria co que se cifrou. Os datos bancarios recifraranse coa clave actual.</p>';
 		echo '<form method="post" action="' . $post_url . '" enctype="multipart/form-data">';
 		echo '<input type="hidden" name="action" value="anpa_socios_restore">';
@@ -2401,12 +2423,13 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<tr><th scope="row"><label for="rs-file">Ficheiro de copia</label></th><td><input name="backup_file" id="rs-file" type="file" accept=".anpabak,application/json" required></td></tr>';
 		echo '<tr><th scope="row"><label for="rs-pass">Frase da clave bancaria</label></th><td><input name="banking_passphrase" id="rs-pass" type="text" class="regular-text code" autocomplete="off" required>' . self::eye_button( 'rs-pass' ) . '</td></tr>';
 		echo '</tbody></table>';
-		submit_button( __( 'Recuperar copia', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Recuperar copia', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 
 		// 1.102.0: change the banking passphrase without touching the data.
 		if ( null !== ANPA_Socios_Banking_Key::wrapped_secret() ) {
-			echo '<h2>' . esc_html__( 'Cambiar a frase da clave bancaria', 'anpa-socios' ) . '</h2>';
+			self::card_open( __( 'Cambiar a frase da clave bancaria', 'anpa-socios' ) );
 			echo '<p class="description">' . esc_html__( 'Cambia a frase que protexe os datos bancarios. Os IBAN e o resto dos datos non se tocan nin hai que volver subilos. Descarga antes unha copia de seguridade coa frase actual e, despois do cambio, outra coa nova: as copias antigas seguen abríndose só coa frase coa que se fixeron.', 'anpa-socios' ) . '</p>';
 			echo '<form method="post" action="' . $post_url . '">';
 			echo '<input type="hidden" name="action" value="anpa_socios_cambiar_frase">';
@@ -2418,12 +2441,14 @@ final class ANPA_Socios_Admin_Settings {
 			echo '<tr><th scope="row"><label for="cf-nova">' . esc_html__( 'Frase nova', 'anpa-socios' ) . '</label></th><td><input name="frase_nova" id="cf-nova" type="text" class="regular-text code" autocomplete="off" minlength="' . (int) self::MIN_PASSPHRASE . '" required>' . self::eye_button( 'cf-nova' ) . '<p class="description">' . esc_html__( 'Recomendado: cinco ou máis palabras ao chou, en minúsculas, sen acentos nin ñ, separadas por guións. Apúntaa nun lugar seguro: se se perde, os datos bancarios non se poden recuperar.', 'anpa-socios' ) . '</p></td></tr>';
 			echo '<tr><th scope="row"><label for="cf-nova2">' . esc_html__( 'Repite a frase nova', 'anpa-socios' ) . '</label></th><td><input name="frase_nova_2" id="cf-nova2" type="text" class="regular-text code" autocomplete="off" required>' . self::eye_button( 'cf-nova2' ) . '</td></tr>';
 			echo '</tbody></table>';
-			submit_button( __( 'Cambiar frase', 'anpa-socios' ), 'secondary', 'submit', false );
+			submit_button( __( 'Cambiar frase', 'anpa-socios' ), 'primary', 'submit', false );
 			echo '</form>';
+			self::card_close();
 		}
 
-		echo '<h2 style="color:#b32d2e">Borrar base de datos</h2>';
-		echo '<p class="description" style="color:#b32d2e"><strong>Irreversible.</strong> Borra TODOS os datos do plugin e volve ao asistente de instalación. Descarga primeiro unha copia de seguridade.</p>';
+		self::card_open( __( 'Zona sensible', 'anpa-socios' ), 'warn' );
+		echo '<h3>Borrar base de datos</h3>';
+		echo '<p class="description anpa-ui-danger-text"><strong>Irreversible.</strong> Borra TODOS os datos do plugin e volve ao asistente de instalación. Descarga primeiro unha copia de seguridade.</p>';
 		$confirm_msg = __( 'Seguro? Esta acción borra TODOS os datos e non se pode desfacer.', 'anpa-socios' );
 		echo '<form method="post" action="' . $post_url . '" onsubmit="return confirm(\'' . esc_js( $confirm_msg ) . '\');">';
 		echo '<input type="hidden" name="action" value="anpa_socios_wipe">';
@@ -2433,8 +2458,9 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row">Confirmación</th><td><label><input type="checkbox" name="confirm_wipe" value="1" required> Descarguei unha copia e entendo que esta acción é irreversible.</label></td></tr>';
 		echo '</tbody></table>';
-		submit_button( __( 'Borrar base de datos', 'anpa-socios' ), 'delete', 'submit', false );
+		submit_button( __( 'Borrar base de datos', 'anpa-socios' ), 'button-link-delete', 'submit', false );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -2444,13 +2470,13 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_subsection_ferramentas( string $post_url ): void {
-		echo '<h2>' . esc_html__( 'Ferramentas de mantemento', 'anpa-socios' ) . '</h2>';
+		self::card_open( __( 'Ferramentas de mantemento', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_run_season">';
 		echo '<input type="hidden" name="tab" value="curso-centro">';
 		echo '<input type="hidden" name="section" value="ferramentas">';
 		wp_nonce_field( 'anpa_socios_run_season' );
-		submit_button( __( 'Executar comprobación de temporada agora', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Executar comprobación de temporada agora', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
 		echo '<p class="description">' . esc_html__( 'Comproba as datas dos cursos, pecha os que xa remataron e crea o curso seguinte como pendente e coas matrículas pechadas. Esta acción non activa automaticamente o curso seguinte.', 'anpa-socios' ) . '</p>';
 
@@ -2465,6 +2491,7 @@ final class ANPA_Socios_Admin_Settings {
 		wp_nonce_field( 'anpa_socios_update_child_levels' );
 		submit_button( __( 'Actualizar niveis dos fillos', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -2477,9 +2504,9 @@ final class ANPA_Socios_Admin_Settings {
 		$version   = defined( 'ANPA_SOCIOS_VERSION' ) ? ANPA_SOCIOS_VERSION : '?';
 		$repo      = ANPA_Socios_Updater::REPO_URL;
 
-		echo '<h2>Actualizacións</h2>';
-		echo '<table class="widefat striped" style="max-width:680px"><tbody>';
-		printf( '<tr><td style="width:260px"><strong>Versión instalada</strong></td><td>%s</td></tr>', esc_html( (string) $version ) );
+		self::card_open( 'Actualizacións' );
+		echo '<table class="anpa-ui-table"><tbody>';
+		printf( '<tr><td class="anpa-ui-table__key"><strong>Versión instalada</strong></td><td>%s</td></tr>', esc_html( (string) $version ) );
 		printf( '<tr><td><strong>Orixe das actualizacións</strong></td><td><a href="%s" target="_blank" rel="noreferrer">%s</a></td></tr>', esc_url( $repo . '/releases' ), esc_html( 'anpaventin/wp-anpa-socios' ) );
 
 		$pending = get_site_transient( 'update_plugins' );
@@ -2499,7 +2526,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<form method="post" action="' . $post_url . '">';
 		echo '<input type="hidden" name="action" value="anpa_socios_check_updates">';
 		wp_nonce_field( 'anpa_socios_check_updates' );
-		submit_button( __( 'Comprobar actualizacións agora', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Comprobar actualizacións agora', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
 		echo '<p class="description">Comproba a última <em>Release</em> publicada no repositorio e, se hai unha versión máis nova, aparecerá en <strong>Plugins</strong> para actualizar cun clic.</p>';
 
@@ -2515,8 +2542,9 @@ final class ANPA_Socios_Admin_Settings {
 		wp_nonce_field( 'anpa_socios_save_settings' );
 		echo '<label><input type="checkbox" name="use_prereleases" value="1"' . checked( $use_pre, true, false ) . '> ' . esc_html__( 'Recibir versións de proba (prereleases)', 'anpa-socios' ) . '</label>';
 		echo '<p class="description">' . esc_html__( 'Actívao só nun sitio de probas. Cando está activo, este sitio pode actualizar a versións beta (prerelease) antes de publicarse como estables. Un sitio en produción debe deixalo DESACTIVADO para non recibir cambios sen probar.', 'anpa-socios' ) . '</p>';
-		submit_button( __( 'Gardar canle', 'anpa-socios' ), 'secondary', 'submit', false );
+		submit_button( __( 'Gardar canle', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		self::card_close();
 	}
 
 	/**
@@ -2533,68 +2561,35 @@ final class ANPA_Socios_Admin_Settings {
 	}
 
 	/**
-	 * Scoped admin CSS to give the settings sections clear visual separation.
+	 * 1.136.0: page header of the settings screens: the WP h1 plus a short lead
+	 * line. `wp-header-end` keeps WP placing its own notices below it.
 	 *
-	 * @return string
+	 * @param  string $titulo Page title.
+	 * @param  string $lead   One-line description.
+	 * @return void
 	 */
-	private static function admin_styles(): string {
-		return '<style>
-			.anpa-cfg h1 { margin-bottom: .3em; }
-			.anpa-cfg .nav-tab-wrapper { margin: 1em 0 0; border-bottom: 1px solid #c3c4c7; }
-			.anpa-cfg .nav-tab { font-size: .95em; padding: .6em 1.1em; }
-			.anpa-cfg .nav-tab:focus-visible { outline: 2px solid #2271b1; outline-offset: -2px; }
-			.anpa-cfg .anpa-tab-panel { margin-top: .4em; }
-			.anpa-cfg h2:not(.nav-tab-wrapper) { margin: 1.6em 0 .6em; padding: .5em .9em; background: #fbfbfc;
-				border-left: 4px solid #e67e22; border-radius: 3px; font-size: 1.1em;
-				box-shadow: 0 1px 2px rgba(0,0,0,.04); color: #1d2327; }
-			.anpa-cfg h3 { margin: 1.2em 0 .3em; color: #2c3338; font-size: 1em; }
-			/* Section sub-nav (pill/underline style, visually secondary to top tabs) */
-			.anpa-cfg .anpa-section-nav { display: flex; flex-wrap: wrap; gap: .3em; margin: .9em 0 1.2em;
-				padding: .4em 0; border-bottom: 1px solid #e2e4e7; }
-			.anpa-cfg .anpa-section-link { display: inline-block; padding: .35em .85em; border-radius: 3px;
-				text-decoration: none; font-size: .875em; color: #2c3338; transition: background .15s; }
-			.anpa-cfg .anpa-section-link:hover { background: #f0f0f1; color: #1d2327; }
-			.anpa-cfg .anpa-section-link.current { background: #2271b1; color: #fff; font-weight: 500; }
-			.anpa-cfg .anpa-section-link:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
-			/* Cards and form tables */
-			.anpa-cfg .form-table, .anpa-cfg .widefat { background: #fff; border: 1px solid #e2e4e7;
-				border-radius: 6px; padding: .6em 1.4em; margin: .4em 0 1.2em; max-width: none;
-				width: 100%; box-sizing: border-box; }
-			.anpa-cfg .form-table th { width: 260px; padding: 1em 1.2em 1em .4em; vertical-align: top; }
-			.anpa-cfg .form-table td { padding: .9em 1em; }
-			.anpa-cfg .widefat td, .anpa-cfg .widefat th { padding: .7em 1em; }
-			.anpa-cfg .form-table input.regular-text,
-			.anpa-cfg .form-table input[type="email"],
-			.anpa-cfg .form-table input[type="text"],
-			.anpa-cfg .form-table input[type="date"],
-			.anpa-cfg .form-table select,
-			.anpa-cfg .form-table textarea { padding: .5em .7em; }
-			.anpa-cfg .form-table select { padding-right: 2.2em; min-width: 5em; min-height: 2.4em; }
-			.anpa-cfg .description { color: #646970; margin-top: .5em; }
-			.anpa-cfg hr { margin: 2.6em 0 0; border: 0; border-top: 1px dashed #c3c4c7; }
-			.anpa-cfg form { margin: 0 0 .6em; }
-			/* All interactive elements: visible keyboard focus */
-			.anpa-cfg a:focus-visible,
-			.anpa-cfg button:focus-visible,
-			.anpa-cfg input:focus-visible,
-			.anpa-cfg select:focus-visible,
-			.anpa-cfg textarea:focus-visible { outline: 2px solid #2271b1; outline-offset: 1px; }
-			/* Reveal "eye": transparent icon overlaid inside the field */
-			.anpa-cfg .anpa-eye { background: transparent; border: 0; box-shadow: none; outline: 0;
-				cursor: pointer; padding: 0; margin: 0 0 0 -2.2em; position: relative; font-size: 1.15em;
-				line-height: 1; opacity: .6; vertical-align: middle; }
-			.anpa-cfg .anpa-eye:hover, .anpa-cfg .anpa-eye:focus-visible { opacity: 1; }
-			.anpa-cfg .anpa-eye + .description { margin-left: 0; }
-			.anpa-cfg input.regular-text { padding-right: 2.6em; }
-			.anpa-cfg h2[style*="b32d2e"] { border-left-color: #b32d2e; background: #fcf0f1; }
-			/* Responsive: sub-nav wraps naturally via flex-wrap */
-			@media (max-width: 782px) {
-				.anpa-cfg .form-table th { width: auto; display: block; padding-bottom: .2em; }
-				.anpa-cfg .form-table td { display: block; padding-left: .4em; }
-				.anpa-cfg .anpa-section-nav { gap: .2em; }
-				.anpa-cfg .anpa-section-link { font-size: .8125em; padding: .3em .6em; }
-			}
-		</style>';
+	private static function cabeceira( string $titulo, string $lead ): void {
+		echo '<div class="anpa-ui-header"><h1>' . esc_html( $titulo ) . '</h1><p class="anpa-ui-header__lead">' . esc_html( $lead ) . '</p></div><hr class="wp-header-end">';
+	}
+
+	/**
+	 * 1.136.0: opens a section card (common look, admin-ui.css).
+	 *
+	 * @param  string $titulo Card title (h2).
+	 * @param  string $tipo   '' or 'warn' (the «Zona sensible» card).
+	 * @return void
+	 */
+	private static function card_open( string $titulo, string $tipo = '' ): void {
+		echo '<section class="anpa-ui-card' . ( '' !== $tipo ? ' anpa-ui-card--' . esc_attr( $tipo ) : '' ) . '"><h2>' . esc_html( $titulo ) . '</h2><div class="anpa-ui-card__body">';
+	}
+
+	/**
+	 * 1.136.0: closes the card opened by card_open().
+	 *
+	 * @return void
+	 */
+	private static function card_close(): void {
+		echo '</div></section>';
 	}
 
 	/**
@@ -3528,7 +3523,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 			if ( array() !== $cambios ) {
 				echo '<details' . ( $preview ? ' open' : '' ) . '><summary>' . esc_html( sprintf( _n( 'Ver o cambio', 'Ver os %d cambios', count( $cambios ), 'anpa-socios' ), count( $cambios ) ) ) . '</summary>';
-				echo '<table class="widefat striped" style="max-width:720px;margin-top:8px"><thead><tr><th>' . esc_html__( 'Fillo (ID)', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Idade', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Nivel actual', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Nivel novo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Aula', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+				echo '<table class="anpa-ui-table anpa-ui-w-720 anpa-ui-mt-sm"><thead><tr><th>' . esc_html__( 'Fillo (ID)', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Idade', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Nivel actual', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Nivel novo', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Aula', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 				foreach ( array_slice( $cambios, 0, 500 ) as $ch ) {
 					$nota = 'capped' === ( $ch['accion'] ?? '' ) ? ' (' . esc_html__( 'último nivel por idade', 'anpa-socios' ) . ')' : '';
 					printf(
@@ -3550,7 +3545,7 @@ final class ANPA_Socios_Admin_Settings {
 				} elseif ( 64 === strlen( $fingerprint ) ) {
 					/* translators: %d: number of children whose level would change */
 					$confirm = sprintf( __( 'Aplicar agora os %d cambios amosados? Os niveis actualízanse nunha soa operación; se os datos cambiaron desde a simulación, pararase sen escribir nada.', 'anpa-socios' ), $actualizados );
-					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:8px 0" onsubmit="return confirm(\'' . esc_js( $confirm ) . '\');">';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="anpa-ui-mt-sm" onsubmit="return confirm(\'' . esc_js( $confirm ) . '\');">';
 					echo '<input type="hidden" name="action" value="anpa_socios_apply_child_levels">';
 					echo '<input type="hidden" name="tab" value="curso-centro">';
 					echo '<input type="hidden" name="section" value="ferramentas">';
@@ -4030,7 +4025,7 @@ final class ANPA_Socios_Admin_Settings {
 			.anpa-docs .anpa-docs-index a:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
 			.anpa-docs .anpa-docs-content .card { padding: 1em 1.6em; margin-bottom: 1.2em; }
 			.anpa-docs .anpa-docs-content h2 { margin: 0 0 .5em; font-size: 1.15em; color: #1d2327;
-				border-bottom: 2px solid #e67e22; padding-bottom: .3em; }
+				border-bottom: 2px solid var(--anpa-admin-brand); padding-bottom: .3em; }
 			.anpa-docs .anpa-docs-content h3 { margin: 1em 0 .4em; font-size: 1em; color: #2c3338; }
 			.anpa-docs .anpa-docs-content ul, .anpa-docs .anpa-docs-content ol { margin-left: 1.4em; }
 			.anpa-docs .anpa-docs-content ul { list-style: disc; }

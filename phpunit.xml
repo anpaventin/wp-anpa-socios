@@ -171,6 +171,7 @@
       <file>tests/Test_ANPA_Socios_Nomes_Rutas_1133.php</file>
       <file>tests/Test_ANPA_Socios_Imaxe_Comun_1136.php</file>
       <file>tests/Test_ANPA_Socios_Toast_Taboa_1136.php</file>
+      <file>tests/Test_ANPA_Socios_Axustes_Imaxe_1136.php</file>
       <file>tests/Test_ANPA_Socios_Avisos_Xunta.php</file>
       <file>tests/Test_ANPA_Socios_Inscricions_Todo_Curso.php</file>
       <file>tests/Test_ANPA_Socios_Cifras.php</file>

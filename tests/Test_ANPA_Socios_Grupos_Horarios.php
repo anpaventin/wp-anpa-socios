@@ -196,7 +196,8 @@ final class Test_ANPA_Socios_Grupos_Horarios extends TestCase {
 		$this->assertStringContainsString( 'max-width: none;', $css );
 		$this->assertStringContainsString( '.anpa-grupos-horarios-comedor', $css );
 		$this->assertStringContainsString( '.anpa-grupos-horarios-free', $css );
-		$this->assertStringContainsString( 'max-width: none;', $settings );
+		// 1.136.0: the settings styles moved from admin_styles() to the shared sheet.
+		$this->assertStringContainsString( 'max-width: none;', (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/admin-ui.css' ) );
 	}
 
 	public function test_grid_can_start_a_canonical_group_for_the_selected_course(): void {

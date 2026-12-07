@@ -169,7 +169,8 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 		$s = $this->fn( 'render_seguranza' );
 		$this->assertStringNotContainsString( 'ferramentas', $s, 'the course tools moved to Curso e centro' );
 		$this->assertStringContainsString( 'self::render_subsection_copias( $post_url );', $s );
-		$this->assertStringContainsString( "esc_html__( 'Axustes xerais', 'anpa-socios' ) . '</h1>'", $this->src( self::SETTINGS ) );
+		// 1.136.0: the h1 is printed by cabeceira() (header + lead line).
+		$this->assertStringContainsString( "self::cabeceira( __( 'Axustes xerais', 'anpa-socios' )", $this->src( self::SETTINGS ) );
 	}
 
 	// ── Contidos da web ───────────────────────────────────────────────
