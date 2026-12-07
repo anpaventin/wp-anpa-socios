@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.133.0] - Unreleased
+## [1.133.0] - 2026-12-07
 
 ### Changed
 - A «Baixa comunicada pola empresa» é agora un único botón «Baixa» en cada fila (nas matrículas do grupo e no Listado de matrículas), e as filas xa non pasan a dúas liñas. Ao premelo ábrese unha ventá co alumno/a e a actividade, as opcións «Efectiva xa» e «Ao remate do trimestre» e unha explicación do que pasa; con «Rexistrar» (que non se activa ata escoller unha opción) queda rexistrada a baixa, igual que antes. Xa non sae a pregunta de confirmación do navegador: a propia ventá é a confirmación.
