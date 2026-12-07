@@ -451,21 +451,22 @@ final class Test_ANPA_Socios_Seguridade_1128_T3 extends TestCase {
 	public function test_s10_without_the_field_or_for_another_package_the_behaviour_is_the_old_one(): void {
 		$GLOBALS['anpa_t3_ficheiro'] = $this->ficheiro_temporal( 'zip' );
 		ANPA_Socios_Updater::remember_download_sha256( $this->info( null ), array() );
-		$this->assertFalse( ANPA_Socios_Updater::verify_download( false, self::PAQUETE ), 'no sha256 published: WordPress downloads as always' );
+		// 1.132.0: «no sha256 published» used to install unchecked (assertFalse); now our package is refused (see Test_ANPA_Socios_Actualizador_1132).
+		$this->assertInstanceOf( WP_Error::class, ANPA_Socios_Updater::verify_download( false, self::PAQUETE ), 'no sha256 published: refused' );
 		ANPA_Socios_Updater::remember_download_sha256( $this->info( hash( 'sha256', 'x' ) ), array() );
-		$this->assertFalse( ANPA_Socios_Updater::verify_download( false, 'https://exemplo.org/outro.zip' ), 'a package the JSON said nothing about' );
+		$this->assertFalse( ANPA_Socios_Updater::verify_download( false, 'https://exemplo.org/outro.zip' ), 'a package that is not ours' );
 		$this->assertSame( '/tmp/x.zip', ANPA_Socios_Updater::verify_download( '/tmp/x.zip', self::PAQUETE ), 'an earlier filter already answered' );
 		$this->assertSame( array(), $GLOBALS['anpa_t3_descargas'], 'nothing was downloaded by us' );
 		// A newer JSON without the field forgets the old value.
 		ANPA_Socios_Updater::remember_download_sha256( $this->info( null ), array() );
-		$this->assertFalse( ANPA_Socios_Updater::verify_download( false, self::PAQUETE ) );
+		$this->assertInstanceOf( WP_Error::class, ANPA_Socios_Updater::verify_download( false, self::PAQUETE ), '1.132.0: forgetting the hash now means refusing our package' );
 		$this->assertNull( ANPA_Socios_Updater::remember_download_sha256( null, array() ) );
 	}
 
 	public function test_s10_the_filters_are_hooked_with_the_slug(): void {
 		$s = $this->src( 'includes/class-anpa-socios-updater.php' );
 		$this->assertStringContainsString( "add_filter( 'puc_request_info_result-' . self::SLUG, array( __CLASS__, 'remember_download_sha256' ), 11, 2 );", $s );
-		$this->assertStringContainsString( "add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 2 );", $s );
+		$this->assertStringContainsString( "add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 4 );", $s ); // 1.132.0: 4 args (hook_extra).
 	}
 
 	// ── S11: a future offer is not announced yet ─────────────────────

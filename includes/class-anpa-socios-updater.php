@@ -106,7 +106,7 @@ final class ANPA_Socios_Updater {
 		// 1.128.0: the sha256 the details JSON publishes for the package (when it does)
 		// is remembered at check time and verified when WordPress downloads the zip.
 		add_filter( 'puc_request_info_result-' . self::SLUG, array( __CLASS__, 'remember_download_sha256' ), 11, 2 );
-		add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 2 );
+		add_filter( 'upgrader_pre_download', array( __CLASS__, 'verify_download' ), 10, 4 );
 
 		// 1.63.1: the library ships Spanish but no Galician, so the «Check for
 		// updates» link and its result notice on the Plugins screen stayed in
@@ -150,7 +150,7 @@ final class ANPA_Socios_Updater {
 	 * Remembers `download_sha256` of the details JSON together with the package URL it
 	 * belongs to (the library's own update record drops unknown fields, and the download
 	 * happens in another request than the check). A JSON without the field clears it,
-	 * so the update behaves as before. Hooked after pin_download_url().
+	 * so the update is refused at download time (1.132.0). Hooked after pin_download_url().
 	 *
 	 * @since  1.128.0
 	 * @param  object|null $info   Library PluginInfo, or null.
@@ -167,41 +167,80 @@ final class ANPA_Socios_Updater {
 			delete_option( self::SHA256_OPTION );
 			return $info;
 		}
-		update_option( self::SHA256_OPTION, array( 'url' => (string) $info->download_url, 'sha256' => $sha ), false );
+		update_option( self::SHA256_OPTION, array( 'url' => (string) $info->download_url, 'sha256' => $sha, 'version' => isset( $info->version ) ? (string) $info->version : '' ), false );
 
 		return $info;
 	}
 
 	/**
-	 * `upgrader_pre_download`: when the details JSON published a sha256 for this very
-	 * package, downloads it, compares and refuses the update on a mismatch (nothing is
-	 * installed). Without a published sha256 for the package it returns `$reply` as it
-	 * came, so WordPress downloads as always.
+	 * `upgrader_pre_download`: for the package of THIS plugin, downloads it, compares it
+	 * with the sha256 the details JSON published and refuses the update (nothing is
+	 * installed, a line goes to the error log) when the JSON published none, when the
+	 * package is not the one announced, or when the download does not match. Packages of
+	 * other plugins and local files (manual zip upload) go through untouched.
 	 *
 	 * @since  1.128.0
-	 * @param  mixed $reply   False, or what an earlier filter answered.
-	 * @param  mixed $package Package URL.
+	 * @param  mixed $reply      False, or what an earlier filter answered.
+	 * @param  mixed $package    Package URL.
+	 * @param  mixed $upgrader   WP_Upgrader (unused).
+	 * @param  mixed $hook_extra Upgrade context; `plugin` is the basename on plugin updates.
 	 * @return mixed `$reply`, the path of the verified file, or a WP_Error.
 	 */
-	public static function verify_download( $reply, $package = '' ) {
-		$known = get_option( self::SHA256_OPTION, array() );
-		if ( false !== $reply || ! is_array( $known ) || ! is_string( $package ) || '' === $package || ( $known['url'] ?? '' ) !== $package ) {
+	public static function verify_download( $reply, $package = '', $upgrader = null, $hook_extra = array() ) {
+		unset( $upgrader );
+		if ( false !== $reply || ! is_string( $package ) || '' === $package || ! self::is_our_package( $package, $hook_extra ) ) {
 			return $reply;
 		}
-		$expected = (string) ( $known['sha256'] ?? '' );
+		$known = get_option( self::SHA256_OPTION, array() );
+		$known = is_array( $known ) ? $known : array();
+		if ( '' === (string) ( $known['sha256'] ?? '' ) ) {
+			return self::refuse( 'sen_pegada', $known, $package, __( 'A actualización non ten publicada a pegada (SHA-256), así que non se instalou nada. Téntao de novo máis tarde ou instala a versión á man.', 'anpa-socios' ) );
+		}
+		if ( ( $known['url'] ?? '' ) !== $package ) {
+			return self::refuse( 'url_distinta', $known, $package, __( 'A descarga da actualización non é a que anunciou o proxecto, así que non se instalou nada. Téntao de novo máis tarde ou instala a versión á man.', 'anpa-socios' ) );
+		}
+		$expected = (string) $known['sha256'];
 		$file     = download_url( $package );
 		if ( is_wp_error( $file ) ) {
 			return $file;
 		}
 		if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $expected ) || ! hash_equals( $expected, (string) hash_file( 'sha256', (string) $file ) ) ) {
 			wp_delete_file( (string) $file );
-			return new WP_Error(
-				'anpa_update_sha256',
-				__( 'A descarga da actualización non coincide coa pegada (SHA-256) que publicou o proxecto, así que non se instalou nada. Téntao de novo máis tarde ou instala a versión á man.', 'anpa-socios' )
-			);
+			return self::refuse( 'pegada_non_coincide', $known, $package, __( 'A descarga da actualización non coincide coa pegada (SHA-256) que publicou o proxecto, así que non se instalou nada. Téntao de novo máis tarde ou instala a versión á man.', 'anpa-socios' ) );
 		}
 
 		return $file;
+	}
+
+	/**
+	 * Whether a package being downloaded is this plugin's: a plugin update of this slug,
+	 * or a URL under this repo's release assets (the same rule pin_download_url() applies).
+	 *
+	 * @param  string $package    Package URL or local path.
+	 * @param  mixed  $hook_extra Upgrade context.
+	 * @return bool
+	 */
+	private static function is_our_package( string $package, $hook_extra ): bool {
+		$plugin = is_array( $hook_extra ) ? (string) ( $hook_extra['plugin'] ?? '' ) : '';
+
+		return 0 === strpos( $plugin, self::SLUG . '/' ) || self::is_allowed_download_url( $package );
+	}
+
+	/**
+	 * Logs a refusal (reason, version, URL without query or credentials) and builds the error.
+	 *
+	 * @param  string $reason  Short reason code.
+	 * @param  array  $known   Remembered update record.
+	 * @param  string $package Package URL.
+	 * @param  string $message Galician message for the admin.
+	 * @return WP_Error
+	 */
+	private static function refuse( string $reason, array $known, string $package, string $message ): WP_Error {
+		$parts = parse_url( $package );
+		$url   = is_array( $parts ) && isset( $parts['host'] ) ? ( $parts['scheme'] ?? 'https' ) . '://' . $parts['host'] . ( $parts['path'] ?? '' ) : '(non é unha URL)';
+		error_log( sprintf( '[anpa-socios] Actualización refusada (%s): versión %s, paquete %s', $reason, (string) ( $known['version'] ?? '?' ), $url ) );
+
+		return new WP_Error( 'anpa_update_sha256', $message );
 	}
 
 	/**
