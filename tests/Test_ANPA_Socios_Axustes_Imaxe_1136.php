@@ -114,4 +114,37 @@ final class Test_ANPA_Socios_Axustes_Imaxe_1136 extends TestCase {
 			$this->assertStringContainsString( 'button-link-delete ' . $c, $s, $c );
 		}
 	}
+
+	/** Step 2 visual fixes (LXC check): the editable tables scroll inside the card. */
+	public function test_contidos_tables_sit_in_a_scroll_wrapper_and_keep_their_tbody_for_the_scripts(): void {
+		foreach ( array( 'render_documentos_form' => 'anpa-documentos-table', 'render_enlaces_form' => 'anpa-enlaces-table', 'render_comedor_items_form' => 'anpa-comedor-table', 'render_libros_items_form' => 'anpa-libros-table' ) as $fn => $tabla ) {
+			$f = $this->fn( $fn );
+			$this->assertStringContainsString( '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table ' . $tabla . '">', $f, $fn );
+			$this->assertStringContainsString( '</tbody></table></div>', $f, $fn );
+			$this->assertStringContainsString( 'document.querySelector(".' . $tabla . ' tbody")', $f, 'new rows go into the same tbody' );
+		}
+		// The Xunta directiva table is in another file: its form table scrolls through CSS.
+		$this->assertStringContainsString( '.anpa-cfg form.anpa-form > table.widefat { display: block;', $this->css() );
+		$css = $this->css();
+		$this->assertMatchesRegularExpression( '/\.anpa-ui-table-scroll\s*\{[^}]*overflow-x:\s*auto/', $css );
+		$this->assertMatchesRegularExpression( '/anpa-libros-table input[^{]*\{[^}]*min-width:\s*90px/', $css );
+		$this->assertMatchesRegularExpression( '/input\.regular-text[^{]*\{[^}]*min-width:\s*200px/', $css );
+	}
+
+	public function test_contidos_sub_labels_are_sub_headings_with_one_class(): void {
+		foreach ( array( 'render_documentos_form', 'render_enlaces_form', 'render_comedor_items_form', 'render_libros_items_form' ) as $fn ) {
+			$this->assertStringContainsString( "echo '<h3 class=\"anpa-ui-subhead\">'", $this->fn( $fn ), $fn );
+		}
+		$this->assertStringContainsString( '<h3 class="anpa-ui-subhead">%s</h3>', $this->fn( 'render_tab_contenido' ) );
+		$this->assertMatchesRegularExpression( '/\.anpa-cfg h3\.anpa-ui-subhead\s*\{[^}]*font-size:\s*13px;[^}]*font-weight:\s*600/', $this->css() );
+	}
+
+	public function test_zona_sensible_warn_rule_wins_inside_anpa_cfg(): void {
+		$this->assertMatchesRegularExpression( '/\.anpa-cfg \.anpa-ui-card--warn\s*\{[^}]*border-top-color:\s*var\(--anpa-admin-warn\)/', $this->css() );
+	}
+
+	public function test_tabs_wrap_at_600px_and_the_restore_file_input_has_a_label_in_a_form_row(): void {
+		$this->assertMatchesRegularExpression( '/@media \(max-width: 600px\)\s*\{[^@]*\.anpa-cfg \.nav-tab-wrapper\s*\{[^}]*flex-wrap:\s*wrap/', $this->css() );
+		$this->assertStringContainsString( '<tr><th scope="row"><label for="rs-file">', $this->fn( 'render_subsection_copias' ) );
+	}
 }

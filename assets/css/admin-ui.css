@@ -157,3 +157,20 @@
 .anpa-cfg .anpa-ui-card__body { overflow-x: auto; }
 .anpa-cfg .anpa-ui-card .widefat, .anpa-cfg .anpa-ui-card .anpa-ui-table { margin-top: 0; }
 .anpa-cfg .anpa-ui-card .anpa-ui-table.anpa-ui-mt-sm { margin-top: 8px; }
+
+/* ── 1.136.0 · Visual fixes after the LXC check ── */
+/* Editable tables scroll inside the card instead of crushing their fields */
+.anpa-ui-table-scroll { overflow-x: auto; max-width: 100%; margin: 0 0 12px; }
+.anpa-ui-table-scroll > .anpa-ui-table { margin-bottom: 0; min-width: 100%; width: auto; }
+.anpa-cfg .anpa-ui-table-scroll input.small-text, .anpa-cfg .anpa-ui-table-scroll input[type="text"].small-text, .anpa-cfg .anpa-libros-table input, .anpa-cfg .anpa-comedor-table input { min-width: 90px; }
+.anpa-cfg .anpa-ui-table-scroll input.regular-text { min-width: 200px; }
+/* The board (Xunta directiva) table sits directly in its form: it scrolls itself */
+.anpa-cfg form.anpa-form > table.widefat { display: block; max-width: 100%; overflow-x: auto; }
+.anpa-cfg h3.anpa-ui-subhead { margin: 18px 0 6px; font-size: 13px; font-weight: 600; line-height: 1.4; color: #1d2327; }
+.anpa-cfg .anpa-ui-card h3.anpa-ui-subhead:first-child { margin-top: 0; }
+/* Same specificity as the other .anpa-cfg card rules, so the accent shows */
+.anpa-cfg .anpa-ui-card--warn { border-top-color: var(--anpa-admin-warn); }
+@media (max-width: 600px) {
+	.anpa-cfg .nav-tab-wrapper { display: flex; flex-wrap: wrap; overflow: visible; gap: 4px; }
+	.anpa-cfg .nav-tab { flex: 0 1 auto; margin: 0; }
+}

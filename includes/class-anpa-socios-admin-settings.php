@@ -1881,7 +1881,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// The category row is already printed by render_tabs() → render_section_nav()
 		// for every tab; printing it again here showed two identical rows.
-		printf( '<h3>%s</h3>', esc_html( $sections[ $active ] ?? $active ) );
+		printf( '<h3 class="anpa-ui-subhead">%s</h3>', esc_html( $sections[ $active ] ?? $active ) );
 
 		// Form
 		echo '<form method="post" action="' . $post_url . '" class="anpa-form">';
@@ -1966,9 +1966,9 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_documentos_form( array $documentos, string $post_url ): void {
-		echo '<h3>' . esc_html__( 'Documentos', 'anpa-socios' ) . '</h3>';
+		echo '<h3 class="anpa-ui-subhead">' . esc_html__( 'Documentos', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="anpa-ui-table anpa-documentos-table">';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table anpa-documentos-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de documentos', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'ID', 'anpa-socios' ) . '</th>';
@@ -1991,7 +1991,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 
 		echo '<p><button type="button" class="button button-secondary anpa-add-doc">' . esc_html__( 'Engadir documento', 'anpa-socios' ) . '</button></p>';
 
@@ -2027,9 +2027,9 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_enlaces_form( array $enlaces, string $post_url ): void {
-		echo '<h3>' . esc_html__( 'Enlaces', 'anpa-socios' ) . '</h3>';
+		echo '<h3 class="anpa-ui-subhead">' . esc_html__( 'Enlaces', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="anpa-ui-table anpa-enlaces-table">';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table anpa-enlaces-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de enlaces', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Título', 'anpa-socios' ) . '</th>';
@@ -2050,7 +2050,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 
 		echo '<p><button type="button" class="button button-secondary anpa-add-link">' . esc_html__( 'Engadir enlace', 'anpa-socios' ) . '</button></p>';
 
@@ -2085,9 +2085,9 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_comedor_items_form( array $items, string $post_url ): void {
-		echo '<h3>' . esc_html__( 'Menús do Comedor', 'anpa-socios' ) . '</h3>';
+		echo '<h3 class="anpa-ui-subhead">' . esc_html__( 'Menús do Comedor', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="anpa-ui-table anpa-comedor-table">';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table anpa-comedor-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de menús', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Data', 'anpa-socios' ) . '</th>';
@@ -2110,7 +2110,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 
 		echo '<p><button type="button" class="button button-secondary anpa-add-menu">' . esc_html__( 'Engadir menú', 'anpa-socios' ) . '</button></p>';
 
@@ -2159,9 +2159,9 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	private static function render_libros_items_form( array $items, string $post_url ): void {
-		echo '<h3>' . esc_html__( 'Libros', 'anpa-socios' ) . '</h3>';
+		echo '<h3 class="anpa-ui-subhead">' . esc_html__( 'Libros', 'anpa-socios' ) . '</h3>';
 
-		echo '<table class="anpa-ui-table anpa-libros-table">';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table anpa-libros-table">';
 		echo '<caption class="screen-reader-text">' . esc_html__( 'Lista de libros', 'anpa-socios' ) . '</caption>';
 		echo '<thead><tr>';
 		echo '<th scope="col">' . esc_html__( 'Curso', 'anpa-socios' ) . '</th>';
@@ -2194,7 +2194,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 
 		// Add book button
 		echo '<p><button type="button" class="button button-secondary anpa-add-libro">' . esc_html__( 'Engadir libro', 'anpa-socios' ) . '</button></p>';
