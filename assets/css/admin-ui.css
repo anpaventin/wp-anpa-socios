@@ -174,3 +174,6 @@
 	.anpa-cfg .nav-tab-wrapper { display: flex; flex-wrap: wrap; overflow: visible; gap: 4px; }
 	.anpa-cfg .nav-tab { flex: 0 1 auto; margin: 0; }
 }
+
+/* ── 1.136.0 · Colaboradores: numeric cells ── */
+.anpa-ui-table .anpa-ui-num { text-align: right; }

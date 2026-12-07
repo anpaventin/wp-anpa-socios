@@ -124,7 +124,8 @@ final class Test_ANPA_Socios_Colab_Curso_Admin extends TestCase {
 			$this->assertStringContainsString( 'ANPA_Socios_Colab_Curso::' . $c, $r, $c );
 		}
 		foreach ( array(
-			'id="colab-curso"',
+			// 1.136.0: the anchor id is the second argument of card_open().
+			"'colab-curso' )",
 			'Correo de comezo de curso aos establecementos',
 			'Notificar comezo do curso',
 			'Os dados de baixa pola xunta: non reciben nada.',

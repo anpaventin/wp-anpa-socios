@@ -64,3 +64,28 @@ th.anpa-sortable:hover {
 	border: 1px solid #c3c4c7;
 	margin-right: -1px;
 }
+
+/* ── 1.136.0 · Colaboradores, aspecto común (replaces the old inline styles) ── */
+.anpa-colab-bloque { max-width: 860px; }
+.anpa-colab-bloque-l { display: block; }
+.anpa-colab-lista { list-style: disc; padding-left: 1.5em; }
+.anpa-colab-detalle { margin: 12px 0; }
+.anpa-colab-mostra-correo { background: #fff; border: 1px solid #dcdcde; padding: 8px 12px; }
+.anpa-colab-item { max-width: 860px; margin: 0 0 16px; padding: 0 0 8px; border-bottom: 1px dashed #c3c4c7; }
+.anpa-colab-item:last-child { border-bottom: 0; }
+.anpa-colab-item .anpa-ui-table-scroll { margin-bottom: 8px; }
+.anpa-colab-cambia th, .anpa-colab-cambia td { background: #fff4e5; }
+.anpa-colab-kv { max-width: 860px; }
+.anpa-colab-estreita { margin: 4px 0; max-width: 360px; }
+.anpa-colab-inline { display: inline; }
+.anpa-colab-baixa { margin-top: 6px; }
+.anpa-colab-baixa form { margin-top: 8px; max-width: 360px; }
+.anpa-colab-logo-carne { display: block; max-height: 64px; margin-bottom: 6px; }
+.anpa-colab-imaxe-dta { float: right; max-width: 96px; max-height: 96px; margin-left: 12px; }
+.anpa-colab-filtros { margin: 12px 0; }
+.anpa-colab-filtros input.anpa-colab-familia { width: 16em; }
+.anpa-colab-mini { vertical-align: middle; }
+.anpa-cfg .anpa-colab-item h3.anpa-ui-subhead { margin-top: 0; }
+@media (max-width: 600px) {
+	.anpa-colab-imaxe-dta { max-width: 64px; }
+}

@@ -188,7 +188,8 @@ final class Test_ANPA_Socios_Colab_Procedemento extends TestCase {
 		$this->assertStringContainsString( 'ANPA_Socios_Colab_Admin::url( $vista )', $l );
 		$fontes = $this->fontes();
 		foreach ( array( 'colab-solicitudes', 'colab-contactos', 'colab-publicacion', 'colab-material-mostrador', 'colab-acordo', 'colab-curso' ) as $id ) {
-			$this->assertStringContainsString( 'id="' . $id . '"', $fontes, $id );
+			// 1.136.0: a card title carries its anchor as card_open( ..., 'id' ).
+			$this->assertTrue( false !== strpos( $fontes, 'id="' . $id . '"' ) || false !== strpos( $fontes, "'" . $id . "' )" ), $id );
 		}
 		foreach ( array( 'captacion', 'materiais' ) as $vista ) {
 			$this->assertStringContainsString( "const VISTA = '" . $vista . "';", $fontes, $vista );

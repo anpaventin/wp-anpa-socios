@@ -82,8 +82,9 @@ final class Test_ANPA_Socios_Colab_Taboa extends TestCase {
 		$adm = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
 		$this->assertStringContainsString( 'style="max-width:1300px" data-colab-taboa data-colab-filtro="6"', $cap, 'contactos' );
 		$this->assertStringContainsString( '<table class="widefat striped" data-colab-taboa><thead>', $cap, 'resoltas' );
-		$this->assertStringContainsString( 'style="max-width:1100px" data-colab-taboa><thead><tr><th>\' . esc_html__( \'Comercio\'', $adm );
-		$this->assertStringContainsString( 'style="max-width:1200px" data-colab-taboa><thead><tr><th data-sen-orde></th><th>\' . esc_html__( \'Oferta\'', $adm );
+		// 1.136.0: no inline max-width; the common table class (in its scroll wrapper) instead.
+		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa><thead><tr><th>\' . esc_html__( \'Comercio\'', $adm );
+		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa><thead><tr><th data-sen-orde></th><th>\' . esc_html__( \'Oferta\'', $adm );
 		$this->assertStringContainsString( 'data-sen-orde></th></tr></thead>', $cap, 'actions column of contactos is not sortable' );
 		$this->assertStringContainsString( 'data-sen-orde></th></tr></thead>', $adm, 'actions columns are not sortable' );
 		$this->assertStringContainsString( 'data-orde="\' . (int) $cando . \'"', $cap, 'contact date sorts by timestamp' );

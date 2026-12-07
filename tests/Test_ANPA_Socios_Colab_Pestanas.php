@@ -133,7 +133,8 @@ final class Test_ANPA_Socios_Colab_Pestanas extends TestCase {
 		$x = $this->fn( 'render_vista_axustes' );
 		$this->assertStringContainsString( '<input type="hidden" name="action" value="anpa_colab_axustes">', $x );
 		$this->assertStringContainsString( 'name="logo_carne"', $x );
-		$this->assertStringContainsString( "esc_html__( 'Páxinas', 'anpa-socios' )", $x );
+		// 1.136.0: the section heading is a card (card_open), not an h2 echoed in place.
+		$this->assertStringContainsString( "card_open( __( 'Páxinas', 'anpa-socios' ) )", $x );
 		// Each section is printed once, from its tab.
 		foreach ( array( 'render_propostas', 'render_pendentes', 'render_comercios', 'render_oferta_editar', 'render_ofertas', 'render_consultas' ) as $f ) {
 			$this->assertSame( 1, substr_count( $this->src(), 'self::' . $f . '(' ), $f );
@@ -200,7 +201,8 @@ final class Test_ANPA_Socios_Colab_Pestanas extends TestCase {
 		$sen = $this->privado( 'etiqueta_pestana', array( array( 'etiqueta' => 'Vantaxes', 'pendentes' => 0 ) ) );
 		$this->assertSame( 'Vantaxes', $sen );
 		$con = $this->privado( 'etiqueta_pestana', array( array( 'etiqueta' => 'Vantaxes', 'pendentes' => 2 ) ) );
-		$this->assertStringStartsWith( 'Vantaxes <span aria-hidden="true">(2)</span>', $con );
+		// 1.136.0: the counter is an anpa-ui-badge (number visible, text for screen readers).
+		$this->assertStringStartsWith( 'Vantaxes <span class="anpa-ui-badge anpa-ui-badge--warn"><span aria-hidden="true">2</span>', $con );
 		$this->assertStringContainsString( '<span class="screen-reader-text">(2 pendentes)</span>', $con );
 		$un = $this->privado( 'etiqueta_pestana', array( array( 'etiqueta' => 'Establecementos', 'pendentes' => 1 ) ) );
 		$this->assertStringContainsString( '(1 pendente)', $un );

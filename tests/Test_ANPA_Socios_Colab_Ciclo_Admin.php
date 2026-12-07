@@ -138,7 +138,8 @@ final class Test_ANPA_Socios_Colab_Ciclo_Admin extends TestCase {
 		$this->assertStringEndsWith( '…', $longo['motivo'] );
 		// Printed escaped.
 		$c = $this->fn( 'render_comercios' );
-		$this->assertStringContainsString( "esc_html( \$estado['estado'] )", $c );
+		// 1.136.0: the state text is printed through badge() (escaped there), same text.
+		$this->assertStringContainsString( "self::badge( \$estado['estado'], \$slug_estado )", $c );
 		$this->assertStringContainsString( "'<br><small>' . esc_html( \$estado['motivo'] ) . '</small>'", $c );
 	}
 
