@@ -287,8 +287,8 @@ final class Test_ANPA_Socios_Colab_Bloqueos_1131 extends TestCase {
 		$this->db->lock = 0;
 		$r              = ANPA_Socios_Colab_Service::aplicar_uso( 7, 3, 5 );
 		$this->assertInstanceOf( WP_Error::class, $r );
-		$this->assertSame( 'anpa_colab_sen_usos', $r->get_error_code() );
-		$this->assertSame( 409, $r->get_error_data()['status'] );
+		$this->assertSame( 'anpa_colab_ocupado', $r->get_error_code(), '1.132.0: not «no uses left»' );
+		$this->assertSame( 503, $r->get_error_data()['status'] );
 		$this->assertSame( array(), $this->db->escritas, 'no use row written' );
 		$this->assertSame( array( 'GET' ), $this->db->bloqueos, 'no release of a lock never taken' );
 

@@ -125,16 +125,6 @@ final class ANPA_Socios_Colab_Publicacion {
 	const ACCION_ESPECIAL = 'anpa_colab_publicar_especial';
 
 	/**
-	 * Since the owner's rule of 2026-11-27 a week without NEW offers never
-	 * publishes anything; the old setting is ignored.
-	 *
-	 * @deprecated 1.105.0
-	 */
-	public static function sempre(): bool {
-		return false;
-	}
-
-	/**
 	 * 1.105.0 «Correo ás familias» setting, no longer edited: only when it is
 	 * stored as '1' do the months that were never saved start with the email
 	 * ticked.

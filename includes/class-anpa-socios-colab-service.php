@@ -2214,8 +2214,12 @@ final class ANPA_Socios_Colab_Service {
 			$n  = $wpdb->query( $wpdb->prepare( "INSERT INTO {$u} ( oferta_id, comercio_id, familia_id, creado_ts, desfeito_ts ) SELECT o.id, o.comercio_id, %d, %d, 0 FROM {$o} o, ( SELECT COUNT(*) AS usados FROM {$u} x JOIN {$o} y ON y.id = x.oferta_id WHERE x.oferta_id = %d AND x.familia_id = %d AND x.desfeito_ts = 0 AND x.creado_ts > GREATEST( y.usos_dende_ts, IF( y.usos_periodo = 'dia', %d, 0 ) ) ) k WHERE o.id = %d AND o.comercio_id = %d AND o.estado = %s AND o.usos_familia > 0 AND k.usados < o.usos_familia", $familia_id, time(), $oferta_id, $familia_id, self::dia_dende(), $oferta_id, $comercio_id, ANPA_Socios_Colab::APROBADA ) );
 			return array( $n, (int) $wpdb->insert_id );
 		} );
-		$n  = is_array( $res ) ? $res[0] : 0;
-		$id = is_array( $res ) ? $res[1] : 0;
+		if ( ! is_array( $res ) ) {
+			// 1.132.0: the lock did not answer: nothing was registered, and it is not «no uses left».
+			return new WP_Error( 'anpa_colab_ocupado', __( 'Non se puido rexistrar agora. Téntao de novo nun momento.', 'anpa-socios' ), array( 'status' => 503 ) );
+		}
+		$n  = $res[0];
+		$id = $res[1];
 		// phpcs:enable
 		if ( 1 !== (int) $n || $id <= 0 ) {
 			$mensaxe = 'dia' === (string) $fila['usos_periodo']

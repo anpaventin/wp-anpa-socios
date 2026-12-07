@@ -201,9 +201,6 @@ class ANPA_Socios_REST {
 		if ( 'erro_bd' === $r ) {
 			return new WP_Error( 'anpa_socios_db_error', __( 'Erro interno', 'anpa-socios' ), array( 'status' => 500 ) );
 		}
-		if ( 'erro_correo' === $r ) {
-			return new WP_Error( 'anpa_socios_mail_error', __( 'Erro ao enviar, téntao de novo', 'anpa-socios' ), array( 'status' => 500 ) );
-		}
 
 		return self::resposta_xenerica();
 	}

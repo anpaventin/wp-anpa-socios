@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - O actualizador xa non instala unha actualización do plugin se o ficheiro de detalles non trae a pegada SHA-256 ou se a descarga non é a anunciada: non se instala nada e queda un aviso no rexistro de erros. As actualizacións doutros plugins e a subida manual do zip non cambian.
+- Os contadores que aínda se lían e escribían sen bloqueo pasan ao mesmo bloqueo seguro que o resto: envíos do código de cambio de correo, espera entre reactivacións, intentos de contrasinal da clave bancaria e marca de fallo da descarga de logos. Os límites (cambio de correo, espera de reactivación) denegan se non se consegue o bloqueo; os fallos (contrasinal errado, logo que falla) rexístranse igualmente. O historial de códigos de acceso xa estaba baixo bloqueo.
+
+### Changed
+- Na caixa, se o bloqueo non responde ao usar unha oferta, avisa «Non se puido rexistrar agora. Téntao de novo nun momento.» (erro 503) en vez de dicir que a familia non ten usos. O caso real de non quedar usos mantén a súa mensaxe.
+- Limpeza de código sen uso: a rama de erro de correo de «solicitar código», que xa nunca se alcanzaba, e as funcións antigas marcadas como obsoletas sen ningunha chamada.
 
 ## [1.131.0] - 2026-12-06
 

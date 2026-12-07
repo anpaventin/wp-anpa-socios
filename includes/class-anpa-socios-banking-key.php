@@ -227,11 +227,19 @@ final class ANPA_Socios_Banking_Key {
 	 */
 	public static function passphrase_failed( string $actor ): void {
 		$key = self::passphrase_lock_key( $actor );
-		set_transient( $key, (int) get_transient( $key ) + 1, self::PASSPHRASE_LOCK_SECONDS );
 
-		// 1.117.0: the site-wide counter (not cleared by a right passphrase).
-		$sitio = (int) get_transient( self::PASSPHRASE_SITE_KEY ) + 1;
-		set_transient( self::PASSPHRASE_SITE_KEY, $sitio, self::PASSPHRASE_LOCK_SECONDS );
+		// 1.132.0: both counters are read and written as one step (shared named lock). A failure
+		// must not be lost: without the lock the step still runs, so a wrong passphrase always counts.
+		$paso = static function () use ( $key ): int {
+			set_transient( $key, (int) get_transient( $key ) + 1, self::PASSPHRASE_LOCK_SECONDS );
+
+			// 1.117.0: the site-wide counter (not cleared by a right passphrase).
+			$sitio = (int) get_transient( self::PASSPHRASE_SITE_KEY ) + 1;
+			set_transient( self::PASSPHRASE_SITE_KEY, $sitio, self::PASSPHRASE_LOCK_SECONDS );
+
+			return $sitio;
+		};
+		$sitio = (int) ANPA_Socios_Rate_Limiter::baixo_bloqueo( self::PASSPHRASE_SITE_KEY, $paso, $paso );
 		if ( self::PASSPHRASE_SITE_MAX_FAILS === $sitio && class_exists( 'ANPA_Socios_Admin_Shared' ) ) {
 			// Recorded once, when the lock starts (never the phrase typed).
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( trim( $actor ) ), 'admin', 'clave_bancaria', 'frase', 'frase_bloqueo_sitio' );

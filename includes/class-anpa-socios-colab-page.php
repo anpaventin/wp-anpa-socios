@@ -59,14 +59,6 @@ final class ANPA_Socios_Colab_Page {
 	}
 
 	/**
-	 * @deprecated 1.105.0 Use url_caixa().
-	 * @return string
-	 */
-	public static function url_verificar(): string {
-		return self::url_caixa();
-	}
-
-	/**
 	 * URL of the shops' panel page ('' when there is none yet).
 	 *
 	 * @return string

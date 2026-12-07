@@ -41,8 +41,21 @@ final class Test_ANPA_Socios_Seguridade_Clave extends TestCase {
 		}
 	}
 
+	/** @var mixed */
+	private $wpdb_antes;
+
 	protected function setUp(): void {
 		$GLOBALS['anpa_test_transients'] = array();
+		// 1.132.0: the attempt counter runs under the shared named lock, which needs a $wpdb that answers GET_LOCK.
+		$this->wpdb_antes = $GLOBALS['wpdb'] ?? null;
+		$GLOBALS['wpdb']  = new class() {
+			public function prepare( $q, ...$args ) { return (string) $q; }
+			public function get_var( $q ) { return 1; }
+		};
+	}
+
+	protected function tearDown(): void {
+		$GLOBALS['wpdb'] = $this->wpdb_antes;
 	}
 
 	// ── Passphrase generator ──────────────────────────────────────

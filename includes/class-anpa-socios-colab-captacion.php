@@ -1980,7 +1980,11 @@ final class ANPA_Socios_Colab_Captacion {
 			}
 			$r = self::gardar_logo_contacto( $id, array(), (string) $c['logo_orixe'], false );
 			if ( is_wp_error( $r ) ) {
-				set_transient( 'anpa_colab_logo_fallo_' . $id, 1, 6 * HOUR_IN_SECONDS );
+				// 1.132.0: the failure is recorded under the shared lock; without it the step still runs (a failure is never lost).
+				$marca = static function () use ( $id ): bool {
+					return set_transient( 'anpa_colab_logo_fallo_' . $id, 1, 6 * HOUR_IN_SECONDS );
+				};
+				ANPA_Socios_Rate_Limiter::baixo_bloqueo( 'anpa_colab_logo_fallo_' . $id, $marca, $marca );
 				++$fallados;
 			} else {
 				++$feitos;

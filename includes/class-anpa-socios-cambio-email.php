@@ -75,11 +75,19 @@ final class ANPA_Socios_Cambio_Email {
 		$ambito   = 'p2_' === $ambito ? 'p2_' : '';
 		$novo     = strtolower( trim( $novo ) );
 		$chave_n  = 'anpa_cambio_email_n_' . $ambito . $socio_id;
-		$enviados = (int) get_transient( $chave_n );
-		if ( $enviados >= self::CODIGO_ENVIOS_HORA ) {
+		// 1.132.0: read, check and count as one step (shared named lock). A limit: without the lock the request is refused.
+		$permitido = ANPA_Socios_Rate_Limiter::baixo_bloqueo( $chave_n, static function () use ( $chave_n ): bool {
+			$enviados = (int) get_transient( $chave_n );
+			if ( $enviados >= self::CODIGO_ENVIOS_HORA ) {
+				return false;
+			}
+			set_transient( $chave_n, $enviados + 1, HOUR_IN_SECONDS );
+
+			return true;
+		} );
+		if ( true !== $permitido ) {
 			return new WP_Error( 'anpa_area_rate_limited', __( 'Demasiados intentos. Téntao de novo máis tarde.', 'anpa-socios' ), array( 'status' => 429 ) );
 		}
-		set_transient( $chave_n, $enviados + 1, HOUR_IN_SECONDS );
 
 		$codigo = ANPA_Socios_Codigo_Generator::generate();
 		// 1.129.0: the mail also carries a link (for the member's own address): its token

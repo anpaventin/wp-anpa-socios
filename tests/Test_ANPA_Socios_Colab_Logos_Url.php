@@ -135,6 +135,12 @@ final class ANPA_Logos_Url_Fake_Wpdb {
 	public $contactos = array();
 	public $comercios = array();
 	public $updates   = array();
+	/** @var mixed What GET_LOCK answers (1 = obtained). */
+	public $lock      = 1;
+
+	public function get_var( $q ) {
+		return false !== strpos( (string) $q, 'GET_LOCK' ) ? $this->lock : 1;
+	}
 
 	public function prepare( $q, ...$args ) {
 		return $q . '|' . implode( ',', array_map( 'strval', $args ) );
@@ -450,6 +456,15 @@ final class Test_ANPA_Socios_Colab_Logos_Url extends TestCase {
 		$r       = ANPA_Socios_Colab_Captacion::descargar_logos_pendentes();
 		$this->assertSame( array( 'feitos' => 0, 'fallados' => 0, 'restantes' => 1, 'bloqueados' => 1 ), $r );
 		$this->assertCount( $pedidos, $this->pedidos(), 'no request while blocked' );
+	}
+
+	public function test_1132_a_failed_link_is_still_blocked_when_the_lock_is_not_obtained(): void {
+		$this->contacto( 3, 0, 'https://x.gal/novo.png' );
+		$GLOBALS['wpdb']->lock = 0;
+		$this->resposta( 404 );
+		$r = ANPA_Socios_Colab_Captacion::descargar_logos_pendentes();
+		$this->assertSame( array( 'feitos' => 0, 'fallados' => 1, 'restantes' => 1, 'bloqueados' => 1 ), $r, 'the failure is recorded without the lock' );
+		$this->assertSame( 1, $GLOBALS['anpa_test_transients']['anpa_colab_logo_fallo_3'] );
 	}
 
 	public function test_a_pending_contact_that_is_not_blocked_is_not_counted_as_blocked(): void {

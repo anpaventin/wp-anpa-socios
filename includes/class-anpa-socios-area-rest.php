@@ -333,23 +333,32 @@ class ANPA_Socios_Area_REST {
 		// Per-email cooldown: avoid repeated junta notifications if an account
 		// is flipped back to baixa and re-requested (low-grade abuse guard).
 		$cooldown_key = 'anpa_reactivar_cd_' . md5( $email );
-		if ( false !== get_transient( $cooldown_key ) ) {
-			return self::reactivar_generic();
-		}
+		// 1.132.0: check, change and cooldown as one step (shared named lock), so parallel requests
+		// cannot both pass the cooldown. A limit: without the lock nothing changes.
+		$reactivada = ANPA_Socios_Rate_Limiter::baixo_bloqueo( $cooldown_key, static function () use ( $cooldown_key, $email ): bool {
+			if ( false !== get_transient( $cooldown_key ) ) {
+				return false;
+			}
 
-		global $wpdb;
-		self::clear_db_error();
-		$updated = $wpdb->update(
-			$wpdb->prefix . 'anpa_socios',
-			// 1.83.0: baixa_en cleared — a member coming back no longer counts towards the deletion.
-			array( 'estado' => 'pendiente_alta', 'actualizado_en' => current_time( 'mysql' ), 'baixa_en' => null ),
-			array( 'email' => $email, 'estado' => 'baixa' ),
-			array( '%s', '%s', '%s' ),
-			array( '%s', '%s' )
-		);
-
-		if ( is_int( $updated ) && $updated > 0 ) {
+			global $wpdb;
+			self::clear_db_error();
+			$updated = $wpdb->update(
+				$wpdb->prefix . 'anpa_socios',
+				// 1.83.0: baixa_en cleared — a member coming back no longer counts towards the deletion.
+				array( 'estado' => 'pendiente_alta', 'actualizado_en' => current_time( 'mysql' ), 'baixa_en' => null ),
+				array( 'email' => $email, 'estado' => 'baixa' ),
+				array( '%s', '%s', '%s' ),
+				array( '%s', '%s' )
+			);
+			if ( ! is_int( $updated ) || $updated <= 0 ) {
+				return false;
+			}
 			set_transient( $cooldown_key, 1, DAY_IN_SECONDS );
+
+			return true;
+		} );
+
+		if ( true === $reactivada ) {
 			ANPA_Socios_Email::enviar_aviso_reactivacion( $email );
 			ANPA_Socios_Admin_Shared::write_audit_actor( strtolower( $email ), 'socio', 'socio', strtolower( $email ), 'reactivacion_solicitada' );
 		}
@@ -1735,18 +1744,6 @@ class ANPA_Socios_Area_REST {
 	}
 
 	/**
-	 * Extracts the member-area token from the custom request header.
-	 *
-	 * @since  1.1.0
-	 * @deprecated 1.4.0 Use get_session_token() instead.
-	 * @param  WP_REST_Request $request Incoming request.
-	 * @return string
-	 */
-	private static function get_area_token( WP_REST_Request $request ): string {
-		return self::get_session_token( $request, 'X-Anpa-Area-Token' );
-	}
-
-	/**
 	 * Returns the current request IP using REMOTE_ADDR only.
 	 *
 	 * @since  1.1.0
@@ -1844,18 +1841,6 @@ class ANPA_Socios_Area_REST {
 		}
 
 		return array_map( 'strval', $profile );
-	}
-
-	/**
-	 * Deletes a session row by id (socio sessions table).
-	 *
-	 * @since  1.1.0
-	 * @deprecated 1.4.0 Use delete_session_row() instead.
-	 * @param  int $session_id Session row id.
-	 * @return void
-	 */
-	private static function delete_session_by_id( int $session_id ): void {
-		self::delete_session_row( ANPA_Socios_DB::tabela_sesions(), $session_id );
 	}
 
 	/**
