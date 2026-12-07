@@ -100,19 +100,26 @@ final class ANPA_Socios_Admin_Settings {
 	 * @return void
 	 */
 	public static function register_menu(): void {
-		$inicio = add_menu_page(
+		// 1.134.0: the top-level page IS «Inicio» (the summary); the first submenu
+		// entry has the same slug, so WordPress shows it first under that name and
+		// the top-level click opens it. (Until 1.133.0 it redirected to Socios.)
+		add_menu_page(
 			esc_html__( 'ANPA Socios', 'anpa-socios' ),
 			ANPA_Socios_Config::menu_name(),
 			self::CAP,
 			self::OVERVIEW_SLUG,
-			array( __CLASS__, 'render_overview_page' ),
+			array( 'ANPA_Socios_Admin_Inicio_Page', 'render' ),
 			'dashicons-groups',
 			58
 		);
-		// 1.111.0: the old start page only sends on to Xestión.
-		if ( is_string( $inicio ) && '' !== $inicio && function_exists( 'add_action' ) ) {
-			add_action( 'load-' . $inicio, array( __CLASS__, 'redirect_overview' ) );
-		}
+		add_submenu_page(
+			self::OVERVIEW_SLUG,
+			esc_html__( 'Inicio', 'anpa-socios' ),
+			esc_html__( 'Inicio', 'anpa-socios' ),
+			self::CAP,
+			self::OVERVIEW_SLUG,
+			array( 'ANPA_Socios_Admin_Inicio_Page', 'render' )
+		);
 		// 1.111.0: Xestión and Extraescolares (the same application, one entry per module).
 		ANPA_Socios_Admin_Management_Page::register_menu( self::OVERVIEW_SLUG, self::CAP );
 		// 1.64.0/1.65.0: the fase35 «Rexistro de envíos» screen was retired and removed
@@ -128,7 +135,6 @@ final class ANPA_Socios_Admin_Settings {
 			add_filter( 'parent_file', array( __CLASS__, 'menu_pai_das_plantillas' ) );
 			add_filter( 'submenu_file', array( __CLASS__, 'menu_fillo_das_plantillas' ) );
 		}
-		remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG );
 	}
 
 	/**
@@ -248,17 +254,6 @@ final class ANPA_Socios_Admin_Settings {
 	}
 
 	/**
-	 * 1.111.0: the old start page (`?page=anpa-socios`) goes to Xestión
-	 * (which itself sends a clean install to the setup wizard).
-	 *
-	 * @return void
-	 */
-	public static function redirect_overview(): void {
-		wp_safe_redirect( admin_url( 'admin.php?page=' . ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ) );
-		exit;
-	}
-
-	/**
 	 * 1.111.0: an old link to Contidos da web goes to «Contidos da web».
 	 *
 	 * @return void
@@ -333,44 +328,6 @@ final class ANPA_Socios_Admin_Settings {
 			self::DOCS_SLUG,
 			array( __CLASS__, 'render_docs_page' )
 		);
-	}
-
-	/**
-	 * Renders a short overview instead of duplicating the operational screen.
-	 *
-	 * @return void
-	 */
-	public static function render_overview_page(): void {
-		if ( ! current_user_can( self::CAP ) ) {
-			wp_die( esc_html__( 'Acceso non permitido.', 'anpa-socios' ) );
-		}
-
-		// 1.111.0: only shown if the redirect to Xestión (redirect_overview) did not run.
-		$destinations = array(
-			array( 'Socios', 'Xestiona socios/as, fillos/as e as operacións (aprobacións, correos, listados).', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
-			array( 'Extraescolares', 'Matrículas, grupos e horarios, actividades, empresas, o curso e os prazos.', ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG ),
-			array( 'Axustes', 'Axustes xerais: asociación, socios, curso e centro, correos e avisos, seguridade e copias.', self::SETTINGS_SLUG ),
-			array( 'Axuda', 'Consulta as guías de uso, seguridade, copias e operación diaria.', self::DOCS_SLUG ),
-		);
-
-		// 1.127.0: no card for a module that is off.
-		if ( ! ANPA_Socios_Extraescolares_Modulo::activo() ) {
-			unset( $destinations[1] );
-		}
-
-		echo '<div class="wrap anpa-overview">';
-		echo '<h1>' . esc_html( ANPA_Socios_Config::menu_name() ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'Este plugin centraliza a xestión de socios/as e actividades extraescolares da asociación.', 'anpa-socios' ) . '</p>';
-		echo '<p>' . esc_html__( 'Escolle unha das seguintes áreas para continuar:', 'anpa-socios' ) . '</p>';
-		echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:1100px">';
-		foreach ( $destinations as $destination ) {
-			echo '<section class="card" style="margin:0;max-width:none">';
-			echo '<h2>' . esc_html__( $destination[0], 'anpa-socios' ) . '</h2>';
-			echo '<p>' . esc_html__( $destination[1], 'anpa-socios' ) . '</p>';
-			echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=' . $destination[2] ) ) . '">' . sprintf( esc_html__( 'Ir a %s', 'anpa-socios' ), esc_html( $destination[0] ) ) . '</a></p>';
-			echo '</section>';
-		}
-		echo '</div></div>';
 	}
 
 	/**
@@ -3165,6 +3122,8 @@ final class ANPA_Socios_Admin_Settings {
 			self::redirect_msg( 'bak_err' );
 		}
 		ANPA_Socios_Banking_Key::passphrase_succeeded( $actor );
+		// 1.134.0: the moment of the last backup, for Inicio (nothing else is stored; not autoloaded).
+		update_option( ANPA_Socios_Admin_Inicio_Page::OPTION_ULTIMA_COPIA, time(), false );
 
 		nocache_headers();
 		$fname = 'anpa-copia-' . gmdate( 'Y-m-d-His' ) . '.anpabak';

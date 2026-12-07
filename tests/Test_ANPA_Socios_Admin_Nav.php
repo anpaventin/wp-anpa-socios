@@ -268,10 +268,23 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	public function test_management_page_renders_group_labels_and_visible_buttons_in_order(): void {
 		// 1.73.0: the Aprobacións button counts the queues (the plugin loads this handler).
 		require_once dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-approvals-handler.php';
+		// 1.134.0: the Inicio tests load the Lista Gmail handler for the whole run, so its count
+		// (the «Lista Gmail (N)» button) reads emails here: a database that has none.
+		$antes           = $GLOBALS['wpdb'] ?? null;
+		$GLOBALS['wpdb'] = new class() {
+			public $prefix = 'wp_';
+			public function get_col( $q ) { return array(); }
+			public function get_var( $q ) { return 0; }
+			public function prepare( $q, ...$a ) { return $q; }
+		};
 		unset( $_GET['page'], $_GET['vista'], $_GET['section'] );
 		ob_start();
-		ANPA_Socios_Admin_Management_Page::render_page();
-		$html = (string) ob_get_clean();
+		try {
+			ANPA_Socios_Admin_Management_Page::render_page();
+			$html = (string) ob_get_clean();
+		} finally {
+			$GLOBALS['wpdb'] = $antes;
+		}
 
 		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de xestión">', $html );
 		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-socios">', $html );
@@ -493,12 +506,14 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$management = file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php' );
 
 		$this->assertStringContainsString( 'public const OVERVIEW_SLUG', $settings );
-		$this->assertStringContainsString( "array( __CLASS__, 'render_overview_page' )", $settings );
+		// 1.134.0: the top level now renders «Inicio» (ANPA_Socios_Admin_Inicio_Page); the old overview cards are gone.
+		$this->assertStringContainsString( "array( 'ANPA_Socios_Admin_Inicio_Page', 'render' )", $settings );
 		$this->assertStringContainsString(
 			"ANPA_Socios_Admin_Management_Page::register_menu( self::OVERVIEW_SLUG, self::CAP );",
 			$settings
 		);
-		$this->assertStringContainsString( 'remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG )', $settings );
+		// 1.134.0: the first submenu entry («Inicio») shares the top-level slug, so it is no longer removed.
+		$this->assertStringNotContainsString( 'remove_submenu_page( self::OVERVIEW_SLUG, self::OVERVIEW_SLUG )', $settings );
 		$this->assertStringNotContainsString( 'Axustes — %s', $settings );
 		$this->assertStringNotContainsString( 'Documentación — %s', $settings );
 		$this->assertGreaterThanOrEqual( 3, substr_count( $settings, 'ANPA_Socios_Config::MENU_NAME_MAX_LENGTH' ) );
@@ -524,7 +539,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 				'Xestión ANPA',
 				'manage_options',
 				'anpa-socios',
-				array( ANPA_Socios_Admin_Settings::class, 'render_overview_page' ),
+				// 1.134.0: «Inicio» is the top-level page.
+				array( 'ANPA_Socios_Admin_Inicio_Page', 'render' ),
 				'dashicons-groups',
 				58,
 			),
@@ -533,21 +549,20 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 		// 1.111.0: Xestión and Extraescolares first; the templates page is
 		// registered (it is opened from Correos e avisos) but leaves the menu.
+		// 1.134.0: «Inicio» (same slug as the top level) is the first entry, then Socios.
 		$this->assertSame(
-			array( 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates' ),
+			array( 'anpa-socios', 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		// 1.114.0: the templates page stays under the plugin menu during
 		// admin_menu (removing it then left WordPress refusing the page); it
 		// leaves the side menu at admin_head.
-		$this->assertSame( 'anpa-socios', $GLOBALS['anpa_socios_admin_nav_submenu_calls'][2][0] );
-		$this->assertSame(
-			array( array( 'anpa-socios', 'anpa-socios' ) ),
-			$GLOBALS['anpa_socios_admin_nav_removed_submenus']
-		);
+		$this->assertSame( 'anpa-socios', $GLOBALS['anpa_socios_admin_nav_submenu_calls'][3][0] );
+		// 1.134.0: the top-level entry stays in the submenu as «Inicio», so nothing is removed during admin_menu.
+		$this->assertSame( array(), $GLOBALS['anpa_socios_admin_nav_removed_submenus'] );
 		ANPA_Socios_Admin_Settings::quitar_ocultas_do_menu();
 		$this->assertSame(
-			array( array( 'anpa-socios', 'anpa-socios' ), array( 'anpa-socios', 'anpa-socios-templates' ) ),
+			array( array( 'anpa-socios', 'anpa-socios-templates' ) ),
 			$GLOBALS['anpa_socios_admin_nav_removed_submenus']
 		);
 
@@ -557,12 +572,13 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		ANPA_Socios_Admin_Settings::register_help_menu();
 
 		$this->assertSame(
-			array( 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates', 'anpa-socios-contidos', 'anpa-socios-settings', 'anpa-socios-docs' ),
+			array( 'anpa-socios', 'anpa-socios-management', 'anpa-socios-extraescolares', 'anpa-socios-templates', 'anpa-socios-contidos', 'anpa-socios-settings', 'anpa-socios-docs' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		$this->assertSame(
 			// 1.133.0: the first entry is «Socios» (was «Xestión»).
-			array( 'Socios', 'Extraescolares', 'Plantillas dos correos', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
+			// 1.134.0: «Inicio» comes first.
+			array( 'Inicio', 'Socios', 'Extraescolares', 'Plantillas dos correos', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 )
 		);
 		$this->assertNotContains( 'ANPA Socios', array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 ) );
@@ -573,8 +589,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$colab = (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-colab-admin.php' );
 		$this->assertSame( 1, preg_match( "/add_action\( 'admin_menu', array\( __CLASS__, 'register_menu' \), (\d+) \);/", $colab, $m ) );
 		$this->assertLessThan( ANPA_Socios_Admin_Settings::TAIL_MENU_PRIORITY, (int) $m[1], 'Colaboradores before Contidos da web' );
-		// The old start page sends on to Xestión.
-		$this->assertStringContainsString( "add_action( 'load-' . \$inicio, array( __CLASS__, 'redirect_overview' ) );", $settings );
+		// 1.134.0: the old start page no longer redirects to Socios (it IS Inicio now).
+		$this->assertStringNotContainsString( 'redirect_overview', $settings );
 		$this->assertStringContainsString( "add_action( 'load-' . \$axustes, array( __CLASS__, 'redirect_legacy_settings' ) );", $settings );
 	}
 
@@ -592,15 +608,20 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertLessThan( ANPA_Socios_Admin_Settings::HELP_MENU_PRIORITY, (int) $m[1] );
 	}
 
-	public function test_overview_is_explanatory_and_links_the_three_destinations(): void {
+	/**
+	 * 1.134.0: the explanatory overview (cards «Socios», «Extraescolares»,
+	 * «Axustes», «Axuda») was replaced by «Inicio»: the pending work and the
+	 * figures. The menu itself still reaches the three destinations.
+	 */
+	public function test_overview_is_replaced_by_inicio_and_the_menu_still_links_the_destinations(): void {
 		$settings = file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-settings.php' );
 
-		$this->assertStringContainsString( 'function render_overview_page', $settings );
-		$this->assertStringContainsString( 'Este plugin centraliza', $settings );
-		// 1.133.0: the overview card for that section is now «Socios».
-		$this->assertStringContainsString( "'Socios'", $settings );
-		$this->assertStringContainsString( "'Axustes'", $settings );
+		$this->assertStringNotContainsString( 'function render_overview_page', $settings );
+		$this->assertStringNotContainsString( 'Este plugin centraliza', $settings );
+		$this->assertFileExists( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-inicio-page.php' );
+		$this->assertStringContainsString( "'Axustes xerais'", $settings );
 		$this->assertStringContainsString( "'Axuda'", $settings );
+		$this->assertContains( 'Socios', array_column( ANPA_Socios_Admin_Nav::plugin_submenus(), 'menu_label' ) );
 	}
 
 	public function test_management_requires_completed_setup(): void {

@@ -229,6 +229,8 @@ require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-asistente-page
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/lib/class-anpa-socios-incrustado.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-incrustado-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-management-page.php';
+// 1.134.0: «Inicio», the top-level page of the plugin menu.
+require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-inicio-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-estrutura-escolar-page.php';
 require_once ANPA_SOCIOS_PLUGIN_DIR . 'includes/class-anpa-socios-admin-estrutura-handler.php';
 
@@ -368,6 +370,7 @@ ANPA_Socios_Admin_Settings::register();
 ANPA_Socios_Asistente_Page::register();
 ANPA_Socios_Incrustado_Page::register();
 ANPA_Socios_Admin_Management_Page::register();
+ANPA_Socios_Admin_Inicio_Page::register();
 // 1.112.0: the modules register themselves (anpa_socios_modulos_rexistrar) and hook their
 // own code; the switches live in Axustes xerais → Módulos.
 ANPA_Socios_Modulos::iniciar();

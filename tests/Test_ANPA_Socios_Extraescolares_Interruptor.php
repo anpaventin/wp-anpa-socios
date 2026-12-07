@@ -114,7 +114,9 @@ final class Test_ANPA_Socios_Extraescolares_Interruptor extends TestCase {
 		$this->assertGreaterThan( $g, strpos( $m, 'self::EXTRAESCOLARES_SLUG,' ) );
 		$this->assertStringContainsString( "'menu'          => array( self::SLUG ),", $this->src( 'includes/class-anpa-socios-extraescolares-modulo.php' ) );
 		$this->assertStringContainsString( 'ANPA_Socios_Admin_Settings::ocultar_do_menu( $slug );', $this->src( 'includes/class-anpa-socios-modulos.php' ) );
-		$this->assertStringContainsString( 'ANPA_Socios_Extraescolares_Modulo::activo()', $this->fn( 'includes/class-anpa-socios-admin-settings.php', 'render_overview_page' ) );
+		// 1.134.0: the overview cards became «Inicio»; its extraescolares row and figures follow the same switch.
+		$inicio = $this->src( 'includes/class-anpa-socios-admin-inicio-page.php' );
+		$this->assertGreaterThanOrEqual( 2, substr_count( $inicio, 'ANPA_Socios_Extraescolares_Modulo::activo()' ) );
 	}
 
 	public function test_public_shortcodes_say_not_available_while_off(): void {

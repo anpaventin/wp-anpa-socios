@@ -226,6 +226,7 @@
       <file>tests/Test_ANPA_Socios_Confirmacion_P2_1129.php</file>
       <file>tests/Test_ANPA_Socios_Contadores_Atomicos_1129.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Bloqueos_1131.php</file>
+      <file>tests/Test_ANPA_Socios_Inicio_Admin_1134.php</file>
       <file>tests/Test_ANPA_Socios_Endurecemento_1132.php</file>
       <file>tests/Test_ANPA_Socios_Colab_Portal_Reenviar_1131.php</file>
       <file>tests/Test_ANPA_Socios_Seguridade_1130_T9.php</file>

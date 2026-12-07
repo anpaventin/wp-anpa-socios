@@ -68,6 +68,8 @@ final class ANPA_Socios_Colab_Admin {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
 		add_action( 'admin_post_anpa_colab_axustes', array( __CLASS__, 'handle_axustes' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'aviso_editor_imaxe' ) );
+		// 1.134.0: the module's box of the «Inicio» page.
+		add_filter( 'anpa_socios_inicio_caixas', array( __CLASS__, 'inicio_caixas' ) );
 		add_action( 'admin_post_anpa_colab_comercio', array( __CLASS__, 'handle_comercio' ) );
 		// 1.109.0: the old one-click switch stays registered (forms already open), but it is no longer printed.
 		add_action( 'admin_post_anpa_colab_comercio_estado', array( __CLASS__, 'handle_comercio_estado' ) );
@@ -1008,6 +1010,76 @@ final class ANPA_Socios_Colab_Admin {
 		}
 
 		return $c;
+	}
+
+	/**
+	 * 1.134.0: filter `anpa_socios_inicio_caixas` — adds «Colaboradores» to
+	 * the «Inicio» page, before «Estado do sistema» (the last box), only while
+	 * the module is on.
+	 *
+	 * @param  mixed $caixas Boxes of Inicio.
+	 * @return mixed
+	 */
+	public static function inicio_caixas( $caixas ) {
+		if ( ! is_array( $caixas ) || ! ANPA_Socios_Colab_DB::activo() ) {
+			return $caixas;
+		}
+		$caixa    = array(
+			'id'         => 'colaboradores',
+			'titulo'     => __( 'Colaboradores', 'anpa-socios' ),
+			'callback'   => array( __CLASS__, 'inicio_filas' ),
+			'capability' => self::CAP,
+			'layout'     => 'lista',
+			'span'       => 'half',
+			'ligazon'    => array( __CLASS__, 'inicio_ligazon' ),
+		);
+		$ultima   = array_pop( $caixas );
+		$caixas[] = $caixa;
+		if ( null !== $ultima ) {
+			$caixas[] = $ultima;
+		}
+
+		return $caixas;
+	}
+
+	/**
+	 * 1.134.0: header link of the box.
+	 *
+	 * @return array{0:string,1:string}
+	 */
+	public static function inicio_ligazon(): array {
+		return array( __( 'Abrir', 'anpa-socios' ), ANPA_Socios_Colab_Service::admin_url() );
+	}
+
+	/**
+	 * 1.134.0: rows of the «Inicio» box. Counts: Captacion_Admin::pendentes()
+	 * (applications), Service::ofertas( PENDENTE ) + edicions_pendentes() (as
+	 * the Resumo), Captacion::contar_logos_pendentes(), and the contacts per
+	 * state (Captacion::contar_por_estado(): every state, 0 included, with the
+	 * labels of the Captación tab, each linking to the list filtered by it).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function inicio_filas(): array {
+		$captacion = self::url( ANPA_Socios_Colab_Captacion_Admin::VISTA );
+		$ruta_cap  = __( 'Colaboradores → Captación', 'anpa-socios' );
+		$ofertas   = count( ANPA_Socios_Colab_Service::ofertas( ANPA_Socios_Colab::PENDENTE ) ) + count( ANPA_Socios_Colab_Service::edicions_pendentes() );
+		$estados   = array();
+		$por       = ANPA_Socios_Colab_Captacion::contar_por_estado();
+		foreach ( ANPA_Socios_Colab::ESTADOS_CONTACTO as $slug => $etiqueta ) {
+			$estados[] = array(
+				'label' => (string) $etiqueta,
+				'valor' => (int) ( $por[ $slug ] ?? 0 ),
+				'url'   => add_query_arg( 'estado_contacto', $slug, $captacion ) . '#colab-contactos',
+			);
+		}
+
+		return array(
+			array( 'label' => __( 'Novas solicitudes', 'anpa-socios' ), 'valor' => (int) ANPA_Socios_Colab_Captacion_Admin::pendentes(), 'route' => $ruta_cap, 'url' => $captacion, 'accion' => true ),
+			array( 'label' => __( 'Vantaxes por revisar', 'anpa-socios' ), 'valor' => $ofertas, 'route' => __( 'Colaboradores → Vantaxes', 'anpa-socios' ), 'url' => self::url( 'vantaxes' ), 'accion' => true ),
+			array( 'label' => __( 'Logos por descargar', 'anpa-socios' ), 'valor' => (int) ANPA_Socios_Colab_Captacion::contar_logos_pendentes(), 'route' => $ruta_cap, 'url' => $captacion . '#colab-contactos', 'accion' => true ),
+			array( 'label' => __( 'Contactos de captación', 'anpa-socios' ), 'valor' => array_sum( array_column( $estados, 'valor' ) ), 'route' => $ruta_cap, 'estados' => $estados ),
+		);
 	}
 
 	/**

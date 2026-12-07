@@ -1335,6 +1335,33 @@ final class ANPA_Socios_Colab_Captacion {
 	}
 
 	/**
+	 * 1.134.0: how many contacts are in each state (one GROUP BY query), for
+	 * the «Inicio» summary. Only states of ESTADOS_CONTACTO are returned, in
+	 * that order and ALL of them (a state with no contact is 0), so the
+	 * caller never has to guess which are missing. A row with an unknown
+	 * state is not counted.
+	 *
+	 * @return array<string,int> State slug => contacts.
+	 */
+	public static function contar_por_estado(): array {
+		global $wpdb;
+		$out = array_fill_keys( array_keys( ANPA_Socios_Colab::ESTADOS_CONTACTO ), 0 );
+		if ( ! self::esquema() ) {
+			return $out;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- own table, no input.
+		$rows = $wpdb->get_results( 'SELECT estado, COUNT(*) AS n FROM ' . ANPA_Socios_Colab_DB::contactos() . ' GROUP BY estado', ARRAY_A );
+		foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+			$estado = (string) ( $r['estado'] ?? '' );
+			if ( isset( $out[ $estado ] ) ) {
+				$out[ $estado ] = (int) $r['n'];
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * 1.117.0: adds `comercio_activo` (whether the linked shop is in the
 	 * network) to contact rows, with one query for all of them.
 	 *

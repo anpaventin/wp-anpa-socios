@@ -102,7 +102,8 @@ final class Test_ANPA_Socios_Dialogo_Baixa_1133 extends TestCase {
 		$this->assertStringContainsString( ": __( 'Socios', 'anpa-socios' ) ) . '</h1>'", $m );
 		$this->assertStringNotContainsString( "__( 'Xestión', 'anpa-socios' )", $m );
 		$st = $this->src( 'includes/class-anpa-socios-admin-settings.php' );
-		$this->assertStringContainsString( "array( 'Socios', 'Xestiona socios/as", $st );
+		// 1.134.0: the overview cards of Axustes were replaced by «Inicio», which names the section by its real route.
+		$this->assertStringContainsString( "'Socios → Operacións → Aprobacións'", $this->src( 'includes/class-anpa-socios-admin-inicio-page.php' ) );
 		$this->assertStringNotContainsString( 'Xestión →', $st );
 		$this->assertStringContainsString( 'Socios → Operacións → Aprobacións', $st );
 		$js = $this->src( 'assets/js/admin-management.js' );

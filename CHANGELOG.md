@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.134.0] - Unreleased
+
+### Added
+- Nova páxina «Inicio», a primeira do menú da ANPA: ao premer o menú do plugin ábrese ela (antes levaba directamente a «Socios») e «Socios» pasa a ser a segunda entrada. Os enlaces antigos a «Socios» seguen funcionando.
+- «Inicio» amosa, de arriba abaixo: «Pendentes da xunta» (altas de socios, matrículas fóra de prazo, baixas de socios, baixas de extraescolares se ese módulo está activo e cambios por exportar á Lista Gmail, cada un co seu botón «Revisar» que leva á pestana exacta; se non hai nada, un «Nada pendente» en verde), «Cifras da ANPA» do curso activo (familias socias, alumnado, inscricións, prazas libres e lista de espera, co número real, sen o «menos de 5» da web pública), «Colaboradores» (só co módulo activo: solicitudes novas, vantaxes por revisar, logos por descargar e cantos contactos de captación hai en cada estado, cada estado co seu enlace á lista filtrada) e «Estado do sistema» (configuración obrigatoria, clave bancaria, última copia de seguridade, actualización do plugin e módulos activos). En móbil os bloques apílanse.
+- O plugin lembra agora cando se descargou a última copia de seguridade (só esa data) e «Inicio» amósaa; se aínda non se fixo ningunha, di «Aínda non se fixo ningunha» e leva a Axustes xerais → Seguridade e copias.
+- A fila «Actualización do plugin» di «Dispoñible X.Y.Z» (con enlace a Plugins) ou «Ao día», a partir do que WordPress xa sabe, sen facer ningunha consulta nova.
+
+### Changed
+- A páxina de inicio antiga, con tarxetas de explicación, desaparece: «Inicio» ocupa o seu lugar.
+
 ## [1.133.0] - 2026-12-07
 
 ### Changed

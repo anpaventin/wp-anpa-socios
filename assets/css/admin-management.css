@@ -1211,3 +1211,42 @@
 .anpa-mgmt-dialogo-opcion { display: block; margin: 0 0 0.4rem; }
 .anpa-mgmt-dialogo-accions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .anpa-mgmt-dialogo-accions button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* 1.134.0: «Inicio» (design/inicio-admin, artboard 05). Cards on the admin look; the accent is the same orange as the members' area. */
+.anpa-inicio-grella { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1280px; }
+.anpa-inicio-caixa { background: #fff; border: 1px solid #c3c4c7; border-top: 3px solid #e67e22; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); min-width: 0; }
+.anpa-inicio-caixa--full { grid-column: 1 / -1; }
+.anpa-inicio-caixa--aviso { border-top-color: #d98300; }
+.anpa-inicio-caixa--ok { border-top-color: #1f6b3a; }
+.anpa-inicio-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #dcdcde; }
+.anpa-inicio-cab h2 { flex: 1; margin: 0; padding: 0; font-size: 14px; line-height: 1.4; color: #1d2327; }
+.anpa-inicio-nota { color: #646970; font-size: 12px; }
+.anpa-inicio-corpo { padding: 4px 12px 10px; }
+.anpa-inicio-etiqueta { display: inline-block; padding: 0 8px; border: 1px solid #d98300; border-radius: 10px; background: #fff4e5; color: #6b3f00; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.anpa-inicio-etiqueta--ok { border-color: #1f6b3a; background: #d1e7dd; color: #0f5132; }
+.anpa-inicio-filas { list-style: none; margin: 0; padding: 0; }
+.anpa-inicio-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 8px 0; border-bottom: 1px solid #dcdcde; }
+.anpa-inicio-fila:last-child { border-bottom: 0; }
+.anpa-inicio-texto { flex: 1; min-width: 180px; }
+.anpa-inicio-texto strong { display: block; font-weight: 500; color: #1d2327; }
+.anpa-inicio-ruta { display: block; color: #646970; font-size: 12px; }
+.anpa-inicio-n { min-width: 34px; text-align: right; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: #1d2327; }
+.anpa-inicio-fila--grande .anpa-inicio-n { min-width: 44px; font-size: 22px; }
+.anpa-inicio-n--cero { color: #646970; font-weight: 400; }
+.anpa-inicio-ver { display: inline-flex; align-items: center; min-height: 32px; padding: 0 4px; }
+.anpa-inicio-valor { font-weight: 600; font-variant-numeric: tabular-nums; color: #1d2327; }
+.anpa-inicio-calma { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 0; color: #50575e; }
+.anpa-inicio-visto { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid #1f6b3a; border-radius: 50%; background: #d1e7dd; color: #0f5132; font-weight: 700; }
+.anpa-inicio-cifras { display: grid; grid-template-columns: repeat(5, 1fr); column-gap: 16px; margin: 0; }
+.anpa-inicio-cifras div { padding: 8px 0; }
+.anpa-inicio-cifras dt { color: #646970; font-size: 12px; }
+.anpa-inicio-cifras dd { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; color: #1d2327; font-variant-numeric: tabular-nums; }
+.anpa-inicio-estados { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.anpa-inicio-estados li { margin: 0; }
+.anpa-inicio-estados--cero { color: #646970; }
+.anpa-inicio a:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+@media (max-width: 782px) {
+	.anpa-inicio-grella { grid-template-columns: 1fr; }
+	.anpa-inicio-cifras { grid-template-columns: repeat(2, 1fr); }
+	.anpa-inicio-fila .anpa-mgmt-btn { margin-left: auto; }
+}
