@@ -76,5 +76,23 @@
 		return list.slice(start, start + size);
 	}
 
-	return { sortRows: sortRows, pageSlice: pageSlice };
+	var BADGE_TYPES = {
+		activo: 'ok', aprobada: 'ok', confirmada: 'ok',
+		pendente: 'warn',
+		baixa: 'err', rexeitada: 'err'
+	};
+
+	/**
+	 * Maps a status value to an .anpa-ui-badge modifier (ok|warn|err|neutral).
+	 * Case-insensitive; unknown, empty or null values are neutral.
+	 *
+	 * @param {*} value
+	 * @returns {('ok'|'warn'|'err'|'neutral')}
+	 */
+	function badgeType(value) {
+		const key = value === null || value === undefined ? '' : String(value).toLowerCase();
+		return Object.prototype.hasOwnProperty.call(BADGE_TYPES, key) ? BADGE_TYPES[key] : 'neutral';
+	}
+
+	return { sortRows: sortRows, pageSlice: pageSlice, badgeType: badgeType };
 });

@@ -64,3 +64,5 @@
 /* Dialog buttons follow the same rules as .anpa-ui-btn (JS unchanged). */
 .anpa-mgmt-dialogo-accions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; min-height: 32px; line-height: 20px; border-radius: 3px; font: inherit; cursor: pointer; }
 .anpa-mgmt-dialogo-accions button:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+.anpa-ui-notice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.anpa-ui-notice__close { flex: none; background: none; border: 0; padding: 0 4px; min-height: 24px; font-size: 18px; line-height: 20px; color: inherit; cursor: pointer; }

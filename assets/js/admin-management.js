@@ -201,10 +201,44 @@
 		});
 	}
 
+	// 1.136.0: messages are floating toasts (.anpa-ui-toast > .anpa-ui-notice),
+	// stacked in one container created on first use. The legacy in-page
+	// #anpa-mgmt-message element stays in the markup but is no longer written.
+	var toastEl = null;
+	var NOTICE_KIND = { success: 'ok', info: 'info', warning: 'warn', error: 'err' };
+	function getToastContainer() {
+		if (!toastEl) {
+			toastEl = document.createElement('div');
+			toastEl.className = 'anpa-ui-toast';
+			document.body.appendChild(toastEl);
+		}
+		return toastEl;
+	}
 	function showMessage(text, type) {
-		if (!msgEl) { return; }
-		msgEl.textContent = text || '';
-		msgEl.setAttribute('data-type', type || 'info');
+		if (!text) { if (msgEl) { msgEl.textContent = ''; } return; }
+		var kind = NOTICE_KIND[type] || 'info';
+		var persistent = kind === 'warn' || kind === 'err';
+		var notice = document.createElement('div');
+		notice.className = 'anpa-ui-notice anpa-ui-notice--' + kind;
+		notice.setAttribute('role', persistent ? 'alert' : 'status');
+		var span = document.createElement('span');
+		span.className = 'anpa-ui-notice__text';
+		span.textContent = text;
+		notice.appendChild(span);
+		function dismiss() { if (notice.parentNode) { notice.parentNode.removeChild(notice); } }
+		if (persistent) {
+			var close = document.createElement('button');
+			close.setAttribute('type', 'button');
+			close.setAttribute('aria-label', 'Pechar');
+			close.className = 'anpa-ui-notice__close';
+			close.textContent = '\u00d7';
+			close.addEventListener('click', dismiss);
+			notice.appendChild(close);
+		}
+		getToastContainer().appendChild(notice);
+		if (!persistent) {
+			setTimeout(dismiss, 5000);
+		}
 	}
 
 	function clearMessage() { showMessage('', 'info'); }
@@ -301,9 +335,12 @@
 	}
 
 	// ── Generic table renderer ───────────────────────────────────────
-	function buildTable(rows, cols, sortState, onSortClick, rowDecorator) {
+	// options.badge (optional): array of column keys whose text is shown as an
+	// .anpa-ui-badge (type from AnpaAdminTable.badgeType); the text stays visible.
+	function buildTable(rows, cols, sortState, onSortClick, rowDecorator, options) {
+		var badgeCols = options && options.badge ? options.badge : [];
 		var table = document.createElement('table');
-		table.className = 'anpa-mgmt-table';
+		table.className = 'anpa-mgmt-table anpa-ui-table';
 		var thead = document.createElement('thead');
 		var headRow = document.createElement('tr');
 		cols.forEach(function (c) {
@@ -346,10 +383,17 @@
 				} else {
 					td.textContent = v === null || v === undefined ? '' : String(v);
 				}
+				if (badgeCols.indexOf(c) !== -1 && td.textContent !== '') {
+					var badge = document.createElement('span');
+					badge.className = 'anpa-ui-badge anpa-ui-badge--' + (tbl.badgeType ? tbl.badgeType(v) : 'neutral');
+					badge.textContent = td.textContent;
+					td.textContent = '';
+					td.appendChild(badge);
+				}
 				tr.appendChild(td);
 			});
 			var actionsTd = document.createElement('td');
-			actionsTd.className = 'anpa-mgmt-actions';
+			actionsTd.className = 'anpa-mgmt-actions anpa-ui-table__actions';
 			tr.appendChild(actionsTd);
 			tr._actionsCell = actionsTd;
 			tbody.appendChild(tr);
@@ -4721,7 +4765,7 @@
 	// ── Helpers ───────────────────────────────────────────────────────
 	function emptyEl(text) {
 		var p = document.createElement('p');
-		p.className = 'anpa-mgmt-empty';
+		p.className = 'anpa-mgmt-empty anpa-ui-empty';
 		p.textContent = text;
 		return p;
 	}

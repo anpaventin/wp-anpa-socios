@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Base común de aspecto para todo o panel (cores, botóns, avisos, táboas).
+- As mensaxes do panel (gardado, erros, avisos) saen agora nun cadro flotante arriba á dereita: as de éxito e información desaparecen soas aos 5 segundos; as de erro e aviso quedan ata premer «Pechar». As táboas xa levan o aspecto común, e hai un distintivo opcional para o estado.
 
 ## [1.135.0] - 2026-12-07
 
