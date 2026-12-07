@@ -1241,7 +1241,7 @@
 .anpa-inicio-cifras div { padding: 8px 0; }
 .anpa-inicio-cifras dt { color: #646970; font-size: 12px; }
 .anpa-inicio-cifras dd { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; color: #1d2327; font-variant-numeric: tabular-nums; }
-.anpa-inicio-estados { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.anpa-inicio-estados { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
 .anpa-inicio-estados li { margin: 0; }
 .anpa-inicio-estados--cero { color: #646970; }
 .anpa-inicio a:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
