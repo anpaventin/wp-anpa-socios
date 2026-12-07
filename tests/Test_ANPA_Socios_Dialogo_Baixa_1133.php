@@ -99,7 +99,9 @@ final class Test_ANPA_Socios_Dialogo_Baixa_1133 extends TestCase {
 	public function test_section_is_called_socios_but_the_menu_name_is_unchanged(): void {
 		$m = $this->src( 'includes/class-anpa-socios-admin-management-page.php' );
 		$this->assertSame( 2, substr_count( $m, "esc_html__( 'Socios', 'anpa-socios' )," ), 'submenu label and page title' );
-		$this->assertStringContainsString( ": __( 'Socios', 'anpa-socios' ) ) . '</h1>'", $m );
+		// 1.136.0: the h1 is built in the common header (.anpa-ui-header); same text.
+		$this->assertStringContainsString( "\$extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Socios', 'anpa-socios' );", $m );
+		$this->assertStringContainsString( "<h1>' . esc_html( \$titulo ) . '</h1>", $m );
 		$this->assertStringNotContainsString( "__( 'Xestión', 'anpa-socios' )", $m );
 		$st = $this->src( 'includes/class-anpa-socios-admin-settings.php' );
 		// 1.134.0: the overview cards of Axustes were replaced by «Inicio», which names the section by its real route.

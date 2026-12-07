@@ -28,8 +28,9 @@ final class Test_ANPA_Socios_Aprobacions_Operacions extends TestCase {
 		$this->assertStringContainsString( "\$out['total']  = \$out['socios'] + \$out['matriculas'] + \$out['baixas'];", $h );
 		$page = $this->src( 'includes/class-anpa-socios-admin-management-page.php' );
 		$this->assertStringContainsString( "\$pendentes = (int) ( 'aprobacions' === \$slug ? \$contas['total'] : \$contas['baixas_actividades'] );", $page );
-		$this->assertStringContainsString( "\$label     = (string) \$label . ' (' . \$pendentes . ')';", $page );
-		$this->assertStringContainsString( "\$pendentes > 0 ? ' class=\"anpa-mgmt-nav-pendente\"' : ''", $page );
+		// 1.136.0: «Label (N)» became a badge (anpa-ui-badge--warn) built by distintivo_pendentes().
+		$this->assertStringContainsString( 'self::distintivo_pendentes( $pendentes )', $page );
+		$this->assertStringContainsString( 'anpa-ui-badge anpa-ui-badge--warn', $page );
 	}
 
 	public function test_contas_are_zero_without_a_database(): void {
@@ -61,8 +62,9 @@ final class Test_ANPA_Socios_Aprobacions_Operacions extends TestCase {
 		$this->assertStringContainsString( "introS.textContent = 'Altas na asociación feitas polas familias", $body );
 		$this->assertStringContainsString( 'setAprobacionsCount(list.length + pendCount + baixasSocios.length);', $body );
 		$this->assertStringContainsString( "setNavCount('aprobacions', 'Aprobacións', n);", $js );
-		$this->assertStringContainsString( "btn.textContent = label + ' (' + num + ')';", $js );
-		$this->assertStringContainsString( "btn.classList.toggle('anpa-mgmt-nav-pendente', num > 0);", $js );
+		// 1.136.0: «Label (N)» → the link text plus an .anpa-ui-badge--warn badge.
+		$this->assertStringContainsString( 'link.textContent = label;', $js );
+		$this->assertStringContainsString( 'setNavBadge(link, num);', $js );
 		$this->assertStringContainsString( "setNavCount('matriculas', 'Matrículas', mats.length);", $js );
 		// After confirming or rejecting a baixa the whole Aprobacións view reloads.
 		$block = substr( $js, (int) strpos( $js, 'function renderBaixasSocios(data)' ), 6000 );

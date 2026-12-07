@@ -49,7 +49,7 @@
 
 	// ── DOM references ───────────────────────────────────────────────
 	var root = document.getElementById('anpa-management-root');
-	var navEl = document.querySelector('.anpa-mgmt-nav');
+	var navEl = document.querySelector('.anpa-mgmt-tabs');
 	var msgEl = document.getElementById('anpa-mgmt-message');
 	if (!root) { return; }
 
@@ -541,29 +541,73 @@
 	// ── CSV export button ─────────────────────────────────────────────
 	// `onDone` (optional, 1.60.0) runs after a successful download — used by
 	// Matrículas to warn that the list may still change while enrolments are open.
+	function exportCsvAction(section, onDone) {
+		exportServerCsv(section, 'anpa-' + section + '.csv', onDone);
+	}
+	// 1.74.0: the same listing as a spreadsheet (.ods). The CSV stays: it is the import format.
+	function exportOdsAction(section, onDone) {
+		var d = new Date();
+		var data = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+		anpaAdminFetch('export/' + section + '?formato=ods').then(function (blob) {
+			downloadBlob(blob, 'ANPA - ' + (ODS_LABELS[section] || section) + ' - ' + data + '.ods');
+			if (typeof onDone === 'function') { onDone(); }
+		}).catch(function (e) { showMessage(e.message || 'Erro ao exportar', 'error'); });
+	}
 	function addCsvExportBtn(container, section, _rows, _cols, onDone) {
 		var btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
 		btn.textContent = 'Exportar CSV';
-		btn.addEventListener('click', function () {
-			exportServerCsv(section, 'anpa-' + section + '.csv', onDone);
-		});
+		btn.addEventListener('click', function () { exportCsvAction(section, onDone); });
 		container.appendChild(btn);
-		// 1.74.0: the same listing as a spreadsheet (.ods). The CSV stays: it is the import format.
 		var ods = document.createElement('button');
 		ods.type = 'button';
 		ods.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
 		ods.textContent = 'Exportar folla (.ods)';
-		ods.addEventListener('click', function () {
-			var d = new Date();
-			var data = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-			anpaAdminFetch('export/' + section + '?formato=ods').then(function (blob) {
-				downloadBlob(blob, 'ANPA - ' + (ODS_LABELS[section] || section) + ' - ' + data + '.ods');
-				if (typeof onDone === 'function') { onDone(); }
-			}).catch(function (e) { showMessage(e.message || 'Erro ao exportar', 'error'); });
-		});
+		ods.addEventListener('click', function () { exportOdsAction(section, onDone); });
 		container.appendChild(ods);
+	}
+
+	// ── 1.136.0: «Exportar ▾» (Socios): one disclosure button, the same actions ──
+	var exportMenuSeq = 0;
+	function addExportMenu(container, items) {
+		var id = 'anpa-mgmt-export-menu-' + (++exportMenuSeq);
+		var wrap = mk('span', 'anpa-mgmt-export');
+		var btn = mk('button', 'anpa-mgmt-btn anpa-mgmt-btn-secondary', 'Exportar \u25BE');
+		btn.type = 'button';
+		btn.setAttribute('aria-expanded', 'false');
+		btn.setAttribute('aria-controls', id);
+		var list = mk('ul', 'anpa-mgmt-export__list');
+		list.id = id;
+		list.hidden = true;
+		function onOutside(event) { if (!wrap.contains(event.target)) { close(false); } }
+		function onKey(event) { if (event.key === 'Escape') { event.stopPropagation(); close(true); } }
+		function close(returnFocus) {
+			if (list.hidden) { return; }
+			list.hidden = true;
+			btn.setAttribute('aria-expanded', 'false');
+			document.removeEventListener('click', onOutside, true);
+			document.removeEventListener('keydown', onKey, true);
+			if (returnFocus) { btn.focus(); }
+		}
+		function open() {
+			list.hidden = false;
+			btn.setAttribute('aria-expanded', 'true');
+			document.addEventListener('click', onOutside, true);
+			document.addEventListener('keydown', onKey, true);
+		}
+		btn.addEventListener('click', function () { if (list.hidden) { open(); } else { close(true); } });
+		items.forEach(function (item) {
+			var li = document.createElement('li');
+			var b = mk('button', 'anpa-mgmt-export__item', item.label);
+			b.type = 'button';
+			b.addEventListener('click', function () { close(true); item.run(); });
+			li.appendChild(b);
+			list.appendChild(li);
+		});
+		wrap.appendChild(btn);
+		wrap.appendChild(list);
+		container.appendChild(wrap);
 	}
 	var ODS_LABELS = { socios: 'Socios', fillos: 'Fillos', empresas: 'Empresas', actividades: 'Actividades', matriculas: 'Matriculas' };
 
@@ -653,14 +697,12 @@
 			bar._searchInput.value = currentSearch;
 
 			// Export buttons
-			addCsvExportBtn(bar, 'socios', visible, SOCIOS_COLS);
+			addExportMenu(bar, [
+				{ label: 'Exportar CSV', run: function () { exportCsvAction('socios'); } },
+				{ label: 'Exportar folla (.ods)', run: function () { exportOdsAction('socios'); } },
+				{ label: 'Descargar Socios IBAN', run: exportSensitive },
+			]);
 			addCsvImportBtn(bar, 'socios');
-			var ibanBtn = document.createElement('button');
-			ibanBtn.type = 'button';
-			ibanBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
-			ibanBtn.textContent = 'Descargar Socios IBAN';
-			ibanBtn.addEventListener('click', exportSensitive);
-			bar.appendChild(ibanBtn);
 
 			var query = bar._searchInput.value || '';
 			var filtered = filterRows(visible, query, SOCIOS_COLS);
@@ -1211,14 +1253,35 @@
 		refreshListaGmailCount();
 	}
 
-	/** 1.74.0: «Label (N)» on a nav button; buttons with something pending stand out. */
+	/** 1.136.0: the «N pendentes» badge of a tab or link (nothing at 0; the text stays for screen readers). */
+	function setNavBadge(link, num) {
+		var old = link.querySelector('.anpa-ui-badge');
+		if (old) { link.removeChild(old); }
+		if (num > 0) {
+			var badge = mk('span', 'anpa-ui-badge anpa-ui-badge--warn', String(num));
+			badge.appendChild(mk('span', 'screen-reader-text', ' pendentes'));
+			link.appendChild(document.createTextNode(' '));
+			link.appendChild(badge);
+		}
+	}
+
+	/** 1.74.0: count badge on a section link; the tab of its group shows the sum of its links (1.136.0). */
 	function setNavCount(section, label, n) {
 		if (!navEl) { return; }
-		var btn = navEl.querySelector('button[data-section="' + section + '"]');
-		if (!btn) { return; }
+		var link = navEl.querySelector('.subsubsub a[data-section="' + section + '"]');
+		if (!link) { return; }
 		var num = parseInt(n, 10) || 0;
-		btn.textContent = label + ' (' + num + ')';
-		btn.classList.toggle('anpa-mgmt-nav-pendente', num > 0);
+		link.textContent = label;
+		link.setAttribute('data-pendentes', String(num));
+		setNavBadge(link, num);
+		var ul = link.parentNode.parentNode;
+		var tab = navEl.querySelector('.nav-tab[data-group="' + ul.getAttribute('data-group') + '"]');
+		if (!tab) { return; }
+		var total = 0;
+		Array.prototype.forEach.call(ul.querySelectorAll('a[data-section]'), function (a) { total += parseInt(a.getAttribute('data-pendentes'), 10) || 0; });
+		var name = tab.firstChild ? tab.firstChild.nodeValue.replace(/\s+$/, '') : '';
+		tab.textContent = name;
+		setNavBadge(tab, total);
 	}
 
 	function renderApprovals(rows, historyRows, pendentes, baixas) {
@@ -4803,7 +4866,7 @@
 		section = normalizeSection(section);
 		// 1.111.0: Xestión and Extraescolares are two pages of this application;
 		// a section that is not on this page opens on the other one.
-		if (navEl && !navEl.querySelector('button[data-section="' + section + '"]') && cfg.paxinas && cfg.paxinas[section]) {
+		if (navEl && !navEl.querySelector('.subsubsub a[data-section="' + section + '"]') && cfg.paxinas && cfg.paxinas[section]) {
 			window.location.href = cfg.paxinas[section];
 			return;
 		}
@@ -4816,12 +4879,21 @@
 			sectionState[section]._searchFocused = false;
 			sectionState[section].page = 1;
 		}
-		// Update nav active state
+		// Update nav active state: the tab of the group, and its row of links.
 		if (navEl) {
-			navEl.querySelectorAll('button').forEach(function (btn) {
-				var selected = normalizeSection(btn.dataset.section) === section;
-				btn.setAttribute('aria-selected', selected ? 'true' : 'false');
-				btn.tabIndex = selected ? 0 : -1;
+			var activeGroup = '';
+			navEl.querySelectorAll('.subsubsub a[data-section]').forEach(function (a) {
+				var selected = normalizeSection(a.dataset.section) === section;
+				a.classList.toggle('current', selected);
+				if (selected) { a.setAttribute('aria-current', 'page'); activeGroup = a.parentNode.parentNode.getAttribute('data-group'); }
+				else { a.removeAttribute('aria-current'); }
+			});
+			navEl.querySelectorAll('.subsubsub').forEach(function (ul) { ul.hidden = ul.getAttribute('data-group') !== activeGroup; });
+			navEl.querySelectorAll('.nav-tab[data-group]').forEach(function (tab) {
+				var selected = tab.getAttribute('data-group') === activeGroup;
+				tab.classList.toggle('nav-tab-active', selected);
+				tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+				tab.tabIndex = selected ? 0 : -1;
 			});
 		}
 		var loader = SECTION_MAP[section];
@@ -4829,23 +4901,37 @@
 		else { root.textContent = ''; root.appendChild(emptyEl('Secci\u00F3n non dispo\u00F1ible.')); }
 	}
 
-	// ── Wire navigation buttons ──────────────────────────────────────
+	// ── Wire navigation (1.136.0: tabs = groups, links = sections; both are real deep links) ──
+	function plainClick(event) { return !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0); }
 	if (navEl) {
-		var navButtons = Array.prototype.slice.call(navEl.querySelectorAll('button[data-section]'));
-		navButtons.forEach(function (btn, index) {
-			btn.addEventListener('click', function () {
-				navigateTo(btn.dataset.section);
+		var groupTabs = Array.prototype.slice.call(navEl.querySelectorAll('.nav-tab[data-group]'));
+		var firstSectionOf = function (group) {
+			var a = navEl.querySelector('.subsubsub[data-group="' + group + '"] a[data-section]');
+			return a ? a.dataset.section : '';
+		};
+		Array.prototype.forEach.call(navEl.querySelectorAll('.subsubsub a[data-section]'), function (a) {
+			a.addEventListener('click', function (event) {
+				if (!plainClick(event)) { return; }
+				event.preventDefault();
+				navigateTo(a.dataset.section);
 			});
-			btn.addEventListener('keydown', function (event) {
+		});
+		groupTabs.forEach(function (tab, index) {
+			tab.addEventListener('click', function (event) {
+				if (!plainClick(event)) { return; }
+				event.preventDefault();
+				navigateTo(firstSectionOf(tab.getAttribute('data-group')));
+			});
+			tab.addEventListener('keydown', function (event) {
 				var next = index;
-				if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { next = (index + 1) % navButtons.length; }
-				else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { next = (index - 1 + navButtons.length) % navButtons.length; }
+				if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { next = (index + 1) % groupTabs.length; }
+				else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') { next = (index - 1 + groupTabs.length) % groupTabs.length; }
 				else if (event.key === 'Home') { next = 0; }
-				else if (event.key === 'End') { next = navButtons.length - 1; }
+				else if (event.key === 'End') { next = groupTabs.length - 1; }
 				else { return; }
 				event.preventDefault();
-				navButtons[next].focus();
-				navigateTo(navButtons[next].dataset.section);
+				groupTabs[next].focus();
+				navigateTo(firstSectionOf(groupTabs[next].getAttribute('data-group')));
 			});
 		});
 	}

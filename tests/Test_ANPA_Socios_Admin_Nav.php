@@ -223,7 +223,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertSame( '', ANPA_Socios_Admin_Nav::paxina_slug( 'inventada' ) );
 		// The application jumps between the two pages with the URLs it is given.
 		$js = (string) file_get_contents( dirname( __DIR__ ) . '/assets/js/admin-management.js' );
-		$this->assertStringContainsString( "if (navEl && !navEl.querySelector('button[data-section=\"' + section + '\"]') && cfg.paxinas && cfg.paxinas[section]) {", $js );
+		// 1.136.0: the section links are <a> inside .subsubsub (they were buttons).
+		$this->assertStringContainsString( "if (navEl && !navEl.querySelector('.subsubsub a[data-section=\"' + section + '\"]') && cfg.paxinas && cfg.paxinas[section]) {", $js );
 		$this->assertStringContainsString( "'paxinas'     => self::urls_seccions(),", $page );
 	}
 
@@ -286,13 +287,13 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			$GLOBALS['wpdb'] = $antes;
 		}
 
-		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de xestión">', $html );
-		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-socios">', $html );
-		$this->assertStringContainsString( '<section class="anpa-mgmt-nav-group" aria-labelledby="anpa-mgmt-nav-group-operacions">', $html );
-		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-socios" class="anpa-mgmt-nav-group-title">Familias</h2>', $html );
-		$this->assertStringContainsString( '<h2 id="anpa-mgmt-nav-group-operacions" class="anpa-mgmt-nav-group-title">Operacións</h2>', $html );
-		// 1.111.0: no Extraescolares buttons on Xestión.
-		$this->assertStringNotContainsString( 'anpa-mgmt-nav-group-extraescolares', $html );
+		// 1.136.0: the grouped boxes became WP tabs (the groups) + subsubsub links (the sections);
+		// the same groups, labels and order are pinned. The new markup is covered in Test_ANPA_Socios_Nav_Exportar_1136.
+		$this->assertStringContainsString( 'role="tablist" aria-label="Seccións de xestión">', $html );
+		$this->assertMatchesRegularExpression( '/class="nav-tab nav-tab-active"[^>]*data-group="socios"[^>]*>Familias</', $html );
+		$this->assertMatchesRegularExpression( '/class="nav-tab"[^>]*data-group="operacions"[^>]*>Operacións</', $html );
+		// 1.111.0: no Extraescolares tab on Xestión.
+		$this->assertStringNotContainsString( 'data-group="extraescolares"', $html );
 		$this->assertStringNotContainsString( 'data-section="matriculas"', $html );
 		$this->assertStringNotContainsString( 'data-section="inicio"', $html );
 		$this->assertStringNotContainsString( 'data-section="cursos-matriculas"', $html );
@@ -301,8 +302,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertLessThan( strpos( $html, 'data-section="fillos"' ), strpos( $html, 'data-section="socios"' ) );
 		$this->assertLessThan( strpos( $html, 'data-section="aprobacions"' ), strpos( $html, 'data-section="fillos"' ) );
 		$this->assertLessThan( strpos( $html, 'data-section="importar-listados"' ), strpos( $html, 'data-section="aprobacions"' ) );
-		// 1.73.0: the button carries the count, 0 included.
-		$this->assertMatchesRegularExpression( '/data-section="aprobacions"[^>]*>Aprobacións \(\d+\)</', $html );
+		// 1.73.0 → 1.136.0: the link carries the count as a badge (none at 0).
+		$this->assertMatchesRegularExpression( '/data-section="aprobacions" data-pendentes="\d+"[^>]*>Aprobacións/', $html );
 		$this->assertStringNotContainsString( 'data-section="baixas"', $html );
 		$this->assertLessThan( strpos( $html, 'data-section="auditoria"' ), strpos( $html, 'data-section="importar-listados"' ) );
 	}
@@ -318,7 +319,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		unset( $_GET['page'] );
 
 		$this->assertStringContainsString( '<h1>Extraescolares</h1>', $html );
-		$this->assertStringContainsString( '<nav class="anpa-mgmt-nav" aria-label="Seccións de extraescolares">', $html );
+		$this->assertStringContainsString( 'role="tablist" aria-label="Seccións de extraescolares">', $html );
 		$orde = array( 'matriculas', 'grupos-horarios', 'actividades', 'empresas', 'curso-prazos' );
 		$prev = -1;
 		foreach ( $orde as $slug ) {
@@ -327,9 +328,11 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			$this->assertGreaterThan( $prev, $pos, $slug );
 			$prev = $pos;
 		}
-		$this->assertMatchesRegularExpression( '/data-section="matriculas"[^>]*>Matrículas \(\d+\)</', $html );
+		$this->assertMatchesRegularExpression( '/data-section="matriculas" data-pendentes="\d+"[^>]*>Matrículas/', $html );
+		// 1.136.0: «Axustes» is the last TAB (the sections are the links under the tabs).
 		$this->assertStringContainsString( 'vista=axustes', $html, 'the module settings, last' );
-		$this->assertGreaterThan( $prev, strpos( $html, 'vista=axustes' ) );
+		$this->assertGreaterThan( (int) strpos( $html, 'data-group="extraescolares"' ), strpos( $html, 'vista=axustes' ) );
+		$this->assertLessThan( (int) strpos( $html, '<ul class="subsubsub"' ), strpos( $html, 'vista=axustes' ) );
 		$this->assertStringNotContainsString( 'data-section="socios"', $html );
 		$this->assertStringContainsString( '<div id="anpa-management-root"', $html );
 
@@ -341,24 +344,21 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	public function test_management_css_has_focus_and_mobile_rules_without_important(): void {
 		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/admin-management.css' );
 
-		$this->assertStringContainsString( '.anpa-mgmt-nav button:focus-visible', $css );
-		$this->assertStringContainsString( '.anpa-mgmt-nav-group', $css );
+		// 1.136.0: the nav is WP's (admin-ui.css has the .nav-tab focus rule); here the subsubsub links.
+		$this->assertStringContainsString( '.anpa-mgmt-tabs .subsubsub a:focus-visible', $css );
+		$this->assertStringNotContainsString( '.anpa-mgmt-nav', $css );
 		$this->assertStringContainsString( '@media (max-width: 782px)', $css );
 		$this->assertStringNotContainsString( '!important', $css );
 	}
 
 	public function test_management_desktop_visually_separates_groups_and_subtabs(): void {
+		// 1.136.0: groups = WP tabs (admin-ui.css), sections = a row of subsubsub links.
+		$ui  = (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/admin-ui.css' );
 		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/admin-management.css' );
 
-		$this->assertMatchesRegularExpression(
-			'/\.anpa-mgmt-nav-group\s*\{[^}]*border:\s*1px solid #c3c4c7;[^}]*background:\s*#fff;[^}]*padding:\s*0\.75rem;/s',
-			$css
-		);
-		$this->assertMatchesRegularExpression(
-			'/\.anpa-mgmt-nav button\s*\{[^}]*background:\s*#f6f7f7;[^}]*border:\s*1px solid #dcdcde;/s',
-			$css
-		);
-		$this->assertMatchesRegularExpression( '/\.anpa-mgmt-nav-buttons\s*\{[^}]*gap:\s*0\.35rem;/s', $css );
+		$this->assertMatchesRegularExpression( '/\.anpa-mgmt-tabs \.nav-tab-active[^{]*\{[^}]*box-shadow: inset 0 3px 0 #2271b1;/s', $ui );
+		$this->assertMatchesRegularExpression( '/\.anpa-mgmt-tabs \.subsubsub\s*\{[^}]*display: flex;/s', $css );
+		$this->assertMatchesRegularExpression( '/\.anpa-mgmt-tabs \.subsubsub a\.current\s*\{[^}]*font-weight: 600;/s', $css );
 	}
 
 	public function test_management_mobile_contains_wide_tables_inside_the_content_root(): void {

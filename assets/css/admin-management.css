@@ -25,104 +25,6 @@
 	margin-bottom: 0.5rem;
 }
 
-/* ── Section navigation (tab-like) ────────────────────────────── */
-.anpa-mgmt-nav {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: 0.75rem 1.25rem;
-	border-bottom: 1px solid #c3c4c7;
-	margin: 1rem 0 1.5rem;
-	padding: 0;
-}
-
-.anpa-mgmt-nav-group {
-	margin: 0;
-	padding: 0;
-}
-
-.anpa-mgmt-nav-group-title {
-	margin: 0 0 0.25rem;
-	font-size: 12px;
-	font-weight: 600;
-	line-height: 1.4;
-	color: #646970;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-}
-
-.anpa-mgmt-nav-buttons {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0;
-}
-
-.anpa-mgmt-nav button {
-	background: none;
-	border: 1px solid transparent;
-	border-bottom: none;
-	padding: 0.5rem 1rem;
-	margin-bottom: -1px;
-	font-size: 13px;
-	font-weight: 500;
-	color: #50575e;
-	cursor: pointer;
-	border-radius: 3px 3px 0 0;
-	transition: background 0.15s, color 0.15s;
-}
-
-.anpa-mgmt-nav button:hover {
-	background: #f0f0f1;
-	color: #1d2327;
-}
-
-.anpa-mgmt-nav button[aria-selected="true"] {
-	background: #fff;
-	border-color: #c3c4c7;
-	color: #1d2327;
-	font-weight: 600;
-}
-
-.anpa-mgmt-nav button:focus-visible {
-	outline: 2px solid #2271b1;
-	outline-offset: 2px;
-	position: relative;
-	z-index: 1;
-}
-
-@media (min-width: 783px) {
-	.anpa-mgmt-nav {
-		align-items: stretch;
-		gap: 1rem;
-		border-bottom: 0;
-	}
-
-	.anpa-mgmt-nav-group {
-		border: 1px solid #c3c4c7;
-		background: #fff;
-		padding: 0.75rem;
-		border-radius: 4px;
-		box-sizing: border-box;
-		flex: 1 1 18rem;
-	}
-
-	.anpa-mgmt-nav-buttons {
-		gap: 0.35rem;
-	}
-
-	.anpa-mgmt-nav button {
-		background: #f6f7f7;
-		border: 1px solid #dcdcde;
-		border-radius: 3px;
-		margin: 0;
-	}
-
-	.anpa-mgmt-nav button[aria-selected="true"] {
-		border-color: #2271b1;
-		box-shadow: inset 0 -3px #2271b1;
-	}
-}
-
 /* ── Content root ──────────────────────────────────────────────── */
 #anpa-management-root {
 	min-height: 200px;
@@ -772,31 +674,6 @@
 		overflow-x: auto;
 	}
 
-	.anpa-mgmt-nav {
-		align-items: stretch;
-		gap: 0.75rem;
-	}
-
-	.anpa-mgmt-nav-group {
-		flex: 1 1 100%;
-		min-width: 0;
-	}
-
-	.anpa-mgmt-nav-buttons {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.25rem;
-	}
-
-	.anpa-mgmt-nav button {
-		width: 100%;
-		margin: 0;
-		border: 1px solid #c3c4c7;
-		border-radius: 3px;
-		font-size: 12px;
-		padding: 0.4rem 0.6rem;
-	}
-
 	.anpa-mgmt-table {
 		font-size: 12px;
 	}
@@ -1184,10 +1061,6 @@
 /* 1.71.0: state + notice summary at the top of the group form. */
 .anpa-grupo-form-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
 
-/* 1.74.0: nav buttons with something pending (Aprobacións, Matrículas). */
-.anpa-mgmt-nav button.anpa-mgmt-nav-pendente { background: #fff4e5; border-color: var(--anpa-admin-warn); color: #6b3f00; font-weight: 600; }
-.anpa-mgmt-nav button.anpa-mgmt-nav-pendente[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--anpa-admin-warn); }
-
 /* 1.76.0: Auditoría filters and log download. */
 .anpa-audit-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
 .anpa-audit-filtros label { display: flex; flex-direction: column; font-weight: 600; font-size: 0.9em; }
@@ -1254,3 +1127,23 @@
 	.anpa-inicio-cifras { column-gap: 20px; }
 	.anpa-inicio-fila .anpa-mgmt-btn { margin-left: auto; }
 }
+
+/* ── 1.136.0 · Socios / Extraescolares: tabs = groups (nav-tab-wrapper, rules in admin-ui.css),
+ * links under them = sections of the active group (subsubsub). ── */
+.anpa-mgmt-tabs .subsubsub { float: none; display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0 0 16px; padding: 0; list-style: none; }
+.anpa-mgmt-tabs .subsubsub[hidden] { display: none; }
+.anpa-mgmt-tabs .subsubsub li { display: inline-block; margin: 0; padding: 0; white-space: nowrap; }
+.anpa-mgmt-tabs .subsubsub li + li::before { content: "|"; margin-right: 6px; color: #c3c4c7; }
+.anpa-mgmt-tabs .subsubsub a { padding: 2px 2px; text-decoration: none; }
+.anpa-mgmt-tabs .subsubsub a.current { color: #1d2327; font-weight: 600; }
+.anpa-mgmt-tabs .subsubsub a:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+.anpa-mgmt-tabs .anpa-ui-badge { margin-left: 2px; }
+
+/* «Exportar ▾» disclosure in the toolbar */
+.anpa-mgmt-export { position: relative; display: inline-block; }
+.anpa-mgmt-export__list { position: absolute; z-index: 20; top: 100%; left: 0; min-width: 14rem; margin: 2px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15); }
+.anpa-mgmt-export__list[hidden] { display: none; }
+.anpa-mgmt-export__list li { margin: 0; }
+.anpa-mgmt-export__item { display: block; width: 100%; padding: 6px 12px; border: 0; background: none; text-align: left; font: inherit; color: #2c3338; cursor: pointer; }
+.anpa-mgmt-export__item:hover { background: #f0f0f1; color: #1d2327; }
+.anpa-mgmt-export__item:focus-visible { outline: 2px solid #2271b1; outline-offset: -2px; }

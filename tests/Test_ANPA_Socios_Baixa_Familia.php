@@ -103,7 +103,8 @@ final class Test_ANPA_Socios_Baixa_Familia extends TestCase {
 		$page = $this->src( 'includes/class-anpa-socios-admin-management-page.php' );
 		$this->assertStringContainsString( "'lista-gmail' === \$slug", $page );
 		$this->assertStringContainsString( 'ANPA_Socios_Admin_Contactos_Google_Handler::cambios_pendentes()', $page );
-		$this->assertStringContainsString( "' class=\"anpa-mgmt-nav-pendente\"'", $page );
+		// 1.136.0: the highlighted button became a warn badge on the link.
+		$this->assertStringContainsString( 'anpa-ui-badge anpa-ui-badge--warn', $page );
 		$h = $this->src( 'includes/class-anpa-socios-admin-contactos-google-handler.php' );
 		$this->assertStringContainsString( "'cambios_pendentes' => count( \$altas ) + count( \$baixas )", $h );
 		$js = $this->src( 'assets/js/admin-management.js' );

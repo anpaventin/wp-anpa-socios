@@ -197,70 +197,99 @@ final class ANPA_Socios_Admin_Management_Page {
 		$groups         = ANPA_Socios_Admin_Nav::grupos_da_paxina( $paxina );
 		$axustes        = $extra && self::vista_axustes();
 		$active_section = $axustes ? '' : self::active_section_from_request();
+		$titulo         = $extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Socios', 'anpa-socios' );
+		$lead           = $extra
+			? __( 'Matrículas, grupos e horarios, actividades, empresas e prazos do curso.', 'anpa-socios' )
+			: __( 'Familias socias e fillos/as, e as operacións da xunta: aprobacións, correos e listados.', 'anpa-socios' );
 
 		echo '<div class="wrap anpa-mgmt-wrap">';
-		echo '<h1>' . esc_html( $extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Socios', 'anpa-socios' ) ) . '</h1>';
+		echo '<div class="anpa-ui-header"><h1>' . esc_html( $titulo ) . '</h1><p class="anpa-ui-header__lead">' . esc_html( $lead ) . '</p></div><hr class="wp-header-end">';
 		echo '<div id="anpa-mgmt-message" class="anpa-mgmt-message"></div>';
 
-		// Section navigation grouped by domain.
-		echo '<nav class="anpa-mgmt-nav" aria-label="' . esc_attr( $extra ? __( 'Seccións de extraescolares', 'anpa-socios' ) : __( 'Seccións de xestión', 'anpa-socios' ) ) . '">';
-		$contas = null;
+		// 1.136.0: WordPress tabs (the groups) with, under them, the sections of the
+		// active group as «subsubsub» links. Every link is a real deep link
+		// (&section=), so it works without the script too.
+		$contas  = null;
+		$tabs    = '';
+		$subs    = '';
+		$grupo_activo = '';
 		foreach ( $groups as $group_slug => $group ) {
-			$group_id    = 'anpa-mgmt-nav-group-' . $group_slug;
+			foreach ( ( isset( $group['sections'] ) && is_array( $group['sections'] ) ) ? array_keys( $group['sections'] ) : array() as $s ) {
+				if ( $active_section === $s ) {
+					$grupo_activo = (string) $group_slug;
+				}
+			}
+		}
+		foreach ( $groups as $group_slug => $group ) {
 			$group_label = isset( $group['label'] ) ? (string) $group['label'] : ucfirst( (string) $group_slug );
 			$sections    = isset( $group['sections'] ) && is_array( $group['sections'] ) ? $group['sections'] : array();
-
-			echo '<section class="anpa-mgmt-nav-group" aria-labelledby="' . esc_attr( $group_id ) . '">';
-			echo '<h2 id="' . esc_attr( $group_id ) . '" class="anpa-mgmt-nav-group-title">' . esc_html( $group_label ) . '</h2>';
-			echo '<div class="anpa-mgmt-nav-buttons" role="tablist" aria-label="' . esc_attr( $group_label ) . '">';
+			$activo      = ! $axustes && (string) $group_slug === $grupo_activo;
+			$total       = 0;
+			$items       = array();
+			$primeira    = '';
 			foreach ( $sections as $slug => $label ) {
-				// 1.73.0: «Aprobacións (N)», N = everything waiting for the junta (0 included).
-				// 1.74.0: «Matrículas (N)» = activity baixas to confirm; buttons with N > 0 stand out.
-				$pendentes = -1;
+				if ( '' === $primeira ) {
+					$primeira = (string) $slug;
+				}
+				// 1.73.0: «Aprobacións», N = everything waiting for the junta.
+				// 1.74.0: «Matrículas», N = activity baixas to confirm.
+				$pendentes = 0;
 				if ( in_array( $slug, array( 'aprobacions', 'matriculas' ), true ) && class_exists( 'ANPA_Socios_Admin_Approvals_Handler' ) ) {
 					if ( null === $contas ) {
 						$contas = ANPA_Socios_Admin_Approvals_Handler::contas_pendentes();
 					}
 					$pendentes = (int) ( 'aprobacions' === $slug ? $contas['total'] : $contas['baixas_actividades'] );
-					$label     = (string) $label . ' (' . $pendentes . ')';
 				}
-				// 1.80.0: «Lista Gmail (N)» = altas + baixas not yet exported to Google Contacts.
+				// 1.80.0: «Lista Gmail», N = altas + baixas not yet exported to Google Contacts.
 				if ( 'lista-gmail' === $slug && class_exists( 'ANPA_Socios_Admin_Contactos_Google_Handler' ) ) {
-					$pendentes = ANPA_Socios_Admin_Contactos_Google_Handler::cambios_pendentes();
-					$label     = (string) $label . ' (' . $pendentes . ')';
+					$pendentes = (int) ANPA_Socios_Admin_Contactos_Google_Handler::cambios_pendentes();
 				}
-				if ( $axustes ) {
-					// No application on the settings view: the sections are plain links.
-					printf(
-						'<a class="button%s" href="%s">%s</a>',
-						$pendentes > 0 ? ' anpa-mgmt-nav-pendente' : '',
-						esc_url( add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'section' => $slug ), admin_url( 'admin.php' ) ) ),
-						esc_html( (string) $label )
-					);
-					continue;
-				}
-				printf(
-					'<button type="button" role="tab" data-section="%s" aria-controls="anpa-management-root" aria-selected="%s"%s>%s</button>',
-					esc_attr( $slug ),
-					$active_section === $slug ? 'true' : 'false',
-					$pendentes > 0 ? ' class="anpa-mgmt-nav-pendente"' : '',
-					esc_html( (string) $label )
+				$total  += $pendentes;
+				$items[] = sprintf(
+					'<li><a href="%s" data-section="%s" data-pendentes="%d"%s>%s%s</a></li>',
+					esc_url( add_query_arg( array( 'page' => 'extraescolares' === $paxina ? self::EXTRAESCOLARES_SLUG : self::MANAGEMENT_SLUG, 'section' => $slug ), admin_url( 'admin.php' ) ) ),
+					esc_attr( (string) $slug ),
+					$pendentes,
+					$active_section === $slug ? ' class="current" aria-current="page"' : '',
+					esc_html( (string) $label ),
+					self::distintivo_pendentes( $pendentes )
 				);
 			}
-			if ( $extra ) {
-				// 1.111.0: the module's own settings, last (a PHP form).
-				printf(
-					'<a class="button%s" href="%s"%s>%s</a>',
-					$axustes ? ' button-primary' : '',
-					esc_url( add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'vista' => 'axustes' ), admin_url( 'admin.php' ) ) ),
-					$axustes ? ' aria-current="page"' : '',
-					esc_html__( 'Axustes', 'anpa-socios' )
+			$tabs .= sprintf(
+				'<a href="%s" class="nav-tab%s" role="tab" data-group="%s" aria-controls="anpa-management-root" aria-selected="%s" tabindex="%s">%s%s</a>',
+				esc_url( add_query_arg( array( 'page' => 'extraescolares' === $paxina ? self::EXTRAESCOLARES_SLUG : self::MANAGEMENT_SLUG, 'section' => $primeira ), admin_url( 'admin.php' ) ) ),
+				$activo ? ' nav-tab-active' : '',
+				esc_attr( (string) $group_slug ),
+				$activo ? 'true' : 'false',
+				$activo ? '0' : '-1',
+				esc_html( $group_label ),
+				self::distintivo_pendentes( $total )
+			);
+			if ( ! $axustes ) {
+				$subs .= sprintf(
+					'<ul class="subsubsub" data-group="%s" aria-label="%s"%s>%s</ul>',
+					esc_attr( (string) $group_slug ),
+					esc_attr( $group_label ),
+					$activo ? '' : ' hidden',
+					implode( '', $items )
 				);
 			}
-			echo '</div>';
-			echo '</section>';
 		}
-		echo '</nav>';
+		if ( $extra ) {
+			// 1.111.0: the module's own settings, last (a PHP form).
+			$tabs .= sprintf(
+				'<a href="%s" class="nav-tab%s" role="tab" aria-selected="%s" tabindex="-1"%s>%s</a>',
+				esc_url( add_query_arg( array( 'page' => self::EXTRAESCOLARES_SLUG, 'vista' => 'axustes' ), admin_url( 'admin.php' ) ) ),
+				$axustes ? ' nav-tab-active' : '',
+				$axustes ? 'true' : 'false',
+				$axustes ? ' aria-current="page"' : '',
+				esc_html__( 'Axustes', 'anpa-socios' )
+			);
+		}
+		echo '<div class="anpa-mgmt-tabs">';
+		echo '<div class="nav-tab-wrapper" role="tablist" aria-label="' . esc_attr( $extra ? __( 'Seccións de extraescolares', 'anpa-socios' ) : __( 'Seccións de xestión', 'anpa-socios' ) ) . '">' . $tabs . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above with esc_*.
+		echo $subs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above with esc_*.
+		echo '</div>';
 
 		if ( $axustes ) {
 			ANPA_Socios_Admin_Settings::render_config_extraescolares();
@@ -269,6 +298,21 @@ final class ANPA_Socios_Admin_Management_Page {
 		}
 		echo '<div id="anpa-management-root" tabindex="-1"></div>';
 		echo '</div>';
+	}
+
+	/**
+	 * 1.136.0: the pending-count badge of a tab or link: nothing at 0; the
+	 * number plus a text for screen readers otherwise.
+	 *
+	 * @param  int $n Pending items.
+	 * @return string
+	 */
+	private static function distintivo_pendentes( int $n ): string {
+		if ( $n <= 0 ) {
+			return '';
+		}
+
+		return ' <span class="anpa-ui-badge anpa-ui-badge--warn">' . (int) $n . '<span class="screen-reader-text"> ' . esc_html__( 'pendentes', 'anpa-socios' ) . '</span></span>';
 	}
 
 	/**
