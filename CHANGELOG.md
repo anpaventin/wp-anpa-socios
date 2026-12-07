@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.132.0] - Unreleased
+## [1.132.0] - 2026-12-07
 
 ### Security
 - O actualizador xa non instala unha actualización do plugin se o ficheiro de detalles non trae a pegada SHA-256 ou se a descarga non é a anunciada: non se instala nada e queda un aviso no rexistro de erros. As actualizacións doutros plugins e a subida manual do zip non cambian.
