@@ -128,7 +128,7 @@ final class ANPA_Socios_Colab_Admin {
 		$js = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/colab-taboa.js';
 		wp_enqueue_script( 'anpa-socios-colab-taboa', plugins_url( 'assets/js/colab-taboa.js', ANPA_SOCIOS_PLUGIN_FILE ), array( 'anpa-socios-admin-table' ), file_exists( $js ) ? (string) filemtime( $js ) : ANPA_SOCIOS_VERSION, true );
 		$css = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/colab-admin.css';
-		wp_enqueue_style( 'anpa-socios-colab-admin', plugins_url( 'assets/css/colab-admin.css', ANPA_SOCIOS_PLUGIN_FILE ), array(), file_exists( $css ) ? (string) filemtime( $css ) : ANPA_SOCIOS_VERSION );
+		wp_enqueue_style( 'anpa-socios-colab-admin', plugins_url( 'assets/css/colab-admin.css', ANPA_SOCIOS_PLUGIN_FILE ), array( 'anpa-socios-admin-ui' ), file_exists( $css ) ? (string) filemtime( $css ) : ANPA_SOCIOS_VERSION );
 		wp_add_inline_script(
 			'media-editor',
 			"document.addEventListener('click',function(e){var b=e.target.closest('[data-colab-media]');if(!b||!window.wp||!wp.media){return;}e.preventDefault();"

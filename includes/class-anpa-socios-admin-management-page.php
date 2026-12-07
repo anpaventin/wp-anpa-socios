@@ -353,7 +353,7 @@ final class ANPA_Socios_Admin_Management_Page {
 		wp_enqueue_style(
 			'anpa-socios-admin-management',
 			$plugin_url . '/assets/css/admin-management.css',
-			array(),
+			array( 'anpa-socios-admin-ui' ),
 			file_exists( $css_path ) ? (string) filemtime( $css_path ) : ANPA_SOCIOS_VERSION
 		);
 	}

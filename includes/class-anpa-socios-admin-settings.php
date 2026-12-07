@@ -45,12 +45,34 @@ final class ANPA_Socios_Admin_Settings {
 	const AREA_SHORTCODE = '[anpa_socios_area]';
 
 	/**
+	 * 1.136.0: the common admin stylesheet (accent variables and anpa-ui-*),
+	 * only on the plugin's own screens.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_shared_style(): void {
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing.
+		if ( ! ANPA_Socios_Admin_Nav::is_plugin_page( $page ) ) {
+			return;
+		}
+		$css = ANPA_SOCIOS_PLUGIN_DIR . 'assets/css/admin-ui.css';
+		wp_enqueue_style(
+			'anpa-socios-admin-ui',
+			plugins_url( 'assets/css/admin-ui.css', ANPA_SOCIOS_PLUGIN_FILE ),
+			array(),
+			file_exists( $css ) ? (string) filemtime( $css ) : ANPA_SOCIOS_VERSION
+		);
+	}
+
+	/**
 	 * Wires menu, action links and admin-post handlers.
 	 *
 	 * @return void
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
+		// 1.136.0: the shared look (admin-ui.css) on every screen of the plugin.
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_shared_style' ) );
 		// 1.106.0: «Axuda» is registered after every other screen of the plugin
 		// (modules add theirs at later priorities), so it always closes the menu.
 		add_action( 'admin_menu', array( __CLASS__, 'register_help_menu' ), self::HELP_MENU_PRIORITY );

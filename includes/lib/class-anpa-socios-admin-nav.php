@@ -537,6 +537,17 @@ final class ANPA_Socios_Admin_Nav {
 	}
 
 	/**
+	 * 1.136.0: whether the admin page slug is a screen of the plugin (Inicio
+	 * included), to load the shared admin stylesheet.
+	 *
+	 * @param  string $slug Value of the `page` query argument.
+	 * @return bool
+	 */
+	public static function is_plugin_page( string $slug ): bool {
+		return 'anpa-socios' === $slug || in_array( $slug, self::PAXINAS, true );
+	}
+
+	/**
 	 * 1.111.0: the sections of «Contidos da web».
 	 *
 	 * @return array<string,string>

@@ -123,7 +123,7 @@ table[data-admin-table] td {
 
 /* ── Orange admin theme (socios area navigation) ────────────────── */
 .anpa-admin-nav button.anpa-admin-action {
-	--anpa-admin-accent: #e67e22;
+	--anpa-admin-accent: var(--anpa-admin-brand, #e67e22);
 	--anpa-admin-accent-hover: #d35400;
 }
 .anpa-admin-nav button.anpa-admin-action.active,

@@ -1,0 +1,66 @@
+/* ── 1.136.0 · Accent variables + common component layer (anpa-ui-*) ──
+ * Values from design/imaxe-comun (01-folla-componentes). Loaded on every
+ * plugin admin screen (ANPA_Socios_Admin_Settings::enqueue_shared_style). */
+:root {
+	--anpa-admin-brand: #e67e22;
+	--anpa-admin-warn: #d98300;
+}
+.anpa-ui-header { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.anpa-ui-header h1 { flex: 1; min-width: 200px; margin: 18px 0 4px; font-size: 23px; font-weight: 400; line-height: 1.3; color: #1d2327; }
+.anpa-ui-header__lead { flex-basis: 100%; margin: 0 0 14px; color: #646970; order: 3; }
+.anpa-ui-header__actions { margin-bottom: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+.anpa-ui-card { background: #fff; border: 1px solid #c3c4c7; border-top: 3px solid var(--anpa-admin-brand); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); min-width: 0; margin: 0 0 16px; }
+.anpa-ui-card--ok { border-top-color: #00a32a; }
+.anpa-ui-card--warn { border-top-color: var(--anpa-admin-warn); }
+.anpa-ui-card h2 { margin: 0; padding: 8px 12px; font-size: 14px; line-height: 1.4; font-weight: 600; color: #1d2327; border-bottom: 1px solid #dcdcde; }
+.anpa-ui-card__body { padding: 12px; }
+
+.anpa-ui-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; min-height: 32px; line-height: 20px; border-radius: 3px; border: 1px solid #c3c4c7; background: #f6f7f7; color: #2c3338; font: inherit; cursor: pointer; text-decoration: none; }
+.anpa-ui-btn:hover { background: #fff; border-color: #50575e; color: #1d2327; }
+.anpa-ui-btn--primary { background: #2271b1; border-color: #2271b1; color: #fff; }
+.anpa-ui-btn--primary:hover { background: #135e96; border-color: #135e96; color: #fff; }
+.anpa-ui-btn--danger { background: #d63638; border-color: #d63638; color: #fff; }
+.anpa-ui-btn--danger:hover { background: #a41e1e; border-color: #a41e1e; color: #fff; }
+.anpa-ui-btn--link { background: none; border: 0; padding: 4px; min-height: 28px; color: #2271b1; text-decoration: underline; }
+.anpa-ui-btn--link:hover { background: none; color: #135e96; }
+.anpa-ui-btn--sm { min-height: 28px; padding: 2px 10px; }
+.anpa-ui-btn[disabled], .anpa-ui-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.anpa-ui-btn:focus-visible, .anpa-ui-row :focus-visible, .anpa-ui-table a:focus-visible, .anpa-ui-notice button:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+
+.anpa-ui-notice { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid #c3c4c7; border-left: 4px solid #2271b1; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); padding: 8px 12px; margin: 0 0 10px; color: #2c3338; }
+.anpa-ui-notice::before { content: "i"; font-weight: 700; flex: none; width: 18px; text-align: center; color: #2271b1; }
+.anpa-ui-notice--info { border-left-color: #2271b1; }
+.anpa-ui-notice--ok { border-left-color: #00a32a; background: #edfaef; color: #005c12; }
+.anpa-ui-notice--ok::before { content: "\2713"; color: #005c12; }
+.anpa-ui-notice--warn { border-left-color: var(--anpa-admin-warn); background: #fff4e5; color: #6b3f00; }
+.anpa-ui-notice--warn::before { content: "!"; color: #6b3f00; }
+.anpa-ui-notice--err { border-left-color: #d63638; background: #fcf0f1; color: #a41e1e; }
+.anpa-ui-notice--err::before { content: "\2715"; color: #a41e1e; }
+.anpa-ui-toast { position: fixed; top: 48px; right: 20px; z-index: 100001; width: min(26rem, calc(100vw - 40px)); }
+.anpa-ui-toast .anpa-ui-notice { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2); margin: 0 0 8px; }
+
+.anpa-ui-badge { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; line-height: 20px; font-weight: 600; border: 1px solid #c3c4c7; background: #f6f7f7; color: #50575e; white-space: nowrap; }
+.anpa-ui-badge--neutral { border-color: #c3c4c7; background: #f6f7f7; color: #50575e; }
+.anpa-ui-badge--ok { border-color: #00a32a; background: #edfaef; color: #005c12; }
+.anpa-ui-badge--warn { border-color: var(--anpa-admin-warn); background: #fff4e5; color: #6b3f00; }
+.anpa-ui-badge--err { border-color: #d63638; background: #fcf0f1; color: #a41e1e; }
+
+.anpa-ui-table { width: 100%; border-collapse: collapse; }
+.anpa-ui-table th { text-align: left; background: #f6f7f7; padding: 8px 12px; font-weight: 600; color: #1d2327; border-bottom: 1px solid #c3c4c7; white-space: nowrap; }
+.anpa-ui-table td { padding: 8px 12px; border-bottom: 1px solid #dcdcde; vertical-align: middle; min-height: 44px; height: 44px; }
+.anpa-ui-table tbody tr:hover td { background: #f6f7f7; }
+.anpa-ui-table tr:last-child td { border-bottom: 0; }
+.anpa-ui-table__actions { text-align: right; white-space: nowrap; width: 1%; }
+.anpa-ui-empty { display: flex; align-items: center; gap: 10px; padding: 22px 12px; color: #50575e; }
+
+.anpa-ui-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 16px; padding: 10px 12px; border-bottom: 1px solid #dcdcde; align-items: start; }
+.anpa-ui-row > label, .anpa-ui-row__label { font-weight: 600; color: #1d2327; padding-top: 5px; }
+.anpa-ui-row__help { margin: 4px 0 0; color: #646970; font-size: 12px; }
+@media (max-width: 600px) {
+	.anpa-ui-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Dialog buttons follow the same rules as .anpa-ui-btn (JS unchanged). */
+.anpa-mgmt-dialogo-accions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px; min-height: 32px; line-height: 20px; border-radius: 3px; font: inherit; cursor: pointer; }
+.anpa-mgmt-dialogo-accions button:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }

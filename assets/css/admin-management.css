@@ -1185,8 +1185,8 @@
 .anpa-grupo-form-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 0 1rem; }
 
 /* 1.74.0: nav buttons with something pending (Aprobacións, Matrículas). */
-.anpa-mgmt-nav button.anpa-mgmt-nav-pendente { background: #fff4e5; border-color: #d98300; color: #6b3f00; font-weight: 600; }
-.anpa-mgmt-nav button.anpa-mgmt-nav-pendente[aria-selected="true"] { box-shadow: inset 0 -3px 0 #d98300; }
+.anpa-mgmt-nav button.anpa-mgmt-nav-pendente { background: #fff4e5; border-color: var(--anpa-admin-warn); color: #6b3f00; font-weight: 600; }
+.anpa-mgmt-nav button.anpa-mgmt-nav-pendente[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--anpa-admin-warn); }
 
 /* 1.76.0: Auditoría filters and log download. */
 .anpa-audit-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin: 0 0 0.75rem; }
@@ -1214,15 +1214,15 @@
 
 /* 1.134.0: «Inicio» (design/inicio-admin, artboard 05). Cards on the admin look; the accent is the same orange as the members' area. */
 .anpa-inicio-grella { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1280px; }
-.anpa-inicio-caixa { background: #fff; border: 1px solid #c3c4c7; border-top: 3px solid #e67e22; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); min-width: 0; }
+.anpa-inicio-caixa { background: #fff; border: 1px solid #c3c4c7; border-top: 3px solid var(--anpa-admin-brand); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); min-width: 0; }
 .anpa-inicio-caixa--full { grid-column: 1 / -1; }
-.anpa-inicio-caixa--aviso { border-top-color: #d98300; }
+.anpa-inicio-caixa--aviso { border-top-color: var(--anpa-admin-warn); }
 .anpa-inicio-caixa--ok { border-top-color: #1f6b3a; }
 .anpa-inicio-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #dcdcde; }
 .anpa-inicio-cab h2 { flex: 1; margin: 0; padding: 0; font-size: 14px; line-height: 1.4; color: #1d2327; }
 .anpa-inicio-nota { color: #646970; font-size: 12px; }
 .anpa-inicio-corpo { padding: 4px 12px 10px; }
-.anpa-inicio-etiqueta { display: inline-block; padding: 0 8px; border: 1px solid #d98300; border-radius: 10px; background: #fff4e5; color: #6b3f00; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.anpa-inicio-etiqueta { display: inline-block; padding: 0 8px; border: 1px solid var(--anpa-admin-warn); border-radius: 10px; background: #fff4e5; color: #6b3f00; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; }
 .anpa-inicio-etiqueta--ok { border-color: #1f6b3a; background: #d1e7dd; color: #0f5132; }
 .anpa-inicio-filas { list-style: none; margin: 0; padding: 0; }
 .anpa-inicio-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 8px 0; border-bottom: 1px solid #dcdcde; }
