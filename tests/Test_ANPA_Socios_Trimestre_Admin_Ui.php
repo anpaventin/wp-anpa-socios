@@ -30,7 +30,7 @@ final class Test_ANPA_Socios_Trimestre_Admin_Ui extends TestCase {
 	public function test_new_admin_post_actions_are_registered(): void {
 		$this->assertStringContainsString( "admin_post_anpa_socios_copiar_datas_curso", $this->settings );
 		$this->assertStringContainsString( 'handle_copiar_datas_curso', $this->settings );
-		// 1.68.0: the trimester/window switch left Axustes for Xestión → Matrículas (REST).
+		// 1.68.0: the trimester/window switch left Axustes for Xestión → Matrículas (REST). (1.133.0: that section is now «Socios»; Matrículas is under Extraescolares. Historical note, intent unchanged.)
 		$this->assertStringNotContainsString( 'admin_post_anpa_socios_trimestre_transicion', $this->settings );
 		$this->assertStringNotContainsString( 'handle_trimestre_transicion', $this->settings );
 		$this->assertStringNotContainsString( 'render_trimestres_panel', $this->settings );

@@ -156,6 +156,7 @@ final class Test_ANPA_Socios_Baixa_Programada extends TestCase {
 
 	public function test_xestion_has_the_button_and_the_pending_mark(): void {
 		$js = self::src( 'assets/js/admin-management.js' );
+		// 1.133.0: same endpoint and body, now sent from the «Baixa» dialog.
 		$this->assertStringContainsString( "anpaAdminFetch('matricula/' + m.id + '/baixa/programar', { method: 'POST', body: { efecto: sel.value } })", $js );
 		$this->assertSame( 3, substr_count( $js, 'baixaEmpresaBtn(' ), 'helper + Matrículas listing + group pupils' );
 		$this->assertStringContainsString( "if (m.programada) {", $js );

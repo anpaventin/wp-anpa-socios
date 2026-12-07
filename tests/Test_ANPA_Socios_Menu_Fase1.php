@@ -221,7 +221,8 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 
 	public function test_help_describes_the_menu(): void {
 		$d = $this->fn( 'render_docs_page' );
-		$this->assertStringContainsString( 'O menú ten unha entrada por módulo: Xestión', $d );
+		// 1.133.0: the first module of the menu is «Socios» (was «Xestión»).
+		$this->assertStringContainsString( 'O menú ten unha entrada por módulo: Socios', $d );
 		$this->assertStringContainsString( 'Extraescolares → Axustes: aprobación automática das inscricións', $d );
 		$this->assertStringContainsString( '«Notificar comezo do curso» en Extraescolares → Curso e prazos', $d );
 	}

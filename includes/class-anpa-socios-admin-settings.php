@@ -347,7 +347,7 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 1.111.0: only shown if the redirect to Xestión (redirect_overview) did not run.
 		$destinations = array(
-			array( 'Xestión', 'Xestiona socios/as, fillos/as e as operacións (aprobacións, correos, listados).', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
+			array( 'Socios', 'Xestiona socios/as, fillos/as e as operacións (aprobacións, correos, listados).', ANPA_Socios_Admin_Management_Page::MANAGEMENT_SLUG ),
 			array( 'Extraescolares', 'Matrículas, grupos e horarios, actividades, empresas, o curso e os prazos.', ANPA_Socios_Admin_Management_Page::EXTRAESCOLARES_SLUG ),
 			array( 'Axustes', 'Axustes xerais: asociación, socios, curso e centro, correos e avisos, seguridade e copias.', self::SETTINGS_SLUG ),
 			array( 'Axuda', 'Consulta as guías de uso, seguridade, copias e operación diaria.', self::DOCS_SLUG ),
@@ -1184,7 +1184,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<p>' . esc_html(
 			sprintf(
 				/* translators: %s: junta email address */
-				__( 'Escolle por onde chega á xunta cada aviso da web: por correo á conta da xunta (%s), por Telegram ou polos dous. Se desmarcas as dúas caixas dun aviso, a xunta só o verá en Xestión (e no resumo dos luns, se segue pendente).', 'anpa-socios' ),
+				__( 'Escolle por onde chega á xunta cada aviso da web: por correo á conta da xunta (%s), por Telegram ou polos dous. Se desmarcas as dúas caixas dun aviso, a xunta só o verá en Socios (e no resumo dos luns, se segue pendente).', 'anpa-socios' ),
 				$xunta
 			)
 		) . '</p>';
@@ -1219,7 +1219,7 @@ final class ANPA_Socios_Admin_Settings {
 			}
 		}
 		echo '</tbody></table>';
-		echo '<p class="description" style="max-width:960px">' . esc_html__( 'En Telegram só vai o tipo de aviso e unha liña curta coa ligazón a Xestión, nunca nomes nin correos das familias. O correo á xunta leva os datos para resolver o aviso.', 'anpa-socios' ) . '</p>';
+		echo '<p class="description" style="max-width:960px">' . esc_html__( 'En Telegram só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias. O correo á xunta leva os datos para resolver o aviso.', 'anpa-socios' ) . '</p>';
 	}
 
 	/**
@@ -1250,7 +1250,7 @@ final class ANPA_Socios_Admin_Settings {
 			$estado .= ' ' . __( '⚠️ O token non ten o formato «número:código» de BotFather.', 'anpa-socios' );
 		}
 
-		echo '<tr><th scope="row" colspan="2"><h3 style="margin:0">' . esc_html__( 'Bot de Telegram', 'anpa-socios' ) . '</h3><p class="description" style="font-weight:normal">' . esc_html__( 'Opcional. Os avisos marcados na columna «Telegram» da táboa de arriba envíanse a este chat. Só vai o tipo de aviso e unha liña curta coa ligazón a Xestión, nunca nomes nin correos das familias: Telegram non é un provedor contratado pola ANPA.', 'anpa-socios' ) . '</p></th></tr>';
+		echo '<tr><th scope="row" colspan="2"><h3 style="margin:0">' . esc_html__( 'Bot de Telegram', 'anpa-socios' ) . '</h3><p class="description" style="font-weight:normal">' . esc_html__( 'Opcional. Os avisos marcados na columna «Telegram» da táboa de arriba envíanse a este chat. Só vai o tipo de aviso e unha liña curta coa ligazón a Socios, nunca nomes nin correos das familias: Telegram non é un provedor contratado pola ANPA.', 'anpa-socios' ) . '</p></th></tr>';
 		printf(
 			'<tr><th scope="row"><label for="cfg-telegram-token">%s</label></th><td><input name="telegram_bot_token" id="cfg-telegram-token" type="password" class="regular-text" value="" autocomplete="off" spellcheck="false">%s<p class="description">%s</p>%s</td></tr>',
 			esc_html__( 'Token do bot', 'anpa-socios' ),
@@ -1638,7 +1638,7 @@ final class ANPA_Socios_Admin_Settings {
 					'<tr><th scope="row"><label for="cfg-google">%s</label></th><td><input name="google_contacts_email" id="cfg-google" type="email" class="regular-text" value="%s"><p class="description">%s</p></td></tr>',
 					esc_html__( 'Conta de Google da xunta (Lista Gmail)', 'anpa-socios' ),
 					esc_attr( ANPA_Socios_Config::google_contacts_email() ),
-					esc_html__( 'Opcional. Correo da conta de Gmail onde se mantén a etiqueta «Socios Web ANPA». Só serve para que o botón «Abrir Google Contactos» de Xestión → Operacións → Lista Gmail abra esa conta cando hai varias sesións de Google iniciadas; a web nunca escribe en Google.', 'anpa-socios' )
+					esc_html__( 'Opcional. Correo da conta de Gmail onde se mantén a etiqueta «Socios Web ANPA». Só serve para que o botón «Abrir Google Contactos» de Socios → Operacións → Lista Gmail abra esa conta cando hai varias sesións de Google iniciadas; a web nunca escribe en Google.', 'anpa-socios' )
 				);
 				break;
 			case 'instrucions_url':
@@ -1647,7 +1647,7 @@ final class ANPA_Socios_Admin_Settings {
 					'<tr><th scope="row"><label for="cfg-instrucions">%s</label></th><td><input name="instrucions_url" id="cfg-instrucions" type="url" class="regular-text" value="%s" placeholder="https://"><p class="description">%s</p></td></tr>',
 					esc_html__( 'Entrada coas instrucións para as familias', 'anpa-socios' ),
 					esc_attr( ANPA_Socios_Config::instrucions_url() ),
-					esc_html__( 'URL da entrada do blog coas instrucións de alta, acceso, modificación de datos, extraescolares e baixas. Vai no correo de inicio de curso (Xestión → Operacións → Lista Gmail). Se queda baleira, o correo liga á área de socios.', 'anpa-socios' )
+					esc_html__( 'URL da entrada do blog coas instrucións de alta, acceso, modificación de datos, extraescolares e baixas. Vai no correo de inicio de curso (Socios → Operacións → Lista Gmail). Se queda baleira, o correo liga á área de socios.', 'anpa-socios' )
 				);
 				break;
 			case 'landing_page_id':
@@ -3753,7 +3753,7 @@ final class ANPA_Socios_Admin_Settings {
 		// 1. Posta en marcha.
 		echo '<section id="posta-en-marcha" class="card"><h2>' . esc_html( $sections['posta-en-marcha'] ) . '</h2>';
 		// 1.111.0: where everything is, one entry per module.
-		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Xestión (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores (só se está activado), Contidos da web (Xunta directiva, Transporte, Libros, Bos Días, Comedor e Tardes Divertidas), Axustes xerais (o que serve para todo o plugin, en sete pestanas: Asociación, Socios, Curso e centro, Correos e avisos, Seguridade e copias, Módulos e Estado e actualizacións) e Axuda.', 'anpa-socios' ) . '</p>';
+		echo '<p>' . esc_html__( 'O menú ten unha entrada por módulo: Socios (socios/as, fillos/as e operacións: Aprobacións, Lista Gmail, Correos masivos, Importar listados e Auditoría), Extraescolares (Matrículas, Grupos e horarios, Actividades, Empresas, Curso e prazos e os seus Axustes), Colaboradores (só se está activado), Contidos da web (Xunta directiva, Transporte, Libros, Bos Días, Comedor e Tardes Divertidas), Axustes xerais (o que serve para todo o plugin, en sete pestanas: Asociación, Socios, Curso e centro, Correos e avisos, Seguridade e copias, Módulos e Estado e actualizacións) e Axuda.', 'anpa-socios' ) . '</p>';
 		// 1.113.0: the setup wizard.
 		echo '<p id="asistente">' . esc_html__( 'Asistente de configuración: repasa a configuración nun paso por tema (Plugins de WordPress, Asociación, Socios, Correos e avisos, Seguridade e copias, Módulos e un paso por cada módulo activo). O paso «Asociación» inclúe tamén os cargos da xunta directiva (os de Contidos da web → Xunta directiva), que se cobren nunha xanela sen saír do asistente. O primeiro paso comproba os plugins que precisa a web (o servizo de correo) e explica como instalalos e configuralos. En cada opción di que fai, o valor que ten agora e o recomendado co porqué; vén marcado «Deixar como está» e só cambia o que se escolla con «Aplicar o recomendado». Os campos sinxelos (nomes, correos, ligazóns, a firma, a localidade) cámbianse no propio paso e gárdanse con «Gardar e seguir». O que leva un segredo, un ficheiro ou unha decisión importante (a clave bancaria, o acordo de colaboración, as copias) ábrese na súa pantalla, nunha xanela enriba do asistente; ao gardar alí e pechar, o asistente amosa o valor novo. Pódese saltar calquera paso, e ao final un resumo di que se cambiou e que falta do obrigatorio. Nunha instalación nova ábrese só despois de crear a clave bancaria; nun sitio que se actualiza só aparece nas pantallas do plugin un aviso discreto, que se pode descartar, e despois dunha actualización que traia opcións novas, outro que ofrece repasar só esas. Lánzase a man en Axustes xerais → Estado e actualizacións ou → Módulos.', 'anpa-socios' ) . ' <a href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
 		// 1.112.0: the one place of the module switches.
@@ -3768,7 +3768,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Contidos da web → Xunta directiva (a primeira pestana, a que se abre ao entrar): cargos e nomes da xunta (presidencia, secretaría, tesourería, vogais…) na orde que queirades. A páxina «Xunta Directiva» xera as tarxetas co shortcode [anpa_xunta_directiva]: cando cambie a xunta só hai que actualizar esta lista.', 'anpa-socios' ) );
 		$li( __( 'Contidos da web, resto de pestanas: textos, documentos e ligazóns de transporte, libros, bos días, comedor e tardes divertidas. Amósanse nas páxinas públicas co shortcode [anpa_contenido categoria="comedor"] (unha categoría por shortcode).', 'anpa-socios' ) );
 		$li( __( 'Próximos eventos: ao escribir unha entrada dun evento, enche a caixa «Data do evento» do editor (día e, se queres, hora e último día). A entrada aparece en «Próximos eventos» na portada e en Novas ata que pasa a data, e leva a data destacada ao principio. Shortcode: [anpa_proximos_eventos numero="3"].', 'anpa-socios' ) );
-		$li( __( 'Proba final: entra na área de socios cun correo teu, comproba que chega o código de seis díxitos e que a acción queda rexistrada en Xestión → Operacións → Auditoría.', 'anpa-socios' ) );
+		$li( __( 'Proba final: entra na área de socios cun correo teu, comproba que chega o código de seis díxitos e que a acción queda rexistrada en Socios → Operacións → Auditoría.', 'anpa-socios' ) );
 		echo '</ol>';
 		echo '<p>' . esc_html__( 'A área de socios amósase na páxina configurada en Axustes xerais → Socios co shortcode canónico:', 'anpa-socios' ) . ' <code>[anpa_socios_area]</code></p>';
 		$h3( __( 'Shortcodes dispoñibles', 'anpa-socios' ) );
@@ -3795,7 +3795,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li_html( __( 'Cada curso vai do 1 de xullo ao 30 de xuño e usa o formato <code>AAAA/AAAA+1</code>. Só pode haber un curso activo.', 'anpa-socios' ) );
 		$li( __( 'O 20 de xuño o sistema pecha o curso activo e crea o seguinte como pendente. Nunca activa un curso por si só: faino a xunta con «Notificar comezo do curso» en Extraescolares → Curso e prazos.', 'anpa-socios' ) );
 		$li_html( __( '<strong>Modo de inscrición</strong> (Extraescolares → Curso e prazos, paso 1). <strong>Abertas todo o curso</strong> (por defecto): ao comezo do curso hai un prazo inicial para formar os grupos e, durante todo o curso, toda inscrición queda «pendente de aprobación»; a xunta decide en Operacións → Aprobacións ou, se está activado en Extraescolares → Axustes, apróbase soa pasadas as horas indicadas. <strong>Prazos por trimestre</strong>: ábrese e péchase un prazo en cada trimestre; co prazo aberto a inscrición é directa (praza ou lista de espera) e fóra del queda pendente e só a decide a xunta. En calquera modo, as familias poden pedir baixas mentres o curso estea activo. O trimestre actual derívase das datas operativas.', 'anpa-socios' ) );
-		$li( __( 'O curso paso a paso, no mesmo panel: «Notificar comezo do curso» (activa o curso, abre o prazo inicial e envía UN correo, «inicio_curso», coa data de fin do prazo inicial e a de comezo das actividades), peche do prazo inicial con aviso opcional e formación dos grupos en Grupos e horarios, activación de cada trimestre e «Notificar fin de curso» (pecha trimestres, matrículas, grupos e curso; se se chega á data de remate sen facelo, a web pecha igual o curso, sen correo). Estes correos a moitas familias van coa conta da xunta como destinatario visible e as familias en CCO, en lotes de 50, e quedan no rexistro de Xestión → Operacións → Correos masivos (ver «Comunicacións»).', 'anpa-socios' ) );
+		$li( __( 'O curso paso a paso, no mesmo panel: «Notificar comezo do curso» (activa o curso, abre o prazo inicial e envía UN correo, «inicio_curso», coa data de fin do prazo inicial e a de comezo das actividades), peche do prazo inicial con aviso opcional e formación dos grupos en Grupos e horarios, activación de cada trimestre e «Notificar fin de curso» (pecha trimestres, matrículas, grupos e curso; se se chega á data de remate sen facelo, a web pecha igual o curso, sen correo). Estes correos a moitas familias van coa conta da xunta como destinatario visible e as familias en CCO, en lotes de 50, e quedan no rexistro de Socios → Operacións → Correos masivos (ver «Comunicacións»).', 'anpa-socios' ) );
 		$li( __( 'En pretempada (curso pendente) só o equipo administrador pode iniciar sesión na área; as familias quedan protexidas ata a apertura.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Checklist de setembro', 'anpa-socios' ) );
@@ -3816,7 +3816,7 @@ final class ANPA_Socios_Admin_Settings {
 		$h3( __( 'Fin de curso', 'anpa-socios' ) );
 		echo '<ol>';
 		$li( __( 'En Extraescolares → Curso e prazos, «Notificar fin de curso» pecha os trimestres, as matrículas, os grupos e o curso, e agradece ás familias a participación.', 'anpa-socios' ) );
-		$li( __( 'Confirma as baixas pendentes de socios/as (Xestión → Operacións → Aprobacións, bloque «Baixas de socios/as») e de actividades (Extraescolares → Matrículas) e exporta os listados que necesite a tesourería.', 'anpa-socios' ) );
+		$li( __( 'Confirma as baixas pendentes de socios/as (Socios → Operacións → Aprobacións, bloque «Baixas de socios/as») e de actividades (Extraescolares → Matrículas) e exporta os listados que necesite a tesourería.', 'anpa-socios' ) );
 		$li( __( 'Fai unha copia completa (UpdraftPlus e o ficheiro cifrado .anpabak) antes do 20 de xuño.', 'anpa-socios' ) );
 		echo '</ol>';
 		echo '<p class="description">' . esc_html__( 'Nota: «aula» (clase ordinaria, por exemplo 4ºB) non é o mesmo que «grupo de actividade» (agrupamento por niveis dunha extraescolar, por exemplo 1º-2º-3º). A estrutura escolar define aulas; os grupos configúranse na ficha de cada actividade.', 'anpa-socios' ) . '</p>';
@@ -3829,39 +3829,39 @@ final class ANPA_Socios_Admin_Settings {
 		$h3( __( 'Alta e aprobación', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'A familia dáse de alta na páxina «Asociarse»: código por correo, datos do titular (e opcionalmente do segundo proxenitor/a), fillos/as con curso e aula, e conta bancaria (gárdase cifrada).', 'anpa-socios' ) );
-		$li( __( 'Con «Aprobación de altas» activada en Axustes xerais → Socios a alta queda pendente e a xunta acéptaa ou rexéitaa en Xestión → Operacións → Aprobacións; a familia recibe un correo en cada caso. Coa opción desactivada, a alta é activa ao momento e chega a benvida.', 'anpa-socios' ) );
+		$li( __( 'Con «Aprobación de altas» activada en Axustes xerais → Socios a alta queda pendente e a xunta acéptaa ou rexéitaa en Socios → Operacións → Aprobacións; a familia recibe un correo en cada caso. Coa opción desactivada, a alta é activa ao momento e chega a benvida.', 'anpa-socios' ) );
 		$li( __( 'En ambos os casos a alta queda na Auditoría (accións alta_activa ou alta_pendente, e alta_segundo_proxenitor). Así detéctanse altas non desexadas aínda coa aprobación desmarcada.', 'anpa-socios' ) );
-		$li( __( 'Segundo proxenitor/titor: ao darlle de alta (na páxina «Asociarse» ou en «Os meus datos») ou cambiarlle o correo, queda «pendente de confirmar» e recibe só un correo («confirmacion_segundo_proxenitor», editable en Plantillas dos correos) cunha ligazón que caduca en 72 horas. Ata que preme «Confirmar o meu correo» non pode entrar (non recibe código, igual que quen non é socio/a) nin recibe correos da asociación. Ao confirmar, a web di «Xa podes entrar» e entra co código de sempre. Se non lle chegou, a persoa titular ten en «Os meus datos» o botón «Reenviar confirmación» e a xunta ten o mesmo en Xestión → Socios, na ficha (máximo 3 envíos por hora). Os segundos proxenitores que xa existían contan como confirmados.', 'anpa-socios' ) );
+		$li( __( 'Segundo proxenitor/titor: ao darlle de alta (na páxina «Asociarse» ou en «Os meus datos») ou cambiarlle o correo, queda «pendente de confirmar» e recibe só un correo («confirmacion_segundo_proxenitor», editable en Plantillas dos correos) cunha ligazón que caduca en 72 horas. Ata que preme «Confirmar o meu correo» non pode entrar (non recibe código, igual que quen non é socio/a) nin recibe correos da asociación. Ao confirmar, a web di «Xa podes entrar» e entra co código de sempre. Se non lle chegou, a persoa titular ten en «Os meus datos» o botón «Reenviar confirmación» e a xunta ten o mesmo en Socios → Socios, na ficha (máximo 3 envíos por hora). Os segundos proxenitores que xa existían contan como confirmados.', 'anpa-socios' ) );
 		$li( __( 'O correo identifica a cada persoa: é único e é a chave de entrada. Un segundo proxenitor/a necesita un correo distinto do titular; sen correo non se pode dar de alta.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Baixas e reactivacións', 'anpa-socios' ) );
 		echo '<ul>';
-		$li( __( 'A familia solicita a baixa desde a área (queda «baixa solicitada» e pode anulala). A xunta confírmaa ou rexéitaa en Xestión → Operacións → Aprobacións (bloque «Baixas de socios/as»; as baixas de actividades pedidas polas familias están en Extraescolares → Matrículas); é efectiva a fin de curso e a cota do curso completo mantense.', 'anpa-socios' ) );
+		$li( __( 'A familia solicita a baixa desde a área (queda «baixa solicitada» e pode anulala). A xunta confírmaa ou rexéitaa en Socios → Operacións → Aprobacións (bloque «Baixas de socios/as»; as baixas de actividades pedidas polas familias están en Extraescolares → Matrículas); é efectiva a fin de curso e a cota do curso completo mantense.', 'anpa-socios' ) );
 		$li( __( 'Unha familia dada de baixa pode pedir a reactivación desde a páxina pública; a xunta a aproba como unha alta pendente.', 'anpa-socios' ) );
 		$li( __( 'A conta do equipo administrador non pode solicitar a baixa: perdería o acceso.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Lista de correo en Gmail («Socios Web ANPA»)', 'anpa-socios' ) );
 		echo '<ul>';
-		$li( __( 'Xestión → Operacións → Lista Gmail exporta os socios/as activos nun CSV co formato de Google Contactos (etiqueta «Socios Web ANPA» incluída) e lembra a última exportación: amosa cantas altas e baixas houbo desde entón e se fai falta importar de novo.', 'anpa-socios' ) );
+		$li( __( 'Socios → Operacións → Lista Gmail exporta os socios/as activos nun CSV co formato de Google Contactos (etiqueta «Socios Web ANPA» incluída) e lembra a última exportación: amosa cantas altas e baixas houbo desde entón e se fai falta importar de novo.', 'anpa-socios' ) );
 		$li( __( 'Pasos: confirmar as baixas pendentes en Operacións → Aprobacións (se non se confirman, eses correos seguen na lista) → Descargar CSV → Abrir Google Contactos coa conta da xunta → eliminar a etiqueta «Socios Web ANPA» cos seus contactos → Importar o CSV. A web non escribe en Google: é un proceso manual de tres pulsacións.', 'anpa-socios' ) );
 		$li( __( 'Se desde a última exportación só houbo altas, «Descargar só as altas novas» dá un CSV cos correos novos para importalos SEN eliminar a etiqueta (súmanse á que xa existe); as baixas seguen en Google ata facer o proceso completo.', 'anpa-socios' ) );
 		$li( __( 'Gmail limita os envíos a 500 destinatarios ao día (2.000 nunha conta de Google Workspace): usa a etiqueta en CCO. É o camiño para calquera aviso libre a toda a asociación: a web só envía os correos do propio curso (ver «Comunicacións»).', 'anpa-socios' ) );
-		$li( __( 'Correo de inicio de curso: en Xestión → Operacións → Correos masivos, «Enviar o correo de inicio de curso á conta da xunta» manda UNHA soa vez a plantilla «inicio_curso» (como entrar como socio/a, darse de alta, modificar datos e inscribirse nas extraescolares) á conta da xunta; dende Gmail reenvíase á etiqueta «Socios Web ANPA» en CCO. O texto edítase en Axustes xerais → Correos e avisos → Plantillas dos correos.', 'anpa-socios' ) );
+		$li( __( 'Correo de inicio de curso: en Socios → Operacións → Correos masivos, «Enviar o correo de inicio de curso á conta da xunta» manda UNHA soa vez a plantilla «inicio_curso» (como entrar como socio/a, darse de alta, modificar datos e inscribirse nas extraescolares) á conta da xunta; dende Gmail reenvíase á etiqueta «Socios Web ANPA» en CCO. O texto edítase en Axustes xerais → Correos e avisos → Plantillas dos correos.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Correos automáticos ás familias nas baixas', 'anpa-socios' ) );
 		echo '<ul>';
 		$li( __( 'Ao solicitar a baixa desde a área (como socio/a ou dunha actividade), a familia recibe un acuse de recibo («baixa_socio_solicitada», «baixa_extraescolar_solicitada»): a baixa non é automática, confírmaa unha persoa da directiva e pode tardar uns días, e avisarase por correo ao confirmarse.', 'anpa-socios' ) );
-		$li( __( 'Ao confirmar ou rexeitar unha solicitude en Xestión → Operacións → Aprobacións ou en Extraescolares → Matrículas (baixas de actividades), a familia recibe un correo coa plantilla correspondente: «Baixa de socio/a confirmada», «Baixa de socio/a non aceptada», «Baixa dunha actividade confirmada» ou «Baixa dunha actividade non aceptada» (Axustes xerais → Correos e avisos → Plantillas dos correos, coa sinatura de Axustes xerais → Correos e avisos).', 'anpa-socios' ) );
+		$li( __( 'Ao confirmar ou rexeitar unha solicitude en Socios → Operacións → Aprobacións ou en Extraescolares → Matrículas (baixas de actividades), a familia recibe un correo coa plantilla correspondente: «Baixa de socio/a confirmada», «Baixa de socio/a non aceptada», «Baixa dunha actividade confirmada» ou «Baixa dunha actividade non aceptada» (Axustes xerais → Correos e avisos → Plantillas dos correos, coa sinatura de Axustes xerais → Correos e avisos).', 'anpa-socios' ) );
 		$li( __( 'A baixa de socio/a confirmada aplícase a toda a unidade familiar (proxenitor/a principal e secundario/a): todos pasan a «baixa», perden o acceso á área e cada un recibe o correo coa lista dos enderezos dados de baixa. Se a familia ten dous correos, saen dous correos.', 'anpa-socios' ) );
 		$li( __( 'Baixa dunha actividade: se o prazo de inscrición está ABERTO, ou o grupo aínda non comezou (sen confirmar ou «sen mínimo»), a baixa é efectiva desde ese momento e sen ningún cobro. Se o grupo está en marcha, é efectiva ao remate do trimestre, coa data de peche operativo: a cota mantense ata entón e a praza segue ocupada ata ese día, pero xa se lle ofrece ao seguinte da lista de espera para comezar a principios do trimestre seguinte (no 3º trimestre non se ofrece). Nas baixas comunicadas pola empresa, a xunta indica se son efectivas xa ou ao remate do trimestre.', 'anpa-socios' ) );
 		$li( __( 'Baixa comunicada pola empresa (botón na lista de matrículas de Extraescolares → Matrículas): escóllese «Efectiva xa» ou «Ao remate do trimestre». A familia recibe un correo e ten 24 horas para dicir que é un erro; pasado ese tempo confírmase soa. Ao confirmarse, a praza ofrécese ao seguinte da lista de espera: con baixa efectiva xa, comeza inmediatamente (e así se lle comunica á familia, á empresa e ao comedor); con baixa ao remate do trimestre, comeza a principios do trimestre seguinte; no 3º trimestre non se ofrece.', 'anpa-socios' ) );
 		$li( __( 'Os correos de rexeitamento indican á familia que, se cre que houbo un erro, escriba á directiva ao correo de contacto de Axustes xerais → Asociación.', 'anpa-socios' ) );
 		echo '</ul>';
 		$h3( __( 'Auditoría', 'anpa-socios' ) );
-		$p( __( 'Xestión → Operacións → Auditoría rexistra o que fai cada socio/a (altas, baixas, fillos/as engadidos ou eliminados, cambios de IBAN sen os datos, matrículas, ofertas de praza aceptadas) e o que fai a xunta (aprobacións, importacións, cambios de estrutura e quen garda, restaura ou proba unha plantilla dos correos). Filtra polo correo para ver a historia dunha familia.', 'anpa-socios' ) );
+		$p( __( 'Socios → Operacións → Auditoría rexistra o que fai cada socio/a (altas, baixas, fillos/as engadidos ou eliminados, cambios de IBAN sen os datos, matrículas, ofertas de praza aceptadas) e o que fai a xunta (aprobacións, importacións, cambios de estrutura e quen garda, restaura ou proba unha plantilla dos correos). Filtra polo correo para ver a historia dunha familia.', 'anpa-socios' ) );
 		$h3( __( 'Importación CSV', 'anpa-socios' ) );
 		echo '<ul>';
-		$li( __( 'Xestión → Operacións → Importar listados admite socios, fillos, socios_iban, actividades, grupos e matrículas, coas cabeceiras exactas que amosa a pantalla.', 'anpa-socios' ) );
+		$li( __( 'Socios → Operacións → Importar listados admite socios, fillos, socios_iban, actividades, grupos e matrículas, coas cabeceiras exactas que amosa a pantalla.', 'anpa-socios' ) );
 		$li( __( 'Executa sempre primeiro a simulación (non escribe nada) e le os erros por fila. Os niveis van como 1º…6º e o correo de cada socio/a ten que ser único.', 'anpa-socios' ) );
 		$li( __( 'Os IBAN impórtanse cifrados: hai que ter a clave bancaria configurada e a frase a man. Despois, comproba unha familia na área para ver que os datos bancarios están completos.', 'anpa-socios' ) );
 		echo '</ul></section>';
@@ -3896,8 +3896,8 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Plantillas dos correos (Axustes xerais → Correos e avisos): os correos automáticos (o código para entrar, un para cada caso: área de socios/as, alta, panel das empresas, panel dos colaboradores e cambio de correo; benvida, alta pendente, inscrición pendente e aprobada con praza ou en lista de espera, oferta de praza, baixas, comezo e fin de curso, avisos á xunta…). A lista di de cada correo cando se envía, a quen e que conta, e ten un buscador. Podes cambiar o asunto e o texto: os datos que cambian en cada envío (nome, actividade, ligazóns…) escríbense entre dobres chaves, por exemplo {{alumno}}, e hai un botón para cada un enriba do campo; os marcados como obrigatorios (o código, as ligazóns que hai que premer, o alumno/a e a actividade dun aviso…) non se poden quitar, e se falta un a web non garda e avisa sen perder o que escribiches. Uns botóns poñen parágrafos, negriña e ligazóns. A vista previa amosa o correo mentres escribes, antes de gardar; «Desfacer ata o gardado» volve ao último texto gardado e «Ver o texto orixinal» amosa o texto de fábrica e o que cambiou. «Envíame unha proba» manda o correo gardado só ao teu correo, co asunto «[PROBA]», coa sinatura e con datos de exemplo. O estado di «Editada» se alguén o cambiou e «Orixinal» se non; «Restaurar» volve ao texto orixinal. Cada correo leva tamén unha versión en texto sen formato, que se xera soa. Co módulo Colaboradores activado, a lista ten tamén o grupo «Colaboradores» cos correos aos establecementos e ás familias da Rede (benvida, vantaxes aprobadas ou non, baixas, comezo de curso e o correo coas vantaxes ás familias); algúns datos destes correos son bloques que fai a web (por exemplo, a lista das vantaxes ou un botón) e móvense ou quítanse enteiros. Se o módulo se apaga, os seus correos non se ven nin se poden cambiar, pero o que editastes queda gardado. Os avisos á xunta e o código para confirmar unha solicitude de «Quero colaborar» non son plantillas. Se a vosa xunta cambiara o correo antigo do código, segue usándose onde o correo novo dese caso non se editou.', 'anpa-socios' ) );
 		// 1.116.0: one explanation of the mass emails.
 		$li( __( 'Correos a moitas familias: a web non serve para campañas libres. Só envía os do propio curso: comezo e fin de curso e prazos de inscrición (Extraescolares → Curso e prazos), avisos dun grupo (Grupos e horarios) e o correo de inicio de curso á conta da xunta, para reenvialo. Os módulos activos poden ter os seus (explícanse na súa sección). Todos van coa conta da xunta como destinatario visible e as familias en copia oculta (CCO), en lotes de 50.', 'anpa-socios' ) );
-		$li( __( 'Xestión → Operacións → Correos masivos é o catálogo deses correos: di de cada un a quen vai e onde se envía, e debaixo está o rexistro dos enviados (data, enviados, fallidos, lotes e quen). Dende alí só se envía o correo de inicio de curso á conta da xunta.', 'anpa-socios' ) );
-		$li( __( 'Para calquera outro aviso a toda a asociación úsase Xestión → Operacións → Lista Gmail: exportar os socios/as á etiqueta de Google Contactos e enviar dende a conta da xunta en CCO, onde ademais chegan as respostas das familias.', 'anpa-socios' ) );
+		$li( __( 'Socios → Operacións → Correos masivos é o catálogo deses correos: di de cada un a quen vai e onde se envía, e debaixo está o rexistro dos enviados (data, enviados, fallidos, lotes e quen). Dende alí só se envía o correo de inicio de curso á conta da xunta.', 'anpa-socios' ) );
+		$li( __( 'Para calquera outro aviso a toda a asociación úsase Socios → Operacións → Lista Gmail: exportar os socios/as á etiqueta de Google Contactos e enviar dende a conta da xunta en CCO, onde ademais chegan as respostas das familias.', 'anpa-socios' ) );
 		$li( __( 'O envío real dos correos automáticos depende de WP Mail SMTP: se algún non chega, revisa alí a autorización da conta.', 'anpa-socios' ) );
 		echo '</ul></section>';
 
@@ -3905,8 +3905,8 @@ final class ANPA_Socios_Admin_Settings {
 
 		// 6. Exportacións e copias.
 		echo '<section id="exportacions-copias" class="card"><h2>' . esc_html( $sections['exportacions-copias'] ) . '</h2><ul>';
-		$li( __( 'Cada táboa de Xestión e de Extraescolares ten a súa exportación CSV filtrada pola busca visible. Os listados de matrículas (o da xunta, o das empresas e o do comedor) inclúen todo o alumnado inscrito no curso, coas baixas ben marcadas e a columna «Baixa efectiva» coa data en que teñen efecto; o CSV «alumnado que asiste agora» deixa fóra as baixas xa efectivas.', 'anpa-socios' ) );
-		$li( __( 'A exportación sensible «Descargar Socios IBAN» vive en Xestión → Socios/as e require a frase da clave bancaria; queda rexistrada na Auditoría. Descárgaa só cando a tesourería a necesite e bórraa despois.', 'anpa-socios' ) );
+		$li( __( 'Cada táboa de Socios e de Extraescolares ten a súa exportación CSV filtrada pola busca visible. Os listados de matrículas (o da xunta, o das empresas e o do comedor) inclúen todo o alumnado inscrito no curso, coas baixas ben marcadas e a columna «Baixa efectiva» coa data en que teñen efecto; o CSV «alumnado que asiste agora» deixa fóra as baixas xa efectivas.', 'anpa-socios' ) );
+		$li( __( 'A exportación sensible «Descargar Socios IBAN» vive en Socios → Socios/as e require a frase da clave bancaria; queda rexistrada na Auditoría. Descárgaa só cando a tesourería a necesite e bórraa despois.', 'anpa-socios' ) );
 		$li( __( 'Fai copia con UpdraftPlus antes de importacións, actualizacións do plugin ou cambios de estrutura.', 'anpa-socios' ) );
 		$li_html( __( 'O ficheiro cifrado <code>.anpabak</code> (Axustes xerais → Seguridade e copias) é o único transporte completo dos datos do plugin: socios/as, fillos/as, datos bancarios, cursos, estrutura escolar e horarios de comedor, actividades, grupos, matrículas, empresas, estados dos trimestres e rexistro de transicións, e o nome do menú. Os CSV operativos non transportan a configuración de comedor.', 'anpa-socios' ) );
 		$li( __( 'Dende a 1.110.0 leva tamén toda a Rede de colaboradores (establecementos, vantaxes, usos, carnés das familias, consultas, versións do acordo, solicitudes de «Quero colaborar» e contactos) cos axustes do módulo.', 'anpa-socios' ) );
@@ -3975,7 +3975,7 @@ final class ANPA_Socios_Admin_Settings {
 		$li( __( 'Axustes xerais → Estado e actualizacións: comproba versión, base de datos, clave bancaria configurada, curso activo e estado das matrículas, e correo de saída.', 'anpa-socios' ) );
 		$li( __( 'Localiza onde garda a xunta a frase da clave bancaria e quen ten acceso. Nunca a pidas nin a envíes por correo.', 'anpa-socios' ) );
 		$li( __( 'Entra na área de socios cun correo de proba para ver o que ven as familias.', 'anpa-socios' ) );
-		$li( __( 'Abre Xestión → Operacións → Auditoría e mira as últimas accións: é o rexistro de quen fixo que.', 'anpa-socios' ) );
+		$li( __( 'Abre Socios → Operacións → Auditoría e mira as últimas accións: é o rexistro de quen fixo que.', 'anpa-socios' ) );
 		$li( __( 'Antes de importar, borrar ou aplicar cambios masivos: copia de seguridade e simulación. Se hai unha web de probas, usa esa primeiro.', 'anpa-socios' ) );
 		$li( __( 'Anota a data das accións do ciclo anual (setembro e xuño) no calendario da xunta.', 'anpa-socios' ) );
 		echo '</ol></section>';

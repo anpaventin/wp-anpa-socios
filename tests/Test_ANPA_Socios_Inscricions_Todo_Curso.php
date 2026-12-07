@@ -257,6 +257,7 @@ final class Test_ANPA_Socios_Inscricions_Todo_Curso extends TestCase {
 		$this->assertStringContainsString( '$avaliacion     = self::avaliacion( $id, $programada ? self::efecto( $id ) : \'\' );', $s );
 		$this->assertStringContainsString( "(string) ( \$body['efecto'] ?? '' )", $this->src( 'includes/class-anpa-socios-admin-baixas-handler.php' ) );
 		$js = $this->src( 'assets/js/admin-management.js' );
+		// 1.133.0: the two options now live in the «Baixa» dialog (same labels and values).
 		$this->assertStringContainsString( "[['xa', 'Efectiva xa'], ['fin', 'Ao remate do trimestre']]", $js );
 		// A row from before 1.93.1 (no choice stored) is effective at once, as it was.
 		$this->assertStringContainsString( 'return ANPA_Socios_Baixa_Programada::EFECTO_FIN === $v ? $v : ANPA_Socios_Baixa_Programada::EFECTO_XA;', $s );

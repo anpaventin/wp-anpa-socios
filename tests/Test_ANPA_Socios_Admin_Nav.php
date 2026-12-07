@@ -438,6 +438,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 	}
 
 	public function test_native_management_page_metadata_is_available(): void {
+		// 1.133.0: this metadata constant (includes/lib/class-anpa-socios-admin-nav.php) is not used to register the menu (register_menu uses the translated «Socios»); it keeps its old value for now.
 		$this->assertSame(
 			array(
 				'slug'       => 'anpa-socios-management',
@@ -453,6 +454,7 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array(
 				'management'     => array(
 					'slug'       => 'anpa-socios-management',
+					// 1.133.0: unchanged (see test_native_management_page_metadata_is_available).
 					'menu_label' => 'Xestión',
 					'page_title' => 'Xestión',
 				),
@@ -499,7 +501,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 		$this->assertStringNotContainsString( 'Axustes — %s', $settings );
 		$this->assertStringNotContainsString( 'Documentación — %s', $settings );
 		$this->assertGreaterThanOrEqual( 3, substr_count( $settings, 'ANPA_Socios_Config::MENU_NAME_MAX_LENGTH' ) );
-		$this->assertStringContainsString( "esc_html__( 'Xestión', 'anpa-socios' )", $management );
+		// 1.133.0: submenu label and page title are «Socios».
+		$this->assertStringContainsString( "esc_html__( 'Socios', 'anpa-socios' )", $management );
 		$this->assertStringContainsString( "array( __CLASS__, 'render_page' )", $management );
 		$this->assertStringContainsString( "self::MANAGEMENT_SLUG", $management );
 
@@ -557,7 +560,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 4 )
 		);
 		$this->assertSame(
-			array( 'Xestión', 'Extraescolares', 'Plantillas dos correos', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
+			// 1.133.0: the first entry is «Socios» (was «Xestión»).
+			array( 'Socios', 'Extraescolares', 'Plantillas dos correos', 'Contidos da web', 'Axustes xerais', 'Axuda' ),
 			array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 )
 		);
 		$this->assertNotContains( 'ANPA Socios', array_column( $GLOBALS['anpa_socios_admin_nav_submenu_calls'], 2 ) );
@@ -592,7 +596,8 @@ class Test_ANPA_Socios_Admin_Nav extends TestCase {
 
 		$this->assertStringContainsString( 'function render_overview_page', $settings );
 		$this->assertStringContainsString( 'Este plugin centraliza', $settings );
-		$this->assertStringContainsString( "'Xestión'", $settings );
+		// 1.133.0: the overview card for that section is now «Socios».
+		$this->assertStringContainsString( "'Socios'", $settings );
 		$this->assertStringContainsString( "'Axustes'", $settings );
 		$this->assertStringContainsString( "'Axuda'", $settings );
 	}

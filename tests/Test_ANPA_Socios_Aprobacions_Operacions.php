@@ -71,6 +71,7 @@ final class Test_ANPA_Socios_Aprobacions_Operacions extends TestCase {
 
 	public function test_texts_point_to_the_new_place(): void {
 		$js = $this->src( 'assets/js/admin-management.js' );
+		// 1.133.0: the section is now «Socios» (route «Socios → Operacións → Aprobacións»); the short, wrong form stays banned.
 		$this->assertStringNotContainsString( 'Socios → Aprobacións', $js );
 		$this->assertStringNotContainsString( 'Socios → Baixas de socios', $js );
 		$docs = $this->src( 'includes/class-anpa-socios-admin-settings.php' );

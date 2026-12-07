@@ -54,8 +54,8 @@ final class ANPA_Socios_Admin_Management_Page {
 	public static function register_menu( string $parent_slug, string $capability ): void {
 		$hook = add_submenu_page(
 			$parent_slug,
-			esc_html__( 'Xestión', 'anpa-socios' ),
-			esc_html__( 'Xestión', 'anpa-socios' ),
+			esc_html__( 'Socios', 'anpa-socios' ),
+			esc_html__( 'Socios', 'anpa-socios' ),
 			$capability,
 			self::MANAGEMENT_SLUG,
 			array( __CLASS__, 'render_page' )
@@ -199,7 +199,7 @@ final class ANPA_Socios_Admin_Management_Page {
 		$active_section = $axustes ? '' : self::active_section_from_request();
 
 		echo '<div class="wrap anpa-mgmt-wrap">';
-		echo '<h1>' . esc_html( $extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Xestión', 'anpa-socios' ) ) . '</h1>';
+		echo '<h1>' . esc_html( $extra ? __( 'Extraescolares', 'anpa-socios' ) : __( 'Socios', 'anpa-socios' ) ) . '</h1>';
 		echo '<div id="anpa-mgmt-message" class="anpa-mgmt-message"></div>';
 
 		// Section navigation grouped by domain.

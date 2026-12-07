@@ -1580,7 +1580,7 @@
 		}
 		card.appendChild(status);
 		if (pendentes > 0) {
-			var warn = el('p', 'Atención: hai ' + pendentes + ' solicitude(s) de baixa de socio/a sen confirmar en Xestión → Operacións → Aprobacións. Mentres non se confirmen, eses correos seguen sendo socios activos e IRÁN na lista exportada. Confirma primeiro as baixas e exporta despois.');
+			var warn = el('p', 'Atención: hai ' + pendentes + ' solicitude(s) de baixa de socio/a sen confirmar en Socios → Operacións → Aprobacións. Mentres non se confirmen, eses correos seguen sendo socios activos e IRÁN na lista exportada. Confirma primeiro as baixas e exporta despois.');
 			warn.style.color = '#8a6d00'; warn.style.fontWeight = '600';
 			card.appendChild(warn);
 		}
@@ -1680,7 +1680,7 @@
 		steps.appendChild(el('h3', 'Pasos para actualizar a lista en Gmail'));
 		var ol = document.createElement('ol');
 		[
-			'Confirma primeiro as baixas pendentes en Xestión → Operacións → Aprobacións. Se unha baixa non se confirma, esa persoa segue sendo socio/a activo/a e o seu correo NON sae da lista.',
+			'Confirma primeiro as baixas pendentes en Socios → Operacións → Aprobacións. Se unha baixa non se confirma, esa persoa segue sendo socio/a activo/a e o seu correo NON sae da lista.',
 			'Pulsa «Descargar CSV para Google Contactos», comproba que o navegador gardou o ficheiro socios-web-anpa-google-<data>.csv e responde «Si, gardouse»: só entón a web anota esta exportación para comparar coa seguinte. Se non se descargou, responde «Non se descargou» e non cambia nada.',
 			'Pulsa «Abrir Google Contactos». Ten a sesión iniciada coa conta de Google da xunta' + (d.conta_google ? ' (' + d.conta_google + ')' : '') + '.',
 			'En Google Contactos, no menú da esquerda, abre a etiqueta «' + etiqueta + '», pulsa o menú de tres puntos → «Eliminar etiqueta» → «Eliminar todos os contactos e a etiqueta». Así desaparecen as baixas. Se a etiqueta aínda non existe, salta este paso.',
@@ -3380,58 +3380,122 @@
 		loadMat(matCursoSelect.value);
 	}
 
+	// ── 1.133.0: reusable admin dialog (native <dialog>) ──
+	// anpaDialogo({ titulo: string, corpo: Node, accions: [{ texto, primaria, desactivada, onClick(pechar, boton) }] })
+	// Focus goes to the first control, Esc or a click on the backdrop closes it and the focus goes
+	// back to the opener. Every text goes in with textContent. Without <dialog> support the same
+	// element is shown as a plain fixed overlay (see .anpa-mgmt-dialogo in admin-management.css).
+	var anpaDialogoSeq = 0;
+	function anpaDialogo(opts) {
+		var opener = document.activeElement;
+		var dlg = document.createElement('dialog');
+		dlg.className = 'anpa-mgmt-dialogo';
+		var id = 'anpa-mgmt-dialogo-' + (++anpaDialogoSeq);
+		var h = document.createElement('h2');
+		h.id = id + '-titulo';
+		h.className = 'anpa-mgmt-dialogo-titulo';
+		h.textContent = opts.titulo || '';
+		dlg.setAttribute('aria-labelledby', h.id);
+		dlg.appendChild(h);
+		var corpo = document.createElement('div');
+		corpo.className = 'anpa-mgmt-dialogo-corpo';
+		if (opts.corpo) { corpo.appendChild(opts.corpo); }
+		dlg.appendChild(corpo);
+		var pe = document.createElement('div');
+		pe.className = 'anpa-mgmt-dialogo-accions';
+		var botons = [];
+		var pechado = false;
+		function pechar() {
+			if (pechado) { return; }
+			pechado = true;
+			if (typeof dlg.close === 'function' && dlg.open) { dlg.close(); }
+			dlg.removeAttribute('open');
+			if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); }
+			if (opener && typeof opener.focus === 'function') { opener.focus(); }
+		}
+		(opts.accions || []).forEach(function (a) {
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'anpa-mgmt-btn' + (a.primaria ? '' : ' anpa-mgmt-btn-secondary');
+			b.textContent = a.texto;
+			b.disabled = !!a.desactivada;
+			b.addEventListener('click', function () { if (a.onClick) { a.onClick(pechar, b); } else { pechar(); } });
+			botons.push(b);
+			pe.appendChild(b);
+		});
+		dlg.appendChild(pe);
+		// Esc (native «cancel» event, plus keydown for the overlay fallback) and the backdrop.
+		dlg.addEventListener('cancel', function (e) { e.preventDefault(); pechar(); });
+		dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); pechar(); } });
+		dlg.addEventListener('click', function (e) { if (e.target === dlg) { pechar(); } });
+		document.body.appendChild(dlg);
+		if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
+		var primeiro = dlg.querySelector('input, select, textarea, button:not([disabled])');
+		if (primeiro) { primeiro.focus(); }
+		return { dialog: dlg, pechar: pechar, botons: botons };
+	}
+
 	// ── 1.91.0: Baixa comunicada pola empresa ──
 	// The company emailed the junta that the family asked IT for the baixa. The
 	// enrolment becomes «baixa solicitada» and is confirmed on its own in 24 h
 	// unless the family says it is a mistake (ANPA_Socios_Baixa_Programada_Service).
 	// 1.93.1: the junta says whether it is effective at once or at the end of the trimester.
+	// 1.133.0: one «Baixa» button; the choice and its confirmation live in a dialog.
 	function baixaEmpresaBtn(m, actividade, onDone) {
-		var wrap = document.createElement('span');
-		wrap.className = 'anpa-baixa-empresa';
 		var btn = document.createElement('button');
 		btn.type = 'button';
-		btn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
-		btn.textContent = 'Baixa comunicada pola empresa';
-		btn.title = 'A empresa avisou de que a familia lle pediu a baixa: confírmase en 24 horas salvo que a familia diga que é un erro';
-		wrap.appendChild(btn);
-		var chooser = document.createElement('span');
-		chooser.className = 'anpa-baixa-empresa-escolla';
-		chooser.hidden = true;
-		var nome = 'anpa-baixa-efecto-' + m.id;
-		[['xa', 'Efectiva xa'], ['fin', 'Ao remate do trimestre']].forEach(function (o) {
-			var l = document.createElement('label');
-			var r = document.createElement('input'); r.type = 'radio'; r.name = nome; r.value = o[0];
-			l.appendChild(r); l.appendChild(document.createTextNode(' ' + o[1]));
-			chooser.appendChild(l);
-		});
-		var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'anpa-mgmt-btn'; ok.textContent = 'Rexistrar';
-		var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary'; cancel.textContent = 'Cancelar';
-		chooser.appendChild(ok); chooser.appendChild(cancel);
-		wrap.appendChild(chooser);
-		btn.addEventListener('click', function () { btn.hidden = true; chooser.hidden = false; });
-		cancel.addEventListener('click', function () { chooser.hidden = true; btn.hidden = false; });
-		ok.addEventListener('click', function () {
-			var sel = chooser.querySelector('input[name="' + nome + '"]:checked');
-			if (!sel) { showMessage('Escolle se a baixa é efectiva xa ou ao remate do trimestre.', 'error'); return; }
-			var fin = sel.value === 'fin';
+		btn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary anpa-baixa-empresa';
+		btn.textContent = 'Baixa';
+		btn.title = 'Baixa comunicada pola empresa';
+		btn.setAttribute('aria-label', 'Baixa comunicada pola empresa');
+		btn.addEventListener('click', function () {
 			var alumno = ((m.fillo_nome || '') + ' ' + (m.fillo_apelidos || '')).trim();
-			if (!window.confirm('Rexistrar a baixa de ' + alumno + (actividade ? ' en ' + actividade : '') + ' comunicada pola empresa, ' + (fin ? 'efectiva AO REMATE DO TRIMESTRE' : 'efectiva XA') + '?\n\n'
-				+ 'A matrícula pasa a «baixa solicitada» e confírmase soa en 24 horas. Envíase un correo á familia (copia á xunta) para que, se é un erro, o confirme coa directiva ou anule a baixa desde a súa área, e outro á empresa. Tamén se avisa por Telegram se está activado.\n\n'
-				+ (fin
-					? 'Ás 24 horas confírmase: o alumno/a segue na actividade ata o último día do trimestre e a praza ofrécese xa ao seguinte da lista de espera para comezar a principios do seguinte trimestre (no 3º trimestre non se ofrece). Se o grupo aínda non comezou, a baixa é inmediata e sen cobro.'
-					: 'Ás 24 horas a baixa é efectiva e a praza ofrécese ao seguinte da lista de espera para comezar inmediatamente.')
-				+ ' Envíanse os avisos definitivos á familia, á empresa e ao comedor. Ata entón podes anulala con «Rexeitar» en Baixas de actividades pendentes.')) { return; }
-			ok.disabled = true;
-			anpaAdminFetch('matricula/' + m.id + '/baixa/programar', { method: 'POST', body: { efecto: sel.value } }).then(function (r) {
-				var msg = 'Baixa rexistrada (' + (fin ? 'ao remate do trimestre' : 'efectiva xa') + '): confírmase ' + (r && r.data_efectiva ? 'o ' + r.data_efectiva : 'en 24 horas') + '.';
-				var aviso = false;
-				if (r && r.correo_familia === false) { msg += ' ATENCIÓN: non se puido enviar o correo á familia; avísaa por outro medio.'; aviso = true; }
-				if (r && r.correo_empresa === false) { msg += ' Non se enviou o aviso á empresa (sen correo da empresa ou fallou o envío).'; aviso = true; }
-				showMessage(msg, aviso ? 'warning' : 'success');
-				if (onDone) { onDone(); }
-			}).catch(function (e) { ok.disabled = false; showMessage(e.message, 'error'); });
+			var corpo = document.createElement('div');
+			var quen = document.createElement('p');
+			quen.className = 'anpa-mgmt-dialogo-quen';
+			quen.textContent = alumno + (actividade ? ' \u00B7 ' + actividade : '') + (m.curso_completo ? ' (' + m.curso_completo + ')' : '');
+			corpo.appendChild(quen);
+			var nome = 'anpa-baixa-efecto-' + m.id;
+			[['xa', 'Efectiva xa'], ['fin', 'Ao remate do trimestre']].forEach(function (o) {
+				var l = document.createElement('label');
+				l.className = 'anpa-mgmt-dialogo-opcion';
+				var r = document.createElement('input'); r.type = 'radio'; r.name = nome; r.value = o[0];
+				r.addEventListener('change', function () { dlg.botons[1].disabled = false; });
+				l.appendChild(r); l.appendChild(document.createTextNode(' ' + o[1]));
+				corpo.appendChild(l);
+			});
+			var nota = document.createElement('p');
+			nota.className = 'description';
+			nota.textContent = '\u00ABAo remate do trimestre\u00BB: segue na actividade ata o \u00FAltimo d\u00EDa do trimestre (se o grupo non comezou, a baixa \u00E9 inmediata).';
+			corpo.appendChild(nota);
+			var aviso = document.createElement('p');
+			aviso.className = 'description';
+			aviso.textContent = 'Ao rexistrar avis\u00E1se \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor. Ata entón pódese anular con \u00ABRexeitar\u00BB en Baixas de actividades pendentes.';
+			corpo.appendChild(aviso);
+			var dlg = anpaDialogo({
+				titulo: 'Baixa comunicada pola empresa',
+				corpo: corpo,
+				accions: [
+					{ texto: 'Cancelar' },
+					{ texto: 'Rexistrar', primaria: true, desactivada: true, onClick: function (pechar, ok) {
+						var sel = corpo.querySelector('input[name="' + nome + '"]:checked');
+						if (!sel) { return; }
+						var fin = sel.value === 'fin';
+						ok.disabled = true;
+						anpaAdminFetch('matricula/' + m.id + '/baixa/programar', { method: 'POST', body: { efecto: sel.value } }).then(function (r) {
+							var msg = 'Baixa rexistrada (' + (fin ? 'ao remate do trimestre' : 'efectiva xa') + '): confírmase ' + (r && r.data_efectiva ? 'o ' + r.data_efectiva : 'en 24 horas') + '.';
+							var atencion = false;
+							if (r && r.correo_familia === false) { msg += ' ATENCIÓN: non se puido enviar o correo á familia; avísaa por outro medio.'; atencion = true; }
+							if (r && r.correo_empresa === false) { msg += ' Non se enviou o aviso á empresa (sen correo da empresa ou fallou o envío).'; atencion = true; }
+							showMessage(msg, atencion ? 'warning' : 'success');
+							pechar();
+							if (onDone) { onDone(); }
+						}).catch(function (e) { ok.disabled = false; showMessage(e.message, 'error'); });
+					} }
+				]
+			});
 		});
-		return wrap;
+		return btn;
 	}
 
 	// ── 1.68.1: Baixas de actividades pendentes (moved here from Socios → Baixas) ──
