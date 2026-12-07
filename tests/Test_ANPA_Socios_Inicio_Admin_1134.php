@@ -109,6 +109,9 @@ final class ANPA_Inicio_Fake_Wpdb {
 	public $ofertas_pendentes = 0;
 	public $edicions = 0;
 	public $logos = 0;
+	/** @var int 1.135.0: shops in force / offers active, answered to the colab count queries. */
+	public $comercios_vixentes = 0;
+	public $ofertas_activas    = 0;
 	/** @var array<int,string> */
 	public $consultas = array();
 
@@ -143,6 +146,12 @@ final class ANPA_Inicio_Fake_Wpdb {
 		}
 		if ( false !== strpos( $q, 'wp_anpa_socios WHERE estado' ) ) {
 			return $this->n['socios'];
+		}
+		if ( false !== strpos( $q, 'FROM wp_anpa_colab_ofertas o JOIN' ) ) {
+			return $this->ofertas_activas;
+		}
+		if ( false !== strpos( $q, 'FROM wp_anpa_colab_comercios c WHERE' ) ) {
+			return $this->comercios_vixentes;
 		}
 		if ( false !== strpos( $q, 'wp_anpa_colab_solicitudes' ) ) {
 			return $this->n['solicitudes'];
@@ -252,6 +261,25 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 			}
 		}
 		$this->fail( 'No row «' . $label . '»' );
+	}
+
+	/**
+	 * 1.135.0: the figure groups as WordPress serves them (the bootstrap stub of
+	 * apply_filters() answers nothing, so the module's filter is applied by hand).
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function grupos_cifras(): array {
+		return (array) ANPA_Socios_Colab_Admin::inicio_cifras_grupos( ANPA_Socios_Admin_Inicio_Page::filas_cifras() );
+	}
+
+	/** @return array<int,array<string,mixed>> Rows of every group, flat (1.135.0). */
+	private function cifras_planas( array $grupos ): array {
+		$out = array();
+		foreach ( $grupos as $g ) {
+			$out = array_merge( $out, $g['filas'] );
+		}
+		return $out;
 	}
 
 	private function activar_colab( bool $on ): void {
@@ -384,7 +412,8 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 		$etiquetas = array_column( ANPA_Socios_Admin_Inicio_Page::filas_pendentes(), 'label' );
 		$this->assertNotContains( 'Baixas de extraescolares pendentes', $etiquetas );
 		$this->assertCount( 4, $etiquetas );
-		$cifras = array_column( ANPA_Socios_Admin_Inicio_Page::filas_cifras(), 'label' );
+		// 1.135.0: filas_cifras() returns labelled groups; the figures are the same.
+		$cifras = array_column( $this->cifras_planas( ANPA_Socios_Admin_Inicio_Page::filas_cifras() ), 'label' );
 		$this->assertSame( array( 'Familias socias', 'Alumnado' ), $cifras, 'no extraescolares figure either' );
 	}
 
@@ -461,12 +490,13 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 			'socios'   => array( 'altas' => 0, 'baixas' => 0, 'espera' => 1 ),
 			'prazas'   => ANPA_Socios_Cifras::prazas( array( array( 'max_pupilos' => 10, 'activos' => 7 ), array( 'max_pupilos' => 4, 'activos' => 4 ) ) ),
 		);
+		// 1.135.0: the same five figures, now in the groups Socios and Extraescolares.
 		$filas = ANPA_Socios_Admin_Inicio_Page::filas_cifras();
 		$this->assertSame(
 			array( 'Familias socias', 'Alumnado', 'Inscricións', 'Prazas libres', 'Lista de espera' ),
-			array_column( $filas, 'label' )
+			array_column( $this->cifras_planas( $filas ), 'label' )
 		);
-		$this->assertSame( array( '3', '4', '2', '3', '1' ), array_column( $filas, 'valor' ), 'real small numbers, free places from ANPA_Socios_Cifras::prazas()' );
+		$this->assertSame( array( '3', '4', '2', '3', '1' ), array_column( $this->cifras_planas( $filas ), 'valor' ), 'real small numbers, free places from ANPA_Socios_Cifras::prazas()' );
 		$this->assertSame( 'Curso 2026/2027', ANPA_Socios_Admin_Inicio_Page::nota_cifras() );
 
 		$html = ANPA_Socios_Admin_Inicio_Page::html_caixa( $this->caixas_por_id()['cifras'], $filas );
@@ -541,6 +571,113 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 		$this->assertStringContainsString( '>Pendente de contactar</a> <strong>6</strong>', $html );
 		$this->assertStringContainsString( '>Contactado</a> <strong>0</strong>', $html );
 		$this->assertStringContainsString( '>Abrir</a>', $html );
+	}
+
+	// ── 1.135.0: «Cifras da ANPA» in groups ───────────────────────────
+
+	public function test_cifras_come_in_labelled_groups_socios_extraescolares_and_colaboradores(): void {
+		$this->activar_extraescolares( true );
+		$this->activar_colab( true );
+		$GLOBALS['wpdb']->comercios_vixentes = 12;
+		$GLOBALS['wpdb']->ofertas_activas    = 1234;
+		$grupos = $this->grupos_cifras();
+
+		$this->assertSame( array( 'socios', 'extraescolares', 'colaboradores' ), array_column( $grupos, 'id' ) );
+		$this->assertSame( array( 'Socios', 'Extraescolares', 'Colaboradores' ), array_column( $grupos, 'titulo' ) );
+		$this->assertSame( array( 'Familias socias', 'Alumnado' ), array_column( $grupos[0]['filas'], 'label' ) );
+		$this->assertSame( array( '148', '211' ), array_column( $grupos[0]['filas'], 'valor' ) );
+		$this->assertSame( array( 'Inscricións', 'Prazas libres', 'Lista de espera' ), array_column( $grupos[1]['filas'], 'label' ) );
+		$this->assertSame( array( '187', '23', '9' ), array_column( $grupos[1]['filas'], 'valor' ) );
+		$this->assertSame( array( 'Empresas colaboradoras', 'Ofertas activas' ), array_column( $grupos[2]['filas'], 'label' ) );
+		$this->assertSame( array( '12', '1.234' ), array_column( $grupos[2]['filas'], 'valor' ) );
+
+		$html = ANPA_Socios_Admin_Inicio_Page::html_caixa( $this->caixas_por_id()['cifras'], $grupos );
+		$this->assertSame( 1, substr_count( $html, 'id="anpa-inicio-cifras"' ), 'one block' );
+		$this->assertStringContainsString( 'Curso 2026/2027', $html, 'the course name stays' );
+		$this->assertStringContainsString( '<h3 class="anpa-inicio-grupo-titulo">Socios</h3><dl class="anpa-inicio-cifras"><div><dt>Familias socias</dt><dd>148</dd></div><div><dt>Alumnado</dt><dd>211</dd></div></dl>', $html );
+		$this->assertStringContainsString( '<h3 class="anpa-inicio-grupo-titulo">Extraescolares</h3>', $html );
+		$this->assertStringContainsString( '<h3 class="anpa-inicio-grupo-titulo">Colaboradores</h3><dl class="anpa-inicio-cifras"><div><dt>Empresas colaboradoras</dt><dd>12</dd></div><div><dt>Ofertas activas</dt><dd>1.234</dd></div></dl>', $html );
+		$this->assertSame( 3, substr_count( $html, '<h3 class="anpa-inicio-grupo-titulo">' ) );
+	}
+
+	public function test_the_extraescolares_group_disappears_whole_while_that_module_is_off(): void {
+		$this->activar_extraescolares( false );
+		$this->activar_colab( false );
+		$grupos = $this->grupos_cifras();
+		$this->assertSame( array( 'socios' ), array_column( $grupos, 'id' ) );
+		$html = ANPA_Socios_Admin_Inicio_Page::html_caixa( $this->caixas_por_id()['cifras'], $grupos );
+		$this->assertStringContainsString( '>Socios</h3>', $html );
+		$this->assertStringNotContainsString( 'Extraescolares', $html );
+		$this->assertStringNotContainsString( 'Inscricións', $html );
+		$this->assertStringNotContainsString( 'Lista de espera', $html );
+	}
+
+	public function test_the_colaboradores_group_is_added_only_with_the_colab_module_on(): void {
+		$this->activar_extraescolares( true );
+		$this->activar_colab( false );
+		$GLOBALS['wpdb']->consultas = array();
+		$this->assertSame( array( 'socios', 'extraescolares' ), array_column( $this->grupos_cifras(), 'id' ) );
+		$this->assertSame( array(), preg_grep( '/anpa_colab_/', $GLOBALS['wpdb']->consultas ), 'module off: no colab query' );
+		$this->activar_colab( true );
+		$this->assertSame( array( 'socios', 'extraescolares', 'colaboradores' ), array_column( $this->grupos_cifras(), 'id' ) );
+		// A filter answer that is not an array leaves the groups alone.
+		$this->assertSame( 'x', ANPA_Socios_Colab_Admin::inicio_cifras_grupos( 'x' ) );
+	}
+
+	public function test_the_colab_figures_come_from_the_service_counts_and_the_filter_mirrors_the_boxes_one(): void {
+		$this->activar_colab( true );
+		$w                     = $GLOBALS['wpdb'];
+		$w->comercios_vixentes = 7;
+		$w->ofertas_activas    = 5;
+		$w->consultas          = array();
+		$this->assertSame( 7, ANPA_Socios_Colab_Service::contar_comercios_vixentes() );
+		$this->assertSame( 5, ANPA_Socios_Colab_Service::contar_ofertas_activas() );
+		$g = ANPA_Socios_Colab_Admin::inicio_cifras_grupos( array() );
+		$this->assertSame( array( '7', '5' ), array_column( $g[0]['filas'], 'valor' ) );
+
+		$admin = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
+		$this->assertStringContainsString( "add_filter( 'anpa_socios_inicio_cifras_grupos', array( __CLASS__, 'inicio_cifras_grupos' ) );", $admin );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::contar_comercios_vixentes()', $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'inicio_cifras_grupos' ) );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab_Service::contar_ofertas_activas()', $this->fn( 'includes/class-anpa-socios-colab-admin.php', 'inicio_cifras_grupos' ) );
+		$core = $this->src( 'includes/class-anpa-socios-admin-inicio-page.php' );
+		$this->assertStringContainsString( "apply_filters( 'anpa_socios_inicio_cifras_grupos', \$grupos )", $core );
+		$this->assertStringNotContainsString( 'ANPA_Socios_Colab_', $core, 'the core never names a module class' );
+	}
+
+	public function test_the_colab_counts_use_the_same_active_definition_as_the_public_list(): void {
+		$w = $GLOBALS['wpdb'];
+		$w->consultas = array();
+		ANPA_Socios_Colab_Service::contar_comercios_vixentes();
+		ANPA_Socios_Colab_Service::contar_ofertas_activas();
+		$hoxe_c = ANPA_Socios_Colab_Service::hoxe();
+		$hoxe_o = current_time( 'Y-m-d' );
+		$q      = $w->consultas;
+		$this->assertCount( 2, $q, 'one COUNT query each' );
+
+		// Shops: estado = activo and the end date not past (en_vigor() / colaboracion_rematada()).
+		$this->assertSame(
+			"SELECT COUNT(*) FROM wp_anpa_colab_comercios c WHERE c.estado = 'activo' AND ( c.colabora_ata = '' OR c.colabora_ata = '0000-00-00' OR c.colabora_ata >= '" . $hoxe_c . "' )",
+			$q[0]
+		);
+		// Offers: approved, of a shop in force, and inside their dates (publicas() + vixente()).
+		$this->assertSame(
+			"SELECT COUNT(*) FROM wp_anpa_colab_ofertas o JOIN wp_anpa_colab_comercios c ON c.id = o.comercio_id WHERE o.estado = '" . ANPA_Socios_Colab::APROBADA . "' AND c.estado = 'activo' AND ( c.colabora_ata = '' OR c.colabora_ata = '0000-00-00' OR c.colabora_ata >= '" . $hoxe_c . "' ) AND ( o.valida_dende IS NULL OR o.valida_dende = '0000-00-00' OR o.valida_dende <= '" . $hoxe_o . "' ) AND ( o.valida_ata IS NULL OR o.valida_ata = '0000-00-00' OR o.valida_ata >= '" . $hoxe_o . "' )",
+			$q[1]
+		);
+
+		// The public list is drawn from the same pieces: approved offers of active shops, vixente() and en_vigor().
+		$publicas = $this->fn( 'includes/class-anpa-socios-colab-service.php', 'publicas' );
+		$this->assertStringContainsString( "WHERE o.estado = %s AND c.estado = 'activo'", $publicas );
+		$this->assertStringContainsString( 'ANPA_Socios_Colab::vixente( (string) $r[\'valida_dende\'], (string) $r[\'valida_ata\'], $hoxe )', $publicas );
+		$this->assertStringContainsString( 'self::en_vigor(', $publicas );
+		$this->assertStringContainsString( "'activo' === (string) ( \$c['estado'] ?? '' )", $this->fn( 'includes/class-anpa-socios-colab-service.php', 'en_vigor' ) );
+		$this->assertStringContainsString( 'colaboracion_rematada(', $this->fn( 'includes/class-anpa-socios-colab-service.php', 'en_vigor' ) );
+
+		// The conditions behave as those functions on the boundary days.
+		$this->assertTrue( ANPA_Socios_Colab_Service::en_vigor( array( 'estado' => 'activo', 'colabora_ata' => $hoxe_c ) ), 'last day included (>=)' );
+		$this->assertFalse( ANPA_Socios_Colab_Service::en_vigor( array( 'estado' => 'activo', 'colabora_ata' => '2000-01-01' ) ) );
+		$this->assertTrue( ANPA_Socios_Colab::vixente( '', $hoxe_o, $hoxe_o ), 'last day included (>=)' );
+		$this->assertTrue( ANPA_Socios_Colab::vixente( $hoxe_o, '', $hoxe_o ), 'first day included (<=)' );
 	}
 
 	// ── Estado do sistema ─────────────────────────────────────────────
@@ -651,8 +788,10 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 
 		$estado = ANPA_Socios_Admin_Inicio_Page::html_caixa( array( 'id' => 'estado', 'titulo' => 'E', 'layout' => 'estado', 'span' => 'half' ), array( array( 'label' => $mala, 'valor' => $mala, 'tone' => 'aviso', 'route' => $mala, 'url' => 'https://example.test/c' ) ) );
 		$this->assertStringNotContainsString( '<script>', $estado );
-		$cifras = ANPA_Socios_Admin_Inicio_Page::html_caixa( array( 'id' => 'cifras', 'titulo' => 'C', 'layout' => 'cifras', 'span' => 'full' ), array( array( 'label' => $mala, 'valor' => $mala ) ) );
+		$cifras = ANPA_Socios_Admin_Inicio_Page::html_caixa( array( 'id' => 'cifras', 'titulo' => 'C', 'layout' => 'cifras', 'span' => 'full' ), array( array( 'id' => 'x"><b>', 'titulo' => $mala, 'filas' => array( array( 'label' => $mala, 'valor' => $mala ) ) ) ) );
+		// 1.135.0: the figures come in groups; the group id and title are escaped too.
 		$this->assertStringNotContainsString( '<script>', $cifras );
+		$this->assertStringNotContainsString( '<b>', $cifras );
 	}
 
 	public function test_the_stylesheet_has_the_stacked_375_layout_and_a_visible_focus(): void {
@@ -661,7 +800,10 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 		$mobil = substr( $css, (int) strrpos( $css, '@media (max-width: 782px) {', (int) strpos( $css, '.anpa-inicio-grella' ) ) );
 		$this->assertStringContainsString( '.anpa-inicio-grella { grid-template-columns: 1fr; }', $mobil );
 		$this->assertStringContainsString( '.anpa-inicio a:focus-visible { outline: 2px solid #2271b1;', $css );
-		$this->assertStringContainsString( 'repeat(5, 1fr)', $css );
+		// 1.135.0: the strip of five figures (repeat(5, 1fr)) became groups that wrap; at 375 they stack.
+		$this->assertStringContainsString( '.anpa-inicio-grupos { display: flex; flex-wrap: wrap;', $css );
+		$this->assertStringContainsString( '.anpa-inicio-grupos { flex-direction: column; }', $mobil );
+		$this->assertStringContainsString( 'text-transform: uppercase', substr( $css, (int) strpos( $css, '.anpa-inicio-grupo-titulo' ), 300 ) );
 		$this->assertStringNotContainsString( 'dashed', substr( $css, (int) strpos( $css, '1.134.0: «Inicio»' ) ) );
 	}
 }

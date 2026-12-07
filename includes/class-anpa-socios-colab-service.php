@@ -2075,6 +2075,44 @@ final class ANPA_Socios_Colab_Service {
 	}
 
 	/**
+	 * 1.135.0: SQL condition of a shop in the network right now, the same one
+	 * en_vigor() decides: active and its collaboration not past its last day.
+	 * One `%s` placeholder: today (hoxe()).
+	 *
+	 * @param  string $a Table alias of the shops.
+	 * @return string
+	 */
+	private static function sql_comercio_en_vigor( string $a ): string {
+		return "{$a}.estado = 'activo' AND ( {$a}.colabora_ata = '' OR {$a}.colabora_ata = '0000-00-00' OR {$a}.colabora_ata >= %s )";
+	}
+
+	/**
+	 * 1.135.0: shops collaborating now: active and in force (en_vigor()), the
+	 * network the public list is drawn from. Not candidates, captación
+	 * contacts, applications nor shops that left.
+	 *
+	 * @return int
+	 */
+	public static function contar_comercios_vixentes(): int {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own table.
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . ANPA_Socios_Colab_DB::comercios() . ' c WHERE ' . self::sql_comercio_en_vigor( 'c' ), self::hoxe() ) );
+	}
+
+	/**
+	 * 1.135.0: offers published and valid today, as publicas() lists them:
+	 * approved, of a shop in force, and inside their dates (vixente()).
+	 *
+	 * @return int
+	 */
+	public static function contar_ofertas_activas(): int {
+		global $wpdb;
+		$hoxe = current_time( 'Y-m-d' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- own tables.
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . ANPA_Socios_Colab_DB::ofertas() . ' o JOIN ' . ANPA_Socios_Colab_DB::comercios() . " c ON c.id = o.comercio_id WHERE o.estado = %s AND " . self::sql_comercio_en_vigor( 'c' ) . " AND ( o.valida_dende IS NULL OR o.valida_dende = '0000-00-00' OR o.valida_dende <= %s ) AND ( o.valida_ata IS NULL OR o.valida_ata = '0000-00-00' OR o.valida_ata >= %s )", ANPA_Socios_Colab::APROBADA, self::hoxe(), $hoxe, $hoxe ) );
+	}
+
+	/**
 	 * Every offer in force with the family's remaining uses (member area).
 	 * 1.106.0: only the uses since the junta last renewed them count; for a
 	 * per-day offer (`usos_periodo` 'dia') only today's, so `usados`,

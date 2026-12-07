@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.135.0] - Unreleased
+
+### Changed
+- En «Inicio», «Cifras da ANPA» sepárase en grupos con título: «Socios» (familias socias e alumnado, sempre), «Extraescolares» (inscricións, prazas libres e lista de espera; desaparece enteiro se ese módulo está apagado) e «Colaboradores» (só co módulo activo). Así as cifras de socios seguen á vista aínda que se desactiven as extraescolares.
+- Novo no grupo «Colaboradores»: «Empresas colaboradoras» (as que xa colaboran, non as candidatas nin os contactos de captación) e «Ofertas activas» (as publicadas e vixentes hoxe). Son as mesmas que ven as familias na lista pública.
+
 ## [1.134.0] - 2026-12-07
 
 ### Added

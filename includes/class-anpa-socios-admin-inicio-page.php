@@ -293,18 +293,22 @@ final class ANPA_Socios_Admin_Inicio_Page {
 	}
 
 	/**
-	 * The strip of figures.
+	 * The figures, one labelled group after another (1.135.0).
 	 *
-	 * @param  array<int,array<string,mixed>> $filas Rows (label, valor).
+	 * @param  array<int,array<string,mixed>> $grupos Groups (id, titulo, filas of label/valor).
 	 * @return string
 	 */
-	private static function html_cifras( array $filas ): string {
-		$html = '<dl class="anpa-inicio-cifras">';
-		foreach ( $filas as $f ) {
-			$html .= '<div><dt>' . esc_html( (string) $f['label'] ) . '</dt><dd>' . esc_html( (string) $f['valor'] ) . '</dd></div>';
+	private static function html_cifras( array $grupos ): string {
+		$html = '<div class="anpa-inicio-grupos">';
+		foreach ( $grupos as $g ) {
+			$html .= '<div class="anpa-inicio-grupo anpa-inicio-grupo--' . esc_attr( sanitize_key( (string) $g['id'] ) ) . '"><h3 class="anpa-inicio-grupo-titulo">' . esc_html( (string) $g['titulo'] ) . '</h3><dl class="anpa-inicio-cifras">';
+			foreach ( (array) $g['filas'] as $f ) {
+				$html .= '<div><dt>' . esc_html( (string) $f['label'] ) . '</dt><dd>' . esc_html( (string) $f['valor'] ) . '</dd></div>';
+			}
+			$html .= '</dl></div>';
 		}
 
-		return $html . '</dl>';
+		return $html . '</div>';
 	}
 
 	/**
@@ -381,27 +385,51 @@ final class ANPA_Socios_Admin_Inicio_Page {
 	// ── Rows: Cifras da ANPA ───────────────────────────────────────────
 
 	/**
-	 * Figures of the active course. Read from ANPA_Socios_Cifras_Page::datos()
-	 * (raw counts: the «menos de 5» rule is applied only when the public
-	 * block formats them, never here) and ANPA_Socios_Cifras::prazas()
-	 * through datos()['prazas'].
+	 * 1.135.0: figures of the active course in labelled groups. Read from
+	 * ANPA_Socios_Cifras_Page::datos() (raw counts: the «menos de 5» rule is
+	 * applied only when the public block formats them, never here) and
+	 * ANPA_Socios_Cifras::prazas() through datos()['prazas'].
 	 *
-	 * @return array<int,array<string,mixed>>
+	 * «Socios» is always there; «Extraescolares» only while that module is on.
+	 * A module adds its own group through the filter
+	 * `anpa_socios_inicio_cifras_grupos` (the core never names a module class).
+	 *
+	 * @return array<int,array{id:string,titulo:string,filas:array<int,array<string,mixed>>}>
 	 */
 	public static function filas_cifras(): array {
-		$d     = ANPA_Socios_Cifras_Page::datos();
-		$filas = array(
-			array( 'label' => __( 'Familias socias', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['familias'] ) ),
-			array( 'label' => __( 'Alumnado', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['alumnado'] ) ),
+		$d      = ANPA_Socios_Cifras_Page::datos();
+		$grupos = array(
+			array(
+				'id'     => 'socios',
+				'titulo' => __( 'Socios', 'anpa-socios' ),
+				'filas'  => array(
+					array( 'label' => __( 'Familias socias', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['familias'] ) ),
+					array( 'label' => __( 'Alumnado', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['alumnado'] ) ),
+				),
+			),
 		);
-		// Extraescolares figures only while that module is on (as the members' Inicio).
+		// The whole group goes while the module is off (as the members' Inicio).
 		if ( ANPA_Socios_Extraescolares_Modulo::activo() ) {
-			$filas[] = array( 'label' => __( 'Inscricións', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['inscricions'] ) );
-			$filas[] = array( 'label' => __( 'Prazas libres', 'anpa-socios' ), 'valor' => self::numero( (int) $d['prazas']['prazas_libres'] ) );
-			$filas[] = array( 'label' => __( 'Lista de espera', 'anpa-socios' ), 'valor' => self::numero( (int) $d['socios']['espera'] ) );
+			$grupos[] = array(
+				'id'     => 'extraescolares',
+				'titulo' => __( 'Extraescolares', 'anpa-socios' ),
+				'filas'  => array(
+					array( 'label' => __( 'Inscricións', 'anpa-socios' ), 'valor' => self::numero( (int) $d['publicas']['inscricions'] ) ),
+					array( 'label' => __( 'Prazas libres', 'anpa-socios' ), 'valor' => self::numero( (int) $d['prazas']['prazas_libres'] ) ),
+					array( 'label' => __( 'Lista de espera', 'anpa-socios' ), 'valor' => self::numero( (int) $d['socios']['espera'] ) ),
+				),
+			);
 		}
 
-		return $filas;
+		/**
+		 * Groups of the «Cifras da ANPA» figures. A module appends its own
+		 * (id, titulo, filas of label/valor).
+		 *
+		 * @param array $grupos Groups.
+		 */
+		$filtrado = apply_filters( 'anpa_socios_inicio_cifras_grupos', $grupos );
+
+		return is_array( $filtrado ) ? array_values( $filtrado ) : $grupos;
 	}
 
 	/**

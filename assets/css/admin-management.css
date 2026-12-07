@@ -1237,7 +1237,10 @@
 .anpa-inicio-valor { font-weight: 600; font-variant-numeric: tabular-nums; color: #1d2327; }
 .anpa-inicio-calma { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 0; color: #50575e; }
 .anpa-inicio-visto { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid #1f6b3a; border-radius: 50%; background: #d1e7dd; color: #0f5132; font-weight: 700; }
-.anpa-inicio-cifras { display: grid; grid-template-columns: repeat(5, 1fr); column-gap: 16px; margin: 0; }
+.anpa-inicio-grupos { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.anpa-inicio-grupo { flex: 1 1 auto; min-width: 0; }
+.anpa-inicio-grupo-titulo { margin: 8px 0 0; padding: 0; color: #646970; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; line-height: 1.4; text-transform: uppercase; }
+.anpa-inicio-cifras { display: flex; flex-wrap: wrap; column-gap: 24px; margin: 0; }
 .anpa-inicio-cifras div { padding: 8px 0; }
 .anpa-inicio-cifras dt { color: #646970; font-size: 12px; }
 .anpa-inicio-cifras dd { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.2; color: #1d2327; font-variant-numeric: tabular-nums; }
@@ -1247,6 +1250,7 @@
 .anpa-inicio a:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
 @media (max-width: 782px) {
 	.anpa-inicio-grella { grid-template-columns: 1fr; }
-	.anpa-inicio-cifras { grid-template-columns: repeat(2, 1fr); }
+	.anpa-inicio-grupos { flex-direction: column; }
+	.anpa-inicio-cifras { column-gap: 20px; }
 	.anpa-inicio-fila .anpa-mgmt-btn { margin-left: auto; }
 }

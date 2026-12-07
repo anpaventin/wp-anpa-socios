@@ -70,6 +70,8 @@ final class ANPA_Socios_Colab_Admin {
 		add_action( 'admin_notices', array( __CLASS__, 'aviso_editor_imaxe' ) );
 		// 1.134.0: the module's box of the «Inicio» page.
 		add_filter( 'anpa_socios_inicio_caixas', array( __CLASS__, 'inicio_caixas' ) );
+		// 1.135.0: and its group of the «Cifras da ANPA» figures.
+		add_filter( 'anpa_socios_inicio_cifras_grupos', array( __CLASS__, 'inicio_cifras_grupos' ) );
 		add_action( 'admin_post_anpa_colab_comercio', array( __CLASS__, 'handle_comercio' ) );
 		// 1.109.0: the old one-click switch stays registered (forms already open), but it is no longer printed.
 		add_action( 'admin_post_anpa_colab_comercio_estado', array( __CLASS__, 'handle_comercio_estado' ) );
@@ -1040,6 +1042,31 @@ final class ANPA_Socios_Colab_Admin {
 		}
 
 		return $caixas;
+	}
+
+	/**
+	 * 1.135.0: filter `anpa_socios_inicio_cifras_grupos` — appends the
+	 * «Colaboradores» group to the figures of «Inicio», only while the module is
+	 * on. Counts: Service::contar_comercios_vixentes() and
+	 * Service::contar_ofertas_activas() (what the public list shows).
+	 *
+	 * @param  mixed $grupos Groups of figures.
+	 * @return mixed
+	 */
+	public static function inicio_cifras_grupos( $grupos ) {
+		if ( ! is_array( $grupos ) || ! ANPA_Socios_Colab_DB::activo() ) {
+			return $grupos;
+		}
+		$grupos[] = array(
+			'id'     => 'colaboradores',
+			'titulo' => __( 'Colaboradores', 'anpa-socios' ),
+			'filas'  => array(
+				array( 'label' => __( 'Empresas colaboradoras', 'anpa-socios' ), 'valor' => number_format( ANPA_Socios_Colab_Service::contar_comercios_vixentes(), 0, ',', '.' ) ),
+				array( 'label' => __( 'Ofertas activas', 'anpa-socios' ), 'valor' => number_format( ANPA_Socios_Colab_Service::contar_ofertas_activas(), 0, ',', '.' ) ),
+			),
+		);
+
+		return $grupos;
 	}
 
 	/**
