@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Base común de aspecto para todo o panel (cores, botóns, avisos, táboas).
 - As mensaxes do panel (gardado, erros, avisos) saen agora nun cadro flotante arriba á dereita: as de éxito e información desaparecen soas aos 5 segundos; as de erro e aviso quedan ata premer «Pechar». As táboas xa levan o aspecto común, e hai un distintivo opcional para o estado.
 - Axustes xerais e Contidos da web: cabeceira con liña descritiva, cada grupo nunha caixa, formularios en filas comúns, o borrado da base de datos na caixa «Zona sensible» e sen estilos en liña.
-- Colaboradores: cabeceira con liña descritiva, cada sección nunha caixa, táboas co aspecto común con desprazamento, estado con distintivo de texto, accións de rexeitar e dar de baixa como ligazón perigosa e sen estilos en liña.
+- Colaboradores: cabeceira con liña descritiva, cada sección nunha caixa, táboas co aspecto común con desprazamento, estado con distintivo de texto, accións de rexeitar e dar de baixa como ligazón perigosa e sen estilos en liña. O mesmo para Captación (contactos, solicitudes, acordo), Difusión das vantaxes e Materiais: caixas por sección, táboas co aspecto común e as cores en clases (o contacto que xa colabora segue en verde).
 
 ## [1.135.0] - 2026-12-07
 

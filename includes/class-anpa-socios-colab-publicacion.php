@@ -922,7 +922,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		$meses   = self::meses();
 		$proxima = self::seguinte_saida();
 
-		echo '<h2 id="colab-publicacion">' . esc_html__( 'Difusión das vantaxes', 'anpa-socios' ) . '</h2>';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Difusión das vantaxes', 'anpa-socios' ), 'colab-publicacion' );
 		self::render_aviso();
 		self::render_previa();
 		$agardan = method_exists( 'ANPA_Socios_Colab_Service', 'pendentes_de_saida' ) ? (int) ANPA_Socios_Colab_Service::pendentes_de_saida() : 0;
@@ -941,7 +941,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		);
 		echo '<tr><th scope="row">' . esc_html__( 'Publicación automática', 'anpa-socios' ) . '</th><td><fieldset><legend class="screen-reader-text">' . esc_html__( 'Publicación automática', 'anpa-socios' ) . '</legend>';
 		foreach ( $modos as $k => $t ) {
-			echo '<label style="display:block;margin-bottom:6px"><input type="radio" name="modo" value="' . esc_attr( $k ) . '"' . checked( $modo, $k, false ) . '> <strong>' . esc_html( $t[0] ) . '</strong> — ' . esc_html( $t[1] ) . '</label>';
+			echo '<label class="anpa-colab-radio"><input type="radio" name="modo" value="' . esc_attr( $k ) . '"' . checked( $modo, $k, false ) . '> <strong>' . esc_html( $t[0] ) . '</strong> — ' . esc_html( $t[1] ) . '</label>';
 		}
 		echo '</fieldset></td></tr>';
 
@@ -956,30 +956,31 @@ final class ANPA_Socios_Colab_Publicacion {
 		self::render_meses( $meses );
 		self::render_proximas( $modo, $meses, $tz );
 
-		echo '<details style="margin:16px 0"><summary><strong>' . esc_html__( 'Campañas e datas (modo semanal)', 'anpa-socios' ) . '</strong></summary>';
+		echo '<details class="anpa-colab-detalle"><summary><strong>' . esc_html__( 'Campañas e datas (modo semanal)', 'anpa-socios' ) . '</strong></summary>';
 		self::render_campanas();
 		echo '</details>';
 
-		echo '<details style="margin:16px 0"><summary><strong>' . esc_html__( 'Imaxes e textos de cada tema', 'anpa-socios' ) . '</strong></summary>';
+		echo '<details class="anpa-colab-detalle"><summary><strong>' . esc_html__( 'Imaxes e textos de cada tema', 'anpa-socios' ) . '</strong></summary>';
 		self::render_temas();
 		echo '</details>';
 
-		echo '<details style="margin:16px 0"><summary><strong>' . esc_html__( 'Outros axustes', 'anpa-socios' ) . '</strong></summary>';
+		echo '<details class="anpa-colab-detalle"><summary><strong>' . esc_html__( 'Outros axustes', 'anpa-socios' ) . '</strong></summary>';
 		self::render_outros();
 		echo '</details>';
 
 		submit_button( __( 'Gardar a difusión das vantaxes', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 
 		// ── Preview and test email ─────────────────────────────────────
-		echo '<h3>' . esc_html__( 'Comprobar antes de publicar', 'anpa-socios' ) . '</h3>';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Comprobar antes de publicar', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'Co que hai gardado e as vantaxes en vigor agora mesmo. Non publica nada nin marca nada como anunciado.', 'anpa-socios' ) . '</p>';
-		echo '<form method="post" action="' . $post . '" style="display:inline-block;margin-right:8px"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_PREVIA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		echo '<form method="post" action="' . $post . '" class="anpa-colab-inline-bloque anpa-colab-inline-sep"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_PREVIA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_PREVIA );
 		submit_button( __( 'Ver como quedaría', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
 		$eu = wp_get_current_user();
-		echo '<form method="post" action="' . $post . '" style="display:inline-block"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_PROBA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		echo '<form method="post" action="' . $post . '" class="anpa-colab-inline-bloque"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_PROBA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_PROBA );
 		submit_button( __( 'Enviarme unha proba', 'anpa-socios' ), 'secondary', 'submit', false );
 		if ( $eu instanceof WP_User && '' !== (string) $eu->user_email ) {
@@ -987,10 +988,11 @@ final class ANPA_Socios_Colab_Publicacion {
 			echo ' <span class="description">' . esc_html( sprintf( __( 'Só a %s.', 'anpa-socios' ), (string) $eu->user_email ) ) . '</span>';
 		}
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 
 		$correo_agora = self::correo_permitido( time() );
 
-		echo '<h3>' . esc_html__( 'Publicar agora as ofertas pendentes', 'anpa-socios' ) . '</h3>';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Publicar agora as ofertas pendentes', 'anpa-socios' ) );
 		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora a entrada coas ofertas novas?', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_AGORA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_AGORA );
 		echo '<p>';
@@ -999,10 +1001,11 @@ final class ANPA_Socios_Colab_Publicacion {
 		submit_button( __( 'Publicar agora', 'anpa-socios' ), 'secondary', 'submit', false, $agardan > 0 ? array() : array( 'disabled' => 'disabled' ) );
 		echo ' <span class="description">' . esc_html__( 'Publica xa a entrada coas ofertas aprobadas que aínda non saíron, sen agardar ao día fixado. No modo semanal, ese día xa non sairá nada, agás que se aproben máis ofertas antes.', 'anpa-socios' ) . '</span>';
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 
 		// ── Special publication: the junta chooses text and image ───────
 		$hoxe = self::cal_para( time(), $modo );
-		echo '<h3>' . esc_html__( 'Publicación especial coas ofertas en vigor', 'anpa-socios' ) . '</h3>';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Publicación especial coas ofertas en vigor', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'Lanza unha entrada con todas as ofertas en vigor, haxa ou non ofertas novas. As ofertas caducadas ou retiradas non se publican. Proponse o título, o texto e a imaxe que tocarían hoxe: podes cambialos antes de publicar.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora esta entrada coas ofertas en vigor?', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_ESPECIAL ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_ESPECIAL );
@@ -1020,6 +1023,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		echo '</tbody></table>';
 		submit_button( __( 'Publicar a entrada especial', 'anpa-socios' ), 'secondary', 'submit', false );
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 	}
 
 	/**
@@ -1066,8 +1070,8 @@ final class ANPA_Socios_Colab_Publicacion {
 	private static function render_meses( array $meses ): void {
 		$claves = ANPA_Socios_Colab_Calendario::claves();
 		echo '<h3>' . esc_html__( 'Meses', 'anpa-socios' ) . '</h3>';
-		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Un mes sen marcar en «Publicar» non publica nada só: as vantaxes aprobadas agardan á seguinte publicación. O correo ás familias sae como moito unha vez ao mes, coa primeira publicación dun mes marcado en «Correo» (tamén as feitas a man); as seguintes dese mes van só á web. A columna «Tema» só se usa no modo mensual.', 'anpa-socios' ) . '</p>';
-		echo '<table class="widefat striped" style="max-width:760px"><thead><tr><th scope="col">' . esc_html__( 'Mes', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Publicar', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Tema (modo mensual)', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo '<p class="description anpa-colab-bloque">' . esc_html__( 'Un mes sen marcar en «Publicar» non publica nada só: as vantaxes aprobadas agardan á seguinte publicación. O correo ás familias sae como moito unha vez ao mes, coa primeira publicación dun mes marcado en «Correo» (tamén as feitas a man); as seguintes dese mes van só á web. A columna «Tema» só se usa no modo mensual.', 'anpa-socios' ) . '</p>';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr><th scope="col">' . esc_html__( 'Mes', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Publicar', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Tema (modo mensual)', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 		for ( $n = 1; $n <= 12; $n++ ) {
 			$nome = ucfirst( ANPA_Socios_Colab_Calendario::NOMES_MES[ $n ] );
 			echo '<tr><th scope="row">' . esc_html( $nome ) . '</th>';
@@ -1082,7 +1086,7 @@ final class ANPA_Socios_Colab_Publicacion {
 			}
 			echo '</select></td></tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -1109,7 +1113,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		$ano    = (int) wp_date( 'Y' );
 		$ultimo = self::correo_mes();
 		$co     = array();
-		echo '<table class="widefat striped" style="max-width:760px"><thead><tr><th scope="col">' . esc_html__( 'Data', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Tema', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Correo ás familias', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr><th scope="col">' . esc_html__( 'Data', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Tema', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Correo ás familias', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 		foreach ( $lista as $ts ) {
 			$d     = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz );
 			$ym    = $d->format( 'Y-m' );
@@ -1122,7 +1126,7 @@ final class ANPA_Socios_Colab_Publicacion {
 			$texto = ucfirst( ANPA_Socios_Colab_Calendario::NOMES_DIA[ (int) $d->format( 'N' ) ] ) . ' ' . ANPA_Socios_Colab_Calendario::data_en_palabras( $d->format( 'Y-m-d' ), $ano ) . ' · ' . $d->format( 'H:i' );
 			echo '<tr><td>' . esc_html( $texto ) . '</td><td>' . esc_html( $claves[ $tema ] ?? $tema ) . '</td><td>' . ( $leva ? esc_html__( 'Si', 'anpa-socios' ) : esc_html__( 'Non', 'anpa-socios' ) ) . '</td></tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 		if ( 'semanal' === $modo ) {
 			echo '<p class="description">' . esc_html__( 'No modo semanal cada data só publica se hai vantaxes novas aprobadas; o correo iría coa primeira publicación que se faga nun mes marcado.', 'anpa-socios' ) . '</p>';
 		}
@@ -1139,8 +1143,8 @@ final class ANPA_Socios_Colab_Publicacion {
 		$claves = ANPA_Socios_Colab_Calendario::claves();
 		$hoxe   = (string) wp_date( 'Y-m-d' );
 		$ano    = (int) wp_date( 'Y' );
-		echo '<p class="description" style="max-width:760px">' . esc_html__( 'No modo semanal (e ao publicar a man se non está no mensual), a entrada usa a campaña automática en cuxas datas cae o día; se non hai ningunha, a do mes. Unha campaña sen marcar non se usa soa, pero podes escollela na publicación especial. As datas que cruzan o fin de ano valen (por exemplo, do 27/12 ao 06/01).', 'anpa-socios' ) . '</p>';
-		echo '<table class="widefat striped" style="max-width:900px"><thead><tr><th scope="col">' . esc_html__( 'Campaña', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Automática', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Datas', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo '<p class="description anpa-colab-bloque">' . esc_html__( 'No modo semanal (e ao publicar a man se non está no mensual), a entrada usa a campaña automática en cuxas datas cae o día; se non hai ningunha, a do mes. Unha campaña sen marcar non se usa soa, pero podes escollela na publicación especial. As datas que cruzan o fin de ano valen (por exemplo, do 27/12 ao 06/01).', 'anpa-socios' ) . '</p>';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr><th scope="col">' . esc_html__( 'Campaña', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Automática', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Datas', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 		foreach ( ANPA_Socios_Colab_Calendario::CAMPANAS as $k ) {
 			$c    = $conf[ $k ];
 			$nome = $claves[ $k ] ?? $k;
@@ -1164,7 +1168,7 @@ final class ANPA_Socios_Colab_Publicacion {
 			}
 			echo '</td></tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -1201,8 +1205,8 @@ final class ANPA_Socios_Colab_Publicacion {
 	 */
 	private static function render_temas(): void {
 		echo '<p><label><input type="checkbox" name="auto_tema" value="1"' . checked( self::auto_tema(), true, false ) . '> <strong>' . esc_html__( 'Usar a imaxe e o texto de cada época', 'anpa-socios' ) . '</strong></label></p>';
-		echo '<p class="description" style="max-width:760px">' . esc_html__( 'Se o desmarcas, todas as publicacións (automáticas e a man) usan o tema «Xeral (comercio local e ANPA)». Podes cambiar calquera imaxe por unha túa da mediateca e escribir o teu título e o teu texto; cos campos baleiros úsanse os da ANPA, que van alternando.', 'anpa-socios' ) . '</p>';
-		echo '<table class="widefat striped" style="max-width:1000px"><thead><tr><th scope="col">' . esc_html__( 'Tema', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Imaxe', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Título e texto', 'anpa-socios' ) . '</th></tr></thead><tbody>';
+		echo '<p class="description anpa-colab-bloque">' . esc_html__( 'Se o desmarcas, todas as publicacións (automáticas e a man) usan o tema «Xeral (comercio local e ANPA)». Podes cambiar calquera imaxe por unha túa da mediateca e escribir o teu título e o teu texto; cos campos baleiros úsanse os da ANPA, que van alternando.', 'anpa-socios' ) . '</p>';
+		echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr><th scope="col">' . esc_html__( 'Tema', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Imaxe', 'anpa-socios' ) . '</th><th scope="col">' . esc_html__( 'Título e texto', 'anpa-socios' ) . '</th></tr></thead><tbody>';
 		$over   = self::imaxes();
 		$textos = self::textos_propios();
 		$orix   = ANPA_Socios_Colab_Calendario::textos();
@@ -1211,8 +1215,8 @@ final class ANPA_Socios_Colab_Publicacion {
 			$previa = self::previa_url( $clave );
 			$tid    = 'colab-pub-titulo-' . $clave;
 			$iid    = 'colab-pub-intro-' . $clave;
-			echo '<tr><th scope="row" style="width:18%">' . esc_html( $nome ) . '</th><td style="width:200px">';
-			echo '<img id="' . esc_attr( $campo ) . '-previa" src="' . esc_url( $previa ) . '" alt="" width="160" height="84" style="width:160px;height:84px;object-fit:cover;background:#f0f0f1' . ( '' === $previa ? ';display:none' : '' ) . '" data-orixinal="' . esc_url( self::previa_orixinal( $clave ) ) . '"><br>';
+			echo '<tr><th scope="row" class="anpa-colab-tema-nome">' . esc_html( $nome ) . '</th><td class="anpa-colab-tema-imaxe">';
+			echo '<img id="' . esc_attr( $campo ) . '-previa" src="' . esc_url( $previa ) . '" alt="" width="160" height="84" class="anpa-colab-tema-previa"' . ( '' === $previa ? ' style="display:none"' : '' ) . ' data-orixinal="' . esc_url( self::previa_orixinal( $clave ) ) . '"><br>';
 			echo '<input type="hidden" id="' . esc_attr( $campo ) . '" name="imaxes[' . esc_attr( $clave ) . ']" value="' . (int) ( $over[ $clave ] ?? 0 ) . '">';
 			echo '<button type="button" class="button anpa-colab-pub-escoller" data-campo="' . esc_attr( $campo ) . '" data-titulo="' . esc_attr( $nome ) . '" data-boton="' . esc_attr__( 'Usar esta imaxe', 'anpa-socios' ) . '">' . esc_html__( 'Escoller', 'anpa-socios' ) . '</button> ';
 			echo '<button type="button" class="button-link anpa-colab-pub-restaurar" data-campo="' . esc_attr( $campo ) . '">' . esc_html__( 'Usar a da ANPA', 'anpa-socios' ) . '</button>';
@@ -1224,7 +1228,7 @@ final class ANPA_Socios_Colab_Publicacion {
 			echo '<button type="button" class="button-link anpa-colab-pub-limpar" data-campos="' . esc_attr( $tid . ' ' . $iid ) . '">' . esc_html__( 'Restaurar os textos orixinais', 'anpa-socios' ) . '</button>';
 			echo '</td></tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
 
 	/**
@@ -1310,16 +1314,16 @@ final class ANPA_Socios_Colab_Publicacion {
 			return;
 		}
 		$b = self::borrador( time() );
-		echo '<details open style="margin:12px 0;padding:12px;border:1px solid #c3c4c7;background:#fff;max-width:760px"><summary><strong>' . esc_html__( 'Vista previa da seguinte publicación', 'anpa-socios' ) . '</strong></summary>';
+		echo '<details open class="anpa-colab-detalle anpa-colab-bloque anpa-colab-vista"><summary><strong>' . esc_html__( 'Vista previa da seguinte publicación', 'anpa-socios' ) . '</strong></summary>';
 		if ( $b['ofertas'] <= 0 ) {
 			echo '<p>' . esc_html__( 'Agora mesmo non hai ningunha vantaxe en vigor: non se publicaría nada.', 'anpa-socios' ) . '</p></details>';
 			return;
 		}
 		$previa = self::previa_url( (string) $b['cal']['clave'] );
 		if ( '' !== $previa ) {
-			echo '<p><img src="' . esc_url( $previa ) . '" alt="" width="320" style="max-width:100%;height:auto"></p>';
+			echo '<p><img src="' . esc_url( $previa ) . '" alt="" width="320" class="anpa-colab-vista-imaxe"></p>';
 		}
-		echo '<h1 style="font-size:22px">' . esc_html( (string) $b['cal']['titulo'] ) . '</h1>';
+		echo '<h3 class="anpa-colab-vista-titulo">' . esc_html( (string) $b['cal']['titulo'] ) . '</h3>';
 		echo wp_kses_post( self::contido_html( $b['grupos'], $b['cal'], (int) $b['ano'], self::telegram_url(), false, '' ) );
 		echo '</details>';
 	}

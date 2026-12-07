@@ -285,7 +285,8 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 		$this->assertStringContainsString( "if ( ! current_user_can( self::CAP ) ) {\n\t\t\treturn;", $r );
 		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_TEXTOS );', $r );
 		$this->assertStringContainsString( "name=\"action\" value=\"' . esc_attr( self::ACCION_TEXTOS ) . '\"", $r );
-		$this->assertStringContainsString( "'<h2 id=\"' . esc_attr( self::ANCORA_TEXTOS ) . '\">'", $r );
+		// 1.136.0: the h2 and its anchor id come from the shared card (card_open).
+		$this->assertStringContainsString( "ANPA_Socios_Colab_Admin::card_open( __( 'Textos dos materiais', 'anpa-socios' ), self::ANCORA_TEXTOS );", $r );
 		// Every value escaped where it is printed; the factory text as help and placeholder.
 		$this->assertStringContainsString( "placeholder=\"' . esc_attr( \$d['defecto'] ) . '\"", $r );
 		$this->assertStringContainsString( "maxlength=\"' . (int) \$d['max'] . '\"", $r );
@@ -409,7 +410,7 @@ final class Test_ANPA_Socios_Colab_Materiais_Textos extends TestCase {
 	public function test_the_pieces_in_the_tab(): void {
 		$r = $this->fn( self::MATERIAIS, 'render_pestana' );
 		$this->assertStringContainsString( 'self::render_pezas( $url_adh, $url_dir );', $r );
-		$this->assertLessThan( strpos( $r, "esc_html__( 'Só os códigos QR', 'anpa-socios' )" ), strpos( $r, 'self::render_pezas(' ), 'under the badge, above the bare QR codes' );
+		$this->assertLessThan( strpos( $r, "card_open( __( 'Só os códigos QR', 'anpa-socios' ) )" ), strpos( $r, 'self::render_pezas(' ), 'under the badge, above the bare QR codes' );
 		$p = $this->fn( self::MATERIAIS, 'render_pezas' );
 		foreach ( array( "\$host( 'cartel', \$pezas );", "\$host( 'mostrador', \$pezas );", "\$host( 'redes', \$pezas );" ) as $s ) {
 			$this->assertStringContainsString( $s, $p, $s );

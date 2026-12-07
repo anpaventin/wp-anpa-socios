@@ -180,7 +180,10 @@ final class Test_ANPA_Socios_Colab_Ligazon_Contacto extends TestCase {
 	public function test_collaborators_stand_out_in_the_list(): void {
 		$l = $this->fn( 'render_contactos', self::ADMIN );
 		$this->assertStringContainsString( '$colab  = ANPA_Socios_Colab_Captacion::contacto_colaborador( $c );', $l );
-		$this->assertStringContainsString( "class=\"anpa-colab-contacto-colaborador\" style=\"background:#d8f3dc;box-shadow:inset 4px 0 0 #1e7e34\"", $l, 'another colour' );
+		// 1.136.0: the colour moved from an inline style to the class (colab-admin.css).
+		$this->assertStringContainsString( 'class="anpa-colab-contacto-colaborador"', $l, 'another colour' );
+		$this->assertStringNotContainsString( 'style="background', $l );
+		$this->assertStringContainsString( '.anpa-colab-contacto-colaborador td { background: #edfaef; }', (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/colab-admin.css' ), 'the class carries the colour' );
 		$this->assertStringContainsString( "\$colab ? (string) ( \$estados['colaborador'] ?? 'Colaborador' )", $l, 'and the state «Colaborador»' );
 		$this->assertStringContainsString( 'Os contactos que xa son establecementos colaboradores van marcados en verde', $l, 'the colour is explained, not only shown' );
 		$this->assertStringContainsString( "if ( ! \$colab ) {\n\t\t\t\t\techo self::form_pasar_colaborador( \$post, \$c );", $l, 'the button only for the others' );

@@ -1141,12 +1141,15 @@ final class ANPA_Socios_Colab_Admin {
 	/**
 	 * 1.136.0: opens a section card (common look). The optional id keeps the
 	 * anchors the handlers redirect to (#colab-curso, #colab-comercio...).
+	 * Public (not private) so the other Colaboradores classes (Captación,
+	 * Publicación, Materiais) print the same card, and likewise card_close()
+	 * and badge().
 	 *
 	 * @param  string $titulo Card title (h2).
 	 * @param  string $id     Anchor id of the title ('' = none).
 	 * @return void
 	 */
-	private static function card_open( string $titulo, string $id = '' ): void {
+	public static function card_open( string $titulo, string $id = '' ): void {
 		echo '<section class="anpa-ui-card"><h2' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . '>' . esc_html( $titulo ) . '</h2><div class="anpa-ui-card__body">';
 	}
 
@@ -1155,7 +1158,7 @@ final class ANPA_Socios_Colab_Admin {
 	 *
 	 * @return void
 	 */
-	private static function card_close(): void {
+	public static function card_close(): void {
 		echo '</div></section>';
 	}
 
@@ -1188,7 +1191,7 @@ final class ANPA_Socios_Colab_Admin {
 	 * @param  string $slug  Estado, see tipo_badge().
 	 * @return string Escaped HTML.
 	 */
-	private static function badge( string $texto, string $slug ): string {
+	public static function badge( string $texto, string $slug ): string {
 		$tipo  = self::tipo_badge( $slug );
 		$marca = array( 'ok' => '✓', 'warn' => '!', 'err' => '✕' );
 

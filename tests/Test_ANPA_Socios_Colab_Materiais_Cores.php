@@ -376,7 +376,8 @@ final class Test_ANPA_Socios_Colab_Materiais_Cores extends TestCase {
 		$this->assertStringContainsString( "if ( ! current_user_can( self::CAP ) ) {\n\t\t\treturn;", $r );
 		$this->assertStringContainsString( 'wp_nonce_field( self::ACCION_ASPECTO );', $r );
 		$this->assertStringContainsString( "name=\"action\" value=\"' . esc_attr( self::ACCION_ASPECTO ) . '\"", $r );
-		$this->assertStringContainsString( "'<h2 id=\"' . esc_attr( self::ANCORA_ASPECTO ) . '\">'", $r );
+		// 1.136.0: the h2 and its anchor id come from the shared card (card_open).
+		$this->assertStringContainsString( "ANPA_Socios_Colab_Admin::card_open( __( 'Cores e imaxe dos materiais', 'anpa-socios' ), self::ANCORA_ASPECTO );", $r );
 		$this->assertStringContainsString( 'type="radio" name="paleta"', $r );
 		$this->assertStringContainsString( 'anpa-colab-mostra', $r, 'swatches' );
 		$this->assertStringContainsString( 'data-colab-media="', $r, 'media library picker' );

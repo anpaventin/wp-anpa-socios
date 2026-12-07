@@ -89,3 +89,32 @@ th.anpa-sortable:hover {
 @media (max-width: 600px) {
 	.anpa-colab-imaxe-dta { max-width: 64px; }
 }
+
+/* ── 1.136.0 · Captación (replaces its old inline styles) ── */
+.anpa-colab-acciones { margin: 12px 0; }
+.anpa-colab-contacto-colaborador td { background: #edfaef; }
+.anpa-colab-contacto-colaborador > :first-child { box-shadow: inset 4px 0 0 #00a32a; }
+.anpa-colab-marca-colab { display: inline-block; width: 12px; height: 12px; background: #edfaef; border-left: 4px solid #00a32a; vertical-align: middle; }
+.anpa-colab-ficha th[scope="row"] { width: 30%; }
+.anpa-colab-fieldset { max-width: 760px; border: 1px solid #c3c4c7; padding: 8px 16px; margin: 12px 0; }
+.anpa-colab-form-top { margin: 12px 0 0; }
+.anpa-colab-logo-previa { max-width: 120px; max-height: 120px; }
+.anpa-colab-mt-sm { margin-top: 8px; }
+.anpa-colab-scroll-alto { max-height: 600px; overflow: auto; }
+.anpa-colab-bloque.anpa-acordo-vars { margin: 4px 0 8px; }
+
+/* ── 1.136.0 · Materiais ── */
+.anpa-colab-material, .anpa-colab-distintivo { margin: 16px 0; }
+.anpa-colab-qr { margin: 8px 0 20px; }
+.anpa-colab-url { max-width: 640px; }
+
+/* ── 1.136.0 · Difusión das vantaxes ── */
+.anpa-colab-radio { display: block; margin-bottom: 6px; }
+.anpa-colab-inline-bloque { display: inline-block; }
+.anpa-colab-inline-sep { margin-right: 8px; }
+.anpa-colab-tema-nome { width: 18%; }
+.anpa-colab-tema-imaxe { width: 200px; }
+.anpa-colab-tema-previa { width: 160px; height: 84px; object-fit: cover; background: #f0f0f1; }
+.anpa-colab-vista { padding: 12px; border: 1px solid #c3c4c7; background: #fff; max-width: 760px; }
+.anpa-colab-vista-imaxe { max-width: 100%; height: auto; }
+.anpa-colab-vista-titulo { font-size: 22px; margin: 12px 0; }

@@ -359,8 +359,8 @@ final class ANPA_Socios_Colab_Materiais {
 		$gardados = self::textos_gardados();
 		$catalogo = self::catalogo();
 
-		echo '<h2 id="' . esc_attr( self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Textos dos materiais', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Textos dos materiais', 'anpa-socios' ), self::ANCORA_TEXTOS );
+		echo '<div class="anpa-colab-bloque">';
 		echo '<p>' . esc_html__( 'Os textos do distintivo, do cartel de captación, da imaxe para redes e da folla de mostrador (pestana Materiais). Debaixo de cada campo está o texto de fábrica: se deixas o campo baleiro, úsase ese. Só texto, sen formato; se un texto non cabe no seu oco, sae máis pequeno e, se aínda así non cabe, recórtase con «…».', 'anpa-socios' ) . '</p>';
 		echo '<p>' . esc_html__( 'O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné» (máis arriba): non se escriben aquí, porque cada material ten o seu sitio para eles.', 'anpa-socios' )
 			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( self::VISTA ) ) . '">' . esc_html__( 'Ver os materiais', 'anpa-socios' ) . '</a></p>';
@@ -389,6 +389,7 @@ final class ANPA_Socios_Colab_Materiais {
 		}
 		submit_button( __( 'Gardar os textos', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 	}
 
 
@@ -830,8 +831,8 @@ final class ANPA_Socios_Colab_Materiais {
 			'suave'     => __( 'suave', 'anpa-socios' ),
 		);
 
-		echo '<h2 id="' . esc_attr( self::ANCORA_ASPECTO ) . '">' . esc_html__( 'Cores e imaxe dos materiais', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Cores e imaxe dos materiais', 'anpa-socios' ), self::ANCORA_ASPECTO );
+		echo '<div class="anpa-colab-bloque">';
 		echo '<p>' . esc_html__( 'Escolle as cores de todos os materiais (distintivo, cartel, imaxe para redes e folla de mostrador). Valen tamén para os que imprimen os establecementos dende o seu panel. Todas as combinacións manteñen o texto lexible, tamén ao imprimir.', 'anpa-socios' ) . '</p>';
 		echo '<p>' . esc_html__( 'Podes cambiar a ilustración do cartel e da imaxe para redes por unha imaxe da mediateca (JPG, PNG ou WebP, de 3 MB como moito): énchese o oco recortándoa, sen deformala. Co número 0 volve a ilustración de fábrica.', 'anpa-socios' ) . '</p>';
 		echo '</div>';
@@ -860,7 +861,7 @@ final class ANPA_Socios_Colab_Materiais {
 			$previa = $valor > 0 && function_exists( 'wp_get_attachment_image_url' ) ? wp_get_attachment_image_url( $valor, 'thumbnail' ) : '';
 			echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $etiqueta ) . '</label></th><td>';
 			if ( is_string( $previa ) && '' !== $previa ) {
-				echo '<img src="' . esc_url( $previa ) . '" alt="" style="max-height:64px;display:block;margin-bottom:6px">';
+				echo '<img src="' . esc_url( $previa ) . '" alt="" class="anpa-colab-logo-carne">';
 			}
 			echo '<input type="number" id="' . esc_attr( $id ) . '" name="imaxe_' . esc_attr( $k ) . '" min="0" step="1" class="small-text" value="' . (int) $valor . '"> <button type="button" class="button" data-colab-media="' . esc_attr( $id ) . '">' . esc_html__( 'Escoller da mediateca', 'anpa-socios' ) . '</button>';
 			echo '<p class="description">' . esc_html__( 'Con 0 úsase a ilustración de fábrica.', 'anpa-socios' ) . '</p></td></tr>';
@@ -868,6 +869,7 @@ final class ANPA_Socios_Colab_Materiais {
 		echo '</tbody></table>';
 		submit_button( __( 'Gardar cores e imaxes', 'anpa-socios' ), 'primary', 'submit', false );
 		echo '</form>';
+		ANPA_Socios_Colab_Admin::card_close();
 	}
 
 	// ── Configuration of the engine ───────────────────────────────────
@@ -1201,29 +1203,30 @@ final class ANPA_Socios_Colab_Materiais {
 		};
 
 		// 1.118.0: where the texts and the contact data come from.
-		echo '<div class="notice notice-info inline" style="max-width:860px"><p>'
+		echo '<div class="notice notice-info inline anpa-colab-bloque"><p>'
 			. esc_html__( 'Os textos, as cores e a imaxe de fondo de todos os materiais cámbianse en Colaboradores → Axustes («Textos dos materiais» e «Cores e imaxe dos materiais»). O nome da ANPA e o correo de contacto saen dos Axustes xerais, a web do enderezo do sitio e o logo do «Logo do carné».', 'anpa-socios' )
 			. ' <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_TEXTOS ) . '">' . esc_html__( 'Cambiar os textos', 'anpa-socios' ) . '</a> · <a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) . '#' . self::ANCORA_ASPECTO ) . '">' . esc_html__( 'Cambiar as cores', 'anpa-socios' ) . '</a></p></div>';
 
-		echo '<h2>' . esc_html__( 'Distintivo «Establecemento colaborador»', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Distintivo «Establecemento colaborador»', 'anpa-socios' ) );
+		echo '<div class="anpa-colab-bloque">';
 		$p( __( 'O distintivo é un cartel igual para todos os establecementos da Rede. Imprímese e entrégase a cada establecemento cando entra na Rede, para que o poña á vista (no escaparate, na porta ou xunto á caixa): así as familias socias saben que alí teñen vantaxes.', 'anpa-socios' ) );
 		$p( __( 'O seu QR leva á páxina pública de establecementos colaboradores, onde están todas as vantaxes en vigor. Non leva datos de ningún establecemento nin de ningunha familia: serve para todos e non caduca.', 'anpa-socios' ) );
 		$p( __( 'Hai dous formatos: folla A5 vertical (148 × 210 mm) e adhesivo cadrado de 12 × 12 cm. Para facer varios, descarga o PNG (300 ppp) ou o SVG e lévao a unha imprenta, ou imprime as copias que precises con «Imprimir» (escolle ese tamaño de papel e o 100 % de escala). Cada establecemento pode descargalo tamén dende o seu panel.', 'anpa-socios' ) );
 		echo '</div>';
-		echo '<noscript><div class="notice notice-info inline" style="max-width:860px"><p>' . esc_html__( 'Para ver, descargar ou imprimir o distintivo e os códigos QR fai falta JavaScript. Os enderezos aos que levan os QR están máis abaixo.', 'anpa-socios' ) . '</p></div></noscript>';
+		echo '<noscript><div class="notice notice-info inline anpa-colab-bloque"><p>' . esc_html__( 'Para ver, descargar ou imprimir o distintivo e os códigos QR fai falta JavaScript. Os enderezos aos que levan os QR están máis abaixo.', 'anpa-socios' ) . '</p></div></noscript>';
 
 		if ( '' === $config['url'] ) {
 			/* translators: %s: shortcode */
 			self::aviso_falta( ANPA_Socios_Colab_Page::SC_LISTA, __( 'O QR do distintivo leva á páxina pública de establecementos colaboradores, e aínda non hai ningunha páxina co shortcode %s. Créaa e volve aquí.', 'anpa-socios' ) );
 		} else {
-			echo '<div class="anpa-colab-distintivo" data-anpa-distintivo="distintivo" data-config="' . self::atributo( $config ) . '" style="margin:16px 0"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
+			echo '<div class="anpa-colab-distintivo" data-anpa-distintivo="distintivo" data-config="' . self::atributo( $config ) . '"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
 		}
+		ANPA_Socios_Colab_Admin::card_close();
 
 		// 1.118.0: the poster, the counter sheet and the image for networks.
 		self::render_pezas( $url_adh, $url_dir );
 
-		echo '<h2>' . esc_html__( 'Só os códigos QR', 'anpa-socios' ) . '</h2>';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Só os códigos QR', 'anpa-socios' ) );
 		$p( __( 'Para compoñer carteis, follas ou publicacións propias fóra do plugin: o QR solto, en PNG (para imprimir ou para redes) e en SVG (vectorial, para a imprenta).', 'anpa-socios' ) );
 		$qrs = array(
 			'directorio' => array(
@@ -1252,9 +1255,10 @@ final class ANPA_Socios_Colab_Materiais {
 			}
 			$id = 'anpa-colab-qr-url-' . $clave;
 			echo '<p><label for="' . esc_attr( $id ) . '">' . esc_html__( 'Enderezo ao que leva o QR', 'anpa-socios' ) . '</label><br>'
-				. '<input type="text" id="' . esc_attr( $id ) . '" class="large-text code" readonly value="' . esc_attr( $url ) . '" style="max-width:640px"></p>';
-			echo '<div data-anpa-distintivo="qr" data-qr-url="' . esc_attr( $url ) . '" data-qr-ficheiro="' . esc_attr( $q[3] ) . '" data-config="' . self::atributo( $config ) . '" style="margin:8px 0 20px"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
+				. '<input type="text" id="' . esc_attr( $id ) . '" class="large-text code anpa-colab-url" readonly value="' . esc_attr( $url ) . '"></p>';
+			echo '<div class="anpa-colab-qr" data-anpa-distintivo="qr" data-qr-url="' . esc_attr( $url ) . '" data-qr-ficheiro="' . esc_attr( $q[3] ) . '" data-config="' . self::atributo( $config ) . '"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
 		}
+		ANPA_Socios_Colab_Admin::card_close();
 	}
 
 	/**
@@ -1273,14 +1277,14 @@ final class ANPA_Socios_Colab_Materiais {
 			echo '<p>' . esc_html( $texto ) . '</p>';
 		};
 		$host  = static function ( string $peza, array $pezas ): void {
-			echo '<div class="anpa-colab-material" data-anpa-distintivo="peza" data-peza="' . esc_attr( $peza ) . '" data-config="' . self::atributo( $pezas ) . '" style="margin:16px 0"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
+			echo '<div class="anpa-colab-material" data-anpa-distintivo="peza" data-peza="' . esc_attr( $peza ) . '" data-config="' . self::atributo( $pezas ) . '"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- atributo() escapes.
 		};
 		/* translators: %s: shortcode */
 		$falta = __( 'O QR do cartel leva ao formulario «Quero colaborar» ou, se aínda non existe, á páxina pública de establecementos colaboradores, e aínda non hai ningunha das dúas. Crea unha páxina co shortcode %s e volve aquí.', 'anpa-socios' );
 		$sen_adhesion = '' === self::url_cartel( $url_adh, '' ) && '' !== $pezas['url'];
 
-		echo '<h2 id="colab-material-cartel">' . esc_html__( 'Cartel de captación de establecementos', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Cartel de captación de establecementos', 'anpa-socios' ), 'colab-material-cartel' );
+		echo '<div class="anpa-colab-bloque">';
 		$p( __( 'Para pór en tendas, bares e locais da contorna e convidalos a entrar na Rede. O seu QR leva ao formulario «Quero colaborar» e na franxa verde saen a web e o correo de contacto da ANPA.', 'anpa-socios' ) );
 		$p( __( 'Hai dous tamaños, A4 e A3: o PNG do A4 sae a 300 ppp e o do A3 a 250 ppp (2923 × 4134 px, o máis grande que admiten todos os navegadores); para a imprenta, mellor o SVG, que é vectorial. Ao imprimir, escolle ese tamaño de papel e o 100 % de escala.', 'anpa-socios' ) );
 		echo '</div>';
@@ -1288,19 +1292,21 @@ final class ANPA_Socios_Colab_Materiais {
 			self::aviso_falta( ANPA_Socios_Colab_Page::SC_ADHESION, $falta );
 		} else {
 			if ( $sen_adhesion ) {
-				echo '<div class="notice notice-info inline" style="max-width:860px"><p>' . esc_html__( 'Aínda non hai páxina «Quero colaborar», así que o QR do cartel e o enderezo da imaxe para redes levan á páxina de establecementos colaboradores.', 'anpa-socios' ) . '</p></div>';
+				echo '<div class="notice notice-info inline anpa-colab-bloque"><p>' . esc_html__( 'Aínda non hai páxina «Quero colaborar», así que o QR do cartel e o enderezo da imaxe para redes levan á páxina de establecementos colaboradores.', 'anpa-socios' ) . '</p></div>';
 			}
 			$host( 'cartel', $pezas );
 		}
+		ANPA_Socios_Colab_Admin::card_close();
 
-		echo '<h2 id="colab-material-mostrador">' . esc_html__( 'Folla de mostrador «Como comprobar o carné»', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Folla de mostrador «Como comprobar o carné»', 'anpa-socios' ), 'colab-material-mostrador' );
+		echo '<div class="anpa-colab-bloque">';
 		$p( __( 'Para o persoal de cada establecemento: explica en tres pasos como comprobar o carné das familias socias, con notas ao pé e o correo de contacto da ANPA para as dúbidas. É unha folla A6 (105 × 148 mm) para deixar xunto á caixa; cada establecemento pode descargala tamén dende o seu panel.', 'anpa-socios' ) );
 		echo '</div>';
 		$host( 'mostrador', $pezas );
+		ANPA_Socios_Colab_Admin::card_close();
 
-		echo '<h2 id="colab-material-redes">' . esc_html__( 'Imaxe para redes sociais', 'anpa-socios' ) . '</h2>';
-		echo '<div style="max-width:860px">';
+		ANPA_Socios_Colab_Admin::card_open( __( 'Imaxe para redes sociais', 'anpa-socios' ), 'colab-material-redes' );
+		echo '<div class="anpa-colab-bloque">';
 		$p( __( 'Unha imaxe de 1080 × 1350 px (o formato vertical de Instagram e Facebook) para anunciar nas redes que se buscan establecementos colaboradores. Leva o enderezo da páxina «Quero colaborar» para escribilo a man; na publicación, pon tamén a ligazón.', 'anpa-socios' ) );
 		echo '</div>';
 		if ( '' === $pezas['url'] ) {
@@ -1308,6 +1314,7 @@ final class ANPA_Socios_Colab_Materiais {
 		} else {
 			$host( 'redes', $pezas );
 		}
+		ANPA_Socios_Colab_Admin::card_close();
 	}
 
 	/**
@@ -1319,7 +1326,7 @@ final class ANPA_Socios_Colab_Materiais {
 	 * @return void
 	 */
 	private static function aviso_falta( string $shortcode, string $texto ): void {
-		echo '<div class="notice notice-warning inline" style="max-width:860px"><p>'
+		echo '<div class="notice notice-warning inline anpa-colab-bloque"><p>'
 			. esc_html( sprintf( $texto, '[' . $shortcode . ']' ) ) . ' '
 			. '<a href="' . esc_url( admin_url( 'post-new.php?post_type=page' ) ) . '">' . esc_html__( 'Crear unha páxina', 'anpa-socios' ) . '</a> · '
 			. '<a href="' . esc_url( ANPA_Socios_Colab_Admin::url( 'axustes' ) ) . '">' . esc_html__( 'Ver as páxinas do módulo en Axustes', 'anpa-socios' ) . '</a>'

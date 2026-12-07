@@ -80,8 +80,9 @@ final class Test_ANPA_Socios_Colab_Taboa extends TestCase {
 	public function test_the_five_tables_carry_the_attribute(): void {
 		$cap = $this->src( 'includes/class-anpa-socios-colab-captacion-admin.php' );
 		$adm = $this->src( 'includes/class-anpa-socios-colab-admin.php' );
-		$this->assertStringContainsString( 'style="max-width:1300px" data-colab-taboa data-colab-filtro="6"', $cap, 'contactos' );
-		$this->assertStringContainsString( '<table class="widefat striped" data-colab-taboa><thead>', $cap, 'resoltas' );
+		// 1.136.0: no inline max-width; common table in its scroll wrapper, hook kept.
+		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa data-colab-filtro="6"', $cap, 'contactos' );
+		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa><thead>', $cap, 'resoltas' );
 		// 1.136.0: no inline max-width; the common table class (in its scroll wrapper) instead.
 		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa><thead><tr><th>\' . esc_html__( \'Comercio\'', $adm );
 		$this->assertStringContainsString( '<table class="anpa-ui-table" data-colab-taboa><thead><tr><th data-sen-orde></th><th>\' . esc_html__( \'Oferta\'', $adm );
