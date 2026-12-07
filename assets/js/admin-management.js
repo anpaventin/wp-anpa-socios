@@ -3470,7 +3470,7 @@
 			corpo.appendChild(nota);
 			var aviso = document.createElement('p');
 			aviso.className = 'description';
-			aviso.textContent = 'Ao rexistrar avis\u00E1se \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor. Ata entón pódese anular con \u00ABRexeitar\u00BB en Baixas de actividades pendentes.';
+			aviso.textContent = 'Ao rexistrar av\u00EDsase \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor. Ata entón pódese anular con \u00ABRexeitar\u00BB en Baixas de actividades pendentes.';
 			corpo.appendChild(aviso);
 			var dlg = anpaDialogo({
 				titulo: 'Baixa comunicada pola empresa',

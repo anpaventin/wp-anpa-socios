@@ -71,7 +71,7 @@ final class Test_ANPA_Socios_Dialogo_Baixa_1133 extends TestCase {
 		$this->assertStringContainsString( "(actividade ? ' \u00B7 ' + actividade : '') + (m.curso_completo ? ' (' + m.curso_completo + ')' : '')", $b );
 		$this->assertStringContainsString( "[['xa', 'Efectiva xa'], ['fin', 'Ao remate do trimestre']]", $b );
 		// The text matches ANPA_Socios_Baixa_Programada_Service::programar() and efectivar().
-		$this->assertStringContainsString( 'Ao rexistrar avis\u00E1se \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor.', $b );
+		$this->assertStringContainsString( 'Ao rexistrar av\u00EDsase \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor.', $b );
 		$this->assertStringContainsString( 'segue na actividade ata o \u00FAltimo d\u00EDa do trimestre (se o grupo non comezou, a baixa \u00E9 inmediata)', $b );
 		$s = $this->src( 'includes/class-anpa-socios-baixa-programada-service.php' );
 		$this->assertStringContainsString( 'enviar_baixa_extraescolar_programada(', $s );
