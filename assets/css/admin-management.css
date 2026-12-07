@@ -1210,3 +1210,4 @@
 .anpa-mgmt-dialogo-quen { margin: 0 0 0.75rem; font-weight: 600; }
 .anpa-mgmt-dialogo-opcion { display: block; margin: 0 0 0.4rem; }
 .anpa-mgmt-dialogo-accions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.anpa-mgmt-dialogo-accions button:disabled { opacity: 0.5; cursor: not-allowed; }
