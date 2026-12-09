@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.136.0] - Unreleased
+## [1.136.0] - 2026-12-09
 
 ### Changed
 - Base común de aspecto para todo o panel (cores, botóns, avisos, táboas).
@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Módulos, Estrutura escolar, Asistente, Xunta directiva e Plantillas dos correos: cada sección nunha caixa, táboas co aspecto común con desprazamento, o estado (Activo/Apagado, Editada/Orixinal) nun distintivo, «Eliminar» e «Restaurar» como ligazón perigosa e sen estilos en liña.
 - Inicio e Axuda: cabeceira común con liña descritiva, cada caixa e sección nunha tarxeta, os estados en distintivos, a táboa de shortcodes co aspecto común e sen estilos en liña.
 - Todas as confirmacións do panel de administración usan agora a ventá común (obxecto e consecuencia no texto, botón co verbo real e «Cancelar» con foco inicial) en vez do cadro nativo do navegador; a área de socios e o portal de tendas seguen igual.
+
+### Fixed
+- No móbil, os botóns das táboas (por exemplo en Extraescolares → Actividades) xa non se montan uns enriba doutros nin sobre as filas seguintes; a ficha do socio/a e o formulario «Engadir comercio» xa non se cortan polos lados.
 
 ## [1.135.0] - 2026-12-07
 
