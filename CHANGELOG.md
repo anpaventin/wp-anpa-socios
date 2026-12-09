@@ -5,10 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.137.0] - Unreleased
+## [1.137.0] - 2026-12-09
 
 ### Changed
 - As confirmacións da área de socios (renovar o carné, rexeitar praza, solicitar baixa, retirar solicitude, dar de baixa un fillo/a), do portal de tendas (retirar cambios, versión antiga ou oferta, renovar o QR), da caixa (pechar a caixa, desfacer un uso) e do editor do acordo («Restablecer o texto orixinal») usan agora unha ventá na propia páxina en vez do cadro nativo do navegador. Mantense o texto da pregunta, o botón leva o verbo real (por exemplo «Renovar carné», «Retirar oferta») e «Cancelar» ten o foco inicial; Esc ou tocar fóra equivalen a cancelar. No móbil os botóns ocupan todo o ancho, un debaixo do outro. Se o navegador non admite a ventá, sae o cadro nativo de sempre. No panel de administración, a vista previa do acordo usa a ventá do panel.
+- Quítanse restos do panel que xa non se usaban (o antigo espazo de mensaxes, unha folla de estilos sen cargar e unha lista de matrículas por grupo á que non se chegaba). Cando o actualizador rexeita unha versión sen pegada SHA-256, o rexistro di agora que versión era.
 
 ## [1.136.0] - 2026-12-09
 
