@@ -424,7 +424,8 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 		$html = ANPA_Socios_Admin_Inicio_Page::html_caixa( $c, ANPA_Socios_Admin_Inicio_Page::filas_pendentes() );
 
 		$this->assertStringContainsString( '3 por atender', $html );
-		$this->assertStringContainsString( 'anpa-inicio-caixa--aviso', $html );
+		// 1.136.0: the box accent is the common card modifier (was anpa-inicio-caixa--aviso).
+		$this->assertStringContainsString( 'anpa-ui-card--warn', $html );
 		$this->assertStringNotContainsString( 'Nada pendente', $html );
 		// Zero rows stay, muted and without button; the one with something has a real link.
 		$this->assertSame( 5, substr_count( $html, 'class="anpa-inicio-fila anpa-inicio-fila--grande"' ) );
@@ -438,7 +439,8 @@ final class Test_ANPA_Socios_Inicio_Admin_1134 extends TestCase {
 		$this->pendentes( array( 'socios' => 0, 'matriculas' => 0, 'baixas' => 0, 'baixas_act' => 0 ), 0 );
 		$html = ANPA_Socios_Admin_Inicio_Page::html_caixa( $this->caixas_por_id()['pendentes'], ANPA_Socios_Admin_Inicio_Page::filas_pendentes() );
 
-		$this->assertStringContainsString( 'anpa-inicio-caixa--ok', $html );
+		// 1.136.0: the box accent is the common card modifier (was anpa-inicio-caixa--ok).
+		$this->assertStringContainsString( 'anpa-ui-card--ok', $html );
 		$this->assertStringContainsString( '<strong>Nada pendente</strong>', $html );
 		$this->assertStringContainsString( 'Non hai altas, baixas, matrículas nin cambios de Lista Gmail por atender.', $html );
 		$this->assertStringNotContainsString( 'por atender</span>', $html );

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Colaboradores: cabeceira con liña descritiva, cada sección nunha caixa, táboas co aspecto común con desprazamento, estado con distintivo de texto, accións de rexeitar e dar de baixa como ligazón perigosa e sen estilos en liña. O mesmo para Captación (contactos, solicitudes, acordo), Difusión das vantaxes e Materiais: caixas por sección, táboas co aspecto común e as cores en clases (o contacto que xa colabora segue en verde).
 - Socios e Extraescolares: pestanas de WordPress para os grupos (Familias, Operacións…) e, debaixo, as seccións como ligazóns (Socios/as | Fillos/as) co contador de pendentes nun distintivo; cabeceira común con liña descritiva; en Socios/as, as exportacións (CSV, folla .ods e Socios IBAN) agrúpanse no botón «Exportar ▾».
 - Módulos, Estrutura escolar, Asistente, Xunta directiva e Plantillas dos correos: cada sección nunha caixa, táboas co aspecto común con desprazamento, o estado (Activo/Apagado, Editada/Orixinal) nun distintivo, «Eliminar» e «Restaurar» como ligazón perigosa e sen estilos en liña.
+- Inicio e Axuda: cabeceira común con liña descritiva, cada caixa e sección nunha tarxeta, os estados en distintivos, a táboa de shortcodes co aspecto común e sen estilos en liña.
 
 ## [1.135.0] - 2026-12-07
 

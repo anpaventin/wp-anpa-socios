@@ -244,3 +244,15 @@
 .anpa-dif .anpa-dif-engadida { background: #edfaef; }
 .anpa-orixinal pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7f7; padding: 8px; }
 .anpa-orixinal { margin: 0 0 16px; }
+
+/* ── 1.136.0 · Axuda (.anpa-docs): moved here from ANPA_Socios_Admin_Settings::docs_styles() ── */
+.anpa-docs { max-width: 960px; }
+.anpa-docs .anpa-ui-card__body h3 { margin: 1em 0 .4em; font-size: 1em; color: #2c3338; }
+.anpa-docs .anpa-ui-card__body ul, .anpa-docs .anpa-ui-card__body ol { margin-left: 1.4em; }
+.anpa-docs .anpa-ui-card__body ul { list-style: disc; }
+.anpa-docs .anpa-ui-card__body ol { list-style: decimal; }
+.anpa-docs .anpa-ui-card__body li { margin-bottom: .35em; line-height: 1.5; }
+.anpa-docs .anpa-ui-card__body code { background: #f6f7f7; padding: .15em .4em; border-radius: 3px; font-size: .9em; }
+.anpa-docs .anpa-docs-index a { text-decoration: none; }
+.anpa-docs .anpa-docs-index a:hover { text-decoration: underline; }
+.anpa-docs .anpa-ui-table td:first-child { white-space: nowrap; width: 280px; }

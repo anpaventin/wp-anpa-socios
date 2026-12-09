@@ -150,9 +150,9 @@ final class ANPA_Socios_Admin_Inicio_Page {
 	 * @return string Escaped HTML.
 	 */
 	public static function html_pagina( array $caixas ): string {
-		$html  = '<div class="wrap anpa-mgmt-wrap anpa-inicio">';
-		$html .= '<h1>' . esc_html__( 'Inicio', 'anpa-socios' ) . '</h1>';
-		$html .= '<p class="description">' . esc_html__( 'O máis importante e o pendente de todo o menú ANPA.', 'anpa-socios' ) . '</p>';
+		// 1.136.0: common header (admin-ui.css), same as the Axustes screens.
+		$html  = '<div class="wrap anpa-cfg anpa-inicio">';
+		$html .= '<div class="anpa-ui-header"><h1>' . esc_html__( 'Inicio', 'anpa-socios' ) . '</h1><p class="anpa-ui-header__lead">' . esc_html__( 'O máis importante e o pendente de todo o menú ANPA.', 'anpa-socios' ) . '</p></div><hr class="wp-header-end">';
 		$html .= '<div class="anpa-inicio-grella">';
 		foreach ( $caixas as $c ) {
 			$html .= self::html_caixa( $c, (array) call_user_func( $c['callback'] ) );
@@ -180,16 +180,16 @@ final class ANPA_Socios_Admin_Inicio_Page {
 		}
 		// A box of things to attend is calm (green) when nothing waits.
 		$calmo = array() !== $accions && 0 === $total;
-		$clase = 'anpa-inicio-caixa anpa-inicio-caixa--' . ( 'full' === ( $caixa['span'] ?? '' ) ? 'full' : 'half' );
+		$clase = 'anpa-ui-card anpa-inicio-caixa anpa-inicio-caixa--' . ( 'full' === ( $caixa['span'] ?? '' ) ? 'full' : 'half' );
 		if ( array() !== $accions ) {
-			$clase .= $calmo ? ' anpa-inicio-caixa--ok' : ' anpa-inicio-caixa--aviso';
+			$clase .= $calmo ? ' anpa-ui-card--ok' : ' anpa-ui-card--warn';
 		}
 
 		$html  = '<section class="' . esc_attr( $clase ) . '" aria-labelledby="anpa-inicio-' . esc_attr( $id ) . '"><header class="anpa-inicio-cab">';
 		$html .= '<h2 id="anpa-inicio-' . esc_attr( $id ) . '">' . esc_html( (string) $caixa['titulo'] ) . '</h2>';
 		if ( 'pendentes' === $layout && $total > 0 ) {
 			/* translators: %d: things waiting for the junta */
-			$html .= '<span class="anpa-inicio-etiqueta anpa-inicio-etiqueta--aviso">' . esc_html( sprintf( __( '%d por atender', 'anpa-socios' ), $total ) ) . '</span>';
+			$html .= '<span class="anpa-ui-badge anpa-ui-badge--warn">' . esc_html( sprintf( __( '%d por atender', 'anpa-socios' ), $total ) ) . '</span>';
 		}
 		if ( ! empty( $caixa['nota'] ) && is_callable( $caixa['nota'] ) ) {
 			$nota = (string) call_user_func( $caixa['nota'] );
@@ -328,7 +328,7 @@ final class ANPA_Socios_Admin_Inicio_Page {
 			}
 			$html .= '</span>';
 			if ( 'ok' === $tono || 'aviso' === $tono ) {
-				$html .= '<span class="anpa-inicio-etiqueta anpa-inicio-etiqueta--' . esc_attr( $tono ) . '"><span aria-hidden="true">' . ( 'ok' === $tono ? '✓' : '!' ) . '</span> ' . esc_html( (string) $f['valor'] ) . '</span>';
+				$html .= '<span class="anpa-ui-badge anpa-ui-badge--' . ( 'ok' === $tono ? 'ok' : 'warn' ) . '"><span aria-hidden="true">' . ( 'ok' === $tono ? '✓' : '!' ) . '</span> ' . esc_html( (string) $f['valor'] ) . '</span>';
 			} else {
 				$html .= '<span class="anpa-inicio-valor">' . esc_html( (string) $f['valor'] ) . '</span>';
 			}
