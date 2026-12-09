@@ -478,7 +478,7 @@ final class ANPA_Socios_Modulos {
 				/* translators: %s: module name */
 				? sprintf( __( 'Apagar %s? Desaparece do menú e das páxinas da web; os datos consérvanse.', 'anpa-socios' ), (string) $def['nome'] )
 				: '';
-			echo '<form method="post" action="' . esc_url( $post ) . '"' . ( '' !== $confirmar ? ' onsubmit="return confirm(\'' . esc_js( $confirmar ) . '\');"' : '' ) . '>';
+			echo '<form method="post" action="' . esc_url( $post ) . '"' . ( '' !== $confirmar ? ' data-anpa-confirmar="' . esc_attr( $confirmar ) . '" data-anpa-confirmar-accion="' . esc_attr__( 'Apagar', 'anpa-socios' ) . '" data-anpa-confirmar-titulo="' . esc_attr( sprintf( /* translators: %s: module name */ __( 'Apagar %s?', 'anpa-socios' ), (string) $def['nome'] ) ) . '" data-anpa-confirmar-perigo="1"' : '' ) . '>';
 			echo '<input type="hidden" name="action" value="' . esc_attr( self::ACCION ) . '">';
 			echo '<input type="hidden" name="modulo" value="' . esc_attr( $id ) . '">';
 			echo '<input type="hidden" name="on" value="' . ( $activo ? '0' : '1' ) . '">';

@@ -27,7 +27,8 @@ final class Test_ANPA_Socios_Dialogo_Baixa_1133 extends TestCase {
 	}
 
 	private function dialogo(): string {
-		return $this->slice( $this->src( 'assets/js/admin-management.js' ), 'function anpaDialogo(opts) {', '// ── 1.91.0: Baixa comunicada pola empresa' );
+		// 1.136.0: the helper moved to assets/js/admin-dialogo.js (shared by every admin screen).
+		return $this->slice( $this->src( 'assets/js/admin-dialogo.js' ), 'function anpaDialogo(opts) {', '// «Cancelar» (secondary' );
 	}
 
 	private function baixa(): string {
@@ -46,11 +47,14 @@ final class Test_ANPA_Socios_Dialogo_Baixa_1133 extends TestCase {
 		$this->assertStringContainsString( 'opener.focus()', $d, 'focus returns to the opener' );
 		$this->assertStringContainsString( 'h.textContent = opts.titulo', $d );
 		$this->assertStringContainsString( 'b.textContent = a.texto', $d );
+		$this->assertStringContainsString( 'window.anpaDialogo = anpaDialogo;', $this->src( 'assets/js/admin-dialogo.js' ) );
+		$this->assertStringContainsString( 'window.anpaDialogo({', $this->baixa(), 'the baixa dialog uses the shared one' );
 		$this->assertStringNotContainsString( 'innerHTML', $d );
 	}
 
 	public function test_dialog_css_fits_small_screens_and_reuses_the_buttons(): void {
-		$css = $this->src( 'assets/css/admin-management.css' );
+		// 1.136.0: the dialog rules moved to admin-ui.css (loaded on every plugin screen).
+		$css = $this->src( 'assets/css/admin-ui.css' );
 		$this->assertStringContainsString( '.anpa-mgmt-dialogo { width: min(30rem, calc(100vw - 2rem));', $css );
 		$this->assertStringContainsString( '.anpa-mgmt-dialogo::backdrop', $css );
 		$this->assertStringNotContainsString( 'anpa-baixa-empresa-escolla', $css, 'the inline chooser is gone' );

@@ -99,6 +99,14 @@
 		} );
 	}
 
+	// 1.136.0: the common dialog (admin-dialogo.js); window.confirm only if that script is missing.
+	function confirmar( opts ) {
+		if ( 'function' === typeof window.anpaConfirmar ) {
+			return window.anpaConfirmar( opts );
+		}
+		return Promise.resolve( window.confirm( opts.texto ) );
+	}
+
 	// «Desfacer ata o gardado».
 	var desfacer = document.getElementById( 'anpa-desfacer' );
 	if ( desfacer ) {
@@ -109,14 +117,27 @@
 			if ( asunto.value === gA && corpo.value === gC ) {
 				return;
 			}
-			if ( textos.confirmarDesfacer && ! window.confirm( textos.confirmarDesfacer ) ) {
+			var desfai = function () {
+				asunto.value = gA;
+				corpo.value = gC;
+				cambiado( corpo );
+				avisar( textos.desfeito || '' );
+				corpo.focus();
+			};
+			if ( ! textos.confirmarDesfacer ) {
+				desfai();
 				return;
 			}
-			asunto.value = gA;
-			corpo.value = gC;
-			cambiado( corpo );
-			avisar( textos.desfeito || '' );
-			corpo.focus();
+			confirmar( {
+				titulo: textos.confirmarDesfacerTitulo || '',
+				texto: textos.confirmarDesfacer,
+				aceptar: textos.confirmarDesfacerAccion || '',
+				perigo: true
+			} ).then( function ( ok ) {
+				if ( ok ) {
+					desfai();
+				}
+			} );
 		} );
 	}
 

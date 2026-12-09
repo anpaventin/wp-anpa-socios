@@ -88,7 +88,8 @@ final class Test_ANPA_Socios_Paxinas_Imaxe_1136 extends TestCase {
 		$this->assertStringContainsString( 'anpa-ui-card', $this->fn( 'modulos', 'render_tab' ), 'the intro is a card too' );
 		$this->assertStringNotContainsString( 'class="card', $s );
 		// Behaviour unchanged: same confirm, nonce and action.
-		$this->assertStringContainsString( 'onsubmit="return confirm(', $t );
+		// 1.136.0: the confirm moved to data-anpa-confirmar (common dialog); same text.
+		$this->assertStringContainsString( 'data-anpa-confirmar="', $t );
 		$this->assertStringContainsString( "wp_nonce_field( self::ACCION . '_' . \$id );", $t );
 		$css = $this->css();
 		$this->assertStringContainsString( '.anpa-modulos', $css );
@@ -117,7 +118,8 @@ final class Test_ANPA_Socios_Paxinas_Imaxe_1136 extends TestCase {
 		$this->assertSame( 2, substr_count( $s, 'button button-small button-link-delete est-eliminar-horario' ) );
 		$this->assertSame( 2, substr_count( $s, 'button button-small button-link-delete est-eliminar-nivel' ) );
 		$this->assertSame( 2, substr_count( $s, 'button-primary' ), 'one primary per card' );
-		$this->assertStringContainsString( 'confirm( messageDiscardDrafts )', $s );
+		// 1.136.0: confirmDiscardDrafts() asks through the common dialog (confirmar()).
+		$this->assertStringContainsString( 'texto: messageDiscardDrafts', $s );
 		$css = $this->css();
 		$this->assertStringContainsString( '#anpa-estrutura-editor .anpa-required', $css );
 		$this->assertStringContainsString( '#anpa-estrutura-editor .est-actions', $css );
@@ -165,7 +167,8 @@ final class Test_ANPA_Socios_Paxinas_Imaxe_1136 extends TestCase {
 		$this->assertStringContainsString( 'self::estado( $id )', $l, 'the text of the state is kept' );
 		$r = $this->fn( 'plantillas', 'render_restore_form' );
 		$this->assertStringContainsString( 'button button-small button-link-delete', $r );
-		$this->assertStringContainsString( 'onsubmit="return confirm(', $r );
+		// 1.136.0: the confirm moved to data-anpa-confirmar (common dialog); same text.
+		$this->assertStringContainsString( 'data-anpa-confirmar="', $r );
 		$e = $this->fn( 'plantillas', 'render_edit_form' );
 		$this->assertGreaterThanOrEqual( 3, substr_count( $e, 'anpa-ui-card' ), 'form, preview and test send' );
 		$this->assertSame( 1, substr_count( $e, 'button-primary' ), 'one primary in the edit form' );

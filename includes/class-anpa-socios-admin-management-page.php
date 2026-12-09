@@ -357,7 +357,7 @@ final class ANPA_Socios_Admin_Management_Page {
 		wp_enqueue_script(
 			'anpa-socios-admin-management',
 			$plugin_url . '/assets/js/admin-management.js',
-			array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils' ),
+			array( 'wp-i18n', 'anpa-socios-admin-table', 'anpa-socios-utils', 'anpa-socios-admin-dialogo' ),
 			file_exists( $mgmt_path ) ? (string) filemtime( $mgmt_path ) : ANPA_SOCIOS_VERSION,
 			true
 		);

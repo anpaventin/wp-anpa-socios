@@ -895,7 +895,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		wp_enqueue_script(
 			'anpa-colab-publicacion-admin',
 			plugins_url( 'assets/js/colab-publicacion-admin.js', dirname( __DIR__ ) . '/anpa-socios.php' ),
-			array(),
+			array( 'anpa-socios-admin-dialogo' ),
 			defined( 'ANPA_SOCIOS_VERSION' ) ? ANPA_SOCIOS_VERSION : '1',
 			true
 		);
@@ -993,7 +993,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		$correo_agora = self::correo_permitido( time() );
 
 		ANPA_Socios_Colab_Admin::card_open( __( 'Publicar agora as ofertas pendentes', 'anpa-socios' ) );
-		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora a entrada coas ofertas novas?', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_AGORA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora a entrada coas ofertas novas?', 'anpa-socios' ) . '" data-confirmar-titulo="' . esc_attr__( 'Publicar as ofertas novas?', 'anpa-socios' ) . '" data-confirmar-accion="' . esc_attr__( 'Publicar', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_AGORA ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_AGORA );
 		echo '<p>';
 		self::render_correo_manual( $correo_agora, $meses, 'colab-agora-correo' );
@@ -1007,7 +1007,7 @@ final class ANPA_Socios_Colab_Publicacion {
 		$hoxe = self::cal_para( time(), $modo );
 		ANPA_Socios_Colab_Admin::card_open( __( 'Publicación especial coas ofertas en vigor', 'anpa-socios' ) );
 		echo '<p class="description">' . esc_html__( 'Lanza unha entrada con todas as ofertas en vigor, haxa ou non ofertas novas. As ofertas caducadas ou retiradas non se publican. Proponse o título, o texto e a imaxe que tocarían hoxe: podes cambialos antes de publicar.', 'anpa-socios' ) . '</p>';
-		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora esta entrada coas ofertas en vigor?', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_ESPECIAL ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
+		echo '<form method="post" action="' . $post . '" data-confirmar="' . esc_attr__( 'Publicar agora esta entrada coas ofertas en vigor?', 'anpa-socios' ) . '" data-confirmar-titulo="' . esc_attr__( 'Publicar as ofertas en vigor?', 'anpa-socios' ) . '" data-confirmar-accion="' . esc_attr__( 'Publicar', 'anpa-socios' ) . '" class="anpa-colab-pub-agora"><input type="hidden" name="action" value="' . esc_attr( self::ACCION_ESPECIAL ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the caller.
 		wp_nonce_field( self::ACCION_ESPECIAL );
 		echo '<table class="form-table" role="presentation"><tbody>';
 		echo '<tr><th scope="row"><label for="colab-esp-titulo">' . esc_html__( 'Título', 'anpa-socios' ) . '</label></th><td><input type="text" id="colab-esp-titulo" name="titulo" class="large-text" maxlength="' . (int) self::MAX_TITULO . '" value="' . esc_attr( $hoxe['titulo'] ) . '"></td></tr>';

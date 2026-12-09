@@ -10,6 +10,13 @@
 (function () {
 	'use strict';
 
+	// 1.136.0: every confirmation goes through the common dialog (admin-dialogo.js); the native
+	// confirm is only the fallback when that script is missing. The one place that calls it.
+	function confirmar(o) {
+		if (typeof window.anpaConfirmar === 'function') { return window.anpaConfirmar(o); }
+		return Promise.resolve(window.confirm(o.texto));
+	}
+
 	// ── Config from wp_localize_script ────────────────────────────────
 	var cfg = window.anpaAdminMgmt || {};
 	var apiRoot = cfg.root || '/wp-json/anpa-socios/v1/admin/';
@@ -880,13 +887,15 @@
 				if (novo === null) { return; }
 				novo = String(novo).trim().toLowerCase();
 				if (!novo || novo === String(socio.email).toLowerCase()) { showMessage('O correo non cambiou.', 'info'); return; }
-				if (!window.confirm('Cambiar ' + socio.email + ' por ' + novo + '?\n\nOs fillos/as que engadiu seguen co correo novo. Péchase a súa sesión na área de socios: entrará de novo co correo novo (recibirá alí o código). Na Lista Gmail aparecerá unha alta (o novo) e unha baixa (o vello).')) { return; }
-				emailBtn.disabled = true;
-				anpaAdminFetch('socio/' + encodeURIComponent(socio.email) + '/email', { method: 'POST', body: { novo: novo } }).then(function (r) {
-					showMessage('Correo cambiado: agora é ' + ((r && r.email) || novo) + '.', 'success');
-					refreshListaGmailCount();
-					loadSocios();
-				}).catch(function (e) { emailBtn.disabled = false; showMessage(e.message, 'error'); });
+				confirmar({ titulo: 'Cambiar o correo do socio/a?', texto: 'Cambiar ' + socio.email + ' por ' + novo + '?\n\nOs fillos/as que engadiu seguen co correo novo. Péchase a súa sesión na área de socios: entrará de novo co correo novo (recibirá alí o código). Na Lista Gmail aparecerá unha alta (o novo) e unha baixa (o vello).', aceptar: 'Cambiar correo', perigo: false }).then(function (ok) {
+					if (!ok) { return; }
+					emailBtn.disabled = true;
+					anpaAdminFetch('socio/' + encodeURIComponent(socio.email) + '/email', { method: 'POST', body: { novo: novo } }).then(function (r) {
+						showMessage('Correo cambiado: agora é ' + ((r && r.email) || novo) + '.', 'success');
+						refreshListaGmailCount();
+						loadSocios();
+					}).catch(function (e) { emailBtn.disabled = false; showMessage(e.message, 'error'); });
+				});
 			});
 			actions.appendChild(emailBtn);
 		}
@@ -907,16 +916,20 @@
 					loadSocios();
 				}).catch(function (e) {
 					if (e.code === 'anpa_baixa_curso_en_marcha' && !body) {
-						if (window.confirm(e.message + '\n\nQueres proceder igualmente coa baixa como EXCEPCIÓN?')) { doBaixa({ excepcion: true }); }
-						else { showMessage('Baixa cancelada.', 'info'); }
+						confirmar({ titulo: 'Dar de baixa como excepción?', texto: e.message + '\n\nQueres proceder igualmente coa baixa como EXCEPCIÓN?', aceptar: 'Dar de baixa', perigo: true }).then(function (ok) {
+							if (ok) { doBaixa({ excepcion: true }); }
+							else { showMessage('Baixa cancelada.', 'info'); }
+						});
 						return;
 					}
 					showMessage(e.message, 'error');
 				});
 			};
 			baixaBtn.addEventListener('click', function () {
-				if (!window.confirm('Dar de baixa a ' + socio.email + '?\n\nEsta acción NON se pode desfacer desde aquí: pasan a baixa os DOUS proxenitores da unidade familiar e os seus fillos/as, e cada proxenitor recibe o correo de baixa efectiva. Se algún fillo/a segue inscrito nunha extraescolar, a web non deixará facela ata darlle de baixa en Extraescolares → Matrículas.')) { return; }
-				doBaixa(null);
+				confirmar({ titulo: 'Dar de baixa a esta familia?', texto: 'Dar de baixa a ' + socio.email + '?\n\nEsta acción NON se pode desfacer desde aquí: pasan a baixa os DOUS proxenitores da unidade familiar e os seus fillos/as, e cada proxenitor recibe o correo de baixa efectiva. Se algún fillo/a segue inscrito nunha extraescolar, a web non deixará facela ata darlle de baixa en Extraescolares → Matrículas.', aceptar: 'Dar de baixa', perigo: true }).then(function (ok) {
+					if (!ok) { return; }
+					doBaixa(null);
+				});
 			});
 			actions.appendChild(baixaBtn);
 		}
@@ -928,26 +941,30 @@
 			hardDeleteBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 			hardDeleteBtn.textContent = 'Eliminar definitivamente';
 			hardDeleteBtn.addEventListener('click', function () {
-				if (!window.confirm('Eliminar definitivamente este socio/a? Esta acción non se pode desfacer.')) { return; }
-				var path = 'socio/' + encodeURIComponent(socio.email);
-				anpaAdminFetch(path, { method: 'DELETE' })
-					.then(finishFamilyDelete)
-					.catch(function (error) {
-						if (!error.data || !error.data.requires_family_confirmation) {
-							showMessage(error.message, 'error');
-							return;
-						}
-						var summary = error.data.summary || {};
-						if (!window.confirm(buildFamilyDeleteWarning(summary))) { return; }
-						var phrase = window.prompt('Para confirmar o borrado de toda a familia, escribe ELIMINAR_FAMILIA:');
-						if (phrase !== 'ELIMINAR_FAMILIA') {
-							showMessage('Borrado cancelado: a frase de confirmación non coincide.', 'info');
-							return;
-						}
-						anpaAdminFetch(path + '?cascade_family=1&confirm=ELIMINAR_FAMILIA', { method: 'DELETE' })
-							.then(finishFamilyDelete)
-							.catch(function (e) { showMessage(e.message, 'error'); });
-					});
+				confirmar({ titulo: 'Eliminar definitivamente o socio/a?', texto: 'Eliminar definitivamente este socio/a? Esta acción non se pode desfacer.', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+					if (!ok) { return; }
+					var path = 'socio/' + encodeURIComponent(socio.email);
+					anpaAdminFetch(path, { method: 'DELETE' })
+						.then(finishFamilyDelete)
+						.catch(function (error) {
+							if (!error.data || !error.data.requires_family_confirmation) {
+								showMessage(error.message, 'error');
+								return;
+							}
+							var summary = error.data.summary || {};
+							confirmar({ titulo: 'Eliminar toda a familia?', texto: buildFamilyDeleteWarning(summary), aceptar: 'Continuar co borrado', perigo: true }).then(function (ok) {
+								if (!ok) { return; }
+								var phrase = window.prompt('Para confirmar o borrado de toda a familia, escribe ELIMINAR_FAMILIA:');
+								if (phrase !== 'ELIMINAR_FAMILIA') {
+									showMessage('Borrado cancelado: a frase de confirmación non coincide.', 'info');
+									return;
+								}
+								anpaAdminFetch(path + '?cascade_family=1&confirm=ELIMINAR_FAMILIA', { method: 'DELETE' })
+									.then(finishFamilyDelete)
+									.catch(function (e) { showMessage(e.message, 'error'); });
+							});
+						});
+				});
 			});
 			actions.appendChild(hardDeleteBtn);
 		}
@@ -1057,13 +1074,15 @@
 			delBtn.type = 'button'; delBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 			delBtn.textContent = 'Eliminar';
 			delBtn.addEventListener('click', function () {
-				if (!window.confirm('Eliminar a ' + (f.nome || '') + ' ' + (f.apelidos || '') + '? (baixa l\u00F3xica)')) { return; }
-				anpaAdminFetch('fillo/' + f.id, { method: 'DELETE' }).then(function () {
-					showMessage('Fillo/a dado de baixa.', 'success');
-					anpaAdminFetch('socio/' + encodeURIComponent(socio.email) + '/fillos').then(function (newFillos) {
-						renderFillosInline(container, newFillos, socio);
+				confirmar({ titulo: 'Eliminar o fillo/a?', texto: 'Eliminar a ' + (f.nome || '') + ' ' + (f.apelidos || '') + '? (baixa l\u00F3xica)', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+					if (!ok) { return; }
+					anpaAdminFetch('fillo/' + f.id, { method: 'DELETE' }).then(function () {
+						showMessage('Fillo/a dado de baixa.', 'success');
+						anpaAdminFetch('socio/' + encodeURIComponent(socio.email) + '/fillos').then(function (newFillos) {
+							renderFillosInline(container, newFillos, socio);
+						}).catch(function (e) { showMessage(e.message, 'error'); });
 					}).catch(function (e) { showMessage(e.message, 'error'); });
-				}).catch(function (e) { showMessage(e.message, 'error'); });
+				});
 			});
 			actionsTd.appendChild(delBtn);
 
@@ -1350,11 +1369,13 @@
 			function processApprovals(mode) {
 				var emails = selectedEmails();
 				if (!emails.length) { showMessage('Selecciona polo menos unha solicitude.', 'error'); return; }
-				if (!window.confirm((mode === 'approve' ? 'Aprobar' : 'Rexeitar') + ' ' + emails.length + ' solicitude(s)?')) { return; }
-				anpaAdminFetch('approvals/' + mode, { method: 'POST', body: { emails: emails } }).then(function (r) {
-					showMessage((mode === 'approve' ? 'Aprobadas' : 'Rexeitadas') + ': ' + (r.processed || 0) + '.', 'success');
-					loadApprovals();
-				}).catch(function (e) { showMessage(e.message, 'error'); });
+				confirmar({ titulo: mode === 'approve' ? 'Aprobar solicitudes?' : 'Rexeitar solicitudes?', texto: (mode === 'approve' ? 'Aprobar' : 'Rexeitar') + ' ' + emails.length + ' solicitude(s)?', aceptar: mode === 'approve' ? 'Aprobar' : 'Rexeitar', perigo: mode !== 'approve' }).then(function (ok) {
+					if (!ok) { return; }
+					anpaAdminFetch('approvals/' + mode, { method: 'POST', body: { emails: emails } }).then(function (r) {
+						showMessage((mode === 'approve' ? 'Aprobadas' : 'Rexeitadas') + ': ' + (r.processed || 0) + '.', 'success');
+						loadApprovals();
+					}).catch(function (e) { showMessage(e.message, 'error'); });
+				});
 			}
 			var acts = document.createElement('div'); acts.style.marginTop = '0.8rem'; acts.style.display = 'flex'; acts.style.gap = '0.5rem';
 			var approveBtn = document.createElement('button'); approveBtn.type = 'button'; approveBtn.className = 'anpa-mgmt-btn'; approveBtn.textContent = 'Aprobar seleccionados';
@@ -1399,19 +1420,23 @@
 				var td = document.createElement('td');
 				var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'anpa-mgmt-btn'; ok.textContent = 'Aprobar';
 				ok.addEventListener('click', function () {
-					if (!window.confirm('Aprobar a matrícula de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? ' + (m.de_oferta ? 'Aceptou a praza ofrecida da lista de espera: queda activa e avísase á familia, á empresa e ao comedor.' : (m.destino === 'activo' ? 'Ten praza: queda activa.' : 'Non hai praza libre: queda en lista de espera.') + ' A familia recibe un correo.'))) { return; }
-					anpaAdminFetch('matricula/' + m.id + '/aprobar', { method: 'POST' }).then(function (r) {
-						showMessage('Matrícula aprobada: ' + (r && r.estado === 'activo' ? 'praza confirmada' : 'lista de espera (posición ' + (r && r.posicion) + ')') + '. Correos enviados: ' + (r && r.correos) + '.', 'success');
-						loadApprovals();
-					}).catch(function (e) { showMessage(e.message, 'error'); loadApprovals(); });
+					confirmar({ titulo: 'Aprobar a matrícula?', texto: 'Aprobar a matrícula de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? ' + (m.de_oferta ? 'Aceptou a praza ofrecida da lista de espera: queda activa e avísase á familia, á empresa e ao comedor.' : (m.destino === 'activo' ? 'Ten praza: queda activa.' : 'Non hai praza libre: queda en lista de espera.') + ' A familia recibe un correo.'), aceptar: 'Aprobar', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						anpaAdminFetch('matricula/' + m.id + '/aprobar', { method: 'POST' }).then(function (r) {
+							showMessage('Matrícula aprobada: ' + (r && r.estado === 'activo' ? 'praza confirmada' : 'lista de espera (posición ' + (r && r.posicion) + ')') + '. Correos enviados: ' + (r && r.correos) + '.', 'success');
+							loadApprovals();
+						}).catch(function (e) { showMessage(e.message, 'error'); loadApprovals(); });
+					});
 				});
 				var no = document.createElement('button'); no.type = 'button'; no.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger'; no.textContent = 'Rexeitar'; no.style.marginLeft = '0.4rem';
 				no.addEventListener('click', function () {
-					if (!window.confirm('Rexeitar a solicitude de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? A matrícula pasa a baixa e a familia recibe un correo para contactar coa directiva se ten dúbidas.')) { return; }
-					anpaAdminFetch('matricula/' + m.id + '/rexeitar', { method: 'POST' }).then(function (r) {
-						showMessage('Solicitude rexeitada. Correos enviados: ' + (r && r.correos) + '.', 'success');
-						loadApprovals();
-					}).catch(function (e) { showMessage(e.message, 'error'); loadApprovals(); });
+					confirmar({ titulo: 'Rexeitar a solicitude de matrícula?', texto: 'Rexeitar a solicitude de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? A matrícula pasa a baixa e a familia recibe un correo para contactar coa directiva se ten dúbidas.', aceptar: 'Rexeitar', perigo: true }).then(function (ok) {
+						if (!ok) { return; }
+						anpaAdminFetch('matricula/' + m.id + '/rexeitar', { method: 'POST' }).then(function (r) {
+							showMessage('Solicitude rexeitada. Correos enviados: ' + (r && r.correos) + '.', 'success');
+							loadApprovals();
+						}).catch(function (e) { showMessage(e.message, 'error'); loadApprovals(); });
+					});
 				});
 				td.appendChild(ok); td.appendChild(no); tr.appendChild(td);
 				tmBody.appendChild(tr);
@@ -1539,11 +1564,13 @@
 			}).catch(function (e) {
 				// 1.79.0: the course is running — confirming now is an exception the junta must accept.
 				if (e.code === 'anpa_baixa_curso_en_marcha' && /\/baixa\/confirm$/.test(path)) {
-					if (window.confirm(e.message + '\n\nQueres proceder igualmente coa baixa como EXCEPCIÓN? A familia pasa a baixa agora e recibe o correo de baixa efectiva.')) {
-						act(path, 'Baixa de socio/a confirmada como excepción.', { excepcion: true });
-					} else {
-						showMessage('Baixa non confirmada: segue pendente ata o remate do curso.', 'info');
-					}
+					confirmar({ titulo: 'Confirmar a baixa como excepción?', texto: e.message + '\n\nQueres proceder igualmente coa baixa como EXCEPCIÓN? A familia pasa a baixa agora e recibe o correo de baixa efectiva.', aceptar: 'Dar de baixa', perigo: true }).then(function (ok) {
+						if (ok) {
+							act(path, 'Baixa de socio/a confirmada como excepción.', { excepcion: true });
+						} else {
+							showMessage('Baixa non confirmada: segue pendente ata o remate do curso.', 'info');
+						}
+					});
 					return;
 				}
 				showMessage(e.message, 'error'); loadApprovals();
@@ -1562,11 +1589,15 @@
 				tr.appendChild(cell(s.fillos_activos)); tr.appendChild(cell(s.matriculas_vixentes));
 				var path = 'socio/' + encodeURIComponent(s.email || '') + '/baixa/';
 				tr.appendChild(actionCell(function () {
-					if (!window.confirm('Confirmar a baixa de ' + (s.email || '') + '? Danse de baixa TODOS os membros da unidade familiar (proxenitor/a principal e secundario/a): pasan a estado «baixa», perden o acceso á área e cada un recibe un correo coa lista dos enderezos dados de baixa.')) { return; }
-					act(path + 'confirm', 'Baixa de socio/a confirmada.');
+					confirmar({ titulo: 'Confirmar a baixa do socio/a?', texto: 'Confirmar a baixa de ' + (s.email || '') + '? Danse de baixa TODOS os membros da unidade familiar (proxenitor/a principal e secundario/a): pasan a estado «baixa», perden o acceso á área e cada un recibe un correo coa lista dos enderezos dados de baixa.', aceptar: 'Dar de baixa', perigo: true }).then(function (ok) {
+						if (!ok) { return; }
+						act(path + 'confirm', 'Baixa de socio/a confirmada.');
+					});
 				}, function () {
-					if (!window.confirm('Rexeitar a solicitude de ' + (s.email || '') + '? Segue sendo socio/a activo/a.')) { return; }
-					act(path + 'reject', 'Solicitude rexeitada; o socio/a segue activo/a.');
+					confirmar({ titulo: 'Rexeitar a solicitude de baixa?', texto: 'Rexeitar a solicitude de ' + (s.email || '') + '? Segue sendo socio/a activo/a.', aceptar: 'Rexeitar', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						act(path + 'reject', 'Solicitude rexeitada; o socio/a segue activo/a.');
+					});
 				}, 'Confirmar baixa'));
 				ts._tbody.appendChild(tr);
 			});
@@ -1644,12 +1675,14 @@
 				var cero = el('button', 'Xa as eliminei en Google: poñer as baixas a 0', 'anpa-mgmt-btn');
 				cero.type = 'button';
 				cero.addEventListener('click', function () {
-					if (!window.confirm('Confirmas que eliminaches en Google Contactos estes ' + baixas.length + ' correo(s)?\n\nO contador de baixas volverá a 0. As altas novas seguen pendentes de exportar.')) { return; }
-					cero.disabled = true;
-					anpaAdminFetch('contactos-google/baixas/eliminadas', { method: 'POST' }).then(function (r) {
-						showMessage('Baixas anotadas como eliminadas en Google (' + ((r && r.eliminadas) || 0) + ').', 'success');
-						loadListaGmail();
-					}).catch(function (e) { cero.disabled = false; showMessage(e.message, 'error'); });
+					confirmar({ titulo: 'Poñer as baixas a 0?', texto: 'Confirmas que eliminaches en Google Contactos estes ' + baixas.length + ' correo(s)?\n\nO contador de baixas volverá a 0. As altas novas seguen pendentes de exportar.', aceptar: 'Poñer a 0', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						cero.disabled = true;
+						anpaAdminFetch('contactos-google/baixas/eliminadas', { method: 'POST' }).then(function (r) {
+							showMessage('Baixas anotadas como eliminadas en Google (' + ((r && r.eliminadas) || 0) + ').', 'success');
+							loadListaGmail();
+						}).catch(function (e) { cero.disabled = false; showMessage(e.message, 'error'); });
+					});
 				});
 				bxActs.appendChild(copiar); bxActs.appendChild(cero);
 				root.appendChild(bxActs);
@@ -1853,12 +1886,14 @@
 				icSend.type = 'button';
 				icSend.addEventListener('click', function () {
 					if (!icPeche.value || !icInicio.value) { showMessage('Indica as dúas datas.', 'error'); return; }
-					if (!window.confirm('Enviar o correo de inicio de curso a ' + (d.conta_xunta || 'a conta da xunta') + '? Prazo inicial ata o ' + icPeche.value.split('-').reverse().join('/') + '; as actividades comezan o ' + icInicio.value.split('-').reverse().join('/') + '. Despois reenvíao dende Gmail á etiqueta «' + etiqueta + '».')) { return; }
-					icSend.disabled = true;
-					anpaAdminFetch('contactos-google/inicio-curso', { method: 'POST', body: { data_peche: icPeche.value, data_inicio_actividades: icInicio.value } }).then(function (r) {
-						showMessage('Correo de inicio de curso enviado a ' + ((r && r.destinatario) || d.conta_xunta || 'a conta da xunta') + '. Ábreo en Gmail e reenvíao á etiqueta «' + etiqueta + '» en CCO.', 'success');
-						loadCorreos();
-					}).catch(function (e) { icSend.disabled = false; showMessage(e.message || 'Non se puido enviar o correo.', 'error'); });
+					confirmar({ titulo: 'Enviar o correo de inicio de curso?', texto: 'Enviar o correo de inicio de curso a ' + (d.conta_xunta || 'a conta da xunta') + '? Prazo inicial ata o ' + icPeche.value.split('-').reverse().join('/') + '; as actividades comezan o ' + icInicio.value.split('-').reverse().join('/') + '. Despois reenvíao dende Gmail á etiqueta «' + etiqueta + '».', aceptar: 'Enviar', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						icSend.disabled = true;
+						anpaAdminFetch('contactos-google/inicio-curso', { method: 'POST', body: { data_peche: icPeche.value, data_inicio_actividades: icInicio.value } }).then(function (r) {
+							showMessage('Correo de inicio de curso enviado a ' + ((r && r.destinatario) || d.conta_xunta || 'a conta da xunta') + '. Ábreo en Gmail e reenvíao á etiqueta «' + etiqueta + '» en CCO.', 'success');
+							loadCorreos();
+						}).catch(function (e) { icSend.disabled = false; showMessage(e.message || 'Non se puido enviar o correo.', 'error'); });
+					});
 				});
 				acts.appendChild(icSend); acts.appendChild(icLPeche); acts.appendChild(icLInicio);
 			} else if (ONDE[c.onde]) {
@@ -2079,11 +2114,13 @@
 			hardDelBtn.type = 'button'; hardDelBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 			hardDelBtn.textContent = 'Eliminar definitivamente';
 			hardDelBtn.addEventListener('click', function () {
-				if (!window.confirm('Eliminar definitivamente este fillo/a? Só é posible se non ten matrículas. Esta acción non se pode desfacer.')) { return; }
-				anpaAdminFetch('fillo/' + fillo.id + '?hard=1', { method: 'DELETE' }).then(function () {
-					showMessage('Fillo/a eliminado definitivamente.', 'success');
-					loadFillos();
-				}).catch(function (e) { showMessage(e.message, 'error'); });
+				confirmar({ titulo: 'Eliminar o fillo/a definitivamente?', texto: 'Eliminar definitivamente este fillo/a? Só é posible se non ten matrículas. Esta acción non se pode desfacer.', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+					if (!ok) { return; }
+					anpaAdminFetch('fillo/' + fillo.id + '?hard=1', { method: 'DELETE' }).then(function () {
+						showMessage('Fillo/a eliminado definitivamente.', 'success');
+						loadFillos();
+					}).catch(function (e) { showMessage(e.message, 'error'); });
+				});
 			});
 			actions.appendChild(hardDelBtn);
 		}
@@ -2211,11 +2248,13 @@
 					deleteBtn.type = 'button'; deleteBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 					deleteBtn.textContent = 'Eliminar';
 					deleteBtn.addEventListener('click', function () {
-						if (!window.confirm('Eliminar esta empresa? Esta acci\u00F3n non se pode desfacer.')) { return; }
-						anpaAdminFetch('empresa/' + row.id, { method: 'DELETE' }).then(function () {
-							showMessage('Empresa eliminada.', 'success');
-							loadEmpresas();
-						}).catch(function (e) { showMessage(e.message, 'error'); loadEmpresas(); });
+						confirmar({ titulo: 'Eliminar a empresa?', texto: 'Eliminar esta empresa? Esta acci\u00F3n non se pode desfacer.', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+							if (!ok) { return; }
+							anpaAdminFetch('empresa/' + row.id, { method: 'DELETE' }).then(function () {
+								showMessage('Empresa eliminada.', 'success');
+								loadEmpresas();
+							}).catch(function (e) { showMessage(e.message, 'error'); loadEmpresas(); });
+						});
 					});
 					actionsTd.appendChild(deleteBtn);
 				}
@@ -2555,11 +2594,13 @@
 					deleteBtn.type = 'button'; deleteBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 					deleteBtn.textContent = 'Eliminar';
 					deleteBtn.addEventListener('click', function () {
-						if (!confirm('Eliminar esta actividade? Esta acción non se pode desfacer.')) return;
-						anpaAdminFetch('actividad/' + row.id, { method: 'DELETE' }).then(function () {
-							showMessage('Actividade eliminada.', 'success');
-							loadActividades();
-						}).catch(function (e) { showMessage(e.message, 'error'); loadActividades(); });
+						confirmar({ titulo: 'Eliminar a actividade?', texto: 'Eliminar esta actividade? Esta acción non se pode desfacer.', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+							if (!ok) { return; }
+							anpaAdminFetch('actividad/' + row.id, { method: 'DELETE' }).then(function () {
+								showMessage('Actividade eliminada.', 'success');
+								loadActividades();
+							}).catch(function (e) { showMessage(e.message, 'error'); loadActividades(); });
+						});
 					});
 					actionsTd.appendChild(deleteBtn);
 				}
@@ -2966,11 +3007,13 @@
 					avisoBtn.textContent = grupo.notificado ? 'Marcar sen notificar' : 'Marcar notificado (sen correo)';
 					avisoBtn.title = grupo.notificado ? 'Quita a marca: o botón «Notificar grupo creado» volve aparecer en Grupos e horarios (coas matrículas pechadas).' : 'Marca o grupo como xa avisado neste ciclo de matrículas sen enviar ningún correo (por exemplo, se o aviso saíu dende Gmail).';
 					avisoBtn.addEventListener('click', function () {
-						if (!window.confirm(grupo.notificado ? 'Quitar a marca de «notificado» ao grupo «' + (grupo.nome || '') + '»?\n\nO grupo deixa de contar como creado: xa non se avisará á empresa nin ao comedor de cada cambio, as solicitudes novas deixan de quedar pendentes de aprobación e perde o distintivo «Creado» da páxina pública ata que se volva notificar.' : 'Marcar o grupo «' + (grupo.nome || '') + '» como notificado neste ciclo de matrículas? Non se envía ningún correo.')) { return; }
-						anpaAdminFetch('grupo/' + grupo.id + '/aviso-comezo', { method: 'POST', body: { notificado: !grupo.notificado } }).then(function (r) {
-							showMessage(r && r.notificado ? 'Grupo marcado como notificado' + (r.aviso_comezo_trimestre ? ' (' + r.aviso_comezo_trimestre + '\u00BA trimestre)' : '') + '.' : 'Marca de notificado retirada.', 'success');
-							renderGroupSeriesList(container, actividad, opts);
-						}).catch(function (e) { showMessage(e.message, 'error'); });
+						confirmar({ titulo: grupo.notificado ? 'Quitar a marca de notificado?' : 'Marcar o grupo como notificado?', texto: grupo.notificado ? 'Quitar a marca de «notificado» ao grupo «' + (grupo.nome || '') + '»?\n\nO grupo deixa de contar como creado: xa non se avisará á empresa nin ao comedor de cada cambio, as solicitudes novas deixan de quedar pendentes de aprobación e perde o distintivo «Creado» da páxina pública ata que se volva notificar.' : 'Marcar o grupo «' + (grupo.nome || '') + '» como notificado neste ciclo de matrículas? Non se envía ningún correo.', aceptar: grupo.notificado ? 'Quitar a marca' : 'Marcar notificado', perigo: false }).then(function (ok) {
+							if (!ok) { return; }
+							anpaAdminFetch('grupo/' + grupo.id + '/aviso-comezo', { method: 'POST', body: { notificado: !grupo.notificado } }).then(function (r) {
+								showMessage(r && r.notificado ? 'Grupo marcado como notificado' + (r.aviso_comezo_trimestre ? ' (' + r.aviso_comezo_trimestre + '\u00BA trimestre)' : '') + '.' : 'Marca de notificado retirada.', 'success');
+								renderGroupSeriesList(container, actividad, opts);
+							}).catch(function (e) { showMessage(e.message, 'error'); });
+						});
 					});
 					tdActions.appendChild(avisoBtn);
 				}
@@ -2979,12 +3022,14 @@
 				if (grupo.ten_grupo_actual && grupo.curso_escolar === activeCourse && Number(grupo.matriculas_total || 0) === 0) {
 					var del = document.createElement('button'); del.type = 'button'; del.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger'; del.textContent = 'Eliminar';
 					del.addEventListener('click', function () {
-						if (!window.confirm('Eliminar o grupo «' + (grupo.nome || '') + '» do curso ' + activeCourse + '? Non ten matrículas nin histórico. Esta acción non se pode desfacer; se prefires conservalo, pásao a «Deshabilitado».')) { return; }
-						del.disabled = true;
-						anpaAdminFetch('grupo/' + grupo.id, { method: 'DELETE' }).then(function () {
-							showMessage('Grupo eliminado.', 'success');
-							renderGroupSeriesList(container, actividad, opts);
-						}).catch(function (e) { del.disabled = false; showMessage(e.message, 'error'); });
+						confirmar({ titulo: 'Eliminar o grupo?', texto: 'Eliminar o grupo «' + (grupo.nome || '') + '» do curso ' + activeCourse + '? Non ten matrículas nin histórico. Esta acción non se pode desfacer; se prefires conservalo, pásao a «Deshabilitado».', aceptar: 'Eliminar', perigo: true }).then(function (ok) {
+							if (!ok) { return; }
+							del.disabled = true;
+							anpaAdminFetch('grupo/' + grupo.id, { method: 'DELETE' }).then(function () {
+								showMessage('Grupo eliminado.', 'success');
+								renderGroupSeriesList(container, actividad, opts);
+							}).catch(function (e) { del.disabled = false; showMessage(e.message, 'error'); });
+						});
 					});
 					tdActions.appendChild(del);
 				}
@@ -3063,11 +3108,13 @@
 			var rBtn = document.createElement('button'); rBtn.type = 'button'; rBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
 			rBtn.textContent = grupo.notificado ? 'Marcar sen notificar' : 'Marcar notificado (sen correo)';
 			rBtn.addEventListener('click', function () {
-				if (!window.confirm((grupo.notificado ? 'Quitar a marca de «notificado» ao grupo «' + (grupo.nome || '') + '»?\n\nO grupo deixa de contar como creado: xa non se avisará á empresa nin ao comedor de cada cambio, as solicitudes novas deixan de quedar pendentes de aprobación e perde o distintivo «Creado» da páxina pública ata que se volva notificar.' : 'Marcar o grupo «' + (grupo.nome || '') + '» como notificado neste ciclo de matrículas? Non se envía ningún correo.') + '\n\nOs cambios do formulario que non gardases pérdense.')) { return; }
-				anpaAdminFetch('grupo/' + grupo.id + '/aviso-comezo', { method: 'POST', body: { notificado: !grupo.notificado } }).then(function (r) {
-					showMessage(r && r.notificado ? 'Grupo marcado como notificado.' : 'Marca de notificado retirada.', 'success');
-					openGroupEditor(actividad.id, grupo.id, grupo.serie_uid);
-				}).catch(function (e) { showMessage(e.message, 'error'); });
+				confirmar({ titulo: grupo.notificado ? 'Quitar a marca de notificado?' : 'Marcar o grupo como notificado?', texto: (grupo.notificado ? 'Quitar a marca de «notificado» ao grupo «' + (grupo.nome || '') + '»?\n\nO grupo deixa de contar como creado: xa non se avisará á empresa nin ao comedor de cada cambio, as solicitudes novas deixan de quedar pendentes de aprobación e perde o distintivo «Creado» da páxina pública ata que se volva notificar.' : 'Marcar o grupo «' + (grupo.nome || '') + '» como notificado neste ciclo de matrículas? Non se envía ningún correo.') + '\n\nOs cambios do formulario que non gardases pérdense.', aceptar: grupo.notificado ? 'Quitar a marca' : 'Marcar notificado', perigo: false }).then(function (ok) {
+					if (!ok) { return; }
+					anpaAdminFetch('grupo/' + grupo.id + '/aviso-comezo', { method: 'POST', body: { notificado: !grupo.notificado } }).then(function (r) {
+						showMessage(r && r.notificado ? 'Grupo marcado como notificado.' : 'Marca de notificado retirada.', 'success');
+						openGroupEditor(actividad.id, grupo.id, grupo.serie_uid);
+					}).catch(function (e) { showMessage(e.message, 'error'); });
+				});
 			});
 			resumo.appendChild(rEstado); resumo.appendChild(rAviso); resumo.appendChild(rBtn);
 			form.appendChild(resumo);
@@ -3489,60 +3536,7 @@
 		loadMat(matCursoSelect.value);
 	}
 
-	// ── 1.133.0: reusable admin dialog (native <dialog>) ──
-	// anpaDialogo({ titulo: string, corpo: Node, accions: [{ texto, primaria, desactivada, onClick(pechar, boton) }] })
-	// Focus goes to the first control, Esc or a click on the backdrop closes it and the focus goes
-	// back to the opener. Every text goes in with textContent. Without <dialog> support the same
-	// element is shown as a plain fixed overlay (see .anpa-mgmt-dialogo in admin-management.css).
-	var anpaDialogoSeq = 0;
-	function anpaDialogo(opts) {
-		var opener = document.activeElement;
-		var dlg = document.createElement('dialog');
-		dlg.className = 'anpa-mgmt-dialogo';
-		var id = 'anpa-mgmt-dialogo-' + (++anpaDialogoSeq);
-		var h = document.createElement('h2');
-		h.id = id + '-titulo';
-		h.className = 'anpa-mgmt-dialogo-titulo';
-		h.textContent = opts.titulo || '';
-		dlg.setAttribute('aria-labelledby', h.id);
-		dlg.appendChild(h);
-		var corpo = document.createElement('div');
-		corpo.className = 'anpa-mgmt-dialogo-corpo';
-		if (opts.corpo) { corpo.appendChild(opts.corpo); }
-		dlg.appendChild(corpo);
-		var pe = document.createElement('div');
-		pe.className = 'anpa-mgmt-dialogo-accions';
-		var botons = [];
-		var pechado = false;
-		function pechar() {
-			if (pechado) { return; }
-			pechado = true;
-			if (typeof dlg.close === 'function' && dlg.open) { dlg.close(); }
-			dlg.removeAttribute('open');
-			if (dlg.parentNode) { dlg.parentNode.removeChild(dlg); }
-			if (opener && typeof opener.focus === 'function') { opener.focus(); }
-		}
-		(opts.accions || []).forEach(function (a) {
-			var b = document.createElement('button');
-			b.type = 'button';
-			b.className = 'anpa-mgmt-btn' + (a.primaria ? '' : ' anpa-mgmt-btn-secondary');
-			b.textContent = a.texto;
-			b.disabled = !!a.desactivada;
-			b.addEventListener('click', function () { if (a.onClick) { a.onClick(pechar, b); } else { pechar(); } });
-			botons.push(b);
-			pe.appendChild(b);
-		});
-		dlg.appendChild(pe);
-		// Esc (native «cancel» event, plus keydown for the overlay fallback) and the backdrop.
-		dlg.addEventListener('cancel', function (e) { e.preventDefault(); pechar(); });
-		dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); pechar(); } });
-		dlg.addEventListener('click', function (e) { if (e.target === dlg) { pechar(); } });
-		document.body.appendChild(dlg);
-		if (typeof dlg.showModal === 'function') { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
-		var primeiro = dlg.querySelector('input, select, textarea, button:not([disabled])');
-		if (primeiro) { primeiro.focus(); }
-		return { dialog: dlg, pechar: pechar, botons: botons };
-	}
+	// ── 1.136.0: the reusable dialog (anpaDialogo, anpaConfirmar) lives in admin-dialogo.js ──
 
 	// ── 1.91.0: Baixa comunicada pola empresa ──
 	// The company emailed the junta that the family asked IT for the baixa. The
@@ -3581,7 +3575,7 @@
 			aviso.className = 'description';
 			aviso.textContent = 'Ao rexistrar av\u00EDsase \u00E1 familia (con copia \u00E1 xunta) e \u00E1 empresa; \u00E1s 24 horas confírmase e m\u00E1ndanse os avisos definitivos \u00E1 familia, \u00E1 empresa e ao comedor. Ata entón pódese anular con \u00ABRexeitar\u00BB en Baixas de actividades pendentes.';
 			corpo.appendChild(aviso);
-			var dlg = anpaDialogo({
+			var dlg = window.anpaDialogo({
 				titulo: 'Baixa comunicada pola empresa',
 				corpo: corpo,
 				accions: [
@@ -3663,13 +3657,17 @@
 				var td = document.createElement('td');
 				var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger'; ok.textContent = 'Confirmar baixa';
 				ok.addEventListener('click', function () {
-					if (!window.confirm('Confirmar a baixa de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? A praza oférecese ao seguinte da lista de espera.')) { return; }
-					act(path + 'confirm', 'Baixa da actividade confirmada.');
+					confirmar({ titulo: 'Confirmar a baixa da actividade?', texto: 'Confirmar a baixa de ' + (m.fillo_nome || '') + ' en ' + (m.actividade || '') + '? A praza oférecese ao seguinte da lista de espera.', aceptar: 'Dar de baixa', perigo: true }).then(function (ok) {
+						if (!ok) { return; }
+						act(path + 'confirm', 'Baixa da actividade confirmada.');
+					});
 				});
 				var no = document.createElement('button'); no.type = 'button'; no.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary'; no.textContent = 'Rexeitar'; no.style.marginLeft = '0.4rem';
 				no.addEventListener('click', function () {
-					if (!window.confirm('Rexeitar a solicitude? A matrícula volve a estar activa.')) { return; }
-					act(path + 'reject', 'Solicitude rexeitada; a matrícula segue activa.');
+					confirmar({ titulo: 'Rexeitar a solicitude de baixa?', texto: 'Rexeitar a solicitude? A matrícula volve a estar activa.', aceptar: 'Rexeitar', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						act(path + 'reject', 'Solicitude rexeitada; a matrícula segue activa.');
+					});
 				});
 				td.appendChild(ok); td.appendChild(no); tr.appendChild(td);
 				tbody.appendChild(tr);
@@ -3758,8 +3756,10 @@
 			ini.appendChild(el('span', null, 'Este curso aínda non ten os tres trimestres configurados; ata entón non se poden aplicar cambios (o sistema non asume ningún estado por defecto).'));
 			var iniBtn = el('button', 'anpa-mgmt-btn', 'Inicializar trimestres deste curso'); iniBtn.type = 'button';
 			iniBtn.addEventListener('click', function () {
-				if (!window.confirm('Inicializar os trimestres do curso ' + curso + '? Crea os que falten (1º activo, 2º e 3º pendentes, matrículas pechadas) sen tocar os que xa existen.')) { return; }
-				post('trimestres/inicializar', { curso: curso }, 'Trimestres inicializados.');
+				confirmar({ titulo: 'Inicializar os trimestres?', texto: 'Inicializar os trimestres do curso ' + curso + '? Crea os que falten (1º activo, 2º e 3º pendentes, matrículas pechadas) sen tocar os que xa existen.', aceptar: 'Inicializar', perigo: false }).then(function (ok) {
+					if (!ok) { return; }
+					post('trimestres/inicializar', { curso: curso }, 'Trimestres inicializados.');
+				});
 			});
 			ini.appendChild(iniBtn);
 			panel.appendChild(ini);
@@ -3785,10 +3785,12 @@
 			var sel = modos.querySelector('input[name="anpa-modo-inscricion"]:checked');
 			var modo = sel ? sel.value : 'todo_curso';
 			if (modo === (todoCurso ? 'todo_curso' : 'trimestral')) { showMessage('Ese xa é o modo actual.', 'error'); return; }
-			if (!window.confirm(modo === 'todo_curso'
+			confirmar({ titulo: 'Cambiar o modo de inscrición?', texto: modo === 'todo_curso'
 				? 'Pasar a «Abertas todo o curso»? Desde agora toda inscrición nova queda pendente de aprobación (da xunta ou automática).'
-				: 'Pasar a «Prazos por trimestre»? Co prazo do trimestre aberto as inscricións serán directas; fóra del quedarán pendentes e só as aproba a xunta (sen aprobación automática).')) { return; }
-			post('trimestres/modo', { modo: modo, curso: curso }, 'Modo de inscrición gardado.');
+				: 'Pasar a «Prazos por trimestre»? Co prazo do trimestre aberto as inscricións serán directas; fóra del quedarán pendentes e só as aproba a xunta (sen aprobación automática).', aceptar: 'Cambiar modo', perigo: false }).then(function (ok) {
+				if (!ok) { return; }
+				post('trimestres/modo', { modo: modo, curso: curso }, 'Modo de inscrición gardado.');
+			});
 		});
 		p1.appendChild(bModo);
 		var pAprob = el('p', 'anpa-estado-curso-aprobacion');
@@ -3816,8 +3818,10 @@
 		if (outroActivo) { bComezo.disabled = true; bComezo.title = 'Xa hai outro curso activo (' + d.curso_activo + '). Péchao primeiro co seu «Notificar fin de curso».'; }
 		bComezo.addEventListener('click', function () {
 			if (!inPeche.value || !inInicio.value) { showMessage('Indica as dúas datas.', 'error'); return; }
-			if (!window.confirm('Notificar o comezo do curso ' + curso + '?\n\n' + (d.estado_curso !== 'activo' ? 'Activa o curso, ' : '') + 'pon o 1º trimestre activo, abre o prazo inicial de inscrición e envía o correo «inicio_curso» a todas as familias: prazo inicial ata o ' + dmy(inPeche.value) + ', actividades desde o ' + dmy(inInicio.value) + '.\n\n' + destinatarios())) { return; }
-			post('avisos/comezo-curso', { curso: curso, data_peche: inPeche.value, data_inicio_actividades: inInicio.value }, 'Comezo do curso notificado.');
+			confirmar({ titulo: 'Notificar o comezo do curso?', texto: 'Notificar o comezo do curso ' + curso + '?\n\n' + (d.estado_curso !== 'activo' ? 'Activa o curso, ' : '') + 'pon o 1º trimestre activo, abre o prazo inicial de inscrición e envía o correo «inicio_curso» a todas as familias: prazo inicial ata o ' + dmy(inPeche.value) + ', actividades desde o ' + dmy(inInicio.value) + '.\n\n' + destinatarios(), aceptar: 'Notificar', perigo: false }).then(function (ok) {
+				if (!ok) { return; }
+				post('avisos/comezo-curso', { curso: curso, data_peche: inPeche.value, data_inicio_actividades: inInicio.value }, 'Comezo do curso notificado.');
+			});
 		});
 		fila1.appendChild(bComezo); fila1.appendChild(lPeche); fila1.appendChild(lInicio);
 		p2.appendChild(fila1);
@@ -3855,8 +3859,10 @@
 					? 'Pechar o prazo inicial? Xa poderás marcar os grupos en Grupos e horarios. As inscricións seguen todo o curso, pendentes de aprobación.'
 					: 'Pechar o prazo? As novas inscricións quedarán pendentes de aprobación da xunta.'))
 				+ (notificar ? '\n\nAvisarase ás familias co correo «' + (destino > 0 ? 'matriculas_abertas' : 'matriculas_pechadas') + '». ' + destinatarios() : '\n\nSen correo ás familias (marca a casilla se queres avisalas).');
-			if (!window.confirm(txt)) { return; }
-			post('trimestres/ventana', { curso: curso, destino: destino, notificar: notificar }, destino > 0 ? 'Prazo de inscrición aberto.' : 'Prazo de inscrición pechado.');
+			confirmar({ titulo: destino > 0 ? 'Abrir o prazo de inscrición?' : 'Pechar o prazo de inscrición?', texto: txt, aceptar: destino > 0 ? 'Abrir o prazo' : 'Pechar o prazo', perigo: false }).then(function (ok) {
+				if (!ok) { return; }
+				post('trimestres/ventana', { curso: curso, destino: destino, notificar: notificar }, destino > 0 ? 'Prazo de inscrición aberto.' : 'Prazo de inscrición pechado.');
+			});
 		});
 		fila3.appendChild(b2); fila3.appendChild(chkLabel);
 		var bGrupos = el('button', 'anpa-mgmt-btn anpa-mgmt-btn-secondary', 'Ir a Grupos e horarios'); bGrupos.type = 'button';
@@ -3906,12 +3912,19 @@
 			var destino = selTri.value;
 			if (!destino || destino === actualTri) { showMessage('Escolle un trimestre distinto do actual.', 'error'); return; }
 			var body = { curso: curso, destino: parseInt(destino, 10) };
-			if (!window.confirm('Activar o ' + ordinal(destino) + ' trimestre? Os trimestres anteriores quedan pechados. O prazo de inscrición non cambia: ábrese ou péchase no paso 3.')) { return; }
-			if (!todoCurso && d.matriculas_pendentes > 0) {
-				if (!window.confirm('Hai ' + d.matriculas_pendentes + ' matrícula(s) pendente(s) de aprobación. Ao activar o trimestre pasarán TODAS á súa actividade (praza se hai sitio, se non lista de espera) e as familias recibirán correo.\n\nAceptar = aprobalas todas agora e activar.\nCancelar = non activar; xestiónaas antes unha a unha en Operacións → Aprobacións.')) { return; }
-				body.aprobar_pendentes = true;
-			}
-			post('trimestres/estado', body, ordinal(destino) + ' trimestre activo.');
+			confirmar({ titulo: 'Activar o trimestre?', texto: 'Activar o ' + ordinal(destino) + ' trimestre? Os trimestres anteriores quedan pechados. O prazo de inscrición non cambia: ábrese ou péchase no paso 3.', aceptar: 'Activar', perigo: false }).then(function (ok) {
+				if (!ok) { return; }
+				var activar = function () { post('trimestres/estado', body, ordinal(destino) + ' trimestre activo.'); };
+				if (!todoCurso && d.matriculas_pendentes > 0) {
+					confirmar({ titulo: 'Aprobar as matrículas pendentes?', texto: 'Hai ' + d.matriculas_pendentes + ' matrícula(s) pendente(s) de aprobación. Ao activar o trimestre pasarán TODAS á súa actividade (praza se hai sitio, se non lista de espera) e as familias recibirán correo.\n\nAceptar = aprobalas todas agora e activar.\nCancelar = non activar; xestiónaas antes unha a unha en Operacións → Aprobacións.', aceptar: 'Aprobar e activar', perigo: false }).then(function (ok2) {
+						if (!ok2) { return; }
+						body.aprobar_pendentes = true;
+						activar();
+					});
+					return;
+				}
+				activar();
+			});
 		});
 		l1.appendChild(b1);
 		combos.appendChild(l1);
@@ -3922,9 +3935,13 @@
 		var fila5 = el('div', 'anpa-estado-curso-fila');
 		var bFin = el('button', 'anpa-mgmt-btn anpa-mgmt-btn-danger', 'Notificar fin de curso'); bFin.type = 'button';
 		bFin.addEventListener('click', function () {
-			if (!window.confirm('Notificar o FIN do curso ' + curso + '?\n\nPéchanse os tres trimestres e o curso, TODOS os grupos abertos pasan a pechados e TODAS as matrículas vixentes (activas, lista de espera, ofertas, baixas solicitadas e pendentes) pasan a baixa con data de hoxe. Envíase o correo «fin_curso» a todas as familias.\n\n' + destinatarios())) { return; }
-			if (!window.confirm('Esta acción non se pode desfacer. Confirmas o fin do curso ' + curso + '?')) { return; }
-			post('avisos/fin-curso', { curso: curso }, 'Fin de curso notificado.');
+			confirmar({ titulo: 'Notificar o fin do curso?', texto: 'Notificar o FIN do curso ' + curso + '?\n\nPéchanse os tres trimestres e o curso, TODOS os grupos abertos pasan a pechados e TODAS as matrículas vixentes (activas, lista de espera, ofertas, baixas solicitadas e pendentes) pasan a baixa con data de hoxe. Envíase o correo «fin_curso» a todas as familias.\n\n' + destinatarios(), aceptar: 'Continuar', perigo: true }).then(function (ok) {
+				if (!ok) { return; }
+				confirmar({ titulo: 'Confirmar o fin do curso?', texto: 'Esta acción non se pode desfacer. Confirmas o fin do curso ' + curso + '?', aceptar: 'Notificar fin de curso', perigo: true }).then(function (ok) {
+					if (!ok) { return; }
+					post('avisos/fin-curso', { curso: curso }, 'Fin de curso notificado.');
+				});
+			});
 		});
 		fila5.appendChild(bFin);
 		p5.appendChild(fila5);
@@ -4101,20 +4118,22 @@
 								});
 								var willImport = data.to_insert_count - excluded.length;
 								if (willImport <= 0) { showMessage('Non hai filas seleccionadas para importar.', 'error'); return; }
-								if (!window.confirm('Confirmar a importaci\u00F3n de ' + willImport + ' rexistros?')) { return; }
-								commitBtn.disabled = true;
-								commitBtn.textContent = 'Importando\u2026';
-								anpaAdminFetch('import/' + entity, {
-									method: 'POST',
-									body: { csv: csvText, commit: true, exclude_rows: excluded },
-								}).then(function (result) {
-									commitBtn.style.display = 'none';
-									renderImportResult(reportArea, result);
-									showMessage('Importaci\u00F3n completada.', 'success');
-								}).catch(function (e) {
-									commitBtn.disabled = false;
-									commitBtn.textContent = 'Confirmar importaci\u00F3n';
-									showMessage(e.message, 'error');
+								confirmar({ titulo: 'Importar os rexistros?', texto: 'Confirmar a importaci\u00F3n de ' + willImport + ' rexistros?', aceptar: 'Importar', perigo: false }).then(function (ok) {
+									if (!ok) { return; }
+									commitBtn.disabled = true;
+									commitBtn.textContent = 'Importando\u2026';
+									anpaAdminFetch('import/' + entity, {
+										method: 'POST',
+										body: { csv: csvText, commit: true, exclude_rows: excluded },
+									}).then(function (result) {
+										commitBtn.style.display = 'none';
+										renderImportResult(reportArea, result);
+										showMessage('Importaci\u00F3n completada.', 'success');
+									}).catch(function (e) {
+										commitBtn.disabled = false;
+										commitBtn.textContent = 'Confirmar importaci\u00F3n';
+										showMessage(e.message, 'error');
+									});
 								});
 							};
 						}
@@ -4481,12 +4500,14 @@
 				bComezo.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
 				bComezo.textContent = 'Notificar grupo creado (comezo do trimestre)';
 				bComezo.addEventListener('click', function () {
-					if (!window.confirm('Avisar ás familias inscritas no grupo «' + nomeG + '» de «' + nomeA + '» (e á empresa) de que o grupo queda confirmado e comeza o trimestre? As de lista de espera reciben outro correo. Envío en CCO por lotes, coa xunta como destinatario visible.' + semCorreoTxt())) { return; }
-					anpaAdminFetch('grupo/' + gid + '/notificar-comezo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
-						var i = (r && r.inscritos) || {}; var e = (r && r.espera) || {};
-						showMessage('Aviso enviado. Inscritos e empresa: ' + (i.enviados || 0) + ' de ' + (i.destinatarios || 0) + '; lista de espera: ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + '. O grupo queda marcado como notificado' + (r && r.notificado_trimestre ? ' (' + r.notificado_trimestre + '\u00BA trimestre)' : '') + '.' + semCorreoMsg(r), (i.fallidos || e.fallidos) ? 'warning' : 'success');
-						renderCourse(state.curso);
-					}).catch(function (err) { showMessage(err.message, 'error'); });
+					confirmar({ titulo: 'Notificar o grupo creado?', texto: 'Avisar ás familias inscritas no grupo «' + nomeG + '» de «' + nomeA + '» (e á empresa) de que o grupo queda confirmado e comeza o trimestre? As de lista de espera reciben outro correo. Envío en CCO por lotes, coa xunta como destinatario visible.' + semCorreoTxt(), aceptar: 'Notificar', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						anpaAdminFetch('grupo/' + gid + '/notificar-comezo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
+							var i = (r && r.inscritos) || {}; var e = (r && r.espera) || {};
+							showMessage('Aviso enviado. Inscritos e empresa: ' + (i.enviados || 0) + ' de ' + (i.destinatarios || 0) + '; lista de espera: ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + '. O grupo queda marcado como notificado' + (r && r.notificado_trimestre ? ' (' + r.notificado_trimestre + '\u00BA trimestre)' : '') + '.' + semCorreoMsg(r), (i.fallidos || e.fallidos) ? 'warning' : 'success');
+							renderCourse(state.curso);
+						}).catch(function (err) { showMessage(err.message, 'error'); });
+					});
 				});
 				actions.appendChild(bComezo);
 				// 1.85.0: below the minimum, the junta may keep the group waiting instead of closing it.
@@ -4496,12 +4517,14 @@
 				bSen.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary anpa-mgmt-btn-sen-minimo';
 				bSen.textContent = 'Deixar sen mínimo (segue admitindo inscricións)';
 				bSen.addEventListener('click', function () {
-					if (!window.confirm('Deixar o grupo «' + nomeG + '» de «' + nomeA + '» sen mínimo (' + group.activos + ' de ' + group.min_pupilos + ')?\n\nNon se crea agora, pero segue na oferta: quen ten praza consérvaa (sen cobro mentres non se cree) e as novas inscricións quedan pendentes de aprobación. As familias e a empresa reciben o correo «grupo_sen_minimo» (o comedor non). Cando chegue ao mínimo, usa «Notificar grupo creado».' + semCorreoTxt())) { return; }
-					anpaAdminFetch('grupo/' + gid + '/sen-minimo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
-						var e = (r && r.envio) || {};
-						showMessage('Grupo sen mínimo. Correo enviado a ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + ' destinatarios.' + semCorreoMsg(r), e.fallidos ? 'warning' : 'success');
-						renderCourse(state.curso);
-					}).catch(function (err) { showMessage(err.message, 'error'); });
+					confirmar({ titulo: 'Deixar o grupo sen mínimo?', texto: 'Deixar o grupo «' + nomeG + '» de «' + nomeA + '» sen mínimo (' + group.activos + ' de ' + group.min_pupilos + ')?\n\nNon se crea agora, pero segue na oferta: quen ten praza consérvaa (sen cobro mentres non se cree) e as novas inscricións quedan pendentes de aprobación. As familias e a empresa reciben o correo «grupo_sen_minimo» (o comedor non). Cando chegue ao mínimo, usa «Notificar grupo creado».' + semCorreoTxt(), aceptar: 'Deixar sen mínimo', perigo: false }).then(function (ok) {
+						if (!ok) { return; }
+						anpaAdminFetch('grupo/' + gid + '/sen-minimo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
+							var e = (r && r.envio) || {};
+							showMessage('Grupo sen mínimo. Correo enviado a ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + ' destinatarios.' + semCorreoMsg(r), e.fallidos ? 'warning' : 'success');
+							renderCourse(state.curso);
+						}).catch(function (err) { showMessage(err.message, 'error'); });
+					});
 				});
 				actions.appendChild(bSen);
 				}
@@ -4511,12 +4534,14 @@
 				bMin.className = 'anpa-mgmt-btn anpa-mgmt-btn-danger';
 				bMin.textContent = 'Pechar por non acadar o mínimo';
 				bMin.addEventListener('click', function () {
-					if (!window.confirm('Pechar o grupo «' + nomeG + '» de «' + nomeA + '» por non acadar o mínimo (' + group.activos + ' de ' + group.min_pupilos + ')? O grupo queda deshabilitado (desaparece de Grupos e horarios, da oferta e da área; pódese reactivar dende Actividades → grupos), as súas matrículas e as de lista de espera pasan a baixa, e as familias e a empresa reciben o correo «grupo_pechado_minimo». Esta acción non se pode desfacer.' + semCorreoTxt())) { return; }
-					anpaAdminFetch('grupo/' + gid + '/pechar-minimo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
-						var e = (r && r.envio) || {};
-						showMessage('Grupo deshabilitado; matrículas dadas de baixa: ' + (r && r.matriculas_baixa) + '. Correo enviado a ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + ' destinatarios.' + semCorreoMsg(r), e.fallidos ? 'warning' : 'success');
-						renderCourse(state.curso);
-					}).catch(function (err) { showMessage(err.message, 'error'); });
+					confirmar({ titulo: 'Pechar o grupo por non acadar o mínimo?', texto: 'Pechar o grupo «' + nomeG + '» de «' + nomeA + '» por non acadar o mínimo (' + group.activos + ' de ' + group.min_pupilos + ')? O grupo queda deshabilitado (desaparece de Grupos e horarios, da oferta e da área; pódese reactivar dende Actividades → grupos), as súas matrículas e as de lista de espera pasan a baixa, e as familias e a empresa reciben o correo «grupo_pechado_minimo». Esta acción non se pode desfacer.' + semCorreoTxt(), aceptar: 'Pechar o grupo', perigo: true }).then(function (ok) {
+						if (!ok) { return; }
+						anpaAdminFetch('grupo/' + gid + '/pechar-minimo', { method: 'POST', body: { notificar: chkCorreo.checked } }).then(function (r) {
+							var e = (r && r.envio) || {};
+							showMessage('Grupo deshabilitado; matrículas dadas de baixa: ' + (r && r.matriculas_baixa) + '. Correo enviado a ' + (e.enviados || 0) + ' de ' + (e.destinatarios || 0) + ' destinatarios.' + semCorreoMsg(r), e.fallidos ? 'warning' : 'success');
+							renderCourse(state.curso);
+						}).catch(function (err) { showMessage(err.message, 'error'); });
+					});
 				});
 				actions.appendChild(bMin);
 				}

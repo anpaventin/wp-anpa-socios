@@ -219,7 +219,7 @@ final class ANPA_Socios_Email_Templates_Page {
 	 * @return void
 	 */
 	private static function render_restore_form( string $id ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . ANPA_Socios_Email_Template_Actions::ACTION_RESTORE ) ) . '" class="anpa-ui-inline" onsubmit="return confirm(' . esc_attr( (string) wp_json_encode( __( 'Volver ao texto orixinal deste correo? Pérdese o texto editado.', 'anpa-socios' ) ) ) . ');">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . ANPA_Socios_Email_Template_Actions::ACTION_RESTORE ) ) . '" class="anpa-ui-inline" data-anpa-confirmar="' . esc_attr__( 'Volver ao texto orixinal deste correo? Pérdese o texto editado.', 'anpa-socios' ) . '" data-anpa-confirmar-accion="' . esc_attr__( 'Restaurar', 'anpa-socios' ) . '" data-anpa-confirmar-titulo="' . esc_attr__( 'Restaurar o texto orixinal?', 'anpa-socios' ) . '" data-anpa-confirmar-perigo="1">';
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 		echo '<input type="hidden" name="template_id" value="' . esc_attr( $id ) . '" />';
 		echo '<button type="submit" class="button button-small button-link-delete">' . esc_html__( 'Restaurar', 'anpa-socios' ) . '</button>';
@@ -311,7 +311,7 @@ final class ANPA_Socios_Email_Templates_Page {
 		wp_enqueue_script(
 			'anpa-socios-plantillas-editor',
 			plugins_url( $rel, ANPA_SOCIOS_PLUGIN_FILE ),
-			array(),
+			array( 'anpa-socios-admin-dialogo' ),
 			file_exists( $path ) ? (string) filemtime( $path ) : ANPA_SOCIOS_VERSION,
 			true
 		);
@@ -326,6 +326,8 @@ final class ANPA_Socios_Email_Templates_Page {
 					'erroRede'          => __( 'Non se puido actualizar a vista previa. O que escribiches non se perdeu: podes seguir.', 'anpa-socios' ),
 					'desfeito'          => __( 'Volveuse ao texto gardado.', 'anpa-socios' ),
 					'confirmarDesfacer' => __( 'Volver ao texto gardado? Pérdese o que escribiches desde a última vez que gardaches.', 'anpa-socios' ),
+					'confirmarDesfacerTitulo' => __( 'Desfacer os cambios sen gardar?', 'anpa-socios' ),
+					'confirmarDesfacerAccion' => __( 'Desfacer', 'anpa-socios' ),
 				),
 			)
 		);

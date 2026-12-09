@@ -43,6 +43,7 @@ final class Test_ANPA_Socios_Grupo_Sen_Correo extends TestCase {
 		$js = $this->src( 'assets/js/admin-management.js' );
 		$this->assertStringContainsString( "chkCorreo.type = 'checkbox'; chkCorreo.checked = true;", $js );
 		$this->assertSame( 3, substr_count( $js, 'body: { notificar: chkCorreo.checked }' ) );
-		$this->assertSame( 3, substr_count( $js, "' + semCorreoTxt())) { return; }" ), 'each confirm says when nothing is sent' );
+		// 1.136.0: the confirm() calls became confirmar({ ..., texto: ... + semCorreoTxt(), aceptar: ... }).
+		$this->assertSame( 3, substr_count( $js, "' + semCorreoTxt(), aceptar:" ), 'each confirm says when nothing is sent' );
 	}
 }

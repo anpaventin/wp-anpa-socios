@@ -86,19 +86,20 @@ final class Test_ANPA_Socios_Admin_Baixas_Panel extends TestCase {
 		// Every resolution asks for confirmation first. 1.68.1: the member baixas stay in
 		// renderBaixas (2 confirms; the 3rd before «Fillos» is the start-of-year email button
 		// of Lista Gmail); the activity baixas moved to renderBaixasActividades (2 confirms).
+		// 1.136.0: every window.confirm( became confirmar({ titulo: ... }) (the common dialog).
 		$start = strpos( $js, 'function renderBaixasSocios(data)' );
 		$end   = strpos( $js, '// ── Section: Fillos', $start );
 		// 1.79.0: +1 confirm — the exception prompt when the course is running.
 		// 1.82.0: +1 — «poñer as baixas a 0» in Lista Gmail (same slice).
 		// 1.84.0: +1 — the slice now also holds «Correos masivos» (start-of-year email moved there + prazo de matrículas).
 		// 1.93.0: -1 — no separate «prazo de matrículas» send (it is part of the start-of-course email).
-		$this->assertSame( 5, substr_count( substr( $js, $start, $end - $start ), 'window.confirm(' ) );
+		$this->assertSame( 5, substr_count( substr( $js, $start, $end - $start ), 'confirmar({ titulo:' ) );
 		$baixas_end = strpos( $js, '// ── Section: Lista Gmail', $start );
-		$this->assertSame( 3, substr_count( substr( $js, $start, $baixas_end - $start ), 'window.confirm(' ) );
+		$this->assertSame( 3, substr_count( substr( $js, $start, $baixas_end - $start ), 'confirmar({ titulo:' ) );
 		$this->assertStringNotContainsString( 'Baixas de actividades pendentes (', substr( $js, $start, $baixas_end - $start ) );
 		$mov_start = strpos( $js, 'function renderBaixasActividades(host, onDone)' );
 		$mov_end   = strpos( $js, 'function renderEstadoCurso(host, curso)', $mov_start );
-		$this->assertSame( 2, substr_count( substr( $js, $mov_start, $mov_end - $mov_start ), 'window.confirm(' ) );
+		$this->assertSame( 2, substr_count( substr( $js, $mov_start, $mov_end - $mov_start ), 'confirmar({ titulo:' ) );
 		// Xestión → Matrículas renders the three blocks in order: estado, baixas de actividades, listado.
 		$cursos = substr( $js, strpos( $js, 'function renderCursos(data)' ), 3000 );
 		$this->assertLessThan( strpos( $cursos, 'renderBaixasActividades(baixasHost, reloadMat)' ), strpos( $cursos, "renderEstadoCurso(estadoHost, '')" ) );

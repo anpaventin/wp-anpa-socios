@@ -326,8 +326,25 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                 return horariosDirty || niveisDirty;
             }
 
+            // 1.136.0: the common dialog (admin-dialogo.js); window.confirm only if that script is missing.
+            function confirmar( opts ) {
+                if ( 'function' === typeof window.anpaConfirmar ) {
+                    return window.anpaConfirmar( opts );
+                }
+                return Promise.resolve( window.confirm( opts.texto ) );
+            }
+
+            // Promise<boolean>: true when there is nothing to lose or the user accepts losing the drafts.
             function confirmDiscardDrafts() {
-                return ! hasUnsavedDrafts() || confirm( messageDiscardDrafts );
+                if ( ! hasUnsavedDrafts() ) {
+                    return Promise.resolve( true );
+                }
+                return confirmar( {
+                    titulo: '<?php echo esc_js( __( 'Descartar os cambios sen gardar?', 'anpa-socios' ) ); ?>',
+                    texto: messageDiscardDrafts,
+                    aceptar: '<?php echo esc_js( __( 'Descartar', 'anpa-socios' ) ); ?>',
+                    perigo: true
+                } );
             }
 
             window.addEventListener( 'beforeunload', function( event ) {
@@ -823,28 +840,37 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                 }
 
                 if ( isPersisted( row ) ) {
-                    if ( ! confirmDiscardDrafts() ) {
-                        return;
-                    }
-                    if ( ! confirm( messageDeletePersistedHorario ) ) {
-                        return;
-                    }
-                    beginRequest();
-                    postJson( {
-                        accion: 'eliminar_horario',
-                        curso_escolar: curso,
-                        horario_id: id
-                    } ).then( function( json ) {
-                        if ( json && true === json.success ) {
-                            allowNavigation = true;
-                            location.reload();
+                    confirmDiscardDrafts().then( function( keep ) {
+                        if ( ! keep ) {
                             return;
                         }
-                        showResponseError( json, '<?php echo esc_js( __( 'Non se puido eliminar o horario de comedor.', 'anpa-socios' ) ); ?>', 'horarios' );
-                    } ).catch( function( err ) {
-                        setStatus( messageNetwork + err.message, true, 'horarios' );
-                    } ).finally( function() {
-                        endRequest();
+                        confirmar( {
+                            titulo: '<?php echo esc_js( __( 'Eliminar o horario de comedor?', 'anpa-socios' ) ); ?>',
+                            texto: messageDeletePersistedHorario,
+                            aceptar: '<?php echo esc_js( __( 'Eliminar', 'anpa-socios' ) ); ?>',
+                            perigo: true
+                        } ).then( function( ok ) {
+                            if ( ! ok ) {
+                                return;
+                            }
+                            beginRequest();
+                            postJson( {
+                                accion: 'eliminar_horario',
+                                curso_escolar: curso,
+                                horario_id: id
+                            } ).then( function( json ) {
+                                if ( json && true === json.success ) {
+                                    allowNavigation = true;
+                                    location.reload();
+                                    return;
+                                }
+                                showResponseError( json, '<?php echo esc_js( __( 'Non se puido eliminar o horario de comedor.', 'anpa-socios' ) ); ?>', 'horarios' );
+                            } ).catch( function( err ) {
+                                setStatus( messageNetwork + err.message, true, 'horarios' );
+                            } ).finally( function() {
+                                endRequest();
+                            } );
+                        } );
                     } );
                     return;
                 }
@@ -864,30 +890,38 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                 var rowLabel = trimValue( row.querySelector( '.est-nivel-nome' ) ) || labelNivelNovo;
 
                 if ( id > 0 ) {
-                    if ( ! confirmDiscardDrafts() ) {
-                        return;
-                    }
-                    if ( ! confirm( messageLevelDeletePrompt ) ) {
-                        return;
-                    }
-
-                    beginRequest();
-                    fetch( api + '?nivel_id=' + encodeURIComponent( id ) + '&curso_escolar=' + encodeURIComponent( curso ), {
-                        method: 'DELETE',
-                        headers: {
-                            'X-WP-Nonce': nonce
-                        }
-                    } ).then( parseJsonResponse ).then( function( json ) {
-                        if ( json && true === json.success ) {
-                            allowNavigation = true;
-                            location.reload();
+                    confirmDiscardDrafts().then( function( keep ) {
+                        if ( ! keep ) {
                             return;
                         }
-                        showResponseError( json, messageLevelDeleteFailed );
-                    } ).catch( function( err ) {
-                        setStatus( messageNetwork + err.message, true );
-                    } ).finally( function() {
-                        endRequest();
+                        confirmar( {
+                            titulo: '<?php echo esc_js( __( 'Eliminar o nivel?', 'anpa-socios' ) ); ?>',
+                            texto: messageLevelDeletePrompt,
+                            aceptar: '<?php echo esc_js( __( 'Eliminar', 'anpa-socios' ) ); ?>',
+                            perigo: true
+                        } ).then( function( ok ) {
+                            if ( ! ok ) {
+                                return;
+                            }
+                            beginRequest();
+                            fetch( api + '?nivel_id=' + encodeURIComponent( id ) + '&curso_escolar=' + encodeURIComponent( curso ), {
+                                method: 'DELETE',
+                                headers: {
+                                    'X-WP-Nonce': nonce
+                                }
+                            } ).then( parseJsonResponse ).then( function( json ) {
+                                if ( json && true === json.success ) {
+                                    allowNavigation = true;
+                                    location.reload();
+                                    return;
+                                }
+                                showResponseError( json, messageLevelDeleteFailed );
+                            } ).catch( function( err ) {
+                                setStatus( messageNetwork + err.message, true );
+                            } ).finally( function() {
+                                endRequest();
+                            } );
+                        } );
                     } );
                     return;
                 }
@@ -1089,12 +1123,14 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
 
             if ( courseSelect ) {
                 courseSelect.addEventListener( 'change', function() {
-                    if ( ! confirmDiscardDrafts() ) {
-                        courseSelect.value = curso;
-                        return;
-                    }
-                    allowNavigation = true;
-                    courseSelect.form.submit();
+                    confirmDiscardDrafts().then( function( keep ) {
+                        if ( ! keep ) {
+                            courseSelect.value = curso;
+                            return;
+                        }
+                        allowNavigation = true;
+                        courseSelect.form.submit();
+                    } );
                 } );
             }
 

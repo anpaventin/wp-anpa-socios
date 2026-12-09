@@ -94,14 +94,44 @@
 		}
 	} );
 
+	// 1.136.0: the common dialog (admin-dialogo.js); window.confirm only if that script is missing.
+	function confirmar( opts ) {
+		if ( 'function' === typeof window.anpaConfirmar ) {
+			return window.anpaConfirmar( opts );
+		}
+		return Promise.resolve( window.confirm( opts.texto ) );
+	}
+
+	var omitir = false; // the native re-submit after «yes» must not ask again.
 	document.addEventListener( 'submit', function ( ev ) {
 		var f = ev.target;
-		if ( ! ( f instanceof HTMLFormElement ) || ! f.classList.contains( 'anpa-colab-pub-agora' ) ) {
+		if ( omitir || ! ( f instanceof HTMLFormElement ) || ! f.classList.contains( 'anpa-colab-pub-agora' ) ) {
 			return;
 		}
 		var msg = f.getAttribute( 'data-confirmar' ) || '';
-		if ( msg && ! window.confirm( msg ) ) {
-			ev.preventDefault();
+		if ( ! msg ) {
+			return;
 		}
+		ev.preventDefault();
+		var sub = ev.submitter || null;
+		confirmar( {
+			titulo: f.getAttribute( 'data-confirmar-titulo' ) || '',
+			texto: msg,
+			aceptar: f.getAttribute( 'data-confirmar-accion' ) || ''
+		} ).then( function ( ok ) {
+			if ( ! ok ) {
+				return;
+			}
+			omitir = true;
+			try {
+				if ( 'function' === typeof f.requestSubmit ) {
+					f.requestSubmit( sub || undefined );
+				} else {
+					f.submit();
+				}
+			} finally {
+				omitir = false;
+			}
+		} );
 	} );
 }() );

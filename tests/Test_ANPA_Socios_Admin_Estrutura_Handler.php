@@ -113,7 +113,8 @@ class Test_ANPA_Socios_Admin_Estrutura_Handler extends TestCase {
 		$this->assertStringContainsString( 'function confirmDiscardDrafts()', $source );
 		$this->assertStringContainsString( "window.addEventListener( 'beforeunload'", $source );
 		$this->assertStringContainsString( 'allowNavigation = true;', $source );
-		$this->assertGreaterThanOrEqual( 3, substr_count( $source, 'if ( ! confirmDiscardDrafts() )' ) );
+		// 1.136.0: confirmDiscardDrafts() returns a Promise (the common dialog), so each caller uses .then().
+		$this->assertGreaterThanOrEqual( 3, substr_count( $source, 'confirmDiscardDrafts().then( function( keep ) {' ) );
 	}
 
 	public function test_page_guards_and_locks_every_in_flight_mutation(): void {

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Socios e Extraescolares: pestanas de WordPress para os grupos (Familias, Operacións…) e, debaixo, as seccións como ligazóns (Socios/as | Fillos/as) co contador de pendentes nun distintivo; cabeceira común con liña descritiva; en Socios/as, as exportacións (CSV, folla .ods e Socios IBAN) agrúpanse no botón «Exportar ▾».
 - Módulos, Estrutura escolar, Asistente, Xunta directiva e Plantillas dos correos: cada sección nunha caixa, táboas co aspecto común con desprazamento, o estado (Activo/Apagado, Editada/Orixinal) nun distintivo, «Eliminar» e «Restaurar» como ligazón perigosa e sen estilos en liña.
 - Inicio e Axuda: cabeceira común con liña descritiva, cada caixa e sección nunha tarxeta, os estados en distintivos, a táboa de shortcodes co aspecto común e sen estilos en liña.
+- Todas as confirmacións do panel de administración usan agora a ventá común (obxecto e consecuencia no texto, botón co verbo real e «Cancelar» con foco inicial) en vez do cadro nativo do navegador; a área de socios e o portal de tendas seguen igual.
 
 ## [1.135.0] - 2026-12-07
 

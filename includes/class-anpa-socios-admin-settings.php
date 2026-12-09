@@ -62,6 +62,15 @@ final class ANPA_Socios_Admin_Settings {
 			array(),
 			file_exists( $css ) ? (string) filemtime( $css ) : ANPA_SOCIOS_VERSION
 		);
+		// 1.136.0: the common dialog (anpaDialogo, anpaConfirmar, data-anpa-confirmar) on every screen.
+		$dialogo = ANPA_SOCIOS_PLUGIN_DIR . 'assets/js/admin-dialogo.js';
+		wp_enqueue_script(
+			'anpa-socios-admin-dialogo',
+			plugins_url( 'assets/js/admin-dialogo.js', ANPA_SOCIOS_PLUGIN_FILE ),
+			array(),
+			file_exists( $dialogo ) ? (string) filemtime( $dialogo ) : ANPA_SOCIOS_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -2450,7 +2459,7 @@ final class ANPA_Socios_Admin_Settings {
 		echo '<h3>Borrar base de datos</h3>';
 		echo '<p class="description anpa-ui-danger-text"><strong>Irreversible.</strong> Borra TODOS os datos do plugin e volve ao asistente de instalación. Descarga primeiro unha copia de seguridade.</p>';
 		$confirm_msg = __( 'Seguro? Esta acción borra TODOS os datos e non se pode desfacer.', 'anpa-socios' );
-		echo '<form method="post" action="' . $post_url . '" onsubmit="return confirm(\'' . esc_js( $confirm_msg ) . '\');">';
+		echo '<form method="post" action="' . $post_url . '" data-anpa-confirmar="' . esc_attr( $confirm_msg ) . '" data-anpa-confirmar-accion="' . esc_attr__( 'Borrar todo', 'anpa-socios' ) . '" data-anpa-confirmar-titulo="' . esc_attr__( 'Borrar a base de datos?', 'anpa-socios' ) . '" data-anpa-confirmar-perigo="1">';
 		echo '<input type="hidden" name="action" value="anpa_socios_wipe">';
 		echo '<input type="hidden" name="tab" value="xeral">';
 		echo '<input type="hidden" name="section" value="mantemento">';
@@ -3545,7 +3554,7 @@ final class ANPA_Socios_Admin_Settings {
 				} elseif ( 64 === strlen( $fingerprint ) ) {
 					/* translators: %d: number of children whose level would change */
 					$confirm = sprintf( __( 'Aplicar agora os %d cambios amosados? Os niveis actualízanse nunha soa operación; se os datos cambiaron desde a simulación, pararase sen escribir nada.', 'anpa-socios' ), $actualizados );
-					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="anpa-ui-mt-sm" onsubmit="return confirm(\'' . esc_js( $confirm ) . '\');">';
+					echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="anpa-ui-mt-sm" data-anpa-confirmar="' . esc_attr( $confirm ) . '" data-anpa-confirmar-accion="' . esc_attr__( 'Aplicar', 'anpa-socios' ) . '" data-anpa-confirmar-titulo="' . esc_attr__( 'Aplicar os cambios de nivel?', 'anpa-socios' ) . '">';
 					echo '<input type="hidden" name="action" value="anpa_socios_apply_child_levels">';
 					echo '<input type="hidden" name="tab" value="curso-centro">';
 					echo '<input type="hidden" name="section" value="ferramentas">';

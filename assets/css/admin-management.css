@@ -1075,16 +1075,6 @@
 /* 1.86.0: «Enviar correo» for the group state actions. */
 .anpa-grupos-horarios-correo { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85em; margin-right: 0.5rem; }
 
-/* 1.133.0: reusable admin dialog (native <dialog>; the same box is a fixed overlay without support). */
-.anpa-mgmt-dialogo { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow: auto; box-sizing: border-box; padding: 1rem 1.25rem; border: 1px solid #c3c4c7; border-radius: 4px; background: #fff; color: #2c3338; }
-.anpa-mgmt-dialogo[open]:not(:modal) { position: fixed; top: 10vh; left: 50%; transform: translateX(-50%); z-index: 100000; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }
-.anpa-mgmt-dialogo::backdrop { background: rgba(0, 0, 0, 0.5); }
-.anpa-mgmt-dialogo-titulo { margin: 0 0 0.75rem; font-size: 1.15em; }
-.anpa-mgmt-dialogo-quen { margin: 0 0 0.75rem; font-weight: 600; }
-.anpa-mgmt-dialogo-opcion { display: block; margin: 0 0 0.4rem; }
-.anpa-mgmt-dialogo-accions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-.anpa-mgmt-dialogo-accions button:disabled { opacity: 0.5; cursor: not-allowed; }
-
 /* 1.134.0: «Inicio» (design/inicio-admin, artboard 05). Cards on the admin look; the accent is the same orange as the members' area. */
 .anpa-inicio-grella { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1280px; }
 .anpa-inicio-caixa { margin: 0; }
