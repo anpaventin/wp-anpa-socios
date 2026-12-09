@@ -204,7 +204,6 @@ final class ANPA_Socios_Admin_Management_Page {
 
 		echo '<div class="wrap anpa-mgmt-wrap">';
 		echo '<div class="anpa-ui-header"><h1>' . esc_html( $titulo ) . '</h1><p class="anpa-ui-header__lead">' . esc_html( $lead ) . '</p></div><hr class="wp-header-end">';
-		echo '<div id="anpa-mgmt-message" class="anpa-mgmt-message"></div>';
 
 		// 1.136.0: WordPress tabs (the groups) with, under them, the sections of the
 		// active group as «subsubsub» links. Every link is a real deep link

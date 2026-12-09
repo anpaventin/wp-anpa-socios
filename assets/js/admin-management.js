@@ -57,7 +57,6 @@
 	// ── DOM references ───────────────────────────────────────────────
 	var root = document.getElementById('anpa-management-root');
 	var navEl = document.querySelector('.anpa-mgmt-tabs');
-	var msgEl = document.getElementById('anpa-mgmt-message');
 	if (!root) { return; }
 
 	// ── State ────────────────────────────────────────────────────────
@@ -209,8 +208,7 @@
 	}
 
 	// 1.136.0: messages are floating toasts (.anpa-ui-toast > .anpa-ui-notice),
-	// stacked in one container created on first use. The legacy in-page
-	// #anpa-mgmt-message element stays in the markup but is no longer written.
+	// stacked in one container created on first use.
 	var toastEl = null;
 	var NOTICE_KIND = { success: 'ok', info: 'info', warning: 'warn', error: 'err' };
 	function getToastContainer() {
@@ -222,7 +220,7 @@
 		return toastEl;
 	}
 	function showMessage(text, type) {
-		if (!text) { if (msgEl) { msgEl.textContent = ''; } return; }
+		if (!text) { return; }
 		var kind = NOTICE_KIND[type] || 'info';
 		var persistent = kind === 'warn' || kind === 'err';
 		var notice = document.createElement('div');
@@ -3236,111 +3234,6 @@
 			anpaAdminFetch(isEdit ? 'grupo/' + grupo.id : 'actividad/' + actividad.id + '/grupos', { method: isEdit ? 'PATCH' : 'POST', body: payload }).then(function () { returnToGrid ? loadGruposHorarios() : renderGruposPanel(actividad); }).catch(function (e) { save.disabled = false; save.textContent = isEdit ? 'Gardar cambios' : 'Crear grupo'; showMessage(e.message, 'error'); });
 		}); actions.appendChild(save);
 		var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary'; cancel.textContent = 'Volver'; cancel.addEventListener('click', function () { returnToGrid ? loadGruposHorarios() : renderGruposPanel(actividad); }); actions.appendChild(cancel); form.appendChild(actions); root.appendChild(form);
-	}
-
-	function renderGrupoMatriculas(grupo, actividad) {
-		root.textContent = '';
-		var panel = document.createElement('div');
-		panel.className = 'anpa-mgmt-form';
-		panel.style.maxWidth = '900px';
-		var h3 = document.createElement('h3');
-		h3.textContent = 'Matr\u00EDculas do grupo ' + (grupo.nome || '') + ' \u2014 ' + (actividad.nome || '');
-		panel.appendChild(h3);
-
-		var listEl = document.createElement('div');
-		panel.appendChild(listEl);
-
-		var backBtn = document.createElement('button');
-		backBtn.type = 'button'; backBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
-		backBtn.textContent = 'Volver a grupos';
-		backBtn.style.marginTop = '1rem';
-		backBtn.addEventListener('click', function () { renderGruposPanel(actividad); });
-		panel.appendChild(backBtn);
-		root.appendChild(panel);
-
-		// Load matrículas and all grupos for this actividad
-		Promise.all([
-			anpaAdminFetch('grupo/' + grupo.id + '/matriculas'),
-			anpaAdminFetch('actividad/' + actividad.id + '/grupos'),
-		]).then(function (results) {
-			var matriculas = Array.isArray(results[0]) ? results[0] : [];
-			var allGrupos = Array.isArray(results[1]) ? results[1] : [];
-			listEl.textContent = '';
-			if (!matriculas.length) {
-				listEl.appendChild(emptyEl('Sen matr\u00EDculas neste grupo.'));
-				return;
-			}
-			var table = document.createElement('table');
-			table.className = 'anpa-mgmt-table';
-			var thead = document.createElement('thead');
-			var hr = document.createElement('tr');
-			['Alumno/a', 'Curso', 'Estado', ''].forEach(function (t) {
-				var th = document.createElement('th'); th.textContent = t; hr.appendChild(th);
-			});
-			thead.appendChild(hr); table.appendChild(thead);
-			var tbody = document.createElement('tbody');
-			matriculas.forEach(function (m) {
-				var tr = document.createElement('tr');
-				var nombre = (m.fillo_nome || '') + ' ' + (m.fillo_apelidos || '');
-				[nombre.trim(), m.curso_completo || '', m.estado || ''].forEach(function (v) {
-					var td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-				});
-				var actionsTd = document.createElement('td');
-				actionsTd.className = 'anpa-mgmt-actions';
-
-				// Move button (show select with other grupos)
-				var sourceYear = grupo.curso_escolar || activeCourse;
-				var otherGrupos = allGrupos.filter(function (g) {
-					return g.id !== grupo.id && g.ten_grupo_actual && String(g.curso_escolar || '') === String(sourceYear || '');
-				});
-				if (otherGrupos.length > 0) {
-					var moverBtn = document.createElement('button');
-					moverBtn.type = 'button'; moverBtn.className = 'anpa-mgmt-btn anpa-mgmt-btn-secondary';
-					moverBtn.textContent = 'Mover';
-					moverBtn.addEventListener('click', function () {
-						// Replace button with a group selector
-						actionsTd.textContent = '';
-						var sel = document.createElement('select');
-						sel.setAttribute('aria-label', 'Grupo destino');
-						var defOpt = document.createElement('option');
-						defOpt.value = ''; defOpt.textContent = '-- Grupo destino --';
-						sel.appendChild(defOpt);
-						otherGrupos.forEach(function (g) {
-							var opt = document.createElement('option');
-							opt.value = String(g.id);
-							opt.textContent = (g.nome || 'Grupo') + ' — ' + (g.horario_label || '') + ' (' + g.dias + ')';
-							sel.appendChild(opt);
-						});
-						actionsTd.appendChild(sel);
-
-						var confirmBtn = document.createElement('button');
-						confirmBtn.type = 'button'; confirmBtn.className = 'anpa-mgmt-btn';
-						confirmBtn.textContent = 'Confirmar';
-						confirmBtn.addEventListener('click', function () {
-							var targetId = parseInt(sel.value, 10);
-							if (!targetId) { showMessage('Selecciona un grupo destino.', 'error'); return; }
-							anpaAdminFetch('matricula/' + m.id + '/mover', { method: 'POST', body: { grupo_id: targetId } }).then(function () {
-								showMessage('Matr\u00EDcula movida.', 'success');
-								renderGrupoMatriculas(grupo, actividad);
-							}).catch(function (e) { showMessage(e.message, 'error'); });
-						});
-						actionsTd.appendChild(confirmBtn);
-					});
-					actionsTd.appendChild(moverBtn);
-				}
-				// 1.91.0: «Baixa comunicada pola empresa» (effective in 24 h on its own).
-				if (m.estado === 'activo') {
-					actionsTd.appendChild(baixaEmpresaBtn(m, actividad && actividad.nome, function () { renderGrupoMatriculas(grupo, actividad); }));
-				}
-				tr.appendChild(actionsTd);
-				tbody.appendChild(tr);
-			});
-			table.appendChild(tbody);
-			listEl.appendChild(table);
-		}).catch(function (e) {
-			listEl.textContent = '';
-			listEl.appendChild(emptyEl('Erro ao cargar matr\u00EDculas: ' + e.message));
-		});
 	}
 
 	// ── Section: Cursos e matrículas ─────────────────────────────────

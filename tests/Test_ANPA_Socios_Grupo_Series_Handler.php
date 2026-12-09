@@ -176,7 +176,7 @@ final class Test_ANPA_Socios_Grupo_Series_Handler extends TestCase {
 
 	public function test_group_form_contains_all_operational_fields(): void {
 		$start = strpos( $this->js, 'function renderGrupoForm' );
-		$end   = strpos( $this->js, 'function renderGrupoMatriculas', $start );
+		$end   = strpos( $this->js, '// ── Section: Cursos e matrículas', $start );
 		$form  = substr( $this->js, $start, $end - $start );
 		foreach ( array( 'Nome do grupo', 'Curso escolar actual', 'nivel_ids', 'Cursos escolares anteriores e inactivos', 'Comedor', 'Franxa horaria', 'Días', 'Mínimo de alumnos/as', 'Máximo de alumnos/as' ) as $label ) {
 			$this->assertStringContainsString( $label, $form );
@@ -185,7 +185,7 @@ final class Test_ANPA_Socios_Grupo_Series_Handler extends TestCase {
 
 	public function test_group_payload_collects_only_active_year_level_checkboxes(): void {
 		$start = strpos( $this->js, 'function renderGrupoForm' );
-		$end   = strpos( $this->js, 'function renderGrupoMatriculas', $start );
+		$end   = strpos( $this->js, '// ── Section: Cursos e matrículas', $start );
 		$form  = substr( $this->js, $start, $end - $start );
 
 		$this->assertStringContainsString( "activeLevelsWrap.querySelectorAll('input:checked')", $form );
@@ -195,7 +195,7 @@ final class Test_ANPA_Socios_Grupo_Series_Handler extends TestCase {
 
 	public function test_group_form_prevalidates_payload_before_rest_write(): void {
 		$start = strpos( $this->js, 'function renderGrupoForm' );
-		$end   = strpos( $this->js, 'function renderGrupoMatriculas', $start );
+		$end   = strpos( $this->js, '// ── Section: Cursos e matrículas', $start );
 		$form  = substr( $this->js, $start, $end - $start );
 
 		$this->assertStringContainsString( 'function validateGrupoFormPayload', $this->js );
@@ -209,7 +209,7 @@ final class Test_ANPA_Socios_Grupo_Series_Handler extends TestCase {
 
 	public function test_group_form_uses_only_the_configured_active_course(): void {
 		$start = strpos( $this->js, 'function renderGrupoForm' );
-		$end   = strpos( $this->js, 'function renderGrupoMatriculas', $start );
+		$end   = strpos( $this->js, '// ── Section: Cursos e matrículas', $start );
 		$form  = substr( $this->js, $start, $end - $start );
 
 		$this->assertStringContainsString( "courseValue.textContent = activeCourse", $form );
@@ -219,7 +219,7 @@ final class Test_ANPA_Socios_Grupo_Series_Handler extends TestCase {
 
 	public function test_group_form_disables_submit_while_request_is_pending(): void {
 		$start = strpos( $this->js, 'function renderGrupoForm' );
-		$end   = strpos( $this->js, 'function renderGrupoMatriculas', $start );
+		$end   = strpos( $this->js, '// ── Section: Cursos e matrículas', $start );
 		$form  = substr( $this->js, $start, $end - $start );
 
 		$this->assertStringContainsString( 'if (save.disabled) { return; }', $form );

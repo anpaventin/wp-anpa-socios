@@ -85,11 +85,11 @@ final class Test_ANPA_Socios_Toast_Taboa_1136 extends TestCase {
 		$this->assertStringContainsString( 'appendChild(notice)', $fn );
 	}
 
-	public function test_legacy_in_page_element_is_kept_but_no_longer_written(): void {
+	public function test_legacy_in_page_element_is_gone(): void {
 		$js = $this->asset( 'js/admin-management.js' );
-		$this->assertStringContainsString( "document.getElementById('anpa-mgmt-message')", $js );
-		$this->assertStringNotContainsString( 'msgEl.setAttribute', $js );
-		$this->assertStringContainsString( 'id="anpa-mgmt-message" class="anpa-mgmt-message"', (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php' ) );
+		$this->assertStringNotContainsString( 'anpa-mgmt-message', $js );
+		$this->assertStringNotContainsString( 'msgEl', $js );
+		$this->assertStringNotContainsString( 'anpa-mgmt-message', (string) file_get_contents( dirname( __DIR__ ) . '/includes/class-anpa-socios-admin-management-page.php' ) );
 	}
 
 	public function test_toast_close_button_style_exists_without_new_motion(): void {

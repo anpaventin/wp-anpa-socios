@@ -135,7 +135,7 @@ final class Test_ANPA_Socios_Aviso_Listado_Matriculas extends TestCase {
 
 		$css = $this->src( 'assets/css/admin-management.css' );
 		$this->assertStringContainsString( '.anpa-mgmt-aviso-matriculas--abertas', $css );
-		$this->assertStringContainsString( '.anpa-mgmt-message[data-type="warning"]', $css );
+		$this->assertStringNotContainsString( '.anpa-mgmt-message', $css );
 	}
 
 	public function test_admin_matriculas_rows_mark_baixas_in_red(): void {

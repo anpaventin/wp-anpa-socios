@@ -1,8 +1,7 @@
 /**
  * Styles for the native wp-admin "Xestión ANPA" management page.
  *
- * Builds on top of wp-admin defaults. Reuses class names from
- * admin-compact.css for table action cells. Keeps the WP-native feel.
+ * Builds on top of wp-admin defaults. Keeps the WP-native feel.
  *
  * @since  1.33.0
  * @package ANPA_Socios
@@ -28,36 +27,6 @@
 /* ── Content root ──────────────────────────────────────────────── */
 #anpa-management-root {
 	min-height: 200px;
-}
-
-/* ── Status message ────────────────────────────────────────────── */
-.anpa-mgmt-message {
-	padding: 0.6rem 1rem;
-	border-radius: 4px;
-	margin-bottom: 1rem;
-	font-size: 13px;
-}
-
-.anpa-mgmt-message[data-type="success"] {
-	background: #d1e7dd;
-	color: #0f5132;
-	border: 1px solid #a3cfbb;
-}
-
-.anpa-mgmt-message[data-type="error"] {
-	background: #f8d7da;
-	color: #842029;
-	border: 1px solid #f5c2c7;
-}
-
-.anpa-mgmt-message[data-type="info"] {
-	background: #cfe2ff;
-	color: #084298;
-	border: 1px solid #b6d4fe;
-}
-
-.anpa-mgmt-message:empty {
-	display: none;
 }
 
 /* ── Tables (sortable) ─────────────────────────────────────────── */
@@ -953,12 +922,6 @@
 .anpa-mgmt-aviso-matriculas--pechadas { color: #1f513b; background: #eef7f2; border-color: #9cc6b4; }
 .anpa-mgmt-aviso-matriculas--outro { color: #1d2327; background: #f6f7f7; border-color: #8c8f94; }
 
-/* 1.60.0: amber notice (e.g. CSV downloaded while enrolments are open). */
-.anpa-mgmt-message[data-type="warning"] {
-	background: #fffbeb;
-	color: #7c2d12;
-	border: 1px solid #d97706;
-}
 
 /* 1.60.0: Xestión → Matrículas — baixas in red (pending baixas reuse .anpa-row-baixa-pending). */
 .anpa-mgmt-table .anpa-row-matricula-baixa td {

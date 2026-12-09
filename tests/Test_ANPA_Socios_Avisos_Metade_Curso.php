@@ -221,7 +221,7 @@ final class Test_ANPA_Socios_Avisos_Metade_Curso extends TestCase {
 	public function test_group_form_shows_state_and_notice_with_the_toggle(): void {
 		$js    = $this->src( 'assets/js/admin-management.js' );
 		$start = strpos( $js, 'function renderGrupoForm(' );
-		$end   = strpos( $js, 'function renderGrupoMatriculas(' );
+		$end   = strpos( $js, '// ── Section: Cursos e matrículas', (int) $start );
 		$form  = substr( $js, (int) $start, (int) $end - (int) $start );
 		$this->assertStringContainsString( "resumo.className = 'anpa-grupo-form-resumo';", $form );
 		$this->assertStringContainsString( "'Estado: ' + grupoEstadoLabel(grupo.estado)", $form );

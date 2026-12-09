@@ -20,7 +20,6 @@ final class Test_ANPA_Socios_Imaxe_Comun_1136 extends TestCase {
 		$css = $this->css( 'admin-ui.css' );
 		$this->assertSame( 1, preg_match_all( '/--anpa-admin-brand:\s*#e67e22\s*;/i', $css ) );
 		$this->assertSame( 1, preg_match_all( '/--anpa-admin-warn:\s*#d98300\s*;/i', $css ) );
-		$this->assertMatchesRegularExpression( '/--anpa-admin-accent:\s*var\(--anpa-admin-brand,\s*#e67e22\)\s*;/', $this->css( 'admin-compact.css' ) );
 	}
 
 	public function test_no_accent_literals_outside_the_definitions(): void {

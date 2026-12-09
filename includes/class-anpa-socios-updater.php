@@ -163,10 +163,11 @@ final class ANPA_Socios_Updater {
 			return $info;
 		}
 		$sha = isset( $info->download_sha256 ) ? strtolower( trim( (string) $info->download_sha256 ) ) : '';
-		if ( '' === $sha || ! isset( $info->download_url ) ) {
+		if ( ! isset( $info->download_url ) ) {
 			delete_option( self::SHA256_OPTION );
 			return $info;
 		}
+		// An empty sha is stored too (verify_download() refuses it) so the refusal log names the version.
 		update_option( self::SHA256_OPTION, array( 'url' => (string) $info->download_url, 'sha256' => $sha, 'version' => isset( $info->version ) ? (string) $info->version : '' ), false );
 
 		return $info;

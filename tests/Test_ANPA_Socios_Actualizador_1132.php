@@ -98,6 +98,20 @@ final class Test_ANPA_Socios_Actualizador_1132 extends TestCase {
 		$this->assertStringContainsString( self::PAQUETE, $log );
 	}
 
+	public function test_the_refusal_log_names_the_offered_version_even_without_a_sha256(): void {
+		$this->ficheiro( 'zip' );
+		$i          = $this->info( null );
+		$i->version = '9.8.7';
+		ANPA_Socios_Updater::remember_download_sha256( $i, array() );
+		$r = ANPA_Socios_Updater::verify_download( false, self::PAQUETE, null, $this->extra() );
+		$this->assertInstanceOf( WP_Error::class, $r );
+		$this->assertStringContainsString( 'non ten publicada a pegada (SHA-256)', $r->get_error_message() );
+		$log = $this->rexistro();
+		$this->assertStringContainsString( 'sen_pegada', $log );
+		$this->assertStringContainsString( 'versión 9.8.7', $log );
+		$this->assertStringNotContainsString( 'versión ?', $log );
+	}
+
 	public function test_a_malformed_sha256_is_refused_and_the_file_deleted(): void {
 		$f = $this->ficheiro( 'zip' );
 		ANPA_Socios_Updater::remember_download_sha256( $this->info( 'abc' ), array() );

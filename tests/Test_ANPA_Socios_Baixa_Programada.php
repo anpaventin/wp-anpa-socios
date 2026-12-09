@@ -158,7 +158,7 @@ final class Test_ANPA_Socios_Baixa_Programada extends TestCase {
 		$js = self::src( 'assets/js/admin-management.js' );
 		// 1.133.0: same endpoint and body, now sent from the «Baixa» dialog.
 		$this->assertStringContainsString( "anpaAdminFetch('matricula/' + m.id + '/baixa/programar', { method: 'POST', body: { efecto: sel.value } })", $js );
-		$this->assertSame( 3, substr_count( $js, 'baixaEmpresaBtn(' ), 'helper + Matrículas listing + group pupils' );
+		$this->assertSame( 2, substr_count( $js, 'baixaEmpresaBtn(' ), 'helper + Matrículas listing (1.137.0: the unreachable group pupils list was removed)' );
 		$this->assertStringContainsString( "if (m.programada) {", $js );
 		$this->assertStringContainsString( "'baixa_programada_empresa'", self::src( 'includes/lib/class-anpa-socios-auditoria.php' ) );
 	}
