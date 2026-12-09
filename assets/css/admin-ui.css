@@ -48,10 +48,20 @@
 
 .anpa-ui-table { width: 100%; border-collapse: collapse; }
 .anpa-ui-table th { text-align: left; background: #f6f7f7; padding: 8px 12px; font-weight: 600; color: #1d2327; border-bottom: 1px solid #c3c4c7; white-space: nowrap; }
-.anpa-ui-table td { padding: 8px 12px; border-bottom: 1px solid #dcdcde; vertical-align: middle; min-height: 44px; height: 44px; }
+.anpa-ui-table td { padding: 8px 12px; border-bottom: 1px solid #dcdcde; vertical-align: middle; }
+.anpa-ui-table tbody tr { height: 44px; min-height: 44px; }
 .anpa-ui-table tbody tr:hover td { background: #f6f7f7; }
 .anpa-ui-table tr:last-child td { border-bottom: 0; }
 .anpa-ui-table__actions { text-align: right; white-space: nowrap; width: 1%; }
+.anpa-ui-table td.anpa-ui-table__actions { display: table-cell; }
+.anpa-ui-table td.anpa-ui-table__actions > button, .anpa-ui-table td.anpa-ui-table__actions > a { margin: 2px 0 2px 4px; }
+@media (max-width: 782px) {
+	.anpa-ui-table td.anpa-ui-table__actions { white-space: normal; width: auto; }
+	.anpa-mgmt-form input, .anpa-mgmt-form select, .anpa-mgmt-form textarea { max-width: 100%; }
+	.anpa-cfg .anpa-colab-fieldset { min-width: 0; max-width: 100%; box-sizing: border-box; }
+	.anpa-cfg .anpa-colab-fieldset input, .anpa-cfg .anpa-colab-fieldset select { max-width: 100%; box-sizing: border-box; }
+	.anpa-cfg .anpa-colab-fieldset input.regular-text { min-width: 0; width: 100%; }
+}
 .anpa-ui-empty { display: flex; align-items: center; gap: 10px; padding: 22px 12px; color: #50575e; }
 
 .anpa-ui-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 16px; padding: 10px 12px; border-bottom: 1px solid #dcdcde; align-items: start; }

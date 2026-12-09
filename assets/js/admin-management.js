@@ -825,6 +825,7 @@
 		h3f.style.marginTop = '1.5rem';
 		form.appendChild(h3f);
 		var fillosContainer = document.createElement('div');
+		fillosContainer.className = 'anpa-ui-table-scroll';
 		fillosContainer.innerHTML = '<p class="anpa-mgmt-loading">Cargando fillos/as\u2026</p>';
 		form.appendChild(fillosContainer);
 
