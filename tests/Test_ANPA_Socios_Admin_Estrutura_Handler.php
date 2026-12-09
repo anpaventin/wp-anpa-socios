@@ -466,7 +466,10 @@ class Test_ANPA_Socios_Admin_Estrutura_Handler extends TestCase {
 		$this->assertStringContainsString( 'setCustomValidity', $source );
 		$this->assertStringContainsString( 'anpa-est-horarios-status', $source );
 		$this->assertStringContainsString( 'anpa-est-niveis-status', $source );
-		$this->assertStringContainsString( '@media (max-width: 782px)', $source );
+		// 1.136.0 (step 4b): the editor CSS moved from an inline <style> to admin-ui.css.
+		$css = file_get_contents( dirname( __DIR__ ) . '/assets/css/admin-ui.css' );
+		$this->assertStringContainsString( '@media (max-width: 782px)', $css );
+		$this->assertStringContainsString( '#anpa-estrutura-editor .est-status', $css );
     }
 
     public function test_course_activation_copy_uses_the_same_explicit_meal_contract(): void {

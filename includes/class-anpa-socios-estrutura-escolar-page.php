@@ -137,26 +137,13 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
 
         // ── Reusable meal schedules + levels bulk editor ─────────
         echo '<div id="anpa-estrutura-editor" data-curso="' . esc_attr( $sel ) . '">';
-        echo '<style>
-        #anpa-estrutura-editor .anpa-required { color: #b42318; font-weight: 700; }
-        #anpa-estrutura-editor .est-editor-card { background:#fff; border:1px solid #dcdcde; border-radius:8px; margin:1rem 0; padding:1rem; }
-        #anpa-estrutura-editor .est-editor-card h3 { margin-top:0; }
-        #anpa-estrutura-editor .est-table-wrap { overflow-x:auto; }
-        #anpa-estrutura-editor table input[type="text"] { min-width:8rem; width:100%; }
-        #anpa-estrutura-editor .est-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:1rem; }
-        #anpa-estrutura-editor .est-status { min-height:1.5em; white-space:pre-line; }
-        @media (max-width: 782px) {
-            #anpa-estrutura-editor .est-editor-card { padding:.75rem; }
-            #anpa-estrutura-editor table input[type="text"] { min-width:7rem; }
-        }
-        </style>';
 
         echo '<p class="description">' . esc_html__( 'Esta páxina garda niveis, aulas e horarios de comedor. Os grupos de actividades gárdanse por separado no seu propio editor.', 'anpa-socios' ) . '</p>';
 
-        echo '<section class="est-editor-card" aria-labelledby="est-horarios-title">';
-        echo '<h3 id="est-horarios-title">' . esc_html__( 'Horarios de comedor', 'anpa-socios' ) . '</h3>';
+        echo '<section class="anpa-ui-card" aria-labelledby="est-horarios-title">';
+        echo '<h2 id="est-horarios-title">' . esc_html__( 'Horarios de comedor', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
         echo '<p class="description">' . esc_html__( 'Crea ou modifica os horarios de comedor. Garda esta sección antes de asignar un horario novo a un nivel.', 'anpa-socios' ) . '</p>';
-        echo '<div class="est-table-wrap"><table class="widefat striped"><thead><tr>';
+        echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr>';
         echo '<th>' . esc_html__( 'Nome', 'anpa-socios' ) . ' <span class="anpa-required" aria-hidden="true">*</span></th>';
         echo '<th>' . esc_html__( 'Inicio', 'anpa-socios' ) . ' <span class="anpa-required" aria-hidden="true">*</span></th>';
         echo '<th>' . esc_html__( 'Fin', 'anpa-socios' ) . ' <span class="anpa-required" aria-hidden="true">*</span></th>';
@@ -169,19 +156,19 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
             printf( '<td><input type="time" class="est-horario-inicio" value="%s" required></td>', esc_attr( $horario['inicio'] ) );
             printf( '<td><input type="time" class="est-horario-fin" value="%s" required></td>', esc_attr( $horario['fin'] ) );
             printf( '<td><input type="number" class="est-horario-orde small-text" value="%d" min="1" step="1"></td>', (int) $horario['orde'] );
-            echo '<td><button type="button" class="button button-small est-eliminar-horario">' . esc_html__( 'Eliminar', 'anpa-socios' ) . '</button></td></tr>';
+            echo '<td><button type="button" class="button button-small button-link-delete est-eliminar-horario">' . esc_html__( 'Eliminar', 'anpa-socios' ) . '</button></td></tr>';
         }
         echo '</tbody></table></div>';
         echo '<div class="est-actions">';
         echo '<button type="button" id="anpa-est-add-horario" class="button">' . esc_html__( 'Engadir horario', 'anpa-socios' ) . '</button>';
         echo '<button type="button" id="anpa-est-gardar-horarios" class="button button-primary">' . esc_html__( 'Gardar horarios de comedor', 'anpa-socios' ) . '</button>';
         echo '<span id="anpa-est-horarios-status" class="est-status" aria-live="polite"></span></div>';
-        echo '</section>';
+        echo '</div></section>';
 
-        echo '<section class="est-editor-card" aria-labelledby="est-niveis-title">';
-        echo '<h3 id="est-niveis-title">' . esc_html__( 'Niveis e aulas', 'anpa-socios' ) . '</h3>';
+        echo '<section class="anpa-ui-card" aria-labelledby="est-niveis-title">';
+        echo '<h2 id="est-niveis-title">' . esc_html__( 'Niveis e aulas', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
         echo '<p class="description">' . esc_html__( 'Modifica os niveis, as aulas e as asignacións de comedor. A última aula crea ou reactiva as aulas desde A ata esa letra.', 'anpa-socios' ) . '</p>';
-        echo '<div class="est-table-wrap"><table class="widefat striped"><thead><tr>';
+        echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table"><thead><tr>';
         echo '<th>' . esc_html__( 'Nivel', 'anpa-socios' ) . ' <span class="anpa-required" aria-hidden="true">*</span></th>';
         echo '<th>' . esc_html__( 'Idade alumnado', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Última aula', 'anpa-socios' ) . '</th>';
         echo '<th>' . esc_html__( 'Horario de comedor', 'anpa-socios' ) . '</th><th>' . esc_html__( 'Acción', 'anpa-socios' ) . '</th>';
@@ -202,7 +189,7 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                 printf( '<option value="%s"%s>%s (%s–%s)</option>', esc_attr( $key ), selected( $nivel_horario_id, (int) $horario['id'], false ), esc_html( $horario['nome'] ), esc_html( $horario['inicio'] ), esc_html( $horario['fin'] ) );
             }
             echo '</select></td>';
-            printf( '<td><button type="button" class="button button-small est-eliminar-nivel" data-id="%d">%s</button></td>', $nid, esc_html__( 'Eliminar', 'anpa-socios' ) );
+            printf( '<td><button type="button" class="button button-small button-link-delete est-eliminar-nivel" data-id="%d">%s</button></td>', $nid, esc_html__( 'Eliminar', 'anpa-socios' ) );
             echo '</tr>';
         }
         echo '</tbody></table></div>';
@@ -210,7 +197,7 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
         echo '<button type="button" id="anpa-est-add-nivel" class="button">' . esc_html__( 'Novo nivel', 'anpa-socios' ) . '</button>';
         echo '<button type="button" id="anpa-est-gardar-niveis" class="button button-primary">' . esc_html__( 'Gardar cambios nos niveis', 'anpa-socios' ) . '</button>';
         echo '<span id="anpa-est-niveis-status" class="est-status" aria-live="polite"></span></div>';
-        echo '</section></div>';
+        echo '</div></section></div>';
 
         // ── Inline JS: batch structure editor ────────────────────
         $rest_url = rest_url( ANPA_Socios_Admin_REST::REST_NAMESPACE . '/estrutura' );
@@ -512,7 +499,7 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                         '<td><input type="time" class="est-horario-inicio" value="' + escapeHtml( horario.inicio ) + '" required></td>' +
                         '<td><input type="time" class="est-horario-fin" value="' + escapeHtml( horario.fin ) + '" required></td>' +
                         '<td><input type="number" class="est-horario-orde small-text" value="' + escapeHtml( horario.orde ) + '" min="1" step="1"></td>' +
-                        '<td><button type="button" class="button button-small est-eliminar-horario">' + labelDelete + '</button></td>' +
+                        '<td><button type="button" class="button button-small button-link-delete est-eliminar-horario">' + labelDelete + '</button></td>' +
                     '</tr>';
             }
 
@@ -525,7 +512,7 @@ final class ANPA_Socios_Estrutura_Escolar_Page {
                         '<td><input type="number" class="est-nivel-orde small-text" value="' + escapeHtml( nivel.orde ) + '" min="1" step="1"></td>' +
                         '<td><select class="est-nivel-ultima">' + buildClassroomOptionsHtml( selectedLast ) + '</select></td>' +
                         '<td><select class="est-horario-select"><option value="">' + labelBlankHorario + '</option></select></td>' +
-                        '<td><button type="button" class="button button-small est-eliminar-nivel">' + labelDelete + '</button></td>' +
+                        '<td><button type="button" class="button button-small button-link-delete est-eliminar-nivel">' + labelDelete + '</button></td>' +
                     '</tr>';
             }
 

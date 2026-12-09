@@ -88,8 +88,8 @@ final class ANPA_Socios_Xunta_Directiva_Page {
 			echo '<option value="' . esc_attr( $s ) . '">';
 		}
 		echo '</datalist>';
-		echo '<table class="widefat striped" style="max-width:760px"><thead><tr>'
-			. '<th scope="col" style="width:5em">' . esc_html__( 'Orde', 'anpa-socios' ) . '</th>'
+		echo '<div class="anpa-ui-table-scroll anpa-ui-w-760"><table class="anpa-ui-table"><thead><tr>'
+			. '<th scope="col" class="anpa-ui-w-orde">' . esc_html__( 'Orde', 'anpa-socios' ) . '</th>'
 			. '<th scope="col">' . esc_html__( 'Cargo', 'anpa-socios' ) . '</th>'
 			. '<th scope="col">' . esc_html__( 'Nome e apelidos', 'anpa-socios' ) . '</th>'
 			. '</tr></thead><tbody>';
@@ -102,7 +102,7 @@ final class ANPA_Socios_Xunta_Directiva_Page {
 				. '<td><input type="text" name="cargos[' . $i . '][nome]" value="' . esc_attr( $r['nome'] ) . '" class="regular-text" maxlength="120" aria-label="' . esc_attr__( 'Nome e apelidos', 'anpa-socios' ) . '"></td>'
 				. '</tr>';
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 		submit_button( __( 'Gardar cargos', 'anpa-socios' ) );
 		echo '</form>';
 	}

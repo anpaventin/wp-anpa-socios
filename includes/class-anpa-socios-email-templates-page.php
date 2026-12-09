@@ -78,7 +78,7 @@ final class ANPA_Socios_Email_Templates_Page {
 		$edit_id = isset( $_GET['edit'] ) ? sanitize_text_field( wp_unslash( $_GET['edit'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		echo '<div class="wrap anpa-templates-wrap">';
+		echo '<div class="wrap anpa-cfg anpa-templates-wrap">';
 		echo '<h1>' . esc_html__( 'Plantillas dos correos', 'anpa-socios' ) . '</h1>';
 		// 1.111.0: reached from Axustes xerais → Correos e avisos (no side menu entry).
 		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=anpa-socios-settings&tab=correos' ) ) . '">' . esc_html__( '← Axustes xerais → Correos e avisos', 'anpa-socios' ) . '</a></p>';
@@ -152,9 +152,9 @@ final class ANPA_Socios_Email_Templates_Page {
 		$buscar = isset( $_GET[ self::QS_BUSCAR ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::QS_BUSCAR ] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		echo '<p>' . esc_html__( 'Estes son os correos que a web envía soa. Podes cambiar o asunto e o texto de cada un: o cambio vale para os seguintes envíos. «Restaurar» volve ao texto orixinal.', 'anpa-socios' ) . '</p>';
+		echo '<p class="anpa-ui-help">' . esc_html__( 'Estes son os correos que a web envía soa. Podes cambiar o asunto e o texto de cada un: o cambio vale para os seguintes envíos. «Restaurar» volve ao texto orixinal.', 'anpa-socios' ) . '</p>';
 
-		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" style="margin:12px 0">';
+		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '" class="anpa-plantillas-buscar">';
 		echo '<input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" />';
 		echo '<label for="anpa-plantillas-buscar">' . esc_html__( 'Buscar un correo:', 'anpa-socios' ) . '</label> ';
 		echo '<input type="search" id="anpa-plantillas-buscar" name="' . esc_attr( self::QS_BUSCAR ) . '" value="' . esc_attr( $buscar ) . '" placeholder="' . esc_attr( __( 'p. ex. baixa, oferta, empresa', 'anpa-socios' ) ) . '" /> ';
@@ -175,14 +175,14 @@ final class ANPA_Socios_Email_Templates_Page {
 
 		// 1.111.0: grouped by module, with a title instead of the internal code.
 		foreach ( ANPA_Socios_Plantillas_Catalogo::agrupar( $ids ) as $grupo ) {
-			echo '<h2>' . esc_html( $grupo['titulo'] ) . '</h2>';
-			echo '<table class="wp-list-table widefat fixed striped">';
+			echo '<section class="anpa-ui-card"><h2>' . esc_html( $grupo['titulo'] ) . '</h2>';
+			echo '<div class="anpa-ui-table-scroll"><table class="anpa-ui-table anpa-plantillas-taboa">';
 			echo '<thead><tr>';
-			echo '<th scope="col" style="width:30%">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th>';
+			echo '<th scope="col">' . esc_html__( 'Correo', 'anpa-socios' ) . '</th>';
 			echo '<th scope="col">' . esc_html__( 'Cando se envía', 'anpa-socios' ) . '</th>';
-			echo '<th scope="col" style="width:20%">' . esc_html__( 'A quen', 'anpa-socios' ) . '</th>';
-			echo '<th scope="col" style="width:8%">' . esc_html__( 'Estado', 'anpa-socios' ) . '</th>';
-			echo '<th scope="col" style="width:16%">' . esc_html__( 'Accións', 'anpa-socios' ) . '</th>';
+			echo '<th scope="col">' . esc_html__( 'A quen', 'anpa-socios' ) . '</th>';
+			echo '<th scope="col">' . esc_html__( 'Estado', 'anpa-socios' ) . '</th>';
+			echo '<th scope="col" class="anpa-ui-table__actions">' . esc_html__( 'Accións', 'anpa-socios' ) . '</th>';
 			echo '</tr></thead><tbody>';
 
 			foreach ( array_keys( $grupo['plantillas'] ) as $id ) {
@@ -197,8 +197,9 @@ final class ANPA_Socios_Email_Templates_Page {
 				echo '</td>';
 				echo '<td>' . esc_html( $ficha['cando'] ) . '</td>';
 				echo '<td>' . esc_html( $ficha['destinatarios'] ) . '</td>';
-				echo '<td>' . esc_html( self::estado( $id ) ) . '</td>';
-				echo '<td><a class="button button-small" href="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG . '&edit=' . $id ) ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
+				// 1.136.0: the state is a badge (edited = ok, original = neutral), same text.
+				echo '<td><span class="anpa-ui-badge anpa-ui-badge--' . ( ANPA_Socios_Email_Template_Store::editada( $id ) ? 'ok' : 'neutral' ) . '">' . esc_html( self::estado( $id ) ) . '</span></td>';
+				echo '<td class="anpa-ui-table__actions"><a class="button button-small" href="' . esc_url( admin_url( 'admin.php?page=' . self::SLUG . '&edit=' . $id ) ) . '">' . esc_html__( 'Editar', 'anpa-socios' ) . '</a> ';
 				if ( ANPA_Socios_Email_Template_Store::editada( $id ) ) {
 					self::render_restore_form( $id );
 				}
@@ -206,7 +207,7 @@ final class ANPA_Socios_Email_Templates_Page {
 				echo '</tr>';
 			}
 
-			echo '</tbody></table>';
+			echo '</tbody></table></div></section>';
 		}
 	}
 
@@ -218,10 +219,10 @@ final class ANPA_Socios_Email_Templates_Page {
 	 * @return void
 	 */
 	private static function render_restore_form( string $id ): void {
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . ANPA_Socios_Email_Template_Actions::ACTION_RESTORE ) ) . '" style="display:inline" onsubmit="return confirm(' . esc_attr( (string) wp_json_encode( __( 'Volver ao texto orixinal deste correo? Pérdese o texto editado.', 'anpa-socios' ) ) ) . ');">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . ANPA_Socios_Email_Template_Actions::ACTION_RESTORE ) ) . '" class="anpa-ui-inline" onsubmit="return confirm(' . esc_attr( (string) wp_json_encode( __( 'Volver ao texto orixinal deste correo? Pérdese o texto editado.', 'anpa-socios' ) ) ) . ');">';
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 		echo '<input type="hidden" name="template_id" value="' . esc_attr( $id ) . '" />';
-		echo '<button type="submit" class="button button-small">' . esc_html__( 'Restaurar', 'anpa-socios' ) . '</button>';
+		echo '<button type="submit" class="button button-small button-link-delete">' . esc_html__( 'Restaurar', 'anpa-socios' ) . '</button>';
 		echo '</form>';
 	}
 
@@ -356,23 +357,7 @@ final class ANPA_Socios_Email_Templates_Page {
 		$borrador = ANPA_Socios_Email_Template_Actions::tomar_borrador( $id );
 		$valores  = null === $borrador ? $gardado : array( 'subject' => $borrador['subject'], 'html' => $borrador['html'] );
 
-		echo '<style>'
-			. '.anpa-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}'
-			. '.anpa-chip.button{height:auto;line-height:1.4;padding:4px 8px;text-align:left;white-space:normal}'
-			. '.anpa-chip code{background:transparent;padding:0}'
-			. '.anpa-chip-exemplo{display:block;color:#646970;font-size:11px}'
-			. '.anpa-chip-obrigatoria.button{border-color:#b32d2e}'
-			. '.anpa-obrigatoria{color:#b32d2e;font-weight:600}'
-			. '.anpa-toolbar{margin:0 0 6px}'
-			. '#anpa-plantilla-previa iframe{width:100%;max-width:760px;height:520px;border:1px solid #c3c4c7;background:#fff}'
-			. '.anpa-dif{list-style:none;margin:0;padding:0;font-family:monospace;font-size:12px;overflow-wrap:anywhere}'
-			. '.anpa-dif li{margin:0;padding:2px 6px}'
-			. '.anpa-dif .anpa-dif-quitada{background:#fcf0f1}'
-			. '.anpa-dif .anpa-dif-engadida{background:#edfaef}'
-			. '.anpa-orixinal pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7f7;padding:8px}'
-			. '</style>';
-
-		echo '<h2>' . sprintf( esc_html__( 'Editando: %s', 'anpa-socios' ), esc_html( ANPA_Socios_Plantillas_Catalogo::titulo( $id ) ) ) . ' <small>(' . esc_html( self::estado( $id ) ) . ')</small></h2>';
+		echo '<section class="anpa-ui-card"><h2>' . sprintf( esc_html__( 'Editando: %s', 'anpa-socios' ), esc_html( ANPA_Socios_Plantillas_Catalogo::titulo( $id ) ) ) . ' <span class="anpa-ui-badge anpa-ui-badge--' . ( ANPA_Socios_Email_Template_Store::editada( $id ) ? 'ok' : 'neutral' ) . '">' . esc_html( self::estado( $id ) ) . '</span></h2><div class="anpa-ui-card__body">';
 		if ( '' !== $ficha['cando'] ) {
 			echo '<p><strong>' . esc_html__( 'Cando se envía:', 'anpa-socios' ) . '</strong> ' . esc_html( $ficha['cando'] ) . '</p>';
 		}
@@ -425,31 +410,34 @@ final class ANPA_Socios_Email_Templates_Page {
 		echo '<p class="screen-reader-text" id="anpa-plantilla-estado" role="status" aria-live="polite"></p>';
 
 		echo '</form>';
+		echo '</div></section>';
 
 		// 1.114.0 (paso 2): live preview, shown by the script. Nothing is stored or sent.
-		echo '<div id="anpa-plantilla-previa" hidden>';
-		echo '<h3>' . esc_html__( 'Vista previa', 'anpa-socios' ) . '</h3>';
+		echo '<section class="anpa-ui-card" id="anpa-plantilla-previa" hidden>';
+		echo '<h2>' . esc_html__( 'Vista previa', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
 		echo '<p class="description">' . esc_html__( 'Así sairía o correo co texto que tes escrito agora (aínda sen gardar), co nome, o contacto e as ligazóns reais da asociación e datos de exemplo. Actualízase só mentres escribes.', 'anpa-socios' ) . '</p>';
 		echo '<div class="notice notice-error inline" id="anpa-previa-erro" role="alert" hidden><p></p></div>';
 		echo '<div class="notice notice-warning inline" id="anpa-previa-aviso" role="status" aria-live="polite" hidden><p></p></div>';
 		echo '<p><strong>' . esc_html__( 'Asunto:', 'anpa-socios' ) . '</strong> <span id="anpa-previa-asunto"></span></p>';
 		echo '<iframe id="anpa-previa-marco" title="' . esc_attr__( 'Vista previa do correo', 'anpa-socios' ) . '" sandbox="" referrerpolicy="no-referrer"></iframe>';
-		echo '</div>';
+		echo '</div></section>';
 
 		self::render_orixinal( $orixinal, $gardado );
 
 		// 1.114.0: test send of the stored template, only to the signed-in admin.
-		echo '<h3>' . esc_html__( 'Envíame unha proba', 'anpa-socios' ) . '</h3>';
+		echo '<section class="anpa-ui-card"><h2>' . esc_html__( 'Envíame unha proba', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
 		echo '<p class="description">' . esc_html__( 'Envía este correo, tal como está gardado, só ao teu propio correo, co asunto empezando por «[PROBA]». Leva o nome, o contacto e as ligazóns reais da asociación e datos de exemplo inventados para as persoas, actividades e datas. Garda antes os cambios que queiras probar.', 'anpa-socios' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php?action=' . ANPA_Socios_Email_Template_Actions::ACTION_PROBA ) ) . '">';
 		wp_nonce_field( self::NONCE_ACTION, self::NONCE_FIELD );
 		echo '<input type="hidden" name="template_id" value="' . esc_attr( $id ) . '" />';
 		echo '<button type="submit" class="button">' . esc_html__( 'Envíame unha proba', 'anpa-socios' ) . '</button>';
 		echo '</form>';
+		echo '</div></section>';
 
 		if ( ANPA_Socios_Email_Template_Store::editada( $id ) ) {
-			echo '<h3>' . esc_html__( 'Volver ao texto orixinal', 'anpa-socios' ) . '</h3>';
+			echo '<section class="anpa-ui-card"><h2>' . esc_html__( 'Volver ao texto orixinal', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
 			self::render_restore_form( $id );
+			echo '</div></section>';
 		}
 	}
 

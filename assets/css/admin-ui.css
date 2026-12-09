@@ -164,8 +164,6 @@
 .anpa-ui-table-scroll > .anpa-ui-table { margin-bottom: 0; min-width: 100%; width: auto; }
 .anpa-cfg .anpa-ui-table-scroll input.small-text, .anpa-cfg .anpa-ui-table-scroll input[type="text"].small-text, .anpa-cfg .anpa-libros-table input, .anpa-cfg .anpa-comedor-table input { min-width: 90px; }
 .anpa-cfg .anpa-ui-table-scroll input.regular-text { min-width: 200px; }
-/* The board (Xunta directiva) table sits directly in its form: it scrolls itself */
-.anpa-cfg form.anpa-form > table.widefat { display: block; max-width: 100%; overflow-x: auto; }
 .anpa-cfg h3.anpa-ui-subhead { margin: 18px 0 6px; font-size: 13px; font-weight: 600; line-height: 1.4; color: #1d2327; }
 .anpa-cfg .anpa-ui-card h3.anpa-ui-subhead:first-child { margin-top: 0; }
 /* Same specificity as the other .anpa-cfg card rules, so the accent shows */
@@ -177,3 +175,72 @@
 
 /* ── 1.136.0 · Colaboradores: numeric cells ── */
 .anpa-ui-table .anpa-ui-num { text-align: right; }
+
+/* ── 1.136.0 · Módulos, Estrutura escolar, Asistente, Xunta directiva, Plantillas ── */
+.anpa-ui-w-860 { max-width: 860px; }
+.anpa-ui-w-760 { max-width: 760px; }
+.anpa-ui-inline { display: inline; }
+.anpa-ui-table th.anpa-ui-w-orde { width: 5em; }
+.anpa-ui-card h2 .anpa-ui-badge { margin-left: .5em; vertical-align: middle; }
+
+/* Módulos: grid of module cards */
+.anpa-modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1100px; }
+.anpa-modulos .anpa-ui-card { margin: 0; }
+
+/* Estrutura escolar editor */
+#anpa-estrutura-editor .anpa-required { color: #b42318; font-weight: 700; }
+#anpa-estrutura-editor table input[type="text"] { min-width: 8rem; width: 100%; }
+#anpa-estrutura-editor .est-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: 1rem; }
+#anpa-estrutura-editor .est-status { min-height: 1.5em; white-space: pre-line; }
+@media (max-width: 782px) {
+	#anpa-estrutura-editor table input[type="text"] { min-width: 7rem; }
+}
+
+/* Asistente de configuración */
+.anpa-asistente .anpa-ui-card.anpa-asistente-paso { max-width: 860px; }
+.anpa-asistente-aviso form { margin: 0 0 .6em; }
+.anpa-asistente-progreso ol { display: flex; flex-wrap: wrap; gap: .3em .6em; margin: 1em 0 .4em; padding: 0; list-style: none; counter-reset: paso; }
+.anpa-asistente-progreso li { counter-increment: paso; margin: 0; padding: .2em .7em; border-radius: 3px; background: #f0f0f1; color: #50575e; font-size: .9em; }
+.anpa-asistente-progreso li::before { content: counter(paso) ". "; }
+.anpa-asistente-progreso li.feito { background: #edfaef; color: #00591a; }
+.anpa-asistente-progreso li.actual { background: #2271b1; color: #fff; font-weight: 600; }
+.anpa-asistente-conta { font-size: 1.05em; font-weight: 600; margin: .4em 0; }
+.anpa-asistente-opcion { border-top: 1px solid #e2e4e7; margin: 0; padding: .8em 0 .4em; }
+.anpa-asistente-opcion legend { font-weight: 600; font-size: 1.05em; padding: .6em 0 0; }
+.anpa-asistente-valores { display: grid; grid-template-columns: max-content 1fr; gap: .2em 1em; margin: .4em 0; }
+.anpa-asistente-valores dt { font-weight: 600; }
+.anpa-asistente-valores dd { margin: 0; }
+.anpa-asistente-escolla { margin: .2em 0; }
+.anpa-asistente-falta { color: #b32d2e; }
+.anpa-asistente-botons { margin-top: 1.2em; }
+.anpa-asistente-pasos-plugin { margin: .4em 0 .6em 1.6em; }
+.anpa-asistente .form-table.anpa-asistente-campo { margin: .3em 0; }
+.anpa-asistente .form-table.anpa-asistente-campo th { width: 200px; padding: .8em .8em .8em 0; }
+.anpa-asistente .form-table.anpa-asistente-campo td { padding: .6em 0; }
+.anpa-asistente-xanela { width: min(1100px, 94vw); height: 88vh; max-height: 88vh; padding: 0; border: 0; border-radius: 6px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); }
+.anpa-asistente-xanela[open] { display: flex; flex-direction: column; }
+.anpa-asistente-xanela::backdrop { background: rgba(0, 0, 0, .45); }
+.anpa-xanela-cabeceira { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .6em 1em; border-bottom: 1px solid #e2e4e7; background: #f6f7f7; }
+.anpa-xanela-cabeceira h2 { margin: 0; font-size: 1.1em; }
+.anpa-xanela-axuda { margin: .4em 1em; }
+.anpa-asistente-xanela iframe { flex: 1; width: 100%; border: 0; background: #f0f0f1; }
+@media (max-width: 600px) { .anpa-asistente-valores { grid-template-columns: 1fr; } }
+
+/* Plantillas dos correos */
+.anpa-plantillas-buscar { margin: 12px 0; }
+.anpa-plantillas-taboa th:first-child { width: 30%; }
+.anpa-plantillas-taboa th:nth-child(3) { width: 20%; }
+.anpa-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.anpa-chip.button { height: auto; line-height: 1.4; padding: 4px 8px; text-align: left; white-space: normal; }
+.anpa-chip code { background: transparent; padding: 0; }
+.anpa-chip-exemplo { display: block; color: #646970; font-size: 11px; }
+.anpa-chip-obrigatoria.button { border-color: #b32d2e; }
+.anpa-obrigatoria { color: #b32d2e; font-weight: 600; }
+.anpa-toolbar { margin: 0 0 6px; }
+#anpa-plantilla-previa iframe { width: 100%; max-width: 760px; height: 520px; border: 1px solid #c3c4c7; background: #fff; }
+.anpa-dif { list-style: none; margin: 0; padding: 0; font-family: monospace; font-size: 12px; overflow-wrap: anywhere; }
+.anpa-dif li { margin: 0; padding: 2px 6px; }
+.anpa-dif .anpa-dif-quitada { background: #fcf0f1; }
+.anpa-dif .anpa-dif-engadida { background: #edfaef; }
+.anpa-orixinal pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7f7; padding: 8px; }
+.anpa-orixinal { margin: 0 0 16px; }

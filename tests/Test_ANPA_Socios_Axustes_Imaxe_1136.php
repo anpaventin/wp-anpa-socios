@@ -123,8 +123,9 @@ final class Test_ANPA_Socios_Axustes_Imaxe_1136 extends TestCase {
 			$this->assertStringContainsString( '</tbody></table></div>', $f, $fn );
 			$this->assertStringContainsString( 'document.querySelector(".' . $tabla . ' tbody")', $f, 'new rows go into the same tbody' );
 		}
-		// The Xunta directiva table is in another file: its form table scrolls through CSS.
-		$this->assertStringContainsString( '.anpa-cfg form.anpa-form > table.widefat { display: block;', $this->css() );
+		// 1.136.0 (step 4b): the Xunta directiva table now has its own .anpa-ui-table-scroll
+		// wrapper (see Test_ANPA_Socios_Paxinas_Imaxe_1136), so the display:block CSS trick is gone.
+		$this->assertStringNotContainsString( 'form.anpa-form > table.widefat', $this->css() );
 		$css = $this->css();
 		$this->assertMatchesRegularExpression( '/\.anpa-ui-table-scroll\s*\{[^}]*overflow-x:\s*auto/', $css );
 		$this->assertMatchesRegularExpression( '/anpa-libros-table input[^{]*\{[^}]*min-width:\s*90px/', $css );

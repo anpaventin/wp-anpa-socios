@@ -372,8 +372,8 @@ final class ANPA_Socios_Modulos {
 		}
 		$def  = self::modulo_da_paxina();
 		$nome = null !== $def ? (string) $def['nome'] : __( 'Módulo', 'anpa-socios' );
-		echo '<div class="wrap"><h1>' . esc_html( $nome ) . '</h1>';
-		echo '<div class="notice notice-warning inline" style="max-width:860px"><p>' . esc_html__( 'Este módulo está apagado. Pódese activar en Axustes xerais → Módulos.', 'anpa-socios' ) . '</p></div>';
+		echo '<div class="wrap anpa-cfg"><h1>' . esc_html( $nome ) . '</h1>';
+		echo '<div class="notice notice-warning inline anpa-ui-w-860"><p>' . esc_html__( 'Este módulo está apagado. Pódese activar en Axustes xerais → Módulos.', 'anpa-socios' ) . '</p></div>';
 		echo '<p><a class="button button-primary" href="' . esc_url( self::url_modulos() ) . '">' . esc_html__( 'Ir a Axustes xerais → Módulos', 'anpa-socios' ) . '</a></p>';
 		echo '</div>';
 	}
@@ -420,11 +420,11 @@ final class ANPA_Socios_Modulos {
 			return;
 		}
 		$post = admin_url( 'admin-post.php' );
-		echo '<h2>' . esc_html__( 'Módulos', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Os socios e socias son a base do plugin. Cada módulo engade unha parte que a asociación pode usar ou non. Un módulo apagado desaparece do menú e das páxinas da web, pero os seus datos consérvanse: se se activa de novo, está todo como estaba.', 'anpa-socios' ) . '</p>';
+		echo '<section class="anpa-ui-card"><h2>' . esc_html__( 'Módulos', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
+		echo '<p class="description anpa-ui-w-860">' . esc_html__( 'Os socios e socias son a base do plugin. Cada módulo engade unha parte que a asociación pode usar ou non. Un módulo apagado desaparece do menú e das páxinas da web, pero os seus datos consérvanse: se se activa de novo, está todo como estaba.', 'anpa-socios' ) . '</p>';
 		// 1.113.0: the setup wizard goes through the modules too.
 		echo '<p>' . esc_html__( 'O asistente de configuración repasa os módulos e os axustes de cada un, paso a paso.', 'anpa-socios' ) . ' <a class="button" href="' . esc_url( ANPA_Socios_Asistente_Page::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
-		echo '<style>.anpa-modulos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;max-width:1100px}.anpa-modulos .card{margin:0;max-width:none}.anpa-modulo-estado{display:inline-block;margin-left:.5em;padding:.1em .6em;border-radius:3px;font-size:.85em;font-weight:600;vertical-align:middle}.anpa-modulo-estado-activo{background:#edfaef;color:#00591a}.anpa-modulo-estado-apagado{background:#f0f0f1;color:#50575e}.anpa-modulo-estado-sempre{background:#f0f6fc;color:#0a4b78}</style>';
+		echo '</div></section>';
 		echo '<div class="anpa-modulos">';
 		foreach ( self::todos() as $id => $def ) {
 			self::render_tarxeta( (string) $id, $def, $post );
@@ -448,13 +448,19 @@ final class ANPA_Socios_Modulos {
 			ANPA_Socios_Modulos_Regras::ACTIVO  => __( 'Activo', 'anpa-socios' ),
 			ANPA_Socios_Modulos_Regras::APAGADO => __( 'Apagado', 'anpa-socios' ),
 		);
+		// 1.136.0: the state is a badge (on = ok, off = neutral), the text is the same.
+		$insignias = array(
+			ANPA_Socios_Modulos_Regras::SEMPRE  => 'ok',
+			ANPA_Socios_Modulos_Regras::ACTIVO  => 'ok',
+			ANPA_Socios_Modulos_Regras::APAGADO => 'neutral',
+		);
 		$pode = true;
 		if ( ( $activo || ANPA_Socios_Modulos_Regras::SEMPRE === $estado ) && is_callable( $def['pode_apagarse'] ) ) {
 			$pode = call_user_func( $def['pode_apagarse'] );
 		}
 
-		echo '<section class="card anpa-modulo" id="modulo-' . esc_attr( $id ) . '">';
-		echo '<h3>' . esc_html( (string) $def['nome'] ) . ' <span class="anpa-modulo-estado anpa-modulo-estado-' . esc_attr( $estado ) . '">' . esc_html( $textos[ $estado ] ) . '</span></h3>';
+		echo '<section class="anpa-ui-card anpa-modulo" id="modulo-' . esc_attr( $id ) . '">';
+		echo '<h2>' . esc_html( (string) $def['nome'] ) . ' <span class="anpa-ui-badge anpa-ui-badge--' . esc_attr( $insignias[ $estado ] ) . '">' . esc_html( $textos[ $estado ] ) . '</span></h2><div class="anpa-ui-card__body">';
 		echo '<p>' . esc_html( (string) $def['descricion'] ) . '</p>';
 		$rec = $def['recomendado'];
 		echo '<p><strong>' . esc_html__( 'Recomendación:', 'anpa-socios' ) . '</strong> '
@@ -487,7 +493,7 @@ final class ANPA_Socios_Modulos {
 				sprintf( __( 'Ir a %s', 'anpa-socios' ), (string) $def['nome'] )
 			) . '</a></p>';
 		}
-		echo '</section>';
+		echo '</div></section>';
 	}
 
 	/**

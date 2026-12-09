@@ -292,7 +292,7 @@ final class ANPA_Socios_Asistente_Page {
 				? __( 'A última actualización trouxo opcións novas. O asistente de configuración pode repasar só esas, cun valor recomendado para cada unha.', 'anpa-socios' )
 				: __( 'Hai un asistente que repasa a configuración paso a paso e recomenda un valor para cada opción. Non cambia nada sen que o escollas.', 'anpa-socios' )
 		) . '</p>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:0 0 .6em">';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<a class="button button-primary" href="' . esc_url( self::url( '', $novas ? ANPA_Socios_Asistente::SO_NOVAS : '' ) ) . '">' . esc_html( $novas ? __( 'Repasar as opcións novas', 'anpa-socios' ) : __( 'Abrir o asistente', 'anpa-socios' ) ) . '</a> ';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACCION_DESCARTAR ) . '">';
 		echo '<input type="hidden" name="volver" value="' . esc_attr( $page ) . '">';
@@ -539,10 +539,8 @@ final class ANPA_Socios_Asistente_Page {
 			self::gardar_estado( ANPA_Socios_Asistente::abrir( ANPA_Socios_Modulos::estado_asistente() ) );
 		}
 
-		echo '<div class="wrap anpa-asistente">';
-		echo self::estilos(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS.
-		echo '<h1>' . esc_html__( 'Asistente de configuración', 'anpa-socios' ) . '</h1>';
-		echo '<p class="description">' . esc_html__( 'Repasa a configuración paso a paso. En cada opción ves que fai, o valor que ten agora e o recomendado co porqué. Non se cambia nada que non escollas: «Deixar como está» vén sempre marcado, os campos veñen co valor que teñen agora e podes saltar calquera paso.', 'anpa-socios' ) . '</p>';
+		echo '<div class="wrap anpa-cfg anpa-asistente">';
+		echo '<div class="anpa-ui-header"><h1>' . esc_html__( 'Asistente de configuración', 'anpa-socios' ) . '</h1><p class="anpa-ui-header__lead">' . esc_html__( 'Repasa a configuración paso a paso. En cada opción ves que fai, o valor que ten agora e o recomendado co porqué. Non se cambia nada que non escollas: «Deixar como está» vén sempre marcado, os campos veñen co valor que teñen agora e podes saltar calquera paso.', 'anpa-socios' ) . '</p></div><hr class="wp-header-end">';
 		$estado = ANPA_Socios_Modulos::estado_asistente();
 		if ( ANPA_Socios_Asistente::SO_NOVAS === $so ) {
 			echo '<div class="notice notice-info inline"><p>' . esc_html(
@@ -639,8 +637,8 @@ final class ANPA_Socios_Asistente_Page {
 		echo '<input type="hidden" name="paso" value="' . esc_attr( $paso['id'] ) . '">';
 		echo '<input type="hidden" name="so" value="' . esc_attr( $so ) . '">';
 		wp_nonce_field( self::ACCION . '_' . $paso['id'] );
-		echo '<div class="card anpa-asistente-paso">';
-		echo '<h2>' . esc_html( (string) $paso['grupo'] ) . '</h2>';
+		echo '<section class="anpa-ui-card anpa-asistente-paso">';
+		echo '<h2>' . esc_html( (string) $paso['grupo'] ) . '</h2><div class="anpa-ui-card__body">';
 		if ( ANPA_Socios_Asistente::PASO_MODULOS === $paso['id'] ) {
 			echo '<p>' . esc_html__( 'Os socios e socias son a base do plugin; cada módulo engade unha parte que a asociación usa ou non. Apagar un módulo non borra os seus datos.', 'anpa-socios' ) . '</p>';
 			foreach ( ANPA_Socios_Modulos::todos() as $def ) {
@@ -660,7 +658,7 @@ final class ANPA_Socios_Asistente_Page {
 			}
 			self::render_entrada( $e );
 		}
-		echo '</div>';
+		echo '</div></section>';
 
 		echo '<p class="anpa-asistente-botons">';
 		if ( '' !== $pos['anterior'] ) {
@@ -745,8 +743,8 @@ final class ANPA_Socios_Asistente_Page {
 	private static function render_resumo( array $pasos, string $so, array $estado ): void {
 		$r = ANPA_Socios_Asistente::resumo( ANPA_Socios_Modulos::pasos_asistente(), self::cambios(), $estado['saltados'] );
 		self::render_progreso( $pasos, count( $pasos ) + 1 );
-		echo '<div class="card anpa-asistente-paso">';
-		echo '<h2>' . esc_html__( 'Resumo', 'anpa-socios' ) . '</h2>';
+		echo '<section class="anpa-ui-card anpa-asistente-paso">';
+		echo '<h2>' . esc_html__( 'Resumo', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
 		if ( array() === $pasos ) {
 			echo '<p>' . esc_html__( 'Non hai opcións que repasar.', 'anpa-socios' ) . '</p>';
 		}
@@ -782,7 +780,7 @@ final class ANPA_Socios_Asistente_Page {
 			}
 			echo '</ul>';
 		}
-		echo '</div>';
+		echo '</div></section>';
 
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACCION ) . '">';
@@ -926,8 +924,8 @@ final class ANPA_Socios_Asistente_Page {
 			return;
 		}
 		$estado = ANPA_Socios_Modulos::estado_asistente();
-		echo '<h2>' . esc_html__( 'Asistente de configuración', 'anpa-socios' ) . '</h2>';
-		echo '<p class="description" style="max-width:860px">' . esc_html__( 'Repasa a configuración paso a paso: en cada opción di que fai, o valor que ten agora e o recomendado co porqué. Non cambia nada sen que o escollas.', 'anpa-socios' ) . '</p>';
+		echo '<section class="anpa-ui-card"><h2>' . esc_html__( 'Asistente de configuración', 'anpa-socios' ) . '</h2><div class="anpa-ui-card__body">';
+		echo '<p class="description anpa-ui-w-860">' . esc_html__( 'Repasa a configuración paso a paso: en cada opción di que fai, o valor que ten agora e o recomendado co porqué. Non cambia nada sen que o escollas.', 'anpa-socios' ) . '</p>';
 		echo '<p>' . esc_html(
 			$estado['feito'] && '' !== $estado['version']
 				/* translators: %s: plugin version */
@@ -935,6 +933,7 @@ final class ANPA_Socios_Asistente_Page {
 				: __( 'Aínda non se rematou nunca.', 'anpa-socios' )
 		) . '</p>';
 		echo '<p><a class="button button-primary" href="' . esc_url( self::url() ) . '">' . esc_html__( 'Lanzar o asistente', 'anpa-socios' ) . '</a></p>';
+		echo '</div></section>';
 	}
 
 	/**
@@ -980,42 +979,5 @@ final class ANPA_Socios_Asistente_Page {
 			. "d.querySelector('.anpa-xanela-pechar').addEventListener('click',function(){d.close();});"
 			. "d.addEventListener('close',function(){var mudou=cargas>1;f.src='about:blank';if(mudou){gardarBorrador();location.href=fm?fm.getAttribute('data-volver'):location.href.replace(/([?&])anpa_msg=[^&#]*&?/,'$1');}});"
 			. "})();</script>";
-	}
-
-	/**
-	 * The little CSS the wizard needs (WordPress admin styles do the rest).
-	 *
-	 * @return string
-	 */
-	private static function estilos(): string {
-		return '<style>
-			.anpa-asistente .card.anpa-asistente-paso { max-width: 860px; padding: .4em 1.4em 1em; }
-			.anpa-asistente-progreso ol { display: flex; flex-wrap: wrap; gap: .3em .6em; margin: 1em 0 .4em; padding: 0; list-style: none; counter-reset: paso; }
-			.anpa-asistente-progreso li { counter-increment: paso; margin: 0; padding: .2em .7em; border-radius: 3px; background: #f0f0f1; color: #50575e; font-size: .9em; }
-			.anpa-asistente-progreso li::before { content: counter(paso) ". "; }
-			.anpa-asistente-progreso li.feito { background: #edfaef; color: #00591a; }
-			.anpa-asistente-progreso li.actual { background: #2271b1; color: #fff; font-weight: 600; }
-			.anpa-asistente-conta { font-size: 1.05em; font-weight: 600; margin: .4em 0; }
-			.anpa-asistente-opcion { border-top: 1px solid #e2e4e7; margin: 0; padding: .8em 0 .4em; }
-			.anpa-asistente-opcion legend { font-weight: 600; font-size: 1.05em; padding: .6em 0 0; }
-			.anpa-asistente-valores { display: grid; grid-template-columns: max-content 1fr; gap: .2em 1em; margin: .4em 0; }
-			.anpa-asistente-valores dt { font-weight: 600; }
-			.anpa-asistente-valores dd { margin: 0; }
-			.anpa-asistente-escolla { margin: .2em 0; }
-			.anpa-asistente-falta { color: #b32d2e; }
-			.anpa-asistente-botons { margin-top: 1.2em; }
-			.anpa-asistente-pasos-plugin { margin: .4em 0 .6em 1.6em; }
-			.anpa-asistente .form-table.anpa-asistente-campo { margin: .3em 0; }
-			.anpa-asistente .form-table.anpa-asistente-campo th { width: 200px; padding: .8em .8em .8em 0; }
-			.anpa-asistente .form-table.anpa-asistente-campo td { padding: .6em 0; }
-			.anpa-asistente-xanela { width: min(1100px, 94vw); height: 88vh; max-height: 88vh; padding: 0; border: 0; border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-			.anpa-asistente-xanela[open] { display: flex; flex-direction: column; }
-			.anpa-asistente-xanela::backdrop { background: rgba(0,0,0,.45); }
-			.anpa-xanela-cabeceira { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .6em 1em; border-bottom: 1px solid #e2e4e7; background: #f6f7f7; }
-			.anpa-xanela-cabeceira h2 { margin: 0; font-size: 1.1em; }
-			.anpa-xanela-axuda { margin: .4em 1em; }
-			.anpa-asistente-xanela iframe { flex: 1; width: 100%; border: 0; background: #f0f0f1; }
-			@media (max-width: 600px) { .anpa-asistente-valores { grid-template-columns: 1fr; } }
-		</style>';
 	}
 }

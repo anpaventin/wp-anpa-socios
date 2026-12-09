@@ -64,7 +64,7 @@ final class Test_ANPA_Socios_Menu_Fase1 extends TestCase {
 	public function test_templates_page_is_grouped_and_reached_from_correos(): void {
 		$page = $this->src( 'includes/class-anpa-socios-email-templates-page.php' );
 		$this->assertStringContainsString( 'ANPA_Socios_Plantillas_Catalogo::agrupar( $ids )', $page );
-		$this->assertStringContainsString( "echo '<h2>' . esc_html( \$grupo['titulo'] ) . '</h2>';", $page );
+		$this->assertStringContainsString( "<section class=\"anpa-ui-card\"><h2>' . esc_html( \$grupo['titulo'] ) . '</h2>", $page );
 		$this->assertStringContainsString( 'ANPA_Socios_Plantillas_Catalogo::titulo( $id )', $page, 'the edit form says which email it is' );
 		$this->assertStringContainsString( 'page=anpa-socios-settings&tab=correos', $page, 'a way back' );
 		$this->assertStringContainsString( 'self::ocultar_do_menu( ANPA_Socios_Email_Templates_Page::SLUG );', $this->src( self::SETTINGS ) );
