@@ -595,7 +595,7 @@ final class ANPA_Socios_Colab_Page {
 			self::enqueue_script( 'anpa-colab-directorio', 'assets/js/colab-directorio.js' );
 		}
 		if ( $acceso ) {
-			$deps = array( self::registrar_qr(), ANPA_Socios_Assets::tabs_script() );
+			$deps = array( self::registrar_qr(), ANPA_Socios_Assets::tabs_script(), ANPA_Socios_Assets::confirmar_script() );
 			// 1.115.0: the badge engine for «O teu distintivo».
 			if ( class_exists( 'ANPA_Socios_Colab_Materiais' ) ) {
 				$deps[] = ANPA_Socios_Colab_Materiais::rexistrar_script();
@@ -603,7 +603,7 @@ final class ANPA_Socios_Colab_Page {
 			self::enqueue_script( 'anpa-colab-portal', 'assets/js/colab-portal.js', $deps );
 		}
 		if ( $caixa ) {
-			$deps   = array( self::registrar_qr() );
+			$deps   = array( self::registrar_qr(), ANPA_Socios_Assets::confirmar_script() );
 			$lector = self::registrar_lector();
 			if ( '' !== $lector ) {
 				$deps[] = $lector;

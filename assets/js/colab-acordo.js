@@ -269,6 +269,16 @@
 		avisarCambio(doc, area);
 	}
 
+	/**
+	 * 1.137.0: asks in the dialog of the document's window: the admin one (anpaConfirmar, admin-dialogo.js),
+	 * else the public one (AnpaConfirmar, anpa-confirmar.js, which falls back to the native question).
+	 */
+	function preguntar(win, o) {
+		if (typeof win.anpaConfirmar === 'function') { return win.anpaConfirmar(o); }
+		if (win.AnpaConfirmar && typeof win.AnpaConfirmar.abrir === 'function') { return win.AnpaConfirmar.abrir(o); }
+		return Promise.resolve(false); // Nothing to ask with: leave the text as it is.
+	}
+
 	/** 1.118.0: the variable buttons and «Restablecer o texto orixinal». */
 	function conectarEditor(doc) {
 		Array.prototype.forEach.call(doc.querySelectorAll('[data-anpa-acordo-var]'), function (b) {
@@ -287,10 +297,18 @@
 				ev.preventDefault();
 				if (area.value === texto) { return; }
 				var pregunta = b.getAttribute('data-anpa-acordo-confirmar') || '';
-				if (area.value !== area.defaultValue && pregunta !== '' && !(doc.defaultView || window).confirm(pregunta)) { return; }
-				area.value = texto;
-				area.focus();
-				avisarCambio(doc, area);
+				var poñer = function () {
+					area.value = texto;
+					area.focus();
+					avisarCambio(doc, area);
+				};
+				if (area.value === area.defaultValue || pregunta === '') { poñer(); return; }
+				preguntar(doc.defaultView || window, {
+					titulo: 'Restaurar o texto orixinal?',
+					texto: pregunta,
+					aceptar: 'Restaurar texto',
+					perigo: true
+				}).then(function (ok) { if (ok) { poñer(); } });
 			});
 		});
 	}

@@ -1933,7 +1933,7 @@
 		});
 		bind('[data-action="carne-renovar"]', 'click', async () => {
 			if (!areaToken || !root.dataset.carneRenovarUrl) { return; }
-			if (!window.confirm(__( 'Se renovas o carné, o QR e o código actuais deixan de funcionar (tamén os impresos ou descargados). Renovalo agora?', 'anpa-socios' ))) {
+			if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Renovar o carné?', 'anpa-socios' ), texto: __( 'Se renovas o carné, o QR e o código actuais deixan de funcionar (tamén os impresos ou descargados). Renovalo agora?', 'anpa-socios' ), aceptar: __( 'Renovar carné', 'anpa-socios' ), perigo: true }))) {
 				return;
 			}
 			const datos = await tokenRequest('POST', root.dataset.carneRenovarUrl, areaToken, {}, root);
@@ -1985,7 +1985,7 @@
 				+ '\u2022 A cota anual do curso xa xerada NON se devolve.\n'
 				+ '\u2022 Avisarase á directiva da túa solicitude.\n\n'
 				+ 'Queres continuar?';
-			if (!window.confirm(warning)) {
+			if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Solicitar a baixa?', 'anpa-socios' ), texto: warning, aceptar: __( 'Solicitar baixa', 'anpa-socios' ), perigo: true }))) {
 				return;
 			}
 			const result = await tokenRequest('POST', root.dataset.baixaUrl, areaToken, {}, root);
@@ -2502,7 +2502,7 @@
 					rex.className = 'anpa-area-secondary';
 					rex.textContent = __( 'Rexeitar a praza', 'anpa-socios' );
 					rex.addEventListener('click', async () => {
-						if (!window.confirm(__( 'Rexeitar esta praza? Segues na lista de espera, pero pasas ao final, e a praza ofrécese á seguinte familia.', 'anpa-socios' ))) { return; }
+						if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Rexeitar a praza?', 'anpa-socios' ), texto: __( 'Rexeitar esta praza? Segues na lista de espera, pero pasas ao final, e a praza ofrécese á seguinte familia.', 'anpa-socios' ), aceptar: __( 'Rexeitar praza', 'anpa-socios' ), perigo: true }))) { return; }
 						const done = await tokenRequest('POST', base + '/oferta/rexeitar', areaToken, {}, root);
 						if (done) { showMessage(root, __( 'Praza rexeitada: segues na lista de espera, ao final.', 'anpa-socios' ), 'success'); await loadExtraescolares(); }
 					});
@@ -2514,7 +2514,7 @@
 					baixa.className = 'anpa-area-secondary anpa-area-danger';
 					baixa.textContent = __( 'Dar de baixa', 'anpa-socios' );
 					baixa.addEventListener('click', async () => {
-						if (!window.confirm('Solicitar a baixa desta actividade?')) { return; }
+						if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Dar de baixa da actividade?', 'anpa-socios' ), texto: 'Solicitar a baixa desta actividade?', aceptar: __( 'Solicitar baixa', 'anpa-socios' ), perigo: true }))) { return; }
 						const done = await tokenRequest('POST', base + '/baixa', areaToken, {}, root);
 						if (done) { showMessage(root, __( 'Solicitude de baixa rexistrada.', 'anpa-socios' ), 'success'); await loadExtraescolares(); }
 					});
@@ -2526,7 +2526,7 @@
 					retirar.className = 'anpa-area-secondary anpa-area-danger';
 					retirar.textContent = __( 'Retirar solicitude', 'anpa-socios' );
 					retirar.addEventListener('click', async () => {
-						if (!window.confirm(__( 'Retirar a solicitude de matrícula? Non se garda ningunha praza.', 'anpa-socios' ))) { return; }
+						if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Retirar a solicitude?', 'anpa-socios' ), texto: __( 'Retirar a solicitude de matrícula? Non se garda ningunha praza.', 'anpa-socios' ), aceptar: __( 'Retirar solicitude', 'anpa-socios' ), perigo: true }))) { return; }
 						const done = await tokenRequest('POST', base + '/baixa', areaToken, {}, root);
 						if (done) { showMessage(root, __( 'Solicitude retirada.', 'anpa-socios' ), 'success'); await loadExtraescolares(); }
 					});
@@ -3066,7 +3066,7 @@
 
 			const deleteId = target.dataset.filloDelete;
 			if (deleteId) {
-				if (!window.confirm('Seguro que queres dar de baixa este fillo/a?')) {
+				if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Dar de baixa o fillo/a?', 'anpa-socios' ), texto: 'Seguro que queres dar de baixa este fillo/a?', aceptar: __( 'Dar de baixa', 'anpa-socios' ), perigo: true }))) {
 					return;
 				}
 				const done = await tokenRequest('DELETE', root.dataset.filloUrl + encodeURIComponent(deleteId), areaToken, null, root);

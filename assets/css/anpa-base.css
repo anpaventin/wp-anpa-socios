@@ -21,6 +21,7 @@
 
 /* ── Design tokens ───────────────────────────────────────────────── */
 #anpa-area,
+.anpa-confirmar,
 .anpa-colab-app,
 .anpa-colab-directorio,
 .anpa-colab-lista,
@@ -263,4 +264,94 @@
 #anpa-area .anpa-pestanas--sub .anpa-pestana {
 	padding: 0.35rem 0.75rem;
 	font-size: 0.875rem;
+}
+
+/* ── Confirmation dialog (1.137.0, assets/js/anpa-confirmar.js) ──── */
+/* A <dialog> in <body>, outside #anpa-area / .anpa-colab-app, so it takes the tokens above itself. */
+.anpa-confirmar {
+	width: min(30rem, calc(100vw - 2rem));
+	padding: 1.25rem;
+	border: 1px solid var(--anpa-border);
+	border-radius: var(--anpa-radius);
+	background: var(--anpa-surface);
+	color: var(--anpa-text);
+	font-family: var(--anpa-font);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.anpa-confirmar::backdrop {
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.anpa-confirmar .anpa-confirmar-titulo {
+	margin: 0 0 0.6rem;
+	font-size: 1.2rem;
+	line-height: 1.3;
+}
+
+.anpa-confirmar .anpa-confirmar-texto {
+	margin: 0 0 1.1rem;
+	white-space: pre-line;
+	line-height: 1.5;
+}
+
+.anpa-confirmar .anpa-confirmar-accions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.6rem;
+}
+
+.anpa-confirmar .anpa-confirmar-btn {
+	min-height: 44px;
+	min-width: 44px;
+	padding: 0.6rem 1.15rem;
+	border: 2px solid var(--anpa-accent);
+	border-radius: 8px;
+	background: var(--anpa-accent);
+	color: var(--anpa-on-accent);
+	font: inherit;
+	font-weight: 700;
+	line-height: 1.2;
+	cursor: pointer;
+}
+
+.anpa-confirmar .anpa-confirmar-btn:hover {
+	background: var(--anpa-accent-hover);
+	border-color: var(--anpa-accent-hover);
+}
+
+.anpa-confirmar .anpa-confirmar-btn--secundario {
+	background: var(--anpa-secondary-bg);
+	color: var(--anpa-secondary-text);
+	border-color: var(--anpa-secondary-border);
+}
+
+.anpa-confirmar .anpa-confirmar-btn--secundario:hover {
+	background: var(--anpa-secondary-hover-bg);
+	border-color: var(--anpa-accent);
+}
+
+.anpa-confirmar .anpa-confirmar-btn--perigo {
+	background: var(--anpa-danger);
+	border-color: var(--anpa-danger);
+}
+
+.anpa-confirmar .anpa-confirmar-btn--perigo:hover {
+	background: var(--anpa-danger-hover);
+	border-color: var(--anpa-danger-hover);
+}
+
+.anpa-confirmar .anpa-confirmar-btn:focus-visible {
+	outline: 3px solid var(--anpa-focus-ring);
+	outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+	.anpa-confirmar .anpa-confirmar-accions {
+		flex-direction: column-reverse;
+	}
+
+	.anpa-confirmar .anpa-confirmar-btn {
+		width: 100%;
+	}
 }

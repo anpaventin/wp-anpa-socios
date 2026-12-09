@@ -473,6 +473,8 @@ class ANPA_Socios_Area_Page {
 		// 1.112.0: the scripts the modules' panels need (the member card draws a QR
 		// with the vendored generator; its module also enqueues its styles).
 		$deps = array( 'wp-i18n', ANPA_Socios_Assets::tabs_script() );
+		// 1.137.0: the in-page confirmation dialog (anpa-confirmar.js).
+		$deps[] = ANPA_Socios_Assets::confirmar_script();
 		foreach ( self::seccions_modulos() as $seccion ) {
 			foreach ( $seccion['scripts'] as $handle ) {
 				if ( ! in_array( $handle, $deps, true ) ) {

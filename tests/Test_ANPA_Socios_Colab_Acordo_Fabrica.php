@@ -252,7 +252,9 @@ final class Test_ANPA_Socios_Colab_Acordo_Fabrica extends TestCase {
 	public function test_js_restore_asks_before_losing_changes(): void {
 		$js = $this->src( 'assets/js/colab-acordo.js' );
 		$this->assertStringContainsString( "ev.preventDefault();", $js );
-		$this->assertStringContainsString( "if (area.value !== area.defaultValue && pregunta !== '' && !(doc.defaultView || window).confirm(pregunta)) { return; }", $js );
+		// 1.137.0: asked through the dialog of the document's window (admin or public).
+		$this->assertStringContainsString( "if (area.value === area.defaultValue || pregunta === '') { poñer(); return; }", $js );
+		$this->assertStringContainsString( "preguntar(doc.defaultView || window, {", $js );
 		$this->assertStringContainsString( "inserir(doc, area, '{' + '{' + b.getAttribute('data-anpa-acordo-var') + '}' + '}');", $js );
 	}
 

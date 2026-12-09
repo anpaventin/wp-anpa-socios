@@ -153,11 +153,12 @@ final class Test_ANPA_Socios_Dialogo_Confirmar_1136 extends TestCase {
 		$this->assertStringContainsString( "'confirmarDesfacerAccion'", $tp );
 	}
 
-	public function test_public_scripts_are_untouched(): void {
-		foreach ( array( 'area.js', 'colab-portal.js', 'colab-caixa.js', 'colab-acordo.js' ) as $f ) {
-			$js = $this->src( 'assets/js/' . $f );
-			$this->assertStringNotContainsString( 'anpaConfirmar', $js, $f );
-			$this->assertSame( 1, preg_match( '/\bconfirm\s*\(/', $js ), $f );
+	public function test_public_scripts_never_use_the_admin_helper_directly(): void {
+		// 1.137.0: they use AnpaConfirmar (anpa-confirmar.js); only colab-acordo.js reaches the admin
+		// anpaConfirmar, through the window of its document (the admin preview).
+		foreach ( array( 'area.js', 'colab-portal.js', 'colab-caixa.js' ) as $f ) {
+			$this->assertStringNotContainsString( 'anpaConfirmar', $this->src( 'assets/js/' . $f ), $f );
 		}
+		$this->assertStringContainsString( 'win.anpaConfirmar(o)', $this->src( 'assets/js/colab-acordo.js' ) );
 	}
 }

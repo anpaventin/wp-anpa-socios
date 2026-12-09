@@ -358,9 +358,9 @@
 		}));
 	}
 
-	function pecharCaixa() {
+	async function pecharCaixa() {
 		if (busyDepth > 0) { return; }
-		if (!window.confirm(__( 'Este dispositivo deixará de ser a caixa do comercio ata que escanees de novo o seu QR. Pechar a caixa?', 'anpa-socios' ))) { return; }
+		if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Pechar a caixa?', 'anpa-socios' ), texto: __( 'Este dispositivo deixará de ser a caixa do comercio ata que escanees de novo o seu QR. Pechar a caixa?', 'anpa-socios' ), aceptar: __( 'Pechar caixa', 'anpa-socios' ), perigo: false }))) { return; }
 		esquecerClave();
 		estado.comercio = '';
 		limparFamilia();
@@ -1317,7 +1317,7 @@
 		if (busyDepth > 0) { return; }
 		var u = estado.ultimoUso;
 		if (!u || !u.id) { return; }
-		if (!window.confirm(sprintf( /* translators: %s: offer title */ __( 'Desfacer o uso de «%s»? A familia recupera ese uso.', 'anpa-socios' ), u.titulo ))) {
+		if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Desfacer o uso?', 'anpa-socios' ), texto: sprintf( /* translators: %s: offer title */ __( 'Desfacer o uso de «%s»? A familia recupera ese uso.', 'anpa-socios' ), u.titulo ), aceptar: __( 'Desfacer uso', 'anpa-socios' ), perigo: false }))) {
 			return;
 		}
 		var clave = lerClave();

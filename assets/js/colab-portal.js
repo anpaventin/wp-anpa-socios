@@ -1303,7 +1303,7 @@
 
 	async function retirarProposta() {
 		if (busyDepth > 0) { return; }
-		if (!window.confirm(__( 'Seguro que queres retirar os cambios enviados? A web seguirá amosando os datos aprobados.', 'anpa-socios' ))) {
+		if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Retirar os cambios?', 'anpa-socios' ), texto: __( 'Seguro que queres retirar os cambios enviados? A web seguirá amosando os datos aprobados.', 'anpa-socios' ), aceptar: __( 'Retirar cambios', 'anpa-socios' ), perigo: true }))) {
 			return;
 		}
 		var res = await api('DELETE', urls.proposta, undefined, true);
@@ -1710,12 +1710,14 @@
 				boton(__( 'Retirar a versión antiga', 'anpa-socios' ), 'secundario', function () {
 					accionCambios('POST', urls.ofertas + '/' + id + '/cambios/retirar-actual',
 						__( 'A versión antiga deixará de verse na web e na caixa ata que a xunta aprobe os cambios. Seguir?', 'anpa-socios' ),
-						__( 'Versión antiga retirada. Os cambios seguen pendentes de aprobación.', 'anpa-socios' ));
+						__( 'Versión antiga retirada. Os cambios seguen pendentes de aprobación.', 'anpa-socios' ),
+						__( 'Retirar a versión antiga?', 'anpa-socios' ), __( 'Retirar versión antiga', 'anpa-socios' ));
 				}, { attrs: { 'aria-label': sprintf( /* translators: %s: offer title */ __( 'Retirar a versión antiga de «%s»', 'anpa-socios' ), o.titulo || '' ) } }),
 				boton(__( 'Descartar os cambios', 'anpa-socios' ), 'ligazon', function () {
 					accionCambios('DELETE', urls.ofertas + '/' + id + '/cambios',
 						__( 'Seguro que queres descartar os cambios? A web seguirá amosando os datos aprobados.', 'anpa-socios' ),
-						__( 'Cambios descartados.', 'anpa-socios' ));
+						__( 'Cambios descartados.', 'anpa-socios' ),
+						__( 'Descartar os cambios?', 'anpa-socios' ), __( 'Descartar cambios', 'anpa-socios' ));
 				}, { attrs: { 'aria-label': sprintf( /* translators: %s: offer title */ __( 'Descartar os cambios de «%s»', 'anpa-socios' ), o.titulo || '' ) } }),
 			]));
 		}
@@ -1725,9 +1727,9 @@
 	}
 
 	/** 1.120.0: one call on the changes of an offer in force, after a confirmation. */
-	async function accionCambios(metodo, url, pregunta, feito) {
+	async function accionCambios(metodo, url, pregunta, feito, titulo, aceptar) {
 		if (busyDepth > 0) { return; }
-		if (!window.confirm(pregunta)) { return; }
+		if (!(await window.AnpaConfirmar.abrir({ titulo: titulo, texto: pregunta, aceptar: aceptar, perigo: true }))) { return; }
 		var res = await api(metodo, url, metodo === 'POST' ? {} : undefined, true);
 		if (!res) { return; }
 		if (!esPanel(res)) {
@@ -1742,7 +1744,7 @@
 	async function retirar(o) {
 		if (busyDepth > 0) { return; }
 		/* translators: %s: offer title */
-		if (!window.confirm(sprintf( __( 'Seguro que queres retirar a oferta «%s»? Deixará de verse na web e de poder usarse.', 'anpa-socios' ), o.titulo || '' ))) {
+		if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Retirar a oferta?', 'anpa-socios' ), texto: sprintf( __( 'Seguro que queres retirar a oferta «%s»? Deixará de verse na web e de poder usarse.', 'anpa-socios' ), o.titulo || '' ), aceptar: __( 'Retirar oferta', 'anpa-socios' ), perigo: true }))) {
 			return;
 		}
 		var res = await api('POST', urls.ofertas + '/' + encodeURIComponent(String(parseInt(o.id, 10))) + '/retirar', {}, true);
@@ -2134,7 +2136,7 @@
 
 	async function renovarQr() {
 		if (busyDepth > 0) { return; }
-		if (!window.confirm(__( 'Se renovas o QR, o actual deixa de funcionar e terás que escanear o novo en todos os dispositivos da caixa. Renovalo agora?', 'anpa-socios' ))) {
+		if (!(await window.AnpaConfirmar.abrir({ titulo: __( 'Renovar o QR?', 'anpa-socios' ), texto: __( 'Se renovas o QR, o actual deixa de funcionar e terás que escanear o novo en todos os dispositivos da caixa. Renovalo agora?', 'anpa-socios' ), aceptar: __( 'Renovar QR', 'anpa-socios' ), perigo: true }))) {
 			return;
 		}
 		var res = await api('POST', urls.qr, {}, true);
